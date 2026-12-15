@@ -90,6 +90,9 @@ String _nowFormatted() {
   return '${two(n.day)}/${two(n.month)}/${n.year} ${two(n.hour)}:${two(n.minute)}:${two(n.second)}';
 }
 
+dynamic _mapGet(dynamic obj, String key) => obj is Map ? obj[key] : null;
+dynamic _listGet(dynamic obj, int idx) => (obj is List && idx >= 0 && idx < obj.length) ? obj[idx] : null;
+
 Future<dynamic> _getJson(String url) async {
   final res = await http
       .get(Uri.parse(url), headers: {'User-Agent': 'CoinCalc/0.4.2', 'Accept': 'application/json'})
@@ -179,9 +182,9 @@ Future<QuoteResult> fetchRates({
       final data = await _getJson(
         'https://query1.finance.yahoo.com/v8/finance/chart/$base$tgt=X?range=1d&interval=15m',
       );
-      final results = ((data['chart']?['result']) as List?) ?? [];
+      final results = (_mapGet(_mapGet(data, 'chart'), 'result') as List?) ?? [];
       if (results.isEmpty) continue;
-      final price = results.first['meta']?['regularMarketPrice'];
+      final price = _mapGet(_mapGet(results.first, 'meta'), 'regularMarketPrice');
       if (price != null) rates[tgt] = (price as num).toDouble();
     }
     return QuoteResult(base: base, rates: rates, updatedAt: _nowFormatted());
@@ -285,8 +288,8 @@ Future<Map<String, double>> _fetchCryptoUsd(String cryptoSource, List<String> cr
     for (final c in cryptoCodes) {
       try {
         final data = await _getJson('https://query1.finance.yahoo.com/v8/finance/chart/$c-USD?range=1d&interval=15m');
-        final res = ((data['chart']?['result']) as List?) ?? [];
-        final price = res.isNotEmpty ? res.first['meta']?['regularMarketPrice'] : null;
+        final res = (_mapGet(_mapGet(data, 'chart'), 'result') as List?) ?? [];
+        final price = res.isNotEmpty ? _mapGet(_mapGet(res.first, 'meta'), 'regularMarketPrice') : null;
         if (price != null) out[c] = (price as num).toDouble();
       } catch (_) {}
     }
@@ -406,10 +409,11 @@ Future<List<HistoryPoint>> fetchHistory({
     final data = await _getJson(
       'https://query1.finance.yahoo.com/v8/finance/chart/$base$target=X?range=${map[0]}&interval=${map[1]}',
     );
-    final res = ((data['chart']?['result']) as List?) ?? [];
+    final res = (_mapGet(_mapGet(data, 'chart'), 'result') as List?) ?? [];
     if (res.isEmpty) return [];
-    final ts = (res.first['timestamp'] as List?) ?? [];
-    final closes = (res.first['indicators']?['quote']?[0]?['close'] as List?) ?? [];
+    final ts = (_mapGet(res.first, 'timestamp') as List?) ?? [];
+    final quote0 = _listGet(_mapGet(_mapGet(res.first, 'indicators'), 'quote'), 0);
+    final closes = (_mapGet(quote0, 'close') as List?) ?? [];
     final valid = <HistoryPoint>[];
     for (var i = 0; i < ts.length && i < closes.length; i++) {
       final v = closes[i];

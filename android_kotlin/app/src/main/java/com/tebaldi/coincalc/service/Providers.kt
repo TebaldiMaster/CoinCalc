@@ -69,10 +69,10 @@ suspend fun fetchCombinedRates(
     var usedCrypto = cryptoSource
     val fiatRates = mutableMapOf(fiatBase to 1.0)
     val effective = mutableMapOf<String, Double>()
+    var wiseFeesOut = emptyMap<String, WiseFeeInfo>()
 
     if (fiatTargets.isNotEmpty()) {
         val fiatCandidates = if (autoFallback) (listOf(fiatSource) + listOf("erapi", "frankfurter").filter { it != fiatSource }) else listOf(fiatSource)
-        var wiseFeesOut = emptyMap<String, WiseFeeInfo>()
         for (cand in fiatCandidates) {
             val attempt = mutableMapOf(fiatBase to 1.0)
             val attEff = mutableMapOf<String, Double>()

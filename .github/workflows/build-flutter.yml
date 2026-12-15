@@ -24,7 +24,7 @@ jobs:
         run: |
           Remove-Item assets\* -Force -ErrorAction SilentlyContinue
           Copy-Item ..\LICENSE, ..\CHANGELOG.md, ..\docs\CHANGELOG.*.md assets\ -Force
-      - run: flutter create . --platforms=windows
+      - run: flutter create . --platforms=windows --org com.tebaldi
       - run: flutter pub get
       - run: flutter test test/calculator_test.dart
       - run: flutter build windows --release
@@ -62,14 +62,25 @@ jobs:
         with:
           channel: stable
       - run: rm -f assets/* && cp ../LICENSE ../CHANGELOG.md ../docs/CHANGELOG.*.md assets/
-      - run: flutter create . --platforms=ios
+      - run: flutter create . --platforms=ios --org com.tebaldi
       - run: flutter pub get
-      - run: flutter build ios --release --no-codesign
+      - run: flutter build ios --config-only --release --no-codesign
+      - name: Build unsigned iOS Runner.app via Xcode
+        run: |
+          xcodebuild -workspace ios/Runner.xcworkspace \
+            -scheme Runner \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/ios_xcode \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            EXPANDED_CODE_SIGN_IDENTITY=""
       - name: Package unsigned IPA
         run: |
           rm -rf Payload CoinCalc-iOS-unsigned.ipa
           mkdir -p Payload
-          cp -r build/ios/iphoneos/Runner.app Payload/
+          cp -r build/ios_xcode/Build/Products/Release-iphoneos/Runner.app Payload/
           zip -r CoinCalc-iOS-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
@@ -93,7 +104,7 @@ jobs:
           channel: stable
       - run: rm -f assets/* && cp ../LICENSE ../CHANGELOG.md ../docs/CHANGELOG.*.md assets/
       - run: flutter config --enable-macos-desktop
-      - run: flutter create . --platforms=macos
+      - run: flutter create . --platforms=macos --org com.tebaldi
       - run: flutter pub get
       - run: flutter build macos --release
       - name: Ad-hoc sign and package DMG
