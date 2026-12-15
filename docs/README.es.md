@@ -64,7 +64,7 @@
 
 ## Comentarios y Reportes
 
-¡Tu opinión es bienvenida! Usa **Configuración → Ayuda → Enviar comentarios**, el botón **Reportar error**, o escribe a `36236888+TebaldiMaster@users.noreply.github.com`.
+¡Tu opinión es bienvenida! [Abre un *issue* en GitHub](https://github.com/TebaldiMaster/CoinCalc/issues/new) ([ver issues](https://github.com/TebaldiMaster/CoinCalc/issues)), usa la pestaña de comentarios en [tebaldimaster.github.io/CoinCalc](https://tebaldimaster.github.io/CoinCalc/), o dentro de la app ve a **Configuración → Ayuda → Enviar comentarios** / **Reportar error**.
 
 ## Privacidad
 
@@ -74,8 +74,7 @@ Los **únicos** datos que se recopilan son exclusivamente para **reportes de err
 ## Funciones Planificadas (Roadmap)
 
 > Los siguientes elementos son **actualizaciones planificadas** (aún no implementadas):
-- **v0.4.3 *(Propuesta)*:** Color de fondo personalizable de la aplicación y formato de visualización de monedas configurable en Apariencia (**Solo código**, **Código — Nombre** por defecto, o **Solo nombre**).
-- **Pre-v0.5 (Sitio Web):** Sitio moderno en **GitHub Pages** con enlaces a GitHub, Flatpak, Windows `.exe`, Android APK/Play Store e iOS/macOS.
+- **v0.4.3 *(Propuesta)*:** Color de fondo personalizable, formato de visualización de monedas configurable en Apariencia (**Solo código**, **Código — Nombre** por defecto, o **Solo nombre**) y endurecimiento de seguridad OWASP.
 - **v0.5:** Nuevos períodos de gráfico (**15 años**, **20 años**, **30 años** y **Rango personalizado** con Fecha Inicio < Fecha Fin) y pregunta interactiva al detectar otra fuente de gráfico disponible (*"¿Desea cambiar a la fuente X?"*).
 - **v0.6:** Primero ampliar el límite hasta **6 monedas simultáneas**; después, **selector de 3 modos arriba a la izquierda del gráfico** para alternar entre **modo multi-fuente** (bloqueado en 2 monedas cerrando columnas extra, colores seleccionables en mismo o distinto rango temporal), **modo multi-moneda** (habilita 2 a 6 monedas tomando la 1.ª como referencia, colores personalizables según el color predominante de cada bandera) y **modo Mechas / Candlestick (OHLC)** (también bloqueado en 2 monedas), más **estilos visuales de Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**).
 - **v0.7:** Interruptor centrado **Cambio ↔ Ultra Calculadora** debajo de la barra principal, con 3 cajas iniciales de moneda/cripto + valor conectadas por operadores matemáticos y un sub-interruptor **"Escritura libre"** para ecuaciones con funciones por código oficial como `BTC(1) + USD(20)`.

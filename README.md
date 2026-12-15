@@ -104,10 +104,9 @@ When available on **GitHub Releases**, **APT**, or **Flathub**:
 ## Feedback & Bug Reports
 
 Your feedback helps make **CoinCalc** better!
-- **Inside the app:** Go to **Settings → Help → Send feedback** to write a suggestion or report directly.
-- **On errors:** Click **Report error** in the status bar to send the error code and session log (with an optional reply email).
-- **Direct email:** `36236888+TebaldiMaster@users.noreply.github.com`
-- **GitHub Issues:** Open an issue with steps to reproduce.
+- **GitHub Issues (Recommended):** [Open an issue on GitHub](https://github.com/TebaldiMaster/CoinCalc/issues/new) with details or steps to reproduce ([view all issues](https://github.com/TebaldiMaster/CoinCalc/issues)).
+- **Official Website:** Use the feedback tab on [tebaldimaster.github.io/CoinCalc](https://tebaldimaster.github.io/CoinCalc/) to send a message by email or jump straight to GitHub Issues.
+- **Inside the app:** Go to **Settings → Help → Send feedback** or click **Report error** in the status bar to prepare an error report with the session log.
 
 ## Privacy
 
@@ -117,8 +116,7 @@ The **only** data ever gathered is for **error/crash reports and user feedback**
 ## Planned Features (Roadmap)
 
 > The items below are **planned updates** (not yet implemented):
-- **v0.4.3 *(Proposed)*:** Custom application **background color** (`Auto / Custom` alongside Theme, Accent, and Font color) and configurable **currency label format** in Appearance (**Code only**, **Code — Name** as the new default, or **Name only**).
-- **Pre-v0.5 (Website):** Modern promotional landing page hosted on **GitHub Pages** linking GitHub, Flatpak/Flathub, Windows `.exe`, Android APK/Play Store, and iOS/macOS.
+- **v0.4.3 *(Proposed)*:** Custom application **background color** (`Auto / Custom` alongside Theme, Accent, and Font color), configurable **currency label format** in Appearance (**Code only**, **Code — Name** as the new default, or **Name only**), plus OWASP security hardening across all platforms.
 - **v0.5:** Four new chart timeframes (**15 years**, **20 years**, **30 years**, and **Custom date range** enforcing Start Date < End Date), plus interactive chart-source probing (*"Do you want to switch to source X?"*; auto-switch applies only to currency calculation failures, not charts).
 - **v0.6:** First expand the simultaneous currency limit up to **6 currencies**, followed by a **top-left 3-mode chart switch** toggling **Multi-source mode** (locked to 2 currencies, auto-closing extra columns, selectable line colors across same/different time windows), **Multi-currency mode** (unlocks 2–6 currencies anchored to the 1st currency with customizable colors defaulting to distinct predominant flag colors), and **Wicks / Candlestick (OHLC) mode** (also locked to 2 currencies), plus **Windows visual design presets** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**, and classic themes).
 - **v0.7:** Centered **Exchange ↔ Ultra Calculator** mode switch below the main header bar, featuring 3 initial currency+amount operand boxes joined by math operator fields to compute cross-currency expressions, plus an inner **"Free Type"** flip switch supporting currency-function syntax like `BTC(1) + USD(20)` using official currency codes.

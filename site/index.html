@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' mailto:;">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="CoinCalc — Conversor de moedas fiduciárias e criptomoedas com calculadora integrada, Wise com IOF, gráficos históricos e total privacidade.">
+  <meta property="og:title" content="CoinCalc — Conversor Multiplataforma de Moedas &amp; Cripto">
+  <meta property="og:description" content="Linux GTK 4, Windows, Android, iOS e macOS. Código aberto (MIT), cache offline e zero telemetria.">
+  <meta property="og:image" content="assets/screenshots/04_advanced_chart.png">
+  <link rel="icon" type="image/svg+xml" href="assets/coincalc.svg">
+  <title>CoinCalc — Multi-Platform Currency &amp; Crypto Calculator</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="brand">
+        <img src="assets/coincalc.svg" alt="CoinCalc" width="32" height="32">
+        <span>CoinCalc</span>
+        <span class="version-badge" id="nav-version">v0.4.2</span>
+      </a>
+      <nav class="nav-links" aria-label="Navegação principal">
+        <a href="#features" data-i18n="nav_features">Recursos</a>
+        <a href="#downloads" data-i18n="nav_downloads">Downloads</a>
+        <a href="#screenshots" data-i18n="nav_screenshots">Screenshots</a>
+        <a href="#feedback" data-i18n="nav_feedback">Feedback</a>
+      </nav>
+      <div class="nav-actions">
+        <label class="sr-only" for="lang-select">Language</label>
+        <select id="lang-select" class="lang-select" aria-label="Idioma">
+          <option value="pt_BR">PT-BR</option>
+          <option value="en">EN</option>
+          <option value="es">ES</option>
+          <option value="de">DE</option>
+          <option value="fr">FR</option>
+          <option value="ja">JA</option>
+        </select>
+        <button id="theme-toggle" class="icon-btn" type="button" title="Alternar tema" aria-label="Alternar tema">◐</button>
+        <a class="btn btn-outline btn-sm" href="https://github.com/TebaldiMaster/CoinCalc" target="_blank" rel="noopener noreferrer" data-i18n="nav_github">GitHub</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="pill-tag" data-i18n="hero_badge">MIT Open Source · Zero Telemetria · Offline Cache</div>
+          <h1 data-i18n="hero_title">Conversor de Moedas, Criptomoedas e Calculadora Multiplataforma</h1>
+          <p class="hero-sub" data-i18n="hero_sub">Compare até 4 moedas simultaneamente com motores fiduciários e cripto ao mesmo tempo, Wise com IOF/tarifa detalhada, expressões matemáticas e gráficos históricos em Cairo e Flutter.</p>
+          <div class="hero-cta">
+            <a id="smart-os-cta" class="btn btn-primary" href="#downloads">
+              <span data-i18n="hero_cta_os">Baixar para seu sistema</span>
+            </a>
+            <a class="btn btn-outline" href="https://github.com/TebaldiMaster/CoinCalc" target="_blank" rel="noopener noreferrer" data-i18n="hero_cta_repo">Ver no GitHub</a>
+            <a class="btn btn-ghost" href="https://github.com/TebaldiMaster/CoinCalc/releases" target="_blank" rel="noopener noreferrer" data-i18n="hero_cta_releases">Todas as Releases</a>
+          </div>
+          <p class="detected-os" id="detected-os-hint"></p>
+        </div>
+        <div class="hero-visual">
+          <div class="window-frame">
+            <img src="assets/screenshots/04_advanced_chart.png" alt="CoinCalc Modo Avançado com Gráfico Histórico" loading="eager">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="container">
+        <h2 class="section-title" data-i18n="features_title">Principais Recursos</h2>
+        <p class="section-sub" data-i18n="features_sub">Projetado para rapidez, precisão financeira e total privacidade em Desktop e Mobile.</p>
+        <div class="features-grid">
+          <article class="card">
+            <h3 data-i18n="f1_title">2 a 4 Moedas + Cripto Mistas</h3>
+            <p data-i18n="f1_desc">Fontes fiduciárias (Wise, Yahoo, BCB PTAX, Bank of Canada, Frankfurter, AwesomeAPI, ExchangeRate-API) e cripto (CoinGecko, Binance, Kraken, Yahoo Crypto) rodando juntas com troca automática opcional.</p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="f2_title">Wise com Tarifa &amp; IOF Detalhados</h3>
+            <p data-i18n="f2_desc">Alterne entre cotação comercial e simulador "Com imposto" exibindo o valor exato deduzido e a porcentagem abaixo do resultado, mantendo a 1ª moeda como referência fixa.</p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="f3_title">Calculadora Integrada + Subunidades</h3>
+            <p data-i18n="f3_desc">Digite expressões como 150 + 45 ou (200 * 1.15) direto nos campos, abra o teclado retrátil (Ctrl+T) e converta frações em sat, Gwei, lamport e litoshi.</p>
+          </article>
+          <article class="card">
+            <h3 data-i18n="f4_title">Gráficos Históricos &amp; Cache Offline</h3>
+            <p data-i18n="f4_desc">Períodos de 1h, 24h, Semana, Mês, Ano e Década com mínima, máxima, variação % e tooltip interativo. Cache local automático funciona mesmo sem internet.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="downloads" class="section section-alt">
+      <div class="container">
+        <div class="downloads-head">
+          <div>
+            <h2 class="section-title" data-i18n="dl_title">Downloads &amp; Releases</h2>
+            <p class="section-sub" id="release-status-text" data-i18n="dl_sub">Pacotes oficiais gerados via GitHub Actions para todas as plataformas.</p>
+          </div>
+          <a id="release-tag-link" class="btn btn-outline" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest" target="_blank" rel="noopener noreferrer">
+            <span data-i18n="dl_release_btn">Release mais recente</span>
+          </a>
+        </div>
+
+        <div class="downloads-grid">
+          <article class="card dl-card" data-os="linux">
+            <div class="dl-card-head">
+              <h3>Linux (GTK 4 + Libadwaita)</h3>
+              <span class="badge">x86_64 / all</span>
+            </div>
+            <p data-i18n="dl_linux_desc">Interface nativa Zorin OS / GNOME com atalhos de teclado e alto desempenho.</p>
+            <div class="dl-buttons">
+              <a class="btn btn-primary btn-sm" data-asset="CoinCalc-linux-all.deb" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-linux-all.deb" target="_blank" rel="noopener noreferrer">.deb (Debian / Ubuntu / Zorin)</a>
+              <a class="btn btn-outline btn-sm" data-asset="CoinCalc-linux-x86_64.flatpak" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-linux-x86_64.flatpak" target="_blank" rel="noopener noreferrer">.flatpak (Bundle)</a>
+              <a class="btn btn-ghost btn-sm" data-asset="CoinCalc-linux-x86_64.tar.gz" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-linux-x86_64.tar.gz" target="_blank" rel="noopener noreferrer">.tar.gz (Portátil)</a>
+            </div>
+          </article>
+
+          <article class="card dl-card" data-os="windows">
+            <div class="dl-card-head">
+              <h3>Windows (Nativo GTK 4 &amp; Flutter)</h3>
+              <span class="badge">x64</span>
+            </div>
+            <p data-i18n="dl_win_desc">Escolha entre o instalador padrão (.exe) ou o pacote portátil (.zip) nas edições GTK 4 ou Flutter.</p>
+            <div class="dl-buttons">
+              <a class="btn btn-primary btn-sm" data-asset="CoinCalc-windows-x86_64-setup.exe" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-windows-x86_64-setup.exe" target="_blank" rel="noopener noreferrer">GTK 4 Instalador (.exe)</a>
+              <a class="btn btn-outline btn-sm" data-asset="CoinCalc-windows-x86_64.zip" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-windows-x86_64.zip" target="_blank" rel="noopener noreferrer">GTK 4 Portátil (.zip)</a>
+              <a class="btn btn-outline btn-sm" data-asset="CoinCalc-flutter-windows-setup.exe" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-flutter-windows-setup.exe" target="_blank" rel="noopener noreferrer">Flutter Instalador (.exe)</a>
+              <a class="btn btn-ghost btn-sm" data-asset="CoinCalc-flutter-windows.zip" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-flutter-windows.zip" target="_blank" rel="noopener noreferrer">Flutter Portátil (.zip)</a>
+            </div>
+          </article>
+
+          <article class="card dl-card" data-os="android">
+            <div class="dl-card-head">
+              <h3>Android (Kotlin / Material You)</h3>
+              <span class="badge">API 24+</span>
+            </div>
+            <p data-i18n="dl_android_desc">Aplicativo nativo em Jetpack Compose com cores dinâmicas do sistema e APK assinado.</p>
+            <div class="dl-buttons">
+              <a class="btn btn-primary btn-sm" data-asset="CoinCalc-android-kotlin.apk" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-android-kotlin.apk" target="_blank" rel="noopener noreferrer">Baixar APK Assinado (.apk)</a>
+            </div>
+          </article>
+
+          <article class="card dl-card" data-os="apple">
+            <div class="dl-card-head">
+              <h3>iOS &amp; macOS (Flutter)</h3>
+              <span class="badge">.ipa / .dmg</span>
+            </div>
+            <p data-i18n="dl_apple_desc">Pacotes gratuitos compilados para iPhone/iPad (sideload) e Apple Silicon / Intel Mac.</p>
+            <div class="dl-buttons">
+              <a class="btn btn-primary btn-sm" data-asset="CoinCalc-macOS.dmg" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-macOS.dmg" target="_blank" rel="noopener noreferrer">macOS (.dmg)</a>
+              <a class="btn btn-outline btn-sm" data-asset="CoinCalc-iOS-unsigned.ipa" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-iOS-unsigned.ipa" target="_blank" rel="noopener noreferrer">iOS Sideload (.ipa)</a>
+            </div>
+          </article>
+        </div>
+
+        <details id="install-guide" class="retractable-box">
+          <summary class="retractable-summary">
+            <span data-i18n="install_toggle_title">Instruções completas de instalação (Linux, Windows, Android, iOS e macOS)</span>
+            <span class="chevron" aria-hidden="true">▾</span>
+          </summary>
+          <div class="retractable-content install-grid">
+            <div class="install-item">
+              <h4>Linux (.deb / .flatpak / .tar.gz)</h4>
+              <p data-i18n="inst_linux_p">No Debian, Ubuntu ou Zorin OS, instale o pacote .deb com duplo clique ou no terminal:</p>
+              <pre><code>sudo apt install ./CoinCalc-linux-all.deb</code></pre>
+              <p data-i18n="inst_linux_flatpak">Para instalar o bundle Flatpak:</p>
+              <pre><code>flatpak install ./CoinCalc-linux-x86_64.flatpak</code></pre>
+              <p data-i18n="inst_linux_tar">Ou execute direto pelo pacote portátil:</p>
+              <pre><code>tar -xzf CoinCalc-linux-x86_64.tar.gz &amp;&amp; python3 CoinCalc-linux/main.py</code></pre>
+            </div>
+            <div class="install-item">
+              <h4>Windows (.exe / .zip)</h4>
+              <p data-i18n="inst_win_p">Execute o instalador <strong>-setup.exe</strong> (sem exigir administrador) ou extraia o <strong>.zip</strong> e abra <code>CoinCalc.exe</code>. Se o Windows SmartScreen exibir aviso de editor desconhecido por ser projeto independente gratuito, clique em <em>Mais informações → Executar assim mesmo</em>.</p>
+            </div>
+            <div class="install-item">
+              <h4>Android (.apk)</h4>
+              <p data-i18n="inst_android_p">Baixe <code>CoinCalc-android-kotlin.apk</code> no celular, toque no arquivo e autorize a instalação de fontes conhecidas no seu navegador/gerenciador de arquivos.</p>
+            </div>
+            <div class="install-item">
+              <h4>iOS (.ipa) &amp; macOS (.dmg)</h4>
+              <p data-i18n="inst_apple_p"><strong>iOS:</strong> Instale o arquivo <code>CoinCalc-iOS-unsigned.ipa</code> gratuitamente usando <strong>AltStore</strong>, <strong>SideStore</strong> ou <strong>Sideloadly</strong> com seu Apple ID comum (requer renovação a cada 7 dias em contas gratuitas).<br><strong>macOS:</strong> Abra o <code>.dmg</code>, arraste o CoinCalc para <em>Aplicativos</em> e na primeira abertura use <strong>Botão Direito → Abrir</strong> (ou rode <code>xattr -cr /Applications/coincalc.app</code>).</p>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section id="screenshots" class="section">
+      <div class="container">
+        <h2 class="section-title" data-i18n="shots_title">Interface em Ação</h2>
+        <p class="section-sub" data-i18n="shots_sub">Capturas reais do CoinCalc em GTK 4 + Libadwaita.</p>
+        <div class="shots-grid">
+          <figure class="card shot-card">
+            <img src="assets/screenshots/01_simple_fiat.png" alt="Wise com imposto e dedução detalhada" loading="lazy">
+            <figcaption data-i18n="shot_1">Modo Simples · Wise com IOF/tarifa detalhada</figcaption>
+          </figure>
+          <figure class="card shot-card">
+            <img src="assets/screenshots/02_simple_crypto.png" alt="Conversão USD para Bitcoin com escalas" loading="lazy">
+            <figcaption data-i18n="shot_2">Modo Simples · Criptomoedas e escalas (BTC / mBTC / sat)</figcaption>
+          </figure>
+          <figure class="card shot-card">
+            <img src="assets/screenshots/03_keypad_open.png" alt="Teclado da calculadora integrado" loading="lazy">
+            <figcaption data-i18n="shot_3">Calculadora integrada e teclado retrátil (Ctrl+T)</figcaption>
+          </figure>
+          <figure class="card shot-card">
+            <img src="assets/screenshots/04_advanced_chart.png" alt="Modo Avançado com gráfico histórico" loading="lazy">
+            <figcaption data-i18n="shot_4">Modo Avançado · Gráficos históricos interativos (Ctrl+M)</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="feedback" class="section section-alt">
+      <div class="container">
+        <h2 class="section-title" data-i18n="fb_title">Feedback &amp; Suporte</h2>
+        <p class="section-sub" data-i18n="fb_sub">Escolha enviar uma mensagem por e-mail diretamente pelo formulário abaixo ou abrir uma issue pública no GitHub.</p>
+
+        <div class="feedback-options">
+          <details id="feedback-drawer" class="retractable-box" open>
+            <summary class="retractable-summary">
+              <span data-i18n="fb_email_tab">Enviar Feedback por E-mail (direto na página)</span>
+              <span class="chevron" aria-hidden="true">▾</span>
+            </summary>
+            <div class="retractable-content">
+              <form id="feedback-form" class="fb-form" novalidate>
+                <div class="fb-row">
+                  <div class="fb-field">
+                    <label for="fb-type" data-i18n="fb_type_lbl">Tipo</label>
+                    <select id="fb-type">
+                      <option value="Feedback" data-i18n="fb_opt_feedback">Sugestão / Feedback</option>
+                      <option value="Bug" data-i18n="fb_opt_bug">Reportar Erro (Bug)</option>
+                      <option value="Feature" data-i18n="fb_opt_feature">Nova Funcionalidade</option>
+                    </select>
+                  </div>
+                  <div class="fb-field">
+                    <label for="fb-reply" data-i18n="fb_reply_lbl">Seu e-mail para resposta (opcional)</label>
+                    <input id="fb-reply" type="email" maxlength="120" placeholder="voce@exemplo.com">
+                  </div>
+                </div>
+                <div class="fb-field">
+                  <label for="fb-subject" data-i18n="fb_subj_lbl">Assunto</label>
+                  <input id="fb-subject" type="text" maxlength="120" required placeholder="Resumo da sua mensagem">
+                </div>
+                <div class="fb-field">
+                  <label for="fb-message" data-i18n="fb_msg_lbl">Mensagem</label>
+                  <textarea id="fb-message" rows="4" maxlength="2000" required placeholder="Escreva aqui sua sugestão, dúvida ou detalhes do erro..."></textarea>
+                </div>
+                <div class="fb-actions">
+                  <button type="submit" class="btn btn-primary" data-i18n="fb_send_btn">Enviar via Cliente de E-mail</button>
+                  <span id="fb-status" class="fb-status" role="status" aria-live="polite"></span>
+                </div>
+              </form>
+            </div>
+          </details>
+
+          <div class="card gh-issue-card">
+            <h3 data-i18n="fb_gh_title">GitHub Issues</h3>
+            <p data-i18n="fb_gh_desc">Prefere acompanhar publicamente ou anexar capturas de tela? Abra uma issue direto no repositório oficial do CoinCalc.</p>
+            <div class="dl-buttons">
+              <a class="btn btn-primary" href="https://github.com/TebaldiMaster/CoinCalc/issues/new" target="_blank" rel="noopener noreferrer" data-i18n="fb_gh_new">Abrir nova Issue</a>
+              <a class="btn btn-outline" href="https://github.com/TebaldiMaster/CoinCalc/issues" target="_blank" rel="noopener noreferrer" data-i18n="fb_gh_list">Ver Issues abertas</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>CoinCalc</strong> · <span data-i18n="footer_license">Licença MIT · Desenvolvido por</span>
+        <a href="https://github.com/TebaldiMaster" target="_blank" rel="noopener noreferrer">Tebaldi</a>
+        <span data-i18n="footer_assist">com auxílio de Antigravity (Gemini 4 Hydrogen)</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/TebaldiMaster/CoinCalc" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/TebaldiMaster/CoinCalc/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/TebaldiMaster/CoinCalc/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+        <a href="https://github.com/TebaldiMaster/CoinCalc/blob/main/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Changelog</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>

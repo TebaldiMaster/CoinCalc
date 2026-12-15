@@ -103,10 +103,9 @@ Quando disponíveis no **GitHub Releases**, **APT** ou **Flathub**:
 ## Feedback e Reporte de Erros
 
 Sua opinião ajuda a evoluir o **CoinCalc**!
-- **Pelo próprio app:** Acesse **Configurações → Ajuda → Enviar feedback**.
-- **Em caso de erro:** Clique em **Reportar erro** na barra de status para enviar o código do erro e o log da sessão por e-mail (com campo opcional para seu e-mail de resposta).
-- **E-mail direto:** `36236888+TebaldiMaster@users.noreply.github.com`
-- **GitHub Issues:** Abra uma *issue* descrevendo o ocorrido.
+- **GitHub Issues (Recomendado):** [Abra uma *issue* no GitHub](https://github.com/TebaldiMaster/CoinCalc/issues/new) descrevendo sua sugestão ou passos para reproduzir ([ver issues](https://github.com/TebaldiMaster/CoinCalc/issues)).
+- **Site Oficial:** Acesse a aba de feedback em [tebaldimaster.github.io/CoinCalc](https://tebaldimaster.github.io/CoinCalc/) para enviar mensagem por e-mail ou abrir uma *issue* no GitHub.
+- **Pelo próprio app:** Acesse **Configurações → Ajuda → Enviar feedback** ou clique em **Reportar erro** na barra de status para enviar o código do erro e o log da sessão.
 
 ## Privacidade
 
@@ -116,8 +115,7 @@ Os **únicos** dados reunidos são exclusivamente para **reporte de erros/travam
 ## Funcionalidades Planejadas (Roadmap)
 
 > Os itens abaixo são **atualizações planejadas** (ainda não implementadas):
-- **v0.4.3 *(Proposta)*:** **Cor de fundo** personalizável do aplicativo (`Auto / Personalizada` junto com Tema, Cor de destaque e Cor da fonte) e **formato de exibição das moedas** em Aparência (**Apenas sigla**, **Sigla — Nome** como novo padrão, ou **Apenas nome**).
-- **Pré-v0.5 (Site):** Site moderno de divulgação no **GitHub Pages** reunindo GitHub, Flatpak/Flathub, Windows `.exe`, Android APK/Play Store e iOS/macOS.
+- **v0.4.3 *(Proposta)*:** **Cor de fundo** personalizável do aplicativo (`Auto / Personalizada` junto com Tema, Cor de destaque e Cor da fonte), **formato de exibição das moedas** em Aparência (**Apenas sigla**, **Sigla — Nome** como novo padrão, ou **Apenas nome**) e reforço de segurança OWASP nas 3 plataformas.
 - **v0.5:** Quatro novas categorias de gráfico (**15 anos**, **20 anos**, **30 anos** e **Tempo customizado** com Data de Início < Data de Término obrigatória), além de detecção automática de fontes gratuitas disponíveis para o gráfico com pergunta ao usuário (*"Você deseja trocar para a fonte X?"*; a troca automática continua restrita ao cálculo do valor).
 - **v0.6:** Primeiro ampliar o limite para até **6 moedas simultâneas**; em seguida, **seletor de 3 modos no topo esquerdo do gráfico** alternando entre **Modo Multi-Fonte** (travado em 2 moedas fechando colunas extras, cores por linha no mesmo período ou tempos diferentes), **Modo Multi-Moeda** (libera 2 a 6 moedas usando a 1ª como referência, com cores personalizáveis e padrão automático distinto pela cor predominante da bandeira) e **Modo Pavios / Candlestick (OHLC)** (também travado em 2 moedas), além de **estilos visuais do Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero** e temas clássicos).
 - **v0.7:** Switch centralizado **Modo Câmbio ↔ Modo Ultra Calculadora** abaixo da linha principal, com 3 caixas iniciais de moeda/cripto + valor intercaladas por operações matemáticas até o resultado final, e um sub-switch **"Digitar livre"** aceitando funções com siglas oficiais como `BTC(1) + USD(20)`.

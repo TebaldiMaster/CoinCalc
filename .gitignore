@@ -12,8 +12,8 @@ data/settings.json
 data/rates_cache.json
 data/*.log
 private_docs/
-tests/screenshots/
-screenshots/
+/tests/screenshots/
+/screenshots/
 
 # Flutter
 flutter_app/.dart_tool/
