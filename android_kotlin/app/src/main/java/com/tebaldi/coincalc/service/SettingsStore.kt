@@ -17,6 +17,7 @@ data class AndroidAppSettings(
     val fontColor: Long = 0xFFF5F5F7L,
     val bgColorMode: String = "auto",
     val bgColor: Long = 0xFF060508L,
+    val autoContrast: Boolean = true,
     val currencyDisplayMode: String = "code_name", // code | code_name | name
     val mobileInputMode: String = "calculator", // calculator | keyboard
     val decimals: Int = 2,
@@ -114,6 +115,7 @@ class SettingsStore(context: Context) {
             fontColor = prefs.getLong("fontColor", 0xFFF5F5F7L),
             bgColorMode = prefs.getString("bgColorMode", "auto") ?: "auto",
             bgColor = prefs.getLong("bgColor", 0xFF060508L),
+            autoContrast = prefs.getBoolean("autoContrast", true),
             currencyDisplayMode = if (disp in listOf("code", "code_name", "name")) disp else "code_name",
             mobileInputMode = if (inp in listOf("calculator", "keyboard")) inp else "calculator",
             decimals = prefs.getInt("decimals", 2).coerceIn(2, 10),
@@ -148,6 +150,7 @@ class SettingsStore(context: Context) {
             .putLong("fontColor", s.fontColor)
             .putString("bgColorMode", s.bgColorMode)
             .putLong("bgColor", s.bgColor)
+            .putBoolean("autoContrast", s.autoContrast)
             .putString("currencyDisplayMode", s.currencyDisplayMode)
             .putString("mobileInputMode", s.mobileInputMode)
             .putInt("decimals", s.decimals)

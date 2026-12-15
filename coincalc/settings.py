@@ -38,6 +38,7 @@ class AppSettings:
     font_color: str = "#242424"
     bg_color_mode: str = "auto"    # auto | custom
     bg_color: str = "#fafafa"
+    auto_contrast: bool = True
     currency_display_mode: str = "code_name"  # code | code_name | name
     decimals: int = 2
     mode: str = "simple"           # simple | advanced

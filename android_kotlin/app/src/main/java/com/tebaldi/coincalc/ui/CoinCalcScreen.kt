@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -77,33 +78,35 @@ fun CoinCalcScreen() {
         darkPalette -> Color(0xFF111318)
         else -> Color(0xFFF6F7FB)
     }
+    val effectiveDark = if (settings.autoContrast && customBg != null) {
+        bgBase.luminance() < 0.45f
+    } else {
+        darkPalette
+    }
     val cardBg = when {
-        isGlass -> Color.White.copy(alpha = 0.06f)
-        darkPalette -> Color(0xFF1B1F27)
+        isGlass && effectiveDark -> Color.White.copy(alpha = 0.08f)
+        isGlass && !effectiveDark -> Color.White.copy(alpha = 0.78f)
+        effectiveDark -> Color(0xFF1B1F27)
         else -> Color.White
     }
-    val cardBorder = when {
-        isGlass -> Color.White.copy(alpha = 0.16f)
-        darkPalette -> Color.White.copy(alpha = 0.18f)
-        else -> Color.Black.copy(alpha = 0.16f)
-    }
-    val buttonBorder = when {
-        isGlass -> Color.White.copy(alpha = 0.34f)
-        darkPalette -> Color.White.copy(alpha = 0.38f)
-        else -> Color.Black.copy(alpha = 0.28f)
-    }
+    val cardBorder = if (effectiveDark) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.20f)
+    val buttonBorder = if (effectiveDark) Color.White.copy(alpha = 0.38f) else Color.Black.copy(alpha = 0.32f)
 
-    val defaultFg = if (darkPalette) Color(0xFFF5F5F7) else Color(0xFF1E1E24)
-    val fgColor = customFg ?: defaultFg
-    val colorScheme = if (darkPalette) {
+    val defaultFg = if (effectiveDark) Color(0xFFF5F5F7) else Color(0xFF181A20)
+    val rawFg = customFg ?: defaultFg
+    val fgRatio = (maxOf(rawFg.luminance(), bgBase.luminance()) + 0.05f) /
+        (minOf(rawFg.luminance(), bgBase.luminance()) + 0.05f)
+    val fgColor = if (settings.autoContrast && fgRatio < 4.2f) defaultFg else rawFg
+    val colorScheme = if (effectiveDark) {
         darkColorScheme(
             primary = accent,
             background = bgBase,
             surface = bgBase,
             surfaceContainer = cardBg,
+            surfaceVariant = cardBg,
             onBackground = fgColor,
             onSurface = fgColor,
-            onSurfaceVariant = fgColor.copy(alpha = 0.72f),
+            onSurfaceVariant = fgColor.copy(alpha = 0.74f),
             outline = buttonBorder,
         )
     } else {
@@ -112,9 +115,10 @@ fun CoinCalcScreen() {
             background = bgBase,
             surface = bgBase,
             surfaceContainer = cardBg,
+            surfaceVariant = cardBg,
             onBackground = fgColor,
             onSurface = fgColor,
-            onSurfaceVariant = fgColor.copy(alpha = 0.72f),
+            onSurfaceVariant = fgColor.copy(alpha = 0.74f),
             outline = buttonBorder,
         )
     }
@@ -343,7 +347,7 @@ fun CoinCalcScreen() {
                 }
                 refresh(settings)
                 if (settings.autoCheckUpdates) {
-                    val upd = checkLatestGitHubRelease("0.4.3.2")
+                    val upd = checkLatestGitHubRelease("0.4.4")
                     if (upd.status == "update_available") {
                         pendingUpdate = upd
                         if (settings.autoUpdate) {
@@ -969,11 +973,11 @@ fun CoinCalcScreen() {
                             Button(
                                 onClick = {
                                     val cleanReply = replyEmail.replace(Regex("[\r\n]"), "").trim().take(120)
-                                    val body = "App: CoinCalc v0.4.3.2 (Android Kotlin)\n" +
+                                    val body = "App: CoinCalc v0.4.4 (Android Kotlin)\n" +
                                         (if (cleanReply.isNotEmpty()) "Resposta: $cleanReply\n" else "") +
                                         "Código: ${errorCode ?: "-"}\nErro: $msg\n\nLog:\n${SessionLogger.recent()}"
                                     val uri = Uri.parse(
-                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.3.2] ${errorCode ?: "ERR"}")}&body=${Uri.encode(body)}",
+                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.4] ${errorCode ?: "ERR"}")}&body=${Uri.encode(body)}",
                                     )
                                     ctx.startActivity(Intent(Intent.ACTION_SENDTO, uri))
                                     errorMsg = null
@@ -990,7 +994,7 @@ fun CoinCalcScreen() {
                     AlertDialog(
                         onDismissRequest = { showUpdatePopup = null },
                         title = { Text(tr(lang, "update_popup_title")) },
-                        text = { Text("${tr(lang, "update_popup_body")} v0.4.3.2 → ${upd.latestVersion}\n\n$summary") },
+                        text = { Text("${tr(lang, "update_popup_body")} v0.4.4 → ${upd.latestVersion}\n\n$summary") },
                         confirmButton = {
                             Button(
                                 onClick = {
@@ -1154,7 +1158,7 @@ private fun CalculatorKeypadCard(
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().height(40.dp),
             ) {
-                Icon(Icons.Default.KeyboardArrowDown, contentDescription = collapseLabel, tint = fgColor)
+                Icon(Icons.Default.KeyboardArrowUp, contentDescription = collapseLabel, tint = fgColor)
                 Spacer(Modifier.width(6.dp))
                 Text(collapseLabel, color = fgColor, fontWeight = FontWeight.Medium)
             }

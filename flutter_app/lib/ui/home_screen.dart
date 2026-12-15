@@ -333,7 +333,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _checkUpdatesStartup() async {
-    final res = await checkLatestGitHubRelease('0.4.3.2');
+    final res = await checkLatestGitHubRelease((!kIsWeb && Platform.isIOS) ? '0.4.4' : '0.4.3.2');
     if (!mounted || res.status != 'update_available') return;
     setState(() => _pendingUpdate = res);
     if (widget.settings.autoUpdate) {
@@ -1063,7 +1063,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const SizedBox(height: 6),
             OutlinedButton.icon(
-              icon: const Icon(Icons.keyboard_arrow_down),
+              icon: const Icon(Icons.keyboard_arrow_up),
               label: Text(tr(s.language, 'collapse_keypad')),
               onPressed: () {
                 setState(() => s.keypadVisible = false);

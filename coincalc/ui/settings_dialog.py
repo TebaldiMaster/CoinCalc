@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import platform
+import re
 import threading
 from typing import Callable
 
@@ -223,6 +224,15 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._bg_color_row.set_sensitive(self.settings.bg_color_mode == "custom")
         app_group.add(self._bg_color_row)
 
+        # Auto-contrast toggle for custom colors
+        self._auto_contrast_row = Adw.SwitchRow(
+            title=tr(lang, "settings_auto_contrast"),
+            subtitle=tr(lang, "settings_auto_contrast_sub"),
+        )
+        self._auto_contrast_row.set_active(self.settings.auto_contrast)
+        self._auto_contrast_row.connect("notify::active", self._on_auto_contrast_changed)
+        app_group.add(self._auto_contrast_row)
+
         # Currency display format (Code only / Code & name [default] / Name only)
         self._display_row = Adw.ComboRow(title=tr(lang, "settings_currency_display"))
         self._display_row.set_model(
@@ -442,6 +452,10 @@ class SettingsDialog(Adw.PreferencesWindow):
 
     def _on_bg_picker(self, btn: Gtk.ColorDialogButton, _pspec) -> None:
         self.settings.bg_color = sanitize_hex_color(_rgba_to_hex(btn.get_rgba()), "#fafafa")
+        self._emit()
+
+    def _on_auto_contrast_changed(self, row: Adw.SwitchRow, _pspec) -> None:
+        self.settings.auto_contrast = row.get_active()
         self._emit()
 
     def _on_display_mode_changed(self, row: Adw.ComboRow, _pspec) -> None:
@@ -680,16 +694,119 @@ class SettingsDialog(Adw.PreferencesWindow):
             default_height=460,
         )
         tv = Adw.ToolbarView()
+        hb = Adw.HeaderBar()
+        tv.add_top_bar(hb)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        view = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR)
+        view.set_top_margin(16)
+        view.set_bottom_margin(16)
+        view.set_left_margin(18)
+        view.set_right_margin(18)
+        tv_css = Gtk.CssProvider()
+        tv_css.load_from_data(b"textview, textview text { background: transparent; }")
+        view.get_style_context().add_provider(tv_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        buf = view.get_buffer()
+        buf.set_text(text)
+        scroll.set_child(view)
+        tv.set_content(scroll)
+        win.set_content(tv)
+        win.present()
+
+    @staticmethod
+    def _md_inline_to_pango(text: str) -> str:
+        tokens: list[tuple[str, str]] = []
+        pattern = re.compile(r"(\[[^\]]+\]\(https?://[^)\s]+\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)")
+        pos = 0
+        for m in pattern.finditer(text):
+            if m.start() > pos:
+                tokens.append(("plain", text[pos:m.start()]))
+            tok = m.group(0)
+            if tok.startswith("["):
+                inner = tok[1:].split("](", 1)
+                tokens.append(("link", f"{inner[0]}\x00{inner[1][:-1]}"))
+            elif tok.startswith("`"):
+                tokens.append(("code", tok[1:-1]))
+            elif tok.startswith("**"):
+                tokens.append(("bold", tok[2:-2]))
+            else:
+                tokens.append(("italic", tok[1:-1]))
+            pos = m.end()
+        if pos < len(text):
+            tokens.append(("plain", text[pos:]))
+
+        out: list[str] = []
+        for kind, val in tokens:
+            if kind == "link":
+                label, url = val.split("\x00", 1)
+                out.append(f'<a href="{GLib.markup_escape_text(url)}">{GLib.markup_escape_text(label)}</a>')
+            elif kind == "code":
+                out.append(f"<tt>{GLib.markup_escape_text(val)}</tt>")
+            elif kind == "bold":
+                out.append(f"<b>{GLib.markup_escape_text(val)}</b>")
+            elif kind == "italic":
+                out.append(f"<i>{GLib.markup_escape_text(val)}</i>")
+            else:
+                out.append(GLib.markup_escape_text(val))
+        return "".join(out)
+
+    def _show_markdown_window(self, title: str, md_text: str) -> None:
+        win = Adw.Window(
+            transient_for=self,
+            modal=True,
+            title=title,
+            default_width=640,
+            default_height=540,
+        )
+        tv = Adw.ToolbarView()
         tv.add_top_bar(Adw.HeaderBar())
 
         scroll = Gtk.ScrolledWindow()
         scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        lbl = Gtk.Label(label=text, xalign=0.0, yalign=0.0, wrap=True, selectable=True)
-        lbl.set_margin_top(16)
-        lbl.set_margin_bottom(16)
-        lbl.set_margin_start(18)
-        lbl.set_margin_end(18)
-        scroll.set_child(lbl)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        content.set_margin_top(16)
+        content.set_margin_bottom(22)
+        content.set_margin_start(20)
+        content.set_margin_end(20)
+
+        for raw_line in md_text.splitlines():
+            stripped = raw_line.strip()
+            if not stripped:
+                spacer = Gtk.Box()
+                spacer.set_size_request(-1, 4)
+                content.append(spacer)
+                continue
+            if stripped == "---":
+                content.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
+                continue
+
+            indent = len(raw_line) - len(raw_line.lstrip(" "))
+            lbl = Gtk.Label(xalign=0.0, yalign=0.0, wrap=True, selectable=True)
+            lbl.set_can_focus(False)
+            if stripped.startswith("# "):
+                lbl.set_markup(f'<span size="x-large" weight="bold">{self._md_inline_to_pango(stripped[2:].strip())}</span>')
+                lbl.set_margin_bottom(4)
+            elif stripped.startswith("## "):
+                lbl.set_markup(f'<span size="large" weight="bold">{self._md_inline_to_pango(stripped[3:].strip())}</span>')
+                lbl.set_margin_top(8)
+                lbl.set_margin_bottom(2)
+            elif stripped.startswith("### "):
+                lbl.set_markup(f'<b>{self._md_inline_to_pango(stripped[4:].strip())}</b>')
+                lbl.set_margin_top(4)
+            elif stripped.startswith(("- ", "* ")):
+                bullet = "•  " + self._md_inline_to_pango(stripped[2:].strip())
+                lbl.set_markup(bullet)
+                lbl.set_margin_start(14 if indent >= 2 else 6)
+            elif stripped.startswith("> "):
+                lbl.set_markup(f'<i>{self._md_inline_to_pango(stripped[2:].strip())}</i>')
+                lbl.add_css_class("dim-label")
+                lbl.set_margin_start(8)
+            else:
+                lbl.set_markup(self._md_inline_to_pango(stripped))
+            content.append(lbl)
+
+        scroll.set_child(content)
         tv.set_content(scroll)
         win.set_content(tv)
         win.present()
@@ -711,4 +828,4 @@ class SettingsDialog(Adw.PreferencesWindow):
             text = path.read_text(encoding="utf-8")
         except Exception:
             text = "CHANGELOG file not found."
-        self._show_text_window(tr(lang, "help_changelog"), text)
+        self._show_markdown_window(tr(lang, "help_changelog"), text)

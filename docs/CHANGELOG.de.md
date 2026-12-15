@@ -2,6 +2,13 @@
 
 # Changelog (Deutsch)
 
+## [0.4.4] - 2026-12-15
+
+### Hinzugefügt & Behoben (Linux GTK 4, Android Kotlin & iOS)
+- **Adaptiver Auto-Kontrast (Linux GTK 4 & Android):** Neue Option **Automatischen Kontrast beibehalten** unter **Darstellung** (standardmäßig aktiv) passt Text, Rahmen und Karten bei benutzerdefinierter Hintergrundfarbe automatisch an.
+- **Markdown-Changelog & nicht vorausgewählte Lizenz (Linux GTK 4):** Das Changelog rendert Markdown-Überschriften, Listen, Fett-/Code-Formatierung und Links übersichtlich; das Lizenzfenster markiert den Text beim Öffnen nicht mehr automatisch.
+- **Absturzfreies „Über“-Popup (Android) & Pfeil ↑ beim Einklappen (Android & iOS):** „Über“ öffnet unter Android wieder als stabiles `AlertDialog`-Popup (`R.drawable.ic_launcher_fg`); der Pfeil zum Einklappen des Rechners zeigt auf Android und iOS nun nach oben (`↑`) *(Windows und macOS bleiben unverändert auf `v0.4.3.2`)*.
+
 ## [0.4.3.2] - 2026-12-15
 
 ### Behoben & Verbessert (Alle Plattformen)

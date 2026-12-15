@@ -24,6 +24,11 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.4.4" date="2026-12-15">
+      <description>
+        <p>Automatic contrast preservation when customizing background or font colors (Linux GTK 4 and Android Kotlin), upward collapse arrow on the mobile calculator keypad (Android and iOS), crash-free About AlertDialog popup on Android, non-preselected License dialog and rich Markdown Changelog rendering on Linux GTK 4.</p>
+      </description>
+    </release>
     <release version="0.4.3.2" date="2026-12-15">
       <description>
         <p>Android dynamic font/accent colors, 100% opaque Settings UI, collapsible calculator keypad with tap-outside dismiss, dedicated in-app About page with back navigation across Android and Flutter, reliable swap recalculation anchoring the top amount, fallback update checks with up-to-date version notice, and clearer source translation in Portuguese and Spanish.</p>

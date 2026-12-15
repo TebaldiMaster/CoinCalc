@@ -48,10 +48,37 @@ def parse_hex_rgb(hex_color: str) -> tuple[float, float, float]:
         return (0.21, 0.52, 0.89)
 
 
-def contrast_fg_for(hex_color: str) -> str:
+def _linearize_channel(c: float) -> float:
+    return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def relative_luminance(hex_color: str) -> float:
     r, g, b = parse_hex_rgb(hex_color)
-    luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
-    return "#1e1e1e" if luminance > 0.6 else "#ffffff"
+    return (
+        0.2126 * _linearize_channel(r)
+        + 0.7152 * _linearize_channel(g)
+        + 0.0722 * _linearize_channel(b)
+    )
+
+
+def contrast_ratio(c1: str, c2: str) -> float:
+    l1 = relative_luminance(c1)
+    l2 = relative_luminance(c2)
+    hi, lo = max(l1, l2), min(l1, l2)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def contrast_fg_for(hex_color: str) -> str:
+    return "#16181d" if relative_luminance(hex_color) > 0.38 else "#f8fafc"
+
+
+def _mix_hex(c1: str, c2: str, t: float) -> str:
+    r1, g1, b1 = parse_hex_rgb(c1)
+    r2, g2, b2 = parse_hex_rgb(c2)
+    r = max(0, min(255, round((r1 * (1.0 - t) + r2 * t) * 255)))
+    g = max(0, min(255, round((g1 * (1.0 - t) + g2 * t) * 255)))
+    b = max(0, min(255, round((b1 * (1.0 - t) + b2 * t) * 255)))
+    return f"#{r:02x}{g:02x}{b:02x}"
 
 
 def apply_theme(
@@ -63,43 +90,84 @@ def apply_theme(
     window_scale: float = 1.0,
     bg_color_mode: str = "auto",
     bg_color: str = "#fafafa",
+    auto_contrast: bool = True,
 ) -> None:
     global _css_provider
     style_mgr = Adw.StyleManager.get_default()
-    if theme == "light":
+
+    safe_accent = sanitize_hex_color(accent_color, "#3584e4")
+    safe_font = sanitize_hex_color(font_color, "#242424")
+    safe_bg = sanitize_hex_color(bg_color, "#fafafa")
+
+    bg_is_light = relative_luminance(safe_bg) > 0.42
+    if auto_contrast and bg_color_mode == "custom":
+        style_mgr.set_color_scheme(
+            Adw.ColorScheme.FORCE_LIGHT if bg_is_light else Adw.ColorScheme.FORCE_DARK
+        )
+    elif theme == "light":
         style_mgr.set_color_scheme(Adw.ColorScheme.FORCE_LIGHT)
     elif theme == "dark":
         style_mgr.set_color_scheme(Adw.ColorScheme.FORCE_DARK)
     else:
         style_mgr.set_color_scheme(Adw.ColorScheme.DEFAULT)
 
-    safe_accent = sanitize_hex_color(accent_color, "#3584e4")
-    safe_font = sanitize_hex_color(font_color, "#242424")
-    safe_bg = sanitize_hex_color(bg_color, "#fafafa")
+    dark_ctx = style_mgr.get_dark()
+    effective_bg = safe_bg if bg_color_mode == "custom" else ("#1e1e24" if dark_ctx else "#fafafa")
+
+    resolved_fg = None
+    if font_color_mode == "custom" and safe_font:
+        if auto_contrast and contrast_ratio(safe_font, effective_bg) < 4.2:
+            resolved_fg = contrast_fg_for(effective_bg)
+        else:
+            resolved_fg = safe_font
+    elif auto_contrast and bg_color_mode == "custom":
+        resolved_fg = contrast_fg_for(effective_bg)
 
     accent_fg = contrast_fg_for(safe_accent)
     scale = max(0.72, min(1.85, (zoom_percent / 100.0) * window_scale))
 
+    border_base = "#f8fafc" if relative_luminance(effective_bg) <= 0.42 else "#0f172a"
+    border_alpha = "0.24" if (auto_contrast and bg_color_mode == "custom") else ("0.18" if dark_ctx else "0.15")
+
     custom_fg_css = ""
-    if font_color_mode == "custom" and safe_font:
+    if resolved_fg:
+        muted_fg = _mix_hex(resolved_fg, effective_bg, 0.30)
         custom_fg_css = f"""
-        @define-color window_fg_color {safe_font};
-        @define-color view_fg_color {safe_font};
-        @define-color card_fg_color {safe_font};
-        window, .coincalc-root, .coincalc-card, .coincalc-value-entry {{
-            color: {safe_font};
+        @define-color window_fg_color {resolved_fg};
+        @define-color view_fg_color {resolved_fg};
+        @define-color headerbar_fg_color {resolved_fg};
+        @define-color card_fg_color {resolved_fg};
+        @define-color popover_fg_color {resolved_fg};
+        window, .coincalc-root, .coincalc-card, .coincalc-value-entry, .coincalc-currency-btn {{
+            color: {resolved_fg};
+        }}
+        .coincalc-rate-label, .dim-label {{
+            color: {muted_fg};
         }}
         """
 
     custom_bg_css = ""
     if bg_color_mode == "custom" and safe_bg:
+        if relative_luminance(safe_bg) <= 0.42:
+            card_surface = _mix_hex(safe_bg, "#ffffff", 0.08 if auto_contrast else 0.04)
+            header_surface = _mix_hex(safe_bg, "#ffffff", 0.04)
+            entry_surface = _mix_hex(safe_bg, "#ffffff", 0.12)
+        else:
+            card_surface = _mix_hex(safe_bg, "#ffffff", 0.55) if auto_contrast else _mix_hex(safe_bg, "#000000", 0.03)
+            header_surface = _mix_hex(safe_bg, "#000000", 0.04)
+            entry_surface = _mix_hex(safe_bg, "#000000", 0.05)
         custom_bg_css = f"""
         @define-color window_bg_color {safe_bg};
         @define-color view_bg_color {safe_bg};
-        @define-color headerbar_bg_color shade({safe_bg}, 0.96);
-        @define-color card_bg_color shade({safe_bg}, 1.03);
+        @define-color headerbar_bg_color {header_surface};
+        @define-color card_bg_color {card_surface};
+        @define-color popover_bg_color {card_surface};
         window, .coincalc-root {{
             background-color: {safe_bg};
+        }}
+        .coincalc-value-entry {{
+            background-color: {entry_surface};
+            border: 1px solid alpha({border_base}, {border_alpha});
         }}
         """
 
@@ -122,6 +190,7 @@ def apply_theme(
     .coincalc-card {{
         border-radius: 14px;
         padding: {card_pad}px;
+        border: 1px solid alpha({border_base}, {border_alpha});
         transition: all 180ms ease;
     }}
     .coincalc-card-active {{
@@ -139,6 +208,7 @@ def apply_theme(
         font-weight: 600;
         padding: 5px 10px;
         border-radius: 10px;
+        border: 1px solid alpha({border_base}, {border_alpha});
     }}
     .coincalc-swap-btn {{
         border-radius: 999px;

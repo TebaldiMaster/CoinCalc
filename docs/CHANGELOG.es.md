@@ -2,6 +2,13 @@
 
 # Changelog (Español)
 
+## [0.4.4] - 2026-12-15
+
+### Añadido y Corregido (Linux GTK 4, Android Kotlin e iOS)
+- **Modo de Contraste Automático Adaptativo (Linux GTK 4 y Android):** Nueva opción **Mantener contraste automático** en **Apariencia** (activada por defecto) que adapta tarjetas, bordes y color del texto automáticamente cuando se personaliza el fondo o la fuente.
+- **Changelog en Markdown y Licencia sin preselección (Linux GTK 4):** El historial ahora renderiza títulos, listas, **negrita**, `código` y enlaces en Markdown, y la Licencia abre sin seleccionar todo el texto automáticamente.
+- **Pop-up Acerca de sin cierres en Android y flecha ↑ en Contraer (Android e iOS):** Restaurado **Acerca de** como `AlertDialog` usando el PNG `R.drawable.ic_launcher_fg` y cambiada la flecha del botón **Contraer** hacia arriba (`↑`) en Android e iOS *(Windows y macOS se mantienen en `v0.4.3.2`)*.
+
 ## [0.4.3.2] - 2026-12-15
 
 ### Corregido y Mejorado (Todas las Plataformas)

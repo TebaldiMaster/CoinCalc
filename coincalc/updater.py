@@ -34,7 +34,11 @@ def detect_install_type() -> str:
 
 
 def _parse_version(ver: str) -> tuple[int, ...]:
-    cleaned = ver.strip().lstrip("vV")
+    cleaned = ver.strip()
+    for pref in ("linux-v", "linux-V", "v", "V"):
+        if cleaned.startswith(pref):
+            cleaned = cleaned[len(pref):]
+            break
     parts = []
     for p in cleaned.split("."):
         num = "".join(ch for ch in p if ch.isdigit())
@@ -87,7 +91,7 @@ def check_for_updates() -> UpdateCheckResult:
     if not GITHUB_REPO:
         return UpdateCheckResult(status="not_configured", install_type=install_type)
 
-    url = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+    url = f"https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=15"
     try:
         req = urllib.request.Request(
             url,
@@ -99,12 +103,28 @@ def check_for_updates() -> UpdateCheckResult:
             raw = resp.read(MAX_UPDATE_BYTES + 1)
             if len(raw) > MAX_UPDATE_BYTES:
                 raise ValueError("Update metadata exceeds 2 MB limit")
-            data = json.loads(raw.decode("utf-8"))
+            payload = json.loads(raw.decode("utf-8"))
+        candidates = payload if isinstance(payload, list) else [payload]
+        best = None
+        best_ver: tuple[int, ...] = ()
+        for item in candidates:
+            if not isinstance(item, dict) or item.get("draft"):
+                continue
+            t = str(item.get("tag_name") or "").strip()
+            is_main = bool(re.match(r"^v[0-9]+\.[0-9]+", t)) and not item.get("prerelease")
+            is_linux = t.lower().startswith("linux-v")
+            if not is_main and not is_linux:
+                continue
+            v = _parse_version(t)
+            if best is None or v > best_ver:
+                best = item
+                best_ver = v
+        data = best or {}
         tag = str(data.get("tag_name") or "")
         html_url = str(data.get("html_url") or "")
         body = str(data.get("body") or "")
         summary = extract_one_sentence_summary(body)
-        if _parse_version(tag) > _parse_version(__version__):
+        if tag and _parse_version(tag) > _parse_version(__version__):
             return UpdateCheckResult(
                 status="update_available",
                 latest_version=tag,

@@ -400,6 +400,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             window_scale=self._window_scale,
             bg_color_mode=self.settings.bg_color_mode,
             bg_color=self.settings.bg_color,
+            auto_contrast=self.settings.auto_contrast,
         )
 
     def _on_ctrl_scroll(self, ctrl: Gtk.EventControllerScroll, _dx: float, dy: float) -> bool:

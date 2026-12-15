@@ -61,8 +61,9 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
 
   Future<void> _checkGitHubUpdates() async {
     final lang = widget.settings.language;
+    final appVer = (!kIsWeb && Platform.isIOS) ? '0.4.4' : '0.4.3.2';
     setState(() => _updateStatus = '...');
-    final res = await checkLatestGitHubRelease('0.4.3.2');
+    final res = await checkLatestGitHubRelease(appVer);
     if (!mounted) return;
     setState(() {
       if (res.status == 'update_available') {
@@ -70,7 +71,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         _updateStatus = '${tr(lang, 'updates_available')} ${res.latestVersion}';
       } else if (res.status == 'up_to_date') {
         _pendingUpdate = null;
-        _updateStatus = '${tr(lang, 'updates_up_to_date')} (v0.4.3.2)';
+        _updateStatus = '${tr(lang, 'updates_up_to_date')} (v$appVer)';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(_updateStatus)),
         );
