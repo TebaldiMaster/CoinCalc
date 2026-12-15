@@ -24,21 +24,57 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.10.2"
-      - name: Decode release keystore
+      - name: Prepare release keystore and credentials
         env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_B64: ${{ secrets.KEYSTORE || secrets.KEYSTORE_BASE64 }}
+          BUNDLE_SECRET: ${{ secrets.COIN_CALC_SECRET }}
+          DIRECT_STORE_PW: ${{ secrets.KEYSTORE_PASSWORD }}
+          DIRECT_ALIAS: ${{ secrets.KEY_ALIAS }}
+          DIRECT_KEY_PW: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "ERROR: KEYSTORE_BASE64 secret is not configured in GitHub repository Settings -> Secrets -> Actions."
-            exit 1
-          fi
-          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > app/release-keystore.jks
+          python3 - << 'PY'
+          import base64, os, sys
+
+          ks_b64 = (os.environ.get("KEYSTORE_B64") or "").strip()
+          bundle = os.environ.get("BUNDLE_SECRET") or ""
+          parsed = {}
+          for line in bundle.splitlines():
+              line = line.strip()
+              if "=" in line and not line.startswith("==="):
+                  k, v = line.split("=", 1)
+                  parsed[k.strip()] = v.strip()
+              elif not ks_b64 and len(line) > 200 and " " not in line:
+                  ks_b64 = line
+
+          ks_b64 = "".join(ks_b64.split())
+          if not ks_b64:
+              print("ERROR: Neither 'keystore' nor 'KEYSTORE_BASE64' secret contains the Base64 keystore.")
+              sys.exit(1)
+
+          ks_bytes = base64.b64decode(ks_b64)
+          ks_path = os.path.abspath("app/release-keystore.jks")
+          with open(ks_path, "wb") as f:
+              f.write(ks_bytes)
+
+          store_pw = os.environ.get("DIRECT_STORE_PW") or parsed.get("KEYSTORE_PASSWORD", "")
+          key_alias = os.environ.get("DIRECT_ALIAS") or parsed.get("KEY_ALIAS", "coincalc")
+          key_pw = os.environ.get("DIRECT_KEY_PW") or parsed.get("KEY_PASSWORD", store_pw)
+
+          if not store_pw or not key_alias or not key_pw:
+              print("ERROR: Missing KEYSTORE_PASSWORD / KEY_ALIAS / KEY_PASSWORD in secrets.")
+              sys.exit(1)
+
+          for secret_val in (store_pw, key_pw):
+              print(f"::add-mask::{secret_val}")
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as envf:
+              envf.write(f"KEYSTORE_FILE={ks_path}\n")
+              envf.write(f"KEYSTORE_PASSWORD={store_pw}\n")
+              envf.write(f"KEY_ALIAS={key_alias}\n")
+              envf.write(f"KEY_PASSWORD={key_pw}\n")
+          print("Prepared keystore:", ks_path, "bytes:", len(ks_bytes), "alias:", key_alias)
+          PY
       - name: Build signed Release APK
-        env:
-          KEYSTORE_FILE: app/release-keystore.jks
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           gradle assembleRelease
           cp app/build/outputs/apk/release/app-release.apk CoinCalc-android-kotlin.apk
