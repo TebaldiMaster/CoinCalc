@@ -338,7 +338,7 @@ fun CoinCalcScreen() {
                 }
                 refresh(settings)
                 if (settings.autoCheckUpdates) {
-                    val upd = checkLatestGitHubRelease("0.4.3")
+                    val upd = checkLatestGitHubRelease("0.4.3.1")
                     if (upd.status == "update_available") {
                         pendingUpdate = upd
                         if (settings.autoUpdate) {
@@ -934,11 +934,11 @@ fun CoinCalcScreen() {
                             Button(
                                 onClick = {
                                     val cleanReply = replyEmail.replace(Regex("[\r\n]"), "").trim().take(120)
-                                    val body = "App: CoinCalc v0.4.3 (Android Kotlin)\n" +
+                                    val body = "App: CoinCalc v0.4.3.1 (Android Kotlin)\n" +
                                         (if (cleanReply.isNotEmpty()) "Resposta: $cleanReply\n" else "") +
                                         "Código: ${errorCode ?: "-"}\nErro: $msg\n\nLog:\n${SessionLogger.recent()}"
                                     val uri = Uri.parse(
-                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.3] ${errorCode ?: "ERR"}")}&body=${Uri.encode(body)}",
+                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.3.1] ${errorCode ?: "ERR"}")}&body=${Uri.encode(body)}",
                                     )
                                     ctx.startActivity(Intent(Intent.ACTION_SENDTO, uri))
                                     errorMsg = null
@@ -955,7 +955,7 @@ fun CoinCalcScreen() {
                     AlertDialog(
                         onDismissRequest = { showUpdatePopup = null },
                         title = { Text(tr(lang, "update_popup_title")) },
-                        text = { Text("${tr(lang, "update_popup_body")} v0.4.3 → ${upd.latestVersion}\n\n$summary") },
+                        text = { Text("${tr(lang, "update_popup_body")} v0.4.3.1 → ${upd.latestVersion}\n\n$summary") },
                         confirmButton = {
                             Button(
                                 onClick = {

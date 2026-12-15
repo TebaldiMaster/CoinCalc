@@ -102,7 +102,7 @@ Future<dynamic> _getJson(String url) async {
     throw Exception('Only HTTPS URLs are allowed');
   }
   final res = await http
-      .get(uri, headers: const {'User-Agent': 'CoinCalc/0.4.3', 'Accept': 'application/json'})
+      .get(uri, headers: const {'User-Agent': 'CoinCalc/0.4.3.1', 'Accept': 'application/json'})
       .timeout(const Duration(seconds: 10));
   if (res.statusCode < 200 || res.statusCode >= 300) {
     throw Exception('HTTP ${res.statusCode}');

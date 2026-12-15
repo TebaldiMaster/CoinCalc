@@ -37,7 +37,7 @@ jobs:
         shell: pwsh
         run: |
           $ver = "${{ github.ref_name }}".TrimStart("v")
-          if (-not $ver -or $ver -eq "main") { $ver = "0.4.3" }
+          if (-not $ver -or $ver -eq "main") { $ver = "0.4.3.1" }
           iscc "/DMyAppVersion=$ver" ..\packaging\windows\coincalc-flutter.iss
       - uses: actions/upload-artifact@v4
         with:

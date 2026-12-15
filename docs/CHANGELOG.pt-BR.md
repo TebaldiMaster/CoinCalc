@@ -4,6 +4,14 @@
 
 Todas as alterações relevantes do **CoinCalc** serão documentadas neste arquivo.
 
+## [0.4.3.1] - 2026-12-15
+
+### Adicionado & Melhorado
+- **Links no Sobre & Menu Retrátil Dinâmico "Outras plataformas" (GTK 4, Flutter e Android Kotlin):**
+  - Adicionado o link clicável do **Site oficial** (`https://tebaldimaster.github.io/CoinCalc/`) logo acima do GitHub, mantendo **Flathub** como está.
+  - Substituído o item genérico `Mobile` por um menu retrátil **Outras plataformas** que exibe dinamicamente apenas os sistemas diferentes do atual (`Linux`, `Android`, `iOS`, `macOS`, `Windows`), cada um levando diretamente ao site oficial.
+- **Espaçamento e Redimensionamento Dinâmico no Sobre (Desktop GTK 4):** Adicionada margem inferior maior para evitar que os itens encostem no rodapé da janela, com expansão e retração automática ao abrir/fechar o menu retrátil.
+
 ## [0.4.3] - 2026-12-15
 
 ### Adicionado

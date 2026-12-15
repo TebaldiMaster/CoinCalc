@@ -320,7 +320,7 @@ class _HomeScreenState extends State<HomeScreen> {
           FilledButton(
             onPressed: () {
               openMailto(
-                subject: '[CoinCalc v0.4.3] ${err.code}: ${err.summary}',
+                subject: '[CoinCalc v0.4.3.1] ${err.code}: ${err.summary}',
                 body: buildErrorEmailBody(err, replyEmail: replyCtrl.text),
               );
               Navigator.pop(ctx);
@@ -333,7 +333,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _checkUpdatesStartup() async {
-    final res = await checkLatestGitHubRelease('0.4.3');
+    final res = await checkLatestGitHubRelease('0.4.3.1');
     if (!mounted || res.status != 'update_available') return;
     setState(() => _pendingUpdate = res);
     if (widget.settings.autoUpdate) {
@@ -355,7 +355,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr(lang, 'update_popup_title')),
-        content: Text('${tr(lang, 'update_popup_body')} v0.4.3 → ${res.latestVersion}\n\n$summary'),
+        content: Text('${tr(lang, 'update_popup_body')} v0.4.3.1 → ${res.latestVersion}\n\n$summary'),
         actions: [
           TextButton(
             onPressed: () {

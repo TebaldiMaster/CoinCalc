@@ -1,6 +1,7 @@
 """Adwaita PreferencesWindow for CoinCalc settings."""
 
 from pathlib import Path
+import platform
 import threading
 from typing import Callable
 
@@ -540,21 +541,22 @@ class SettingsDialog(Adw.PreferencesWindow):
 
     def _on_open_about(self, _row: Adw.ActionRow) -> None:
         lang = self.settings.language
+        base_w, base_h = 450, 515
         win = Adw.Window(
             transient_for=self,
             modal=True,
             title=tr(lang, "help_about"),
-            default_width=420,
-            default_height=420,
+            default_width=base_w,
+            default_height=base_h,
         )
         tv = Adw.ToolbarView()
         tv.add_top_bar(Adw.HeaderBar())
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         box.set_margin_top(20)
-        box.set_margin_bottom(20)
-        box.set_margin_start(20)
-        box.set_margin_end(20)
+        box.set_margin_bottom(28)
+        box.set_margin_start(24)
+        box.set_margin_end(24)
         box.set_halign(Gtk.Align.CENTER)
 
         if ICON_PATH.exists():
@@ -590,29 +592,80 @@ class SettingsDialog(Adw.PreferencesWindow):
         links_list = Gtk.ListBox()
         links_list.add_css_class("boxed-list")
         links_list.set_margin_top(14)
-        links_list.set_size_request(340, -1)
-        for key in ("link_github", "link_flathub", "link_mobile"):
-            r = Adw.ActionRow(title=f"{tr(lang, key)}:")
-            if key == "link_github":
-                r.set_activatable(True)
-                lbl = Gtk.Label(label="TebaldiMaster/CoinCalc")
-                lbl.add_css_class("accent")
-                r.add_suffix(lbl)
-                r.add_suffix(Gtk.Image.new_from_icon_name("adw-external-link-symbolic"))
-                r.connect(
-                    "activated",
-                    lambda _r: Gio.AppInfo.launch_default_for_uri(
-                        "https://github.com/TebaldiMaster/CoinCalc", None
-                    ),
-                )
-            else:
-                lbl = Gtk.Label(label=tr(lang, "coming_soon"))
-                lbl.add_css_class("dim-label")
-                r.add_suffix(lbl)
-            links_list.append(r)
+        links_list.set_margin_bottom(8)
+        links_list.set_size_request(360, -1)
+
+        # 1. Website link (above GitHub)
+        site_row = Adw.ActionRow(title=f"{tr(lang, 'link_website')}:", activatable=True)
+        site_lbl = Gtk.Label(label="tebaldimaster.github.io/CoinCalc")
+        site_lbl.add_css_class("accent")
+        site_row.add_suffix(site_lbl)
+        site_row.add_suffix(Gtk.Image.new_from_icon_name("adw-external-link-symbolic"))
+        site_row.connect(
+            "activated",
+            lambda _r: Gio.AppInfo.launch_default_for_uri("https://tebaldimaster.github.io/CoinCalc/", None),
+        )
+        links_list.append(site_row)
+
+        # 2. GitHub link
+        gh_row = Adw.ActionRow(title=f"{tr(lang, 'link_github')}:", activatable=True)
+        gh_lbl = Gtk.Label(label="TebaldiMaster/CoinCalc")
+        gh_lbl.add_css_class("accent")
+        gh_row.add_suffix(gh_lbl)
+        gh_row.add_suffix(Gtk.Image.new_from_icon_name("adw-external-link-symbolic"))
+        gh_row.connect(
+            "activated",
+            lambda _r: Gio.AppInfo.launch_default_for_uri("https://github.com/TebaldiMaster/CoinCalc", None),
+        )
+        links_list.append(gh_row)
+
+        # 3. Flathub
+        flat_row = Adw.ActionRow(title=f"{tr(lang, 'link_flathub')}:")
+        flat_lbl = Gtk.Label(label=tr(lang, "coming_soon"))
+        flat_lbl.add_css_class("dim-label")
+        flat_row.add_suffix(flat_lbl)
+        links_list.append(flat_row)
+
+        # 4. Collapsible "Other platforms" excluding the current OS
+        sys_name = platform.system().lower()
+        current_os = "windows" if "windows" in sys_name else ("macos" if "darwin" in sys_name else "linux")
+        other_platforms = [
+            (pid, pname)
+            for pid, pname in (
+                ("linux", "Linux"),
+                ("android", "Android"),
+                ("ios", "iOS"),
+                ("macos", "macOS"),
+                ("windows", "Windows"),
+            )
+            if pid != current_os
+        ]
+        other_expander = Adw.ExpanderRow(title=f"{tr(lang, 'other_platforms')}:")
+        for _pid, pname in other_platforms:
+            prow = Adw.ActionRow(title=pname, activatable=True)
+            plbl = Gtk.Label(label=tr(lang, "link_website"))
+            plbl.add_css_class("accent")
+            prow.add_suffix(plbl)
+            prow.add_suffix(Gtk.Image.new_from_icon_name("adw-external-link-symbolic"))
+            prow.connect(
+                "activated",
+                lambda _r: Gio.AppInfo.launch_default_for_uri("https://tebaldimaster.github.io/CoinCalc/#downloads", None),
+            )
+            other_expander.add_row(prow)
+
+        def _on_other_toggled(exp: Adw.ExpanderRow, _pspec) -> None:
+            expanded = exp.get_expanded()
+            target_h = base_h + (len(other_platforms) * 52 + 12 if expanded else 0)
+            win.set_default_size(base_w, target_h)
+
+        other_expander.connect("notify::expanded", _on_other_toggled)
+        links_list.append(other_expander)
         box.append(links_list)
 
-        tv.set_content(box)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_child(box)
+        tv.set_content(scroll)
         win.set_content(tv)
         win.present()
 

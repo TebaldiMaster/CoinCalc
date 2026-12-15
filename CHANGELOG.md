@@ -5,6 +5,14 @@ All notable changes to **CoinCalc** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3.1] - 2026-12-15
+
+### Added & Improved
+- **About Dialog Website & Dynamic Other Platforms Menu (GTK 4, Flutter & Android Kotlin):**
+  - Added clickable **Official Website** link (`https://tebaldimaster.github.io/CoinCalc/`) directly above the GitHub link.
+  - Replaced the previous generic `Mobile` item with a collapsible **Other platforms** menu displaying only the other builds (e.g., Linux hides `Linux` and lists `Android`, `iOS`, `macOS`, `Windows`; Android hides `Android` and lists `Linux`, `iOS`, `macOS`, `Windows`), each linking directly to the official downloads page.
+- **Desktop GTK 4 About Window Spacing & Dynamic Resizing:** Added extra bottom padding and automatic height expand/retract when opening or closing the **Other platforms** menu.
+
 ## [0.4.3] - 2026-12-15
 
 ### Added

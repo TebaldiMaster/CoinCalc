@@ -33,7 +33,7 @@ jobs:
       - name: Build Debian/Ubuntu/Zorin package (.deb)
         run: |
           VER="${GITHUB_REF_NAME#v}"
-          if [ -z "$VER" ] || [ "$VER" = "main" ]; then VER="0.4.3"; fi
+          if [ -z "$VER" ] || [ "$VER" = "main" ]; then VER="0.4.3.1"; fi
           PKG="dist/deb/coincalc_${VER}_all"
           mkdir -p "$PKG/DEBIAN" "$PKG/usr/share/coincalc" "$PKG/usr/bin"
           cp -r main.py coincalc assets docs LICENSE CHANGELOG.md "$PKG/usr/share/coincalc/"

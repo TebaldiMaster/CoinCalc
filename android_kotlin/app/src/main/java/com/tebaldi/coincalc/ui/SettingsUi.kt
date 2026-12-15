@@ -82,7 +82,7 @@ fun SettingsScreenDialog(
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text("${tr(lang, "settings")} · v0.4.3") },
+                    title = { Text("${tr(lang, "settings")} · v0.4.3.1") },
                     navigationIcon = {
                         IconButton(onClick = onClose) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -363,7 +363,7 @@ fun SettingsScreenDialog(
                                                 val msg = feedbackText.trim()
                                                 if (msg.isNotEmpty()) {
                                                     val uri = Uri.parse(
-                                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.3] Feedback")}&body=${Uri.encode(msg)}",
+                                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.3.1] Feedback")}&body=${Uri.encode(msg)}",
                                                     )
                                                     ctx.startActivity(Intent(Intent.ACTION_SENDTO, uri))
                                                 }
@@ -379,13 +379,13 @@ fun SettingsScreenDialog(
                                                 onClick = {
                                                     scope.launch {
                                                         checkStatus = "..."
-                                                        val res = checkLatestGitHubRelease("0.4.3")
+                                                        val res = checkLatestGitHubRelease("0.4.3.1")
                                                         if (res.status == "update_available") {
                                                             localPending = res
                                                             checkStatus = "${tr(lang, "updates_available")} ${res.latestVersion}"
                                                         } else if (res.status == "up_to_date") {
                                                             localPending = null
-                                                            checkStatus = "${tr(lang, "updates_up_to_date")} (v0.4.3)"
+                                                            checkStatus = "${tr(lang, "updates_up_to_date")} (v0.4.3.1)"
                                                         } else {
                                                             checkStatus = "${tr(lang, "updates_error")} (${res.errorDetail})"
                                                         }
@@ -400,7 +400,7 @@ fun SettingsScreenDialog(
                                             headlineContent = { Text(tr(lang, "update_invite_title")) },
                                             supportingContent = {
                                                 Text(
-                                                    "v0.4.3 → ${upd.latestVersion}" +
+                                                    "v0.4.3.1 → ${upd.latestVersion}" +
                                                         if (autoUpdateError.isNotEmpty()) " · ${tr(lang, "update_auto_failed_title")}" else "",
                                                 )
                                             },
@@ -442,11 +442,16 @@ fun SettingsScreenDialog(
     }
 
     if (showAbout) {
+        var otherExpanded by remember { mutableStateOf(false) }
         AlertDialog(
             onDismissRequest = { showAbout = false },
             title = { Text(tr(lang, "about")) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     Image(
                         painter = painterResource(id = R.mipmap.ic_launcher_round),
                         contentDescription = "CoinCalc",
@@ -465,13 +470,45 @@ fun SettingsScreenDialog(
                     }
                     Text(tr(lang, "about_assist"), style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                    Text(
-                        "GitHub: TebaldiMaster/CoinCalc",
-                        color = MaterialTheme.colorScheme.primary,
+                    ListItem(
+                        headlineContent = { Text(tr(lang, "link_website")) },
+                        supportingContent = { Text("tebaldimaster.github.io/CoinCalc", color = MaterialTheme.colorScheme.primary) },
+                        modifier = Modifier.clickable {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://tebaldimaster.github.io/CoinCalc/")))
+                        },
+                    )
+                    HorizontalDivider()
+                    ListItem(
+                        headlineContent = { Text("GitHub") },
+                        supportingContent = { Text("TebaldiMaster/CoinCalc", color = MaterialTheme.colorScheme.primary) },
                         modifier = Modifier.clickable {
                             ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/TebaldiMaster/CoinCalc")))
                         },
                     )
+                    HorizontalDivider()
+                    ListItem(
+                        headlineContent = { Text(tr(lang, "link_flathub")) },
+                        supportingContent = { Text(tr(lang, "coming_soon")) },
+                    )
+                    HorizontalDivider()
+                    ListItem(
+                        headlineContent = { Text(tr(lang, "other_platforms")) },
+                        trailingContent = { Text(if (otherExpanded) "▲" else "▼") },
+                        modifier = Modifier.clickable { otherExpanded = !otherExpanded },
+                    )
+                    if (otherExpanded) {
+                        listOf("Linux", "iOS", "macOS", "Windows").forEach { platName ->
+                            ListItem(
+                                headlineContent = { Text("• $platName") },
+                                trailingContent = { Text(tr(lang, "link_website"), color = MaterialTheme.colorScheme.primary) },
+                                modifier = Modifier.clickable {
+                                    ctx.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://tebaldimaster.github.io/CoinCalc/#downloads")),
+                                    )
+                                },
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = { TextButton(onClick = { showAbout = false }) { Text("OK") } },
@@ -494,7 +531,8 @@ fun SettingsScreenDialog(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        "• v0.4.3: Ícone unificado do Desktop, tema Glassmorphism (Semifusa), bordas nos botões de moeda, calculadora interna por campo sem teclado do sistema, Modo Avançado com gráficos interativos, botão '+' apenas com moedas fiduciárias, exibição padrão Sigla — Nome, endurecimento OWASP e fluxo guiado de atualização.\n\n" +
+                        "• v0.4.3.1: Link do Site Oficial acima do GitHub no Sobre, menu retrátil dinâmico 'Outras plataformas' exibindo apenas sistemas distintos da build atual, e ajuste de espaçamento dinâmico no Sobre.\n\n" +
+                            "• v0.4.3: Ícone unificado do Desktop, tema Glassmorphism (Semifusa), bordas nos botões de moeda, calculadora interna por campo sem teclado do sistema, Modo Avançado com gráficos interativos, botão '+' apenas com moedas fiduciárias, exibição padrão Sigla — Nome, endurecimento OWASP e fluxo guiado de atualização.\n\n" +
                             "• v0.4.2: Múltiplas moedas e cripto, subunidades (sat/Gwei/lamport/litoshi), Wise com IOF, relatório de erros CC-NET-001 / CC-SRC-003.",
                     )
                 }

@@ -67,7 +67,7 @@ String buildErrorEmailBody(ErrorReport err, {String replyEmail = ''}) {
   final cleanReply = replyEmail.replaceAll(RegExp(r'[\r\n]'), '').trim();
   final safeReply = cleanReply.length > 120 ? cleanReply.substring(0, 120) : cleanReply;
   final replyLine = safeReply.isNotEmpty ? 'E-mail para resposta: $safeReply\n' : '';
-  return 'App: CoinCalc v0.4.3 (Flutter)\n'
+  return 'App: CoinCalc v0.4.3.1 (Flutter)\n'
       'OS: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}\n'
       '$replyLine'
       'Código do erro: ${err.code}\n'

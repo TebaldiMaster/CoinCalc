@@ -2,6 +2,12 @@
 
 # Changelog (Français)
 
+## [0.4.3.1] - 2026-12-15
+
+### Ajouté & Amélioré
+- **Site Officiel & Menu Déroulant « Autres plateformes » dans À propos (GTK 4, Flutter & Android Kotlin) :** Lien vers le **Site officiel** ajouté au-dessus de GitHub et remplacement de `Mobile` par un menu rétractable listant dynamiquement uniquement les plateformes autres que celle exécutée (`Linux`, `Android`, `iOS`, `macOS`, `Windows`).
+- **Marge & Redimensionnement Dynamique GTK 4 :** Marge inférieure élargie et ajustement automatique de la hauteur à l'ouverture/fermeture du menu **Autres plateformes**.
+
 ## [0.4.3] - 2026-12-15
 
 ### Ajouté

@@ -24,6 +24,11 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.4.3.1" date="2026-12-15">
+      <description>
+        <p>Updated About dialog with Official Website link above GitHub, collapsible Other Platforms menu filtered dynamically per OS, and dynamic spacing/resizing in GTK 4 About window.</p>
+      </description>
+    </release>
     <release version="0.4.3" date="2026-12-15">
       <description>
         <p>Unified app icon across all platforms, Android Glassmorphism theme and interactive charts, bordered currency buttons, mobile internal calculator suppressing OS keyboard, Code — Name default display, customizable background color, guided update flow, and OWASP security hardening.</p>

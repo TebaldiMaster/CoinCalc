@@ -6,7 +6,7 @@
 
 **Calculadora de moedas e gráficos de câmbio nativa em GTK 4 & Libadwaita para Linux.**
 
-[![Versão](https://img.shields.io/badge/versão-0.4.3-blue.svg)](CHANGELOG.pt-BR.md)
+[![Versão](https://img.shields.io/badge/versão-0.4.3.1-blue.svg)](CHANGELOG.pt-BR.md)
 [![Licença: MIT](https://img.shields.io/badge/Licença-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)

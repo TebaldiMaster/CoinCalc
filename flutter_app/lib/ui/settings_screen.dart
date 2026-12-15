@@ -62,7 +62,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
   Future<void> _checkGitHubUpdates() async {
     final lang = widget.settings.language;
     setState(() => _updateStatus = '...');
-    final res = await checkLatestGitHubRelease('0.4.3');
+    final res = await checkLatestGitHubRelease('0.4.3.1');
     if (!mounted) return;
     setState(() {
       if (res.status == 'update_available') {
@@ -70,7 +70,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         _updateStatus = '${tr(lang, 'updates_available')} ${res.latestVersion}';
       } else if (res.status == 'up_to_date') {
         _pendingUpdate = null;
-        _updateStatus = '${tr(lang, 'updates_up_to_date')} (v0.4.3)';
+        _updateStatus = '${tr(lang, 'updates_up_to_date')} (v0.4.3.1)';
       } else {
         _updateStatus = '${tr(lang, 'updates_error')} (${res.errorDetail})';
       }
@@ -372,53 +372,91 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       trailing: const Icon(Icons.chevron_right),
                       onTap: () => showDialog(
                         context: context,
-                        builder: (ctx) => AlertDialog(
-                          title: Text(tr(lang, 'about')),
-                          content: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.currency_exchange, size: 52),
-                              const SizedBox(height: 8),
-                              Text('CoinCalc', style: Theme.of(context).textTheme.titleLarge),
-                              Text(tr(lang, 'about_version')),
-                              const SizedBox(height: 6),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text('${tr(lang, 'about_dev_prefix')} '),
-                                  MouseRegion(
-                                    cursor: SystemMouseCursors.click,
-                                    child: GestureDetector(
-                                      onTap: () => launchUrl(Uri.parse('https://github.com/TebaldiMaster')),
-                                      child: const Text('Tebaldi'),
+                        builder: (ctx) {
+                          final currentPlat = kIsWeb
+                              ? ''
+                              : (Platform.isLinux
+                                  ? 'linux'
+                                  : (Platform.isAndroid
+                                      ? 'android'
+                                      : (Platform.isIOS
+                                          ? 'ios'
+                                          : (Platform.isMacOS ? 'macos' : (Platform.isWindows ? 'windows' : '')))));
+                          final otherPlatforms = const [
+                            ('linux', 'Linux'),
+                            ('android', 'Android'),
+                            ('ios', 'iOS'),
+                            ('macos', 'macOS'),
+                            ('windows', 'Windows'),
+                          ].where((e) => e.$1 != currentPlat).toList();
+                          return AlertDialog(
+                            title: Text(tr(lang, 'about')),
+                            content: SizedBox(
+                              width: 420,
+                              child: SingleChildScrollView(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.currency_exchange, size: 52),
+                                    const SizedBox(height: 8),
+                                    Text('CoinCalc', style: Theme.of(context).textTheme.titleLarge),
+                                    Text(tr(lang, 'about_version')),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Text('${tr(lang, 'about_dev_prefix')} '),
+                                        MouseRegion(
+                                          cursor: SystemMouseCursors.click,
+                                          child: GestureDetector(
+                                            onTap: () => launchUrl(Uri.parse('https://github.com/TebaldiMaster')),
+                                            child: const Text('Tebaldi'),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ),
-                                ],
+                                    Text(tr(lang, 'about_assist'), style: Theme.of(context).textTheme.bodySmall),
+                                    const Divider(height: 20),
+                                    ListTile(
+                                      dense: true,
+                                      title: Text('${tr(lang, 'link_website')}:'),
+                                      trailing: const Text('tebaldimaster.github.io'),
+                                      onTap: () => launchUrl(Uri.parse('https://tebaldimaster.github.io/CoinCalc/')),
+                                    ),
+                                    ListTile(
+                                      dense: true,
+                                      title: Text('${tr(lang, 'link_github')}:'),
+                                      trailing: const Text('TebaldiMaster/CoinCalc'),
+                                      onTap: () => launchUrl(Uri.parse('https://github.com/TebaldiMaster/CoinCalc')),
+                                    ),
+                                    ListTile(
+                                      dense: true,
+                                      title: Text('${tr(lang, 'link_flathub')}:'),
+                                      trailing: Text(tr(lang, 'coming_soon'), style: Theme.of(context).textTheme.bodySmall),
+                                    ),
+                                    ExpansionTile(
+                                      dense: true,
+                                      title: Text('${tr(lang, 'other_platforms')}:'),
+                                      children: otherPlatforms
+                                          .map(
+                                            (p) => ListTile(
+                                              dense: true,
+                                              title: Text(p.$2),
+                                              trailing: Text(tr(lang, 'link_website'), style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+                                              onTap: () => launchUrl(Uri.parse('https://tebaldimaster.github.io/CoinCalc/#downloads')),
+                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                                  ],
+                                ),
                               ),
-                              Text(tr(lang, 'about_assist'), style: Theme.of(context).textTheme.bodySmall),
-                              const Divider(height: 20),
-                              ListTile(
-                                dense: true,
-                                title: Text('${tr(lang, 'link_github')}:'),
-                                trailing: const Text('TebaldiMaster/CoinCalc'),
-                                onTap: () => launchUrl(Uri.parse('https://github.com/TebaldiMaster/CoinCalc')),
-                              ),
-                              ListTile(
-                                dense: true,
-                                title: Text('${tr(lang, 'link_flathub')}:'),
-                                trailing: Text(tr(lang, 'coming_soon'), style: Theme.of(context).textTheme.bodySmall),
-                              ),
-                              ListTile(
-                                dense: true,
-                                title: Text('${tr(lang, 'link_mobile')}:'),
-                                trailing: Text(tr(lang, 'coming_soon'), style: Theme.of(context).textTheme.bodySmall),
-                              ),
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
                             ],
-                          ),
-                          actions: [
-                            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
-                          ],
-                        ),
+                          );
+                        },
                       ),
                     ),
                     const Divider(height: 1),
@@ -458,7 +496,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                                 onPressed: () {
                                   final msg = _feedbackCtrl.text.trim();
                                   if (msg.isNotEmpty) {
-                                    openMailto(subject: '[CoinCalc v0.4.3] Feedback', body: msg);
+                                    openMailto(subject: '[CoinCalc v0.4.3.1] Feedback', body: msg);
                                   }
                                 },
                               ),
@@ -482,7 +520,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         leading: const Icon(Icons.upgrade),
                         title: Text(tr(lang, 'update_invite_title')),
                         subtitle: Text(
-                          'v0.4.3 → ${_pendingUpdate!.latestVersion}'
+                          'v0.4.3.1 → ${_pendingUpdate!.latestVersion}'
                           '${widget.autoUpdateError.isNotEmpty ? ' · ${tr(lang, 'update_auto_failed_title')}' : ''}',
                         ),
                         trailing: FilledButton(

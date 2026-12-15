@@ -2,6 +2,12 @@
 
 # Changelog (Español)
 
+## [0.4.3.1] - 2026-12-15
+
+### Añadido y Mejorado
+- **Sitio Web y Menú Desplegable "Otras plataformas" en Acerca de (GTK 4, Flutter y Android Kotlin):** Añadido el enlace clicable al **Sitio web oficial** encima de GitHub y reemplazado `Mobile` por un menú retráctil que muestra dinámicamente solo las plataformas distintas a la actual (`Linux`, `Android`, `iOS`, `macOS`, `Windows`) con enlace al sitio web.
+- **Espaciado y Redimensionamiento Dinámico en Acerca de (GTK 4):** Mayor margen inferior y expansión/contracción automática al abrir o cerrar **Otras plataformas**.
+
 ## [0.4.3] - 2026-12-15
 
 ### Añadido

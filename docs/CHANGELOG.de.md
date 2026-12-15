@@ -2,6 +2,12 @@
 
 # Changelog (Deutsch)
 
+## [0.4.3.1] - 2026-12-15
+
+### Hinzugefügt & Verbessert
+- **Offizielle Website & Einklappbares Menü „Weitere Plattformen“ unter Über (GTK 4, Flutter & Android Kotlin):** Link zur **Offiziellen Website** oberhalb von GitHub ergänzt und `Mobile` durch ein dynamisches Untermenü ersetzt, das nur die jeweils anderen Plattformen (`Linux`, `Android`, `iOS`, `macOS`, `Windows`) verlinkt.
+- **Dynamischer Abstand & Größenanpassung unter GTK 4:** Größerer unterer Rand und automatisches Auf-/Zuklappen der Fensterhöhe beim Öffnen/Schließen von **Weitere Plattformen**.
+
 ## [0.4.3] - 2026-12-15
 
 ### Hinzugefügt
