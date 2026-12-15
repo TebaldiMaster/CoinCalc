@@ -27,7 +27,7 @@ jobs:
       - name: Prepare release keystore and credentials
         env:
           KEYSTORE_B64: ${{ secrets.KEYSTORE || secrets.KEYSTORE_BASE64 }}
-          BUNDLE_SECRET: ${{ secrets.COIN_CALC_SECRET }}
+          BUNDLE_SECRET: ${{ secrets.COINCALC_SECRET || secrets.COIN_CALC_SECRET }}
           DIRECT_STORE_PW: ${{ secrets.KEYSTORE_PASSWORD }}
           DIRECT_ALIAS: ${{ secrets.KEY_ALIAS }}
           DIRECT_KEY_PW: ${{ secrets.KEY_PASSWORD }}
