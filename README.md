@@ -113,6 +113,20 @@ Your feedback helps make **CoinCalc** better!
 **CoinCalc** does not collect any automatic telemetry, analytics, or personal tracking data.
 The **only** data ever gathered is for **error/crash reports and user feedback**, and **even that is completely optional** — nothing is sent in the background. An email draft (`mailto:`) is only opened when you explicitly click **Report error** or **Send feedback**, and providing a reply email address is optional.
 
+## Missing Features (Platform Parity)
+
+> Tracked in [`MISSING_FEATURES.md`](MISSING_FEATURES.md) — non-desktop limitations compared to Desktop Linux (GTK 4):
+- **Android Native (`android_kotlin/`):**
+  - Silent background auto-update without the OS package-installer confirmation tap is restricted by Android OS outside Google Play (CoinCalc guides unknown-sources permission and launches the `.apk` installer directly).
+  - Free-form RGBA color wheel (`Gtk.ColorDialog`): accent, font, and background colors use curated high-contrast preset swatches.
+  - Physical keyboard shortcuts (`Ctrl+R`, `Ctrl+M`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): mobile relies on toolbar controls and zoom slider.
+- **Flutter (`flutter_app/` — iOS, macOS, Windows):**
+  - **iOS:** Apple sandbox restricts in-app `.ipa` installation outside the App Store; CoinCalc shows a guided tutorial (`SideStore`/`AltStore`/`Sideloadly`) pointing to GitHub Releases.
+  - **macOS / Portable Windows:** Opens the GitHub Release page for `.dmg` or `.exe`/`.zip` download instead of silent in-place binary replacement (`flatpak update`).
+  - Free-form RGBA color wheel: uses curated color presets.
+  - Desktop-specific `Ctrl+Scroll` / GTK Revealer zoom gestures (standard shortcuts work on desktop Flutter).
+- **Linux Native (`coincalc/` — GTK 4):** No missing features (`flatpak update` runs automatically on Flatpak; `.deb`/tarball open the Release page).
+
 ## Planned Features (Roadmap)
 
 > The items below are **planned updates** (not yet implemented):

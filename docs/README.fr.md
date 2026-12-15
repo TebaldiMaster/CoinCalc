@@ -71,6 +71,19 @@ Vos retours sont précieux ! [Ouvrez une *issue* sur GitHub](https://github.com/
 **CoinCalc** ne collecte aucune télémétrie automatique ni donnée personnelle en arrière-plan.
 Les **seules** données recueillies concernent exclusivement les **rapports d'erreurs/plantages et les avis**, et **cela reste entièrement optionnel** — rien n'est envoyé automatiquement. Un brouillon d'e-mail (`mailto:`) n'est ouvert que si vous cliquez explicitement sur **Signaler l'erreur** ou **Envoyer un avis** (l'e-mail de réponse est également optionnel).
 
+## Missing Features (Parité Multiplateforme)
+
+> Suivi dans [`MISSING_FEATURES.md`](../MISSING_FEATURES.md) — écarts actuels hors Linux Desktop (GTK 4) :
+- **Android Natif (`android_kotlin/`) :**
+  - Mise à jour silencieuse sans validation finale de l'installateur système restreinte par Android hors Google Play (CoinCalc guide l'autorisation et lance directement l'`.apk`).
+  - Sélecteur libre RVBA (`ColorWheel`) : utilise des palettes prédéfinies à fort contraste.
+  - Raccourcis clavier physiques (`Ctrl+R`, `Ctrl+M`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`) : remplacés sur mobile par les contrôles tactiles et le curseur de zoom.
+- **Flutter (`flutter_app/` — iOS, macOS, Windows) :**
+  - **iOS :** Le sandbox iOS interdit l'installation directe d'`.ipa` ; CoinCalc affiche un tutoriel guidé (`SideStore`/`AltStore`/`Sideloadly`).
+  - **macOS / Windows portable :** Ouvre GitHub Releases pour télécharger le `.dmg` ou `.exe`/`.zip`.
+  - Sélecteur libre RVBA et gestes GTK spécifiques au bureau.
+- **Linux Natif (`coincalc/` — GTK 4) :** Aucune fonctionnalité manquante (`flatpak update` direct sous Flatpak).
+
 ## Fonctionnalités Prévues (Roadmap)
 
 > Les éléments ci-dessous sont des **mises à jour prévues** (non encore implémentées) :

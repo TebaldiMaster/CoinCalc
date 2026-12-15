@@ -71,6 +71,19 @@ Feedback hilft, **CoinCalc** zu verbessern! [Erstellen Sie ein GitHub-Issue](htt
 **CoinCalc** erfasst keine automatische Telemetrie und keine Nutzungsdaten im Hintergrund.
 Die **einzigen** erfassten Daten dienen ausschließlich **Fehler-/Absturzberichten sowie Feedback**, und **auch das ist völlig optional** — es wird nichts automatisch gesendet. Ein E-Mail-Entwurf (`mailto:`) wird nur geöffnet, wenn Sie ausdrücklich auf **Fehler melden** oder **Feedback senden** klicken (eine Antwort-E-Mail-Adresse ist ebenfalls optional).
 
+## Missing Features (Plattform-Parität)
+
+> Verfolgt in [`MISSING_FEATURES.md`](../MISSING_FEATURES.md) — aktuelle Einschränkungen außerhalb von Desktop-Linux (GTK 4):
+- **Natives Android (`android_kotlin/`):**
+  - Stille Selbstaktualisierung ohne System-Installationsdialog ist außerhalb von Google Play durch Android eingeschränkt (CoinCalc führt zur Berechtigung und startet den `.apk`-Installer direkt).
+  - Freies RGBA-Farbrad (`ColorWheel`): nutzt kuratierte Kontrast-Paletten.
+  - Physische Tastenkürzel (`Ctrl+R`, `Ctrl+M`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): mobil durch App-Leiste und Zoom-Regler ersetzt.
+- **Flutter (`flutter_app/` — iOS, macOS, Windows):**
+  - **iOS:** Apples Sandbox verbietet direkte `.ipa`-Installation; CoinCalc zeigt ein Schritt-für-Schritt-Tutorial (`SideStore`/`AltStore`/`Sideloadly`).
+  - **macOS / Portables Windows:** Öffnet die GitHub-Release-Seite für `.dmg` bzw. `.exe`/`.zip`.
+  - Freies RGBA-Farbrad sowie GTK-spezifische Gesten.
+- **Natives Linux (`coincalc/` — GTK 4):** Keine fehlenden Funktionen (`flatpak update` direkt bei Flatpak).
+
 ## Geplante Funktionen (Roadmap)
 
 > Die folgenden Punkte sind **geplante Updates** (noch nicht implementiert):

@@ -71,6 +71,19 @@
 **CoinCalc** no recopila telemetría automática ni datos personales en segundo plano.
 Los **únicos** datos que se recopilan son exclusivamente para **reportes de errores/fallos y comentarios**, y **aun así es completamente opcional**: nada se envía automáticamente. Solo se abre un borrador de correo (`mailto:`) cuando haces clic en **Reportar error** o **Enviar comentarios** (y el correo de respuesta también es opcional).
 
+## Missing Features (Paridad entre Plataformas)
+
+> Seguimiento en [`MISSING_FEATURES.md`](../MISSING_FEATURES.md) — limitaciones actuales fuera de Desktop Linux (GTK 4):
+- **Android Nativo (`android_kotlin/`):**
+  - La actualización silenciosa sin confirmación del instalador del sistema está restringida por Android fuera de Google Play (CoinCalc guía el permiso de orígenes desconocidos y abre el instalador `.apk`).
+  - Selector libre de color RGBA (`ColorWheel`): usa paletas predefinidas de alto contraste.
+  - Atajos físicos (`Ctrl+R`, `Ctrl+M`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): sustituidos por controles táctiles y control deslizante de zoom.
+- **Flutter (`flutter_app/` — iOS, macOS, Windows):**
+  - **iOS:** El sandbox de Apple impide instalar `.ipa` dentro de la app; CoinCalc muestra un tutorial guiado (`SideStore`/`AltStore`/`Sideloadly`).
+  - **macOS / Windows portátil:** Abre GitHub Releases para descargar `.dmg` o `.exe`/`.zip`.
+  - Selector libre de color RGBA y gestos GTK exclusivos de escritorio.
+- **Linux Nativo (`coincalc/` — GTK 4):** Ninguna función faltante (`flatpak update` directo en Flatpak).
+
 ## Funciones Planificadas (Roadmap)
 
 > Los siguientes elementos son **actualizaciones planificadas** (aún no implementadas):

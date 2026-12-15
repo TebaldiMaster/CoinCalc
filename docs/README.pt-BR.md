@@ -112,6 +112,20 @@ Sua opinião ajuda a evoluir o **CoinCalc**!
 O **CoinCalc** não coleta nenhum tipo de telemetria automática, métricas de uso ou dados pessoais em segundo plano.
 Os **únicos** dados reunidos são exclusivamente para **reporte de erros/travamentos e feedback**, e **ainda assim isso é totalmente opcional** — nada é enviado automaticamente. Um rascunho de e-mail (`mailto:`) só é aberto se você clicar explicitamente em **Reportar erro** ou **Enviar feedback**, sendo o campo de e-mail para resposta também opcional.
 
+## Missing Features (Paridade Multiplataforma)
+
+> Rastreado em [`MISSING_FEATURES.md`](../MISSING_FEATURES.md) — diferenças atuais fora do Desktop Linux (GTK 4):
+- **Android Nativo (`android_kotlin/`):**
+  - Atualização automática silenciosa sem o toque final do instalador padrão do Android é restringida pelo sistema fora da Google Play (o CoinCalc guia a permissão de fontes desconhecidas na 1ª tentativa e abre o instalador do `.apk`).
+  - Seletor livre de cor RGBA (`ColorWheel`): cores de destaque, fonte e fundo utilizam paletas predefinidas de alto contraste.
+  - Atalhos de teclado físicos (`Ctrl+R`, `Ctrl+M`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): substituídos pelos botões da barra superior e slider de zoom.
+- **Flutter (`flutter_app/` — iOS, macOS, Windows):**
+  - **iOS:** O sandbox da Apple impede instalação programática de `.ipa` fora da App Store; o CoinCalc exibe um pop-up tutorial (`SideStore`/`AltStore`/`Sideloadly`) apontando para a Release.
+  - **macOS / Windows portátil:** Abre a GitHub Release para baixar o `.dmg` ou `.exe`/`.zip` em vez de auto-atualização silenciosa (`flatpak update`).
+  - Seletor livre de cor RGBA: utiliza paletas predefinidas.
+  - Gestos exclusivos do desktop (`Ctrl+Scroll` / `Gtk.Revealer`): atalhos básicos funcionam em Flutter desktop.
+- **Linux Nativo (`coincalc/` — GTK 4):** Nenhuma feature perdida (Flatpak dispara `flatpak update` diretamente; `.deb`/tarball abrem a Release).
+
 ## Funcionalidades Planejadas (Roadmap)
 
 > Os itens abaixo são **atualizações planejadas** (ainda não implementadas):

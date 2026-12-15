@@ -70,6 +70,19 @@
 **CoinCalc** はバックグラウンドでの自動テレメトリーや個人データの収集を一切行いません。
 収集される**唯一**のデータは **エラー・クラッシュ報告およびフィードバック** のみであり、**それも完全に任意**です。ユーザーが **エラーを報告** または **フィードバックを送信** を明示的にクリックした場合にのみメール作成画面 (`mailto:`) が開き、返信用メールアドレスの入力も任意です。
 
+## Missing Features (プラットフォーム間の差異)
+
+> [`MISSING_FEATURES.md`](../MISSING_FEATURES.md) で管理 — Desktop Linux (GTK 4) と比較した非デスクトップ版の制限事項:
+- **Android ネイティブ (`android_kotlin/`):**
+  - Google Play 外の `.apk` 更新では OS のインストール確認ダイアログを省略した完全自動置換が Android 仕様上制限されます（CoinCalc が権限設定を案内し `.apk` インストーラを直接起動します）。
+  - 自由選択式 RGBA カラーホイール (`ColorWheel`): 視認性の高いプリセット配色を使用します。
+  - 物理キーボードショートカット (`Ctrl+R`, `Ctrl+M`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): モバイルでは上部ボタンと設定のズームスライダーを使用します。
+- **Flutter (`flutter_app/` — iOS, macOS, Windows):**
+  - **iOS:** サンドボックス制限によりアプリ内から `.ipa` を直接インストールできないため、`SideStore`/`AltStore`/`Sideloadly` を使う手順ポップアップを表示します。
+  - **macOS / Windows ポータブル版:** サイレント置換の代わりに GitHub Releases を開いて `.dmg` / `.exe` / `.zip` を取得します。
+  - 自由選択式 RGBA カラーホイールと GTK 固有の操作ジェスチャー。
+- **Linux ネイティブ (`coincalc/` — GTK 4):** 不足している機能はありません（Flatpak 版は `flatpak update` を自動実行）。
+
 ## 今後の実装予定 (Roadmap)
 
 > 以下は**計画中の機能**です（未実装）：
