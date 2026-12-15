@@ -1,11 +1,20 @@
-import 'dart:convert';
+import 'dart:io' show Platform;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import '../services/i18n.dart';
 import '../services/logger.dart';
+import '../services/providers.dart';
 import '../services/settings_service.dart';
+
+const List<int> kBgPresets = [
+  0xFFFAFAFA,
+  0xFFEEF2F6,
+  0xFF18181B,
+  0xFF060508,
+  0xFF0F172A,
+];
 
 const List<int> kAccentPresets = [
   0xFF3584E4,
@@ -20,8 +29,18 @@ const List<int> kAccentPresets = [
 class SettingsScreen extends StatefulWidget {
   final AppSettings settings;
   final VoidCallback onChanged;
+  final ReleaseUpdateInfo? pendingUpdate;
+  final String autoUpdateError;
+  final void Function(ReleaseUpdateInfo)? onTriggerUpdate;
 
-  const SettingsScreen({super.key, required this.settings, required this.onChanged});
+  const SettingsScreen({
+    super.key,
+    required this.settings,
+    required this.onChanged,
+    this.pendingUpdate,
+    this.autoUpdateError = '',
+    this.onTriggerUpdate,
+  });
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -31,55 +50,31 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
   late final TabController _tabCtrl;
   final _feedbackCtrl = TextEditingController();
   String _updateStatus = '';
+  ReleaseUpdateInfo? _pendingUpdate;
 
   @override
   void initState() {
     super.initState();
     _tabCtrl = TabController(length: 3, vsync: this);
+    _pendingUpdate = widget.pendingUpdate;
   }
 
   Future<void> _checkGitHubUpdates() async {
     final lang = widget.settings.language;
     setState(() => _updateStatus = '...');
-    try {
-      final resp = await http
-          .get(
-            Uri.parse('https://api.github.com/repos/TebaldiMaster/CoinCalc/releases/latest'),
-            headers: const {'Accept': 'application/vnd.github+json', 'User-Agent': 'CoinCalc/0.4.2'},
-          )
-          .timeout(const Duration(seconds: 8));
-      if (resp.statusCode != 200) {
-        setState(() => _updateStatus = '${tr(lang, 'updates_error')} (HTTP ${resp.statusCode})');
-        return;
+    final res = await checkLatestGitHubRelease('0.4.3');
+    if (!mounted) return;
+    setState(() {
+      if (res.status == 'update_available') {
+        _pendingUpdate = res;
+        _updateStatus = '${tr(lang, 'updates_available')} ${res.latestVersion}';
+      } else if (res.status == 'up_to_date') {
+        _pendingUpdate = null;
+        _updateStatus = '${tr(lang, 'updates_up_to_date')} (v0.4.3)';
+      } else {
+        _updateStatus = '${tr(lang, 'updates_error')} (${res.errorDetail})';
       }
-      final data = jsonDecode(resp.body) as Map<String, dynamic>;
-      final tag = (data['tag_name'] ?? '').toString();
-      final isNewer = _compareVersions(tag, '0.4.2') > 0;
-      setState(() {
-        _updateStatus = isNewer
-            ? '${tr(lang, 'updates_available')} $tag'
-            : '${tr(lang, 'updates_up_to_date')} (v0.4.2)';
-      });
-    } catch (_) {
-      setState(() => _updateStatus = tr(lang, 'updates_error'));
-    }
-  }
-
-  int _compareVersions(String a, String b) {
-    List<int> parse(String s) => s
-        .replaceAll(RegExp(r'^[vV]'), '')
-        .split('.')
-        .map((p) => int.tryParse(p.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
-        .toList();
-    final pa = parse(a);
-    final pb = parse(b);
-    final len = pa.length > pb.length ? pa.length : pb.length;
-    for (var i = 0; i < len; i++) {
-      final va = i < pa.length ? pa[i] : 0;
-      final vb = i < pb.length ? pb[i] : 0;
-      if (va != vb) return va.compareTo(vb);
-    }
-    return 0;
+    });
   }
 
   @override
@@ -270,6 +265,80 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                 ),
               ),
               ListTile(
+                title: Text(tr(lang, 'bg_color')),
+                trailing: DropdownButton<String>(
+                  value: s.bgColorMode,
+                  items: [
+                    DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'bg_auto'))),
+                    DropdownMenuItem(value: 'custom', child: Text(tr(lang, 'bg_custom'))),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      s.bgColorMode = v;
+                      _save();
+                    }
+                  },
+                ),
+              ),
+              if (s.bgColorMode == 'custom')
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  child: Wrap(
+                    spacing: 10,
+                    children: kBgPresets.map((hex) {
+                      final selected = s.bgColor == hex;
+                      final darkSwatch = Color(hex).computeLuminance() < 0.4;
+                      return GestureDetector(
+                        onTap: () {
+                          s.bgColor = hex;
+                          _save();
+                        },
+                        child: CircleAvatar(
+                          radius: 16,
+                          backgroundColor: Color(hex),
+                          child: selected
+                              ? Icon(Icons.check, color: darkSwatch ? Colors.white : Colors.black, size: 18)
+                              : null,
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              ListTile(
+                title: Text(tr(lang, 'currency_display')),
+                trailing: DropdownButton<String>(
+                  value: s.currencyDisplayMode,
+                  items: [
+                    DropdownMenuItem(value: 'code', child: Text(tr(lang, 'display_code_only'))),
+                    DropdownMenuItem(value: 'code_name', child: Text(tr(lang, 'display_code_name'))),
+                    DropdownMenuItem(value: 'name', child: Text(tr(lang, 'display_name_only'))),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      s.currencyDisplayMode = v;
+                      _save();
+                    }
+                  },
+                ),
+              ),
+              if (!kIsWeb && (Platform.isAndroid || Platform.isIOS))
+                ListTile(
+                  title: Text(tr(lang, 'mobile_input_mode')),
+                  trailing: DropdownButton<String>(
+                    value: s.mobileInputMode,
+                    items: [
+                      DropdownMenuItem(value: 'calculator', child: Text(tr(lang, 'mobile_input_calculator'))),
+                      DropdownMenuItem(value: 'keyboard', child: Text(tr(lang, 'mobile_input_keyboard'))),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) {
+                        s.mobileInputMode = v;
+                        _save();
+                      }
+                    },
+                  ),
+                ),
+              ListTile(
                 title: Text(tr(lang, 'zoom')),
                 subtitle: Text('${s.zoomPercent}%'),
                 trailing: SizedBox(
@@ -389,7 +458,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                                 onPressed: () {
                                   final msg = _feedbackCtrl.text.trim();
                                   if (msg.isNotEmpty) {
-                                    openMailto(subject: '[CoinCalc v0.4.2] Feedback', body: msg);
+                                    openMailto(subject: '[CoinCalc v0.4.3] Feedback', body: msg);
                                   }
                                 },
                               ),
@@ -408,6 +477,65 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         child: Text(tr(lang, 'check_updates')),
                       ),
                     ),
+                    if (_pendingUpdate != null && _pendingUpdate!.status == 'update_available') ...[
+                      ListTile(
+                        leading: const Icon(Icons.upgrade),
+                        title: Text(tr(lang, 'update_invite_title')),
+                        subtitle: Text(
+                          'v0.4.3 → ${_pendingUpdate!.latestVersion}'
+                          '${widget.autoUpdateError.isNotEmpty ? ' · ${tr(lang, 'update_auto_failed_title')}' : ''}',
+                        ),
+                        trailing: FilledButton(
+                          onPressed: () {
+                            final upd = _pendingUpdate!;
+                            if (widget.onTriggerUpdate != null) {
+                              widget.onTriggerUpdate!(upd);
+                            } else if (upd.releaseUrl.isNotEmpty) {
+                              launchUrl(Uri.parse(upd.releaseUrl));
+                            }
+                          },
+                          child: Text(tr(lang, 'update_now')),
+                        ),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.notes),
+                        title: Text(
+                          _pendingUpdate!.summary.isNotEmpty
+                              ? _pendingUpdate!.summary
+                              : tr(lang, 'update_summary_fallback'),
+                        ),
+                        trailing: OutlinedButton(
+                          onPressed: () {
+                            final upd = _pendingUpdate!;
+                            showDialog(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: Text('${tr(lang, 'update_changelog_title')} (${upd.latestVersion})'),
+                                content: SizedBox(
+                                  width: 480,
+                                  child: SingleChildScrollView(
+                                    child: SelectableText(
+                                      upd.changelogBody.isNotEmpty
+                                          ? upd.changelogBody
+                                          : tr(lang, 'update_summary_fallback'),
+                                    ),
+                                  ),
+                                ),
+                                actions: [
+                                  if (upd.releaseUrl.isNotEmpty)
+                                    TextButton(
+                                      onPressed: () => launchUrl(Uri.parse(upd.releaseUrl)),
+                                      child: Text(tr(lang, 'update_open_release')),
+                                    ),
+                                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+                                ],
+                              ),
+                            );
+                          },
+                          child: Text(tr(lang, 'update_view_changes')),
+                        ),
+                      ),
+                    ],
                     const Divider(height: 1),
                     ListTile(
                       leading: const Icon(Icons.description_outlined),

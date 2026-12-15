@@ -7,6 +7,10 @@ class AppSettings {
   int accentColor = 0xFF3584E4;
   String fontColorMode = 'auto'; // auto | custom
   int fontColor = 0xFF242424;
+  String bgColorMode = 'auto'; // auto | custom
+  int bgColor = 0xFF10131A;
+  String currencyDisplayMode = 'code_name'; // code | code_name | name
+  String mobileInputMode = 'calculator'; // calculator | keyboard
   int decimals = 2;
   String mode = 'simple'; // simple | advanced
   String source = 'wise';
@@ -21,6 +25,7 @@ class AppSettings {
   int activeColumn = 0;
   bool autoCheckUpdates = true;
   bool autoUpdate = false;
+  String dismissedUpdateVersion = '';
   bool persistLogs = false;
   bool autoFallbackSource = true;
   int zoomPercent = 100;
@@ -32,6 +37,12 @@ class AppSettings {
     accentColor = prefs.getInt('accentColor') ?? 0xFF3584E4;
     fontColorMode = prefs.getString('fontColorMode') ?? 'auto';
     fontColor = prefs.getInt('fontColor') ?? 0xFF242424;
+    bgColorMode = prefs.getString('bgColorMode') ?? 'auto';
+    bgColor = prefs.getInt('bgColor') ?? 0xFF10131A;
+    final disp = prefs.getString('currencyDisplayMode') ?? 'code_name';
+    currencyDisplayMode = (disp == 'code' || disp == 'code_name' || disp == 'name') ? disp : 'code_name';
+    final minp = prefs.getString('mobileInputMode') ?? 'calculator';
+    mobileInputMode = (minp == 'calculator' || minp == 'keyboard') ? minp : 'calculator';
     decimals = (prefs.getInt('decimals') ?? 2).clamp(2, 10);
     mode = prefs.getString('mode') ?? 'simple';
     source = prefs.getString('source') ?? 'wise';
@@ -53,6 +64,7 @@ class AppSettings {
     activeColumn = (prefs.getInt('activeColumn') ?? 0).clamp(0, currencies.length - 1);
     autoCheckUpdates = prefs.getBool('autoCheckUpdates') ?? true;
     autoUpdate = prefs.getBool('autoUpdate') ?? false;
+    dismissedUpdateVersion = prefs.getString('dismissedUpdateVersion') ?? '';
     persistLogs = prefs.getBool('persistLogs') ?? false;
     autoFallbackSource = prefs.getBool('autoFallbackSource') ?? true;
     zoomPercent = (prefs.getInt('zoomPercent') ?? 100).clamp(75, 150);
@@ -65,6 +77,10 @@ class AppSettings {
     await prefs.setInt('accentColor', accentColor);
     await prefs.setString('fontColorMode', fontColorMode);
     await prefs.setInt('fontColor', fontColor);
+    await prefs.setString('bgColorMode', bgColorMode);
+    await prefs.setInt('bgColor', bgColor);
+    await prefs.setString('currencyDisplayMode', currencyDisplayMode);
+    await prefs.setString('mobileInputMode', mobileInputMode);
     await prefs.setInt('decimals', decimals);
     await prefs.setString('mode', mode);
     await prefs.setString('source', source);
@@ -79,6 +95,7 @@ class AppSettings {
     await prefs.setInt('activeColumn', activeColumn);
     await prefs.setBool('autoCheckUpdates', autoCheckUpdates);
     await prefs.setBool('autoUpdate', autoUpdate);
+    await prefs.setString('dismissedUpdateVersion', dismissedUpdateVersion);
     await prefs.setBool('persistLogs', persistLogs);
     await prefs.setBool('autoFallbackSource', autoFallbackSource);
     await prefs.setInt('zoomPercent', zoomPercent);

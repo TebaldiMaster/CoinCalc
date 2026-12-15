@@ -1,14 +1,17 @@
-"""Update checker for GitHub Releases, Flatpak, and APT."""
+"""Update checker and installer helpers for GitHub Releases, Flatpak, and APT."""
 
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import re
+import subprocess
+import urllib.parse
 import urllib.request
 
 from . import __version__
 
-# Set this to "owner/CoinCalc" once the GitHub repository is published.
 GITHUB_REPO = "TebaldiMaster/CoinCalc"
+MAX_UPDATE_BYTES = 2 * 1024 * 1024
 
 
 @dataclass
@@ -18,6 +21,8 @@ class UpdateCheckResult:
     release_url: str = ""
     install_type: str = "source"  # "flatpak" | "deb" | "source"
     error_detail: str = ""
+    summary: str = ""
+    changelog_body: str = ""
 
 
 def detect_install_type() -> str:
@@ -37,6 +42,25 @@ def _parse_version(ver: str) -> tuple[int, ...]:
     return tuple(parts)
 
 
+def extract_one_sentence_summary(body: str) -> str:
+    """Extract a clean one-sentence summary from release markdown notes."""
+    for raw_line in body.splitlines():
+        raw = raw_line.strip()
+        if not raw or raw.startswith("#"):
+            continue
+        line = re.sub(r"^(?:[-*•>]\s+)+", "", raw).strip()
+        if not line or line.lower().startswith("full changelog"):
+            continue
+        clean = re.sub(r"\*\*([^*]+)\*\*", r"\1", line)
+        clean = re.sub(r"`([^`]+)`", r"\1", clean)
+        clean = clean.split(". ")[0].strip()
+        if clean:
+            if not clean.endswith("."):
+                clean += "."
+            return (clean[:117] + "...") if len(clean) > 120 else clean
+    return ""
+
+
 def check_for_updates() -> UpdateCheckResult:
     install_type = detect_install_type()
     if not GITHUB_REPO:
@@ -49,21 +73,32 @@ def check_for_updates() -> UpdateCheckResult:
             headers={"User-Agent": f"CoinCalc/{__version__}", "Accept": "application/vnd.github+json"},
         )
         with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+            if urllib.parse.urlparse(resp.geturl()).scheme != "https":
+                raise ValueError("Unsafe non-HTTPS redirect during update check")
+            raw = resp.read(MAX_UPDATE_BYTES + 1)
+            if len(raw) > MAX_UPDATE_BYTES:
+                raise ValueError("Update metadata exceeds 2 MB limit")
+            data = json.loads(raw.decode("utf-8"))
         tag = str(data.get("tag_name") or "")
         html_url = str(data.get("html_url") or "")
+        body = str(data.get("body") or "")
+        summary = extract_one_sentence_summary(body)
         if _parse_version(tag) > _parse_version(__version__):
             return UpdateCheckResult(
                 status="update_available",
                 latest_version=tag,
                 release_url=html_url,
                 install_type=install_type,
+                summary=summary,
+                changelog_body=body,
             )
         return UpdateCheckResult(
             status="up_to_date",
             latest_version=tag or __version__,
             release_url=html_url,
             install_type=install_type,
+            summary=summary,
+            changelog_body=body,
         )
     except Exception as exc:
         return UpdateCheckResult(
@@ -71,3 +106,21 @@ def check_for_updates() -> UpdateCheckResult:
             install_type=install_type,
             error_detail=str(exc),
         )
+
+
+def attempt_auto_update(res: UpdateCheckResult) -> tuple[bool, str]:
+    """Try applying an update automatically on supported package managers."""
+    if res.install_type == "flatpak":
+        try:
+            proc = subprocess.run(
+                ["flatpak", "update", "-y", "com.tebaldi.CoinCalc"],
+                capture_output=True,
+                text=True,
+                timeout=120,
+            )
+            if proc.returncode == 0:
+                return True, ""
+            return False, (proc.stderr or proc.stdout or f"flatpak exit {proc.returncode}").strip()
+        except Exception as exc:
+            return False, str(exc)
+    return False, f"Automatic in-place update is unavailable for '{res.install_type}' installs; manual download from Release required."

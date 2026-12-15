@@ -2,6 +2,18 @@
 
 # Changelog (Français)
 
+## [0.4.3] - 2026-12-15
+
+### Ajouté
+- **Icône Unifiée sur Toutes les Plateformes :** L'icône du bureau ([`assets/coincalc.svg`](../assets/coincalc.svg)) équipe désormais **Android Kotlin**, **Flutter** (iOS, macOS, Windows) et **Windows GTK 4**.
+- **Parité Android Kotlin & Thème Glassmorphism :** Nouveau thème **Glass** par défaut (inspiré de Semifusa Android Player), paramètres par onglets (**Général**, **Apparence**, **Aide**), **Mode Avancé avec graphiques `Canvas` interactifs**, 28 devises fiduciaires, 13 cryptos, recherche, cache hors ligne et toutes les sources.
+- **Saisie Mobile & Bordures Visibles :** Option mobile dans **Apparence** (**Calculatrice interne par défaut** bloquant le clavier système sous le champ actif vs **Clavier numérique avec symboles**) ; boutons de devise avec bordure visible.
+- **Format `Code — Nom`, Couleur d'Arrière-Plan & Flux de Mise à Jour :** Format par défaut **Code — Nom**, **Couleur d'arrière-plan** personnalisable, pop-up de mise à jour, résumé en 1 phrase dans Paramètres, récupération d'échec, guide d'autorisation APK Android et tutoriel iOS.
+
+### Modifié & Sécurité
+- **Bouton `+` Fiduciaire Uniquement :** N'ajoute jamais de crypto automatiquement et remplace les devises non calculables.
+- **Durcissement OWASP & CI :** Journaux privés `0o600`, validation stricte `#RRGGBB`, limites AST, HTTPS + plafond 2 Mo, nettoyage CRLF, Android R8/`allowBackup=false`/`usesCleartextTraffic=false`, historiques complets Flutter et tentatives de téléversement CI.
+
 ## [0.4.2] - 2026-12-14
 
 ### Corrigé

@@ -2,19 +2,41 @@
 
 from collections import deque
 from datetime import datetime
+import os
 from pathlib import Path
 import sys
-import tempfile
 import threading
 import traceback
 
 from .settings import DATA_DIR
 
-TMP_LOG_FILE = Path(tempfile.gettempdir()) / "coincalc-session.log"
+_CACHE_HOME = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "coincalc"
+TMP_LOG_FILE = _CACHE_HOME / "session.log"
 PERSIST_LOG_FILE = DATA_DIR / "coincalc.log"
 _BUFFER: deque[str] = deque(maxlen=80)
 _LOCK = threading.Lock()
 _PERSIST = False
+
+
+def _ensure_private_dir(path: Path) -> None:
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    try:
+        os.chmod(path, 0o700)
+    except OSError:
+        pass
+
+
+def _append_private_line(path: Path, line: str) -> None:
+    _ensure_private_dir(path.parent)
+    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    try:
+        os.write(fd, line.encode("utf-8"))
+    finally:
+        os.close(fd)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
 
 
 def set_persist_logs(persist: bool) -> None:
@@ -22,7 +44,7 @@ def set_persist_logs(persist: bool) -> None:
     with _LOCK:
         _PERSIST = persist
         if persist:
-            DATA_DIR.mkdir(parents=True, exist_ok=True)
+            _ensure_private_dir(DATA_DIR)
 
 
 def init_session_log(persist: bool = False) -> None:
@@ -32,14 +54,18 @@ def init_session_log(persist: bool = False) -> None:
         _PERSIST = persist
         _BUFFER.clear()
         try:
-            TMP_LOG_FILE.write_text("", encoding="utf-8")
+            _ensure_private_dir(TMP_LOG_FILE.parent)
+            fd = os.open(str(TMP_LOG_FILE), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            os.close(fd)
+            os.chmod(TMP_LOG_FILE, 0o600)
         except Exception:
             pass
         if persist:
             try:
-                DATA_DIR.mkdir(parents=True, exist_ok=True)
-                with PERSIST_LOG_FILE.open("a", encoding="utf-8") as f:
-                    f.write(f"\n=== Session {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} ===\n")
+                _append_private_line(
+                    PERSIST_LOG_FILE,
+                    f"\n=== Session {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} ===\n",
+                )
             except Exception:
                 pass
 
@@ -64,15 +90,12 @@ def log_event(category: str, message: str) -> None:
     with _LOCK:
         _BUFFER.append(line)
         try:
-            with TMP_LOG_FILE.open("a", encoding="utf-8") as f:
-                f.write(line + "\n")
+            _append_private_line(TMP_LOG_FILE, line + "\n")
         except Exception:
             pass
         if _PERSIST:
             try:
-                DATA_DIR.mkdir(parents=True, exist_ok=True)
-                with PERSIST_LOG_FILE.open("a", encoding="utf-8") as f:
-                    f.write(line + "\n")
+                _append_private_line(PERSIST_LOG_FILE, line + "\n")
             except Exception:
                 pass
 

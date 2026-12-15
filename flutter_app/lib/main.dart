@@ -34,18 +34,28 @@ class _CoinCalcAppState extends State<CoinCalcApp> {
   @override
   Widget build(BuildContext context) {
     final seed = Color(widget.settings.accentColor);
+    final customBg = widget.settings.bgColorMode == 'custom' ? Color(widget.settings.bgColor) : null;
+    final customFg = widget.settings.fontColorMode == 'custom' ? Color(widget.settings.fontColor) : null;
+    final lightScheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light);
+    final darkScheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark);
+
+    ThemeData buildTheme(ColorScheme scheme) {
+      final adjustedScheme = customBg != null ? scheme.copyWith(surface: customBg) : scheme;
+      final base = ThemeData(useMaterial3: true, colorScheme: adjustedScheme);
+      return base.copyWith(
+        scaffoldBackgroundColor: customBg ?? base.scaffoldBackgroundColor,
+        textTheme: customFg != null
+            ? base.textTheme.apply(bodyColor: customFg, displayColor: customFg)
+            : base.textTheme,
+      );
+    }
+
     return MaterialApp(
       title: 'CoinCalc',
       debugShowCheckedModeBanner: false,
       themeMode: _themeMode,
-      theme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light),
-      ),
-      darkTheme: ThemeData(
-        useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark),
-      ),
+      theme: buildTheme(lightScheme),
+      darkTheme: buildTheme(darkScheme),
       home: MediaQuery(
         data: MediaQuery.of(context).copyWith(
           textScaler: TextScaler.linear(widget.settings.zoomPercent / 100.0),

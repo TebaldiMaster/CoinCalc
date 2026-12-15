@@ -1,0 +1,554 @@
+package com.tebaldi.coincalc.ui
+
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tebaldi.coincalc.R
+import com.tebaldi.coincalc.service.*
+import kotlinx.coroutines.launch
+
+private val ACCENT_PRESETS = listOf(
+    0xFF3584E4L,
+    0xFFE14B6AL,
+    0xFF38BDF8L,
+    0xFF2EC27EL,
+    0xFF9141ACL,
+    0xFFE66100L,
+    0xFFD14D72L,
+)
+
+private val BG_PRESETS = listOf(
+    0xFF060508L,
+    0xFF0F172AL,
+    0xFF18181BL,
+    0xFFFAFAFAL,
+    0xFFEEF2F6L,
+)
+
+private val FONT_PRESETS = listOf(
+    0xFFF5F5F7L,
+    0xFFE2E8F0L,
+    0xFFFFD54FL,
+    0xFF242424L,
+    0xFF111827L,
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreenDialog(
+    settings: AndroidAppSettings,
+    pendingUpdate: ReleaseUpdateInfo?,
+    autoUpdateError: String,
+    onUpdateSettings: (AndroidAppSettings) -> Unit,
+    onTriggerUpdate: (ReleaseUpdateInfo) -> Unit,
+    onClose: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val lang = settings.language
+    var tabIdx by remember { mutableIntStateOf(0) }
+    var checkStatus by remember { mutableStateOf("") }
+    var localPending by remember(pendingUpdate) { mutableStateOf(pendingUpdate) }
+    var showAbout by remember { mutableStateOf(false) }
+    var showChangelog by remember { mutableStateOf(false) }
+    var showLicense by remember { mutableStateOf(false) }
+    var showReleaseChanges by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
+    var feedbackText by remember { mutableStateOf("") }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("${tr(lang, "settings")} · v0.4.3") },
+                    navigationIcon = {
+                        IconButton(onClick = onClose) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    },
+                )
+            },
+        ) { pad ->
+            Column(modifier = Modifier.padding(pad).fillMaxSize()) {
+                TabRow(selectedTabIndex = tabIdx) {
+                    Tab(selected = tabIdx == 0, onClick = { tabIdx = 0 }, text = { Text(tr(lang, "general")) })
+                    Tab(selected = tabIdx == 1, onClick = { tabIdx = 1 }, text = { Text(tr(lang, "appearance")) })
+                    Tab(selected = tabIdx == 2, onClick = { tabIdx = 2 }, text = { Text(tr(lang, "help")) })
+                }
+
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    when (tabIdx) {
+                        0 -> {
+                            Text("${tr(lang, "decimals")}: ${settings.decimals}", fontWeight = FontWeight.Medium)
+                            Slider(
+                                value = settings.decimals.toFloat(),
+                                onValueChange = { onUpdateSettings(settings.copy(decimals = it.toInt())) },
+                                valueRange = 2f..10f,
+                                steps = 7,
+                            )
+
+                            var modeOpen by remember { mutableStateOf(false) }
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text(tr(lang, "mode"), modifier = Modifier.weight(1f))
+                                Box {
+                                    OutlinedButton(onClick = { modeOpen = true }) {
+                                        Text(tr(lang, settings.mode))
+                                    }
+                                    DropdownMenu(expanded = modeOpen, onDismissRequest = { modeOpen = false }) {
+                                        listOf("simple", "advanced").forEach { m ->
+                                            DropdownMenuItem(
+                                                text = { Text(tr(lang, m)) },
+                                                onClick = {
+                                                    modeOpen = false
+                                                    onUpdateSettings(settings.copy(mode = m))
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            var langOpen by remember { mutableStateOf(false) }
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text(tr(lang, "language"), modifier = Modifier.weight(1f))
+                                Box {
+                                    OutlinedButton(onClick = { langOpen = true }) {
+                                        Text(kLanguages.firstOrNull { it.first == settings.language }?.second ?: settings.language)
+                                    }
+                                    DropdownMenu(expanded = langOpen, onDismissRequest = { langOpen = false }) {
+                                        kLanguages.forEach { (code, label) ->
+                                            DropdownMenuItem(
+                                                text = { Text(label) },
+                                                onClick = {
+                                                    langOpen = false
+                                                    onUpdateSettings(settings.copy(language = code))
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            SwitchRow(
+                                label = tr(lang, "auto_fallback"),
+                                checked = settings.autoFallbackSource,
+                                onCheckedChange = { onUpdateSettings(settings.copy(autoFallbackSource = it)) },
+                            )
+                            SwitchRow(
+                                label = tr(lang, "auto_check_updates"),
+                                checked = settings.autoCheckUpdates,
+                                onCheckedChange = { onUpdateSettings(settings.copy(autoCheckUpdates = it)) },
+                            )
+                            SwitchRow(
+                                label = tr(lang, "auto_update"),
+                                checked = settings.autoUpdate,
+                                enabled = settings.autoCheckUpdates,
+                                onCheckedChange = { onUpdateSettings(settings.copy(autoUpdate = it)) },
+                            )
+                            SwitchRow(
+                                label = tr(lang, "persist_logs"),
+                                checked = settings.persistLogs,
+                                onCheckedChange = {
+                                    SessionLogger.setPersist(it)
+                                    onUpdateSettings(settings.copy(persistLogs = it))
+                                },
+                            )
+                        }
+
+                        1 -> {
+                            var themeOpen by remember { mutableStateOf(false) }
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text(tr(lang, "theme"), modifier = Modifier.weight(1f))
+                                Box {
+                                    OutlinedButton(onClick = { themeOpen = true }) {
+                                        Text(tr(lang, "theme_${settings.theme}"))
+                                    }
+                                    DropdownMenu(expanded = themeOpen, onDismissRequest = { themeOpen = false }) {
+                                        listOf("glass", "system", "light", "dark").forEach { t ->
+                                            DropdownMenuItem(
+                                                text = { Text(tr(lang, "theme_$t")) },
+                                                onClick = {
+                                                    themeOpen = false
+                                                    onUpdateSettings(settings.copy(theme = t))
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Text(tr(lang, "accent_color"), fontWeight = FontWeight.Medium)
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                ACCENT_PRESETS.forEach { hex ->
+                                    ColorDot(
+                                        color = Color(hex),
+                                        selected = settings.accentColor == hex,
+                                        onClick = { onUpdateSettings(settings.copy(accentColor = hex)) },
+                                    )
+                                }
+                            }
+
+                            var fontModeOpen by remember { mutableStateOf(false) }
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text(tr(lang, "font_color"), modifier = Modifier.weight(1f))
+                                Box {
+                                    OutlinedButton(onClick = { fontModeOpen = true }) {
+                                        Text(tr(lang, settings.fontColorMode))
+                                    }
+                                    DropdownMenu(expanded = fontModeOpen, onDismissRequest = { fontModeOpen = false }) {
+                                        listOf("auto", "custom").forEach { fm ->
+                                            DropdownMenuItem(
+                                                text = { Text(tr(lang, fm)) },
+                                                onClick = {
+                                                    fontModeOpen = false
+                                                    onUpdateSettings(settings.copy(fontColorMode = fm))
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (settings.fontColorMode == "custom") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    FONT_PRESETS.forEach { hex ->
+                                        ColorDot(
+                                            color = Color(hex),
+                                            selected = settings.fontColor == hex,
+                                            onClick = { onUpdateSettings(settings.copy(fontColor = hex)) },
+                                        )
+                                    }
+                                }
+                            }
+
+                            var bgModeOpen by remember { mutableStateOf(false) }
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text(tr(lang, "bg_color"), modifier = Modifier.weight(1f))
+                                Box {
+                                    OutlinedButton(onClick = { bgModeOpen = true }) {
+                                        Text(tr(lang, settings.bgColorMode))
+                                    }
+                                    DropdownMenu(expanded = bgModeOpen, onDismissRequest = { bgModeOpen = false }) {
+                                        listOf("auto", "custom").forEach { bm ->
+                                            DropdownMenuItem(
+                                                text = { Text(tr(lang, bm)) },
+                                                onClick = {
+                                                    bgModeOpen = false
+                                                    onUpdateSettings(settings.copy(bgColorMode = bm))
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (settings.bgColorMode == "custom") {
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    BG_PRESETS.forEach { hex ->
+                                        ColorDot(
+                                            color = Color(hex),
+                                            selected = settings.bgColor == hex,
+                                            onClick = { onUpdateSettings(settings.copy(bgColor = hex)) },
+                                        )
+                                    }
+                                }
+                            }
+
+                            var dispOpen by remember { mutableStateOf(false) }
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text(tr(lang, "currency_display"), modifier = Modifier.weight(1f))
+                                Box {
+                                    val lblKey = when (settings.currencyDisplayMode) {
+                                        "code" -> "display_code_only"
+                                        "name" -> "display_name_only"
+                                        else -> "display_code_name"
+                                    }
+                                    OutlinedButton(onClick = { dispOpen = true }) {
+                                        Text(tr(lang, lblKey), maxLines = 1)
+                                    }
+                                    DropdownMenu(expanded = dispOpen, onDismissRequest = { dispOpen = false }) {
+                                        listOf(
+                                            "code" to "display_code_only",
+                                            "code_name" to "display_code_name",
+                                            "name" to "display_name_only",
+                                        ).forEach { (id, k) ->
+                                            DropdownMenuItem(
+                                                text = { Text(tr(lang, k)) },
+                                                onClick = {
+                                                    dispOpen = false
+                                                    onUpdateSettings(settings.copy(currencyDisplayMode = id))
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            var inpOpen by remember { mutableStateOf(false) }
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text(tr(lang, "mobile_input_mode"), modifier = Modifier.weight(1f))
+                                Box {
+                                    val k = if (settings.mobileInputMode == "keyboard") "mobile_input_keyboard" else "mobile_input_calculator"
+                                    OutlinedButton(onClick = { inpOpen = true }) {
+                                        Text(tr(lang, k), maxLines = 1)
+                                    }
+                                    DropdownMenu(expanded = inpOpen, onDismissRequest = { inpOpen = false }) {
+                                        listOf(
+                                            "calculator" to "mobile_input_calculator",
+                                            "keyboard" to "mobile_input_keyboard",
+                                        ).forEach { (id, kItem) ->
+                                            DropdownMenuItem(
+                                                text = { Text(tr(lang, kItem)) },
+                                                onClick = {
+                                                    inpOpen = false
+                                                    onUpdateSettings(settings.copy(mobileInputMode = id))
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            Text("${tr(lang, "zoom")}: ${settings.zoomPercent}%", fontWeight = FontWeight.Medium)
+                            Slider(
+                                value = settings.zoomPercent.toFloat(),
+                                onValueChange = { onUpdateSettings(settings.copy(zoomPercent = ((it / 5f).toInt() * 5).coerceIn(75, 150))) },
+                                valueRange = 75f..150f,
+                                steps = 14,
+                            )
+                        }
+
+                        else -> {
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Column {
+                                    ListItem(
+                                        headlineContent = { Text(tr(lang, "about")) },
+                                        supportingContent = { Text("CoinCalc · ${tr(lang, "about_version")}") },
+                                        modifier = Modifier.clickable { showAbout = true },
+                                    )
+                                    HorizontalDivider()
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(tr(lang, "send_feedback"), fontWeight = FontWeight.Medium)
+                                        OutlinedTextField(
+                                            value = feedbackText,
+                                            onValueChange = { feedbackText = it },
+                                            minLines = 2,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        Button(
+                                            onClick = {
+                                                val msg = feedbackText.trim()
+                                                if (msg.isNotEmpty()) {
+                                                    val uri = Uri.parse(
+                                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.3] Feedback")}&body=${Uri.encode(msg)}",
+                                                    )
+                                                    ctx.startActivity(Intent(Intent.ACTION_SENDTO, uri))
+                                                }
+                                            },
+                                        ) { Text(tr(lang, "send_feedback")) }
+                                    }
+                                    HorizontalDivider()
+                                    ListItem(
+                                        headlineContent = { Text(tr(lang, "check_updates")) },
+                                        supportingContent = checkStatus.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+                                        trailingContent = {
+                                            FilledTonalButton(
+                                                onClick = {
+                                                    scope.launch {
+                                                        checkStatus = "..."
+                                                        val res = checkLatestGitHubRelease("0.4.3")
+                                                        if (res.status == "update_available") {
+                                                            localPending = res
+                                                            checkStatus = "${tr(lang, "updates_available")} ${res.latestVersion}"
+                                                        } else if (res.status == "up_to_date") {
+                                                            localPending = null
+                                                            checkStatus = "${tr(lang, "updates_up_to_date")} (v0.4.3)"
+                                                        } else {
+                                                            checkStatus = "${tr(lang, "updates_error")} (${res.errorDetail})"
+                                                        }
+                                                    }
+                                                },
+                                            ) { Text(tr(lang, "check_updates")) }
+                                        },
+                                    )
+                                    localPending?.takeIf { it.status == "update_available" }?.let { upd ->
+                                        HorizontalDivider()
+                                        ListItem(
+                                            headlineContent = { Text(tr(lang, "update_invite_title")) },
+                                            supportingContent = {
+                                                Text(
+                                                    "v0.4.3 → ${upd.latestVersion}" +
+                                                        if (autoUpdateError.isNotEmpty()) " · ${tr(lang, "update_auto_failed_title")}" else "",
+                                                )
+                                            },
+                                            trailingContent = {
+                                                Button(onClick = { onTriggerUpdate(upd) }) {
+                                                    Text(tr(lang, "update_now"))
+                                                }
+                                            },
+                                        )
+                                        ListItem(
+                                            headlineContent = {
+                                                Text(upd.summary.ifEmpty { tr(lang, "update_summary_fallback") })
+                                            },
+                                            trailingContent = {
+                                                OutlinedButton(onClick = { showReleaseChanges = upd }) {
+                                                    Text(tr(lang, "update_view_changes"))
+                                                }
+                                            },
+                                        )
+                                    }
+                                    HorizontalDivider()
+                                    ListItem(
+                                        headlineContent = { Text(tr(lang, "license")) },
+                                        supportingContent = { Text("MIT License") },
+                                        modifier = Modifier.clickable { showLicense = true },
+                                    )
+                                    HorizontalDivider()
+                                    ListItem(
+                                        headlineContent = { Text(tr(lang, "changelog")) },
+                                        modifier = Modifier.clickable { showChangelog = true },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAbout) {
+        AlertDialog(
+            onDismissRequest = { showAbout = false },
+            title = { Text(tr(lang, "about")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Image(
+                        painter = painterResource(id = R.mipmap.ic_launcher_round),
+                        contentDescription = "CoinCalc",
+                        modifier = Modifier.size(64.dp),
+                    )
+                    Text("CoinCalc · ${tr(lang, "about_version")}", fontWeight = FontWeight.Bold)
+                    Row {
+                        Text("${tr(lang, "about_dev")} ")
+                        Text(
+                            "Tebaldi",
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable {
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/TebaldiMaster")))
+                            },
+                        )
+                    }
+                    Text(tr(lang, "about_assist"), style = MaterialTheme.typography.bodySmall)
+                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
+                    Text(
+                        "GitHub: TebaldiMaster/CoinCalc",
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/TebaldiMaster/CoinCalc")))
+                        },
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { showAbout = false }) { Text("OK") } },
+        )
+    }
+
+    if (showLicense) {
+        AlertDialog(
+            onDismissRequest = { showLicense = false },
+            title = { Text(tr(lang, "license")) },
+            text = { Text("MIT License\n\nCopyright (c) 2026 Tebaldi (TebaldiMaster)\nPermission is hereby granted, free of charge, to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software under the MIT License.") },
+            confirmButton = { TextButton(onClick = { showLicense = false }) { Text("OK") } },
+        )
+    }
+
+    if (showChangelog) {
+        AlertDialog(
+            onDismissRequest = { showChangelog = false },
+            title = { Text(tr(lang, "changelog")) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(
+                        "• v0.4.3: Ícone unificado do Desktop, tema Glassmorphism (Semifusa), bordas nos botões de moeda, calculadora interna por campo sem teclado do sistema, Modo Avançado com gráficos interativos, botão '+' apenas com moedas fiduciárias, exibição padrão Sigla — Nome, endurecimento OWASP e fluxo guiado de atualização.\n\n" +
+                            "• v0.4.2: Múltiplas moedas e cripto, subunidades (sat/Gwei/lamport/litoshi), Wise com IOF, relatório de erros CC-NET-001 / CC-SRC-003.",
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { showChangelog = false }) { Text("OK") } },
+        )
+    }
+
+    showReleaseChanges?.let { upd ->
+        AlertDialog(
+            onDismissRequest = { showReleaseChanges = null },
+            title = { Text("${tr(lang, "update_changelog_title")} (${upd.latestVersion})") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(upd.changelogBody.ifEmpty { tr(lang, "update_summary_fallback") })
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val u = upd.releaseUrl.ifEmpty { "https://github.com/TebaldiMaster/CoinCalc/releases/latest" }
+                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
+                    showReleaseChanges = null
+                }) { Text(tr(lang, "update_open_release")) }
+            },
+            dismissButton = { TextButton(onClick = { showReleaseChanges = null }) { Text("OK") } },
+        )
+    }
+}
+
+@Composable
+private fun SwitchRow(
+    label: String,
+    checked: Boolean,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(
+            label,
+            modifier = Modifier.weight(1f),
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
+        )
+        Switch(checked = checked, enabled = enabled, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun ColorDot(color: Color, selected: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(color)
+            .border(BorderStroke(if (selected) 2.5.dp else 1.dp, if (selected) Color.White else Color.Gray.copy(alpha = 0.5f)), CircleShape)
+            .clickable(onClick = onClick),
+    )
+}

@@ -46,7 +46,8 @@ def open_mailto(subject: str, body: str) -> bool:
 
 def format_error_email_body(err: AppErrorReport, reply_email: str = "") -> str:
     session_log = get_recent_log()
-    reply_line = f"E-mail para resposta: {reply_email.strip()}\n" if reply_email.strip() else ""
+    safe_reply = reply_email.replace("\r", "").replace("\n", "").strip()[:120]
+    reply_line = f"E-mail para resposta: {safe_reply}\n" if safe_reply else ""
     return (
         f"App: {APP_NAME} v{__version__}\n"
         f"OS: {platform.system()} {platform.release()}\n"

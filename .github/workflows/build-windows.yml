@@ -48,6 +48,7 @@ jobs:
             --noconfirm \
             --hidden-import gi \
             --hidden-import cairo \
+            --icon "assets/coincalc.ico" \
             --add-data "assets;assets" \
             --add-data "docs;docs" \
             --add-data "LICENSE;." \
@@ -65,7 +66,7 @@ jobs:
         shell: pwsh
         run: |
           $ver = "${{ github.ref_name }}".TrimStart("v")
-          if (-not $ver -or $ver -eq "main") { $ver = "0.4.2" }
+          if (-not $ver -or $ver -eq "main") { $ver = "0.4.3" }
           iscc "/DMyAppVersion=$ver" packaging\windows\coincalc-gtk.iss
 
       - name: Upload build artifacts
@@ -78,8 +79,18 @@ jobs:
 
       - name: Attach to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            CoinCalc-windows-x86_64.zip
-            CoinCalc-windows-x86_64-setup.exe
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          for ($i = 1; $i -le 6; $i++) {
+            gh release view $tag 2>$null
+            if ($LASTEXITCODE -ne 0) {
+              gh release create $tag --title "CoinCalc $tag" --generate-notes 2>$null
+            }
+            gh release upload $tag CoinCalc-windows-x86_64.zip CoinCalc-windows-x86_64-setup.exe --clobber
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds (4 * $i)
+          }
+          if ($LASTEXITCODE -ne 0) { exit 1 }

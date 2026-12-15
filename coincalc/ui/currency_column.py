@@ -27,11 +27,13 @@ class CurrencyColumn(Gtk.Box):
         on_remove: Callable[[int], None],
         on_copy_formatted: Callable[[int], str],
         on_scale_changed: Callable[[int, str], None],
+        display_mode: str = "code_name",
     ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.index = index
         self.code = code
         self.lang = lang
+        self.display_mode = display_mode if display_mode in ("code", "code_name", "name") else "code_name"
         self.category = "crypto" if is_crypto(code) else "fiat"
         self.scale_name = scale_name
         self._on_currency_changed = on_currency_changed
@@ -230,6 +232,19 @@ class CurrencyColumn(Gtk.Box):
             self.set_currency(code)
             self._on_currency_changed(self.index, code)
 
+    def _format_selector_label(self, cur) -> str:
+        name = cur.name_pt if self.lang == "pt_BR" else cur.name_en
+        if self.display_mode == "code":
+            return f"{cur.flag}  {cur.code}"
+        if self.display_mode == "name":
+            return f"{cur.flag}  {name}"
+        return f"{cur.flag}  {cur.code} — {name}"
+
+    def set_display_mode(self, mode: str) -> None:
+        self.display_mode = mode if mode in ("code", "code_name", "name") else "code_name"
+        cur = get_currency(self.code)
+        self._selector_label.set_text(self._format_selector_label(cur))
+
     def set_currency(self, code: str) -> None:
         self.code = code
         cur = get_currency(code)
@@ -238,7 +253,7 @@ class CurrencyColumn(Gtk.Box):
         self.fiat_btn.set_active(cur.category == "fiat")
         self.crypto_btn.set_active(cur.category == "crypto")
         self._syncing_cat = False
-        self._selector_label.set_text(f"{cur.flag}  {cur.code}")
+        self._selector_label.set_text(self._format_selector_label(cur))
         self._rebuild_scales(cur.scales)
 
     def _rebuild_scales(self, scales: tuple[tuple[str, float], ...]) -> None:
@@ -303,6 +318,8 @@ class CurrencyColumn(Gtk.Box):
         self.copy_val_btn.set_tooltip_text(tr(lang, "copy_value"))
         self.copy_fmt_btn.set_tooltip_text(tr(lang, "copy_formatted"))
         self.copied_label.set_text(tr(lang, "copied"))
+        self._selector_label.set_text(self._format_selector_label(get_currency(self.code)))
+        self._populate_list(search_currencies(self._search_entry.get_text(), self.category))
 
     def _handle_entry_changed(self, entry: Gtk.Entry) -> None:
         if self._updating_text:

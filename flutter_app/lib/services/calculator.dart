@@ -1,6 +1,10 @@
 /// Safe recursive-descent arithmetic expression evaluator for currency inputs.
 class MathEvaluator {
+  static const int _kMaxExprLength = 256;
+  static const int _kMaxDepth = 16;
+
   static double? evaluate(String raw) {
+    if (raw.length > _kMaxExprLength) return null;
     final cleaned = _normalize(raw);
     if (cleaned.isEmpty) return null;
     try {
@@ -59,22 +63,31 @@ class MathEvaluator {
 class _Parser {
   final String input;
   int pos = 0;
+  int _depth = 0;
 
   _Parser(this.input);
 
   double parseExpression() {
-    var left = parseTerm();
-    while (pos < input.length) {
-      final ch = input[pos];
-      if (ch == '+' || ch == '-') {
-        pos++;
-        final right = parseTerm();
-        left = ch == '+' ? left + right : left - right;
-      } else {
-        break;
-      }
+    _depth++;
+    if (_depth > MathEvaluator._kMaxDepth) {
+      throw Exception('Max depth exceeded');
     }
-    return left;
+    try {
+      var left = parseTerm();
+      while (pos < input.length) {
+        final ch = input[pos];
+        if (ch == '+' || ch == '-') {
+          pos++;
+          final right = parseTerm();
+          left = ch == '+' ? left + right : left - right;
+        } else {
+          break;
+        }
+      }
+      return left;
+    } finally {
+      _depth--;
+    }
   }
 
   double parseTerm() {

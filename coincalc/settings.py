@@ -36,6 +36,9 @@ class AppSettings:
     accent_color: str = "#3584e4"  # Zorin/Adwaita blue default
     font_color_mode: str = "auto"  # auto | custom
     font_color: str = "#242424"
+    bg_color_mode: str = "auto"    # auto | custom
+    bg_color: str = "#fafafa"
+    currency_display_mode: str = "code_name"  # code | code_name | name
     decimals: int = 2
     mode: str = "simple"           # simple | advanced
     source: str = "wise"
@@ -50,6 +53,7 @@ class AppSettings:
     active_column: int = 0
     auto_check_updates: bool = True
     auto_update: bool = False
+    dismissed_update_version: str = ""
     persist_logs: bool = False
     auto_fallback_source: bool = True
     zoom_percent: int = 100
@@ -70,6 +74,12 @@ class AppSettings:
             obj.currencies = obj.currencies[:4]
             obj.decimals = max(2, min(10, int(obj.decimals)))
             obj.zoom_percent = max(75, min(150, int(obj.zoom_percent)))
+            if obj.currency_display_mode not in ("code", "code_name", "name"):
+                obj.currency_display_mode = "code_name"
+            if obj.bg_color_mode not in ("auto", "custom"):
+                obj.bg_color_mode = "auto"
+            if obj.font_color_mode not in ("auto", "custom"):
+                obj.font_color_mode = "auto"
             if obj.active_column >= len(obj.currencies):
                 obj.active_column = 0
             return obj

@@ -108,6 +108,13 @@ jobs:
           path: android_kotlin/CoinCalc-android-kotlin.apk
       - name: Attach Android APK to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: android_kotlin/CoinCalc-android-kotlin.apk
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          for i in 1 2 3 4 5 6; do
+            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "CoinCalc $TAG" --generate-notes || true
+            if gh release upload "$TAG" android_kotlin/CoinCalc-android-kotlin.apk --clobber; then exit 0; fi
+            sleep $((i * 4))
+          done
+          exit 1

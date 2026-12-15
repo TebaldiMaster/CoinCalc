@@ -1,6 +1,6 @@
 #define MyAppName "CoinCalc"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.4.2"
+  #define MyAppVersion "0.4.3"
 #endif
 #define MyAppPublisher "Tebaldi"
 #define MyAppURL "https://github.com/TebaldiMaster/CoinCalc"
@@ -20,6 +20,8 @@ AllowNoIcons=yes
 LicenseFile=..\..\LICENSE
 OutputDir=..\..\
 OutputBaseFilename=CoinCalc-windows-x86_64-setup
+SetupIconFile=..\..\assets\coincalc.ico
+UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern

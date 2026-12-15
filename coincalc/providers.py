@@ -11,8 +11,9 @@ import urllib.request
 
 from .currencies import CURRENCIES, get_currency, is_crypto
 
-USER_AGENT = "CoinCalc/0.4 (Zorin OS; +https://github.com/TebaldiMaster)"
+USER_AGENT = "CoinCalc/0.4.3 (Zorin OS; +https://github.com/TebaldiMaster)"
 TIMEOUT = 10
+MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -69,9 +70,18 @@ class HistoryPoint:
 
 
 def _http_get_json(url: str) -> Any:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise ValueError("Only HTTPS URLs are allowed")
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-        return json.loads(resp.read().decode("utf-8"))
+        final_parsed = urllib.parse.urlparse(resp.geturl())
+        if final_parsed.scheme != "https":
+            raise ValueError("Unsafe non-HTTPS redirect")
+        raw = resp.read(MAX_RESPONSE_BYTES + 1)
+        if len(raw) > MAX_RESPONSE_BYTES:
+            raise ValueError("Response payload exceeds 2 MB limit")
+        return json.loads(raw.decode("utf-8"))
 
 
 def fetch_wise_rates(base: str, targets: list[str], send_amount: float, with_tax: bool) -> QuoteResult:

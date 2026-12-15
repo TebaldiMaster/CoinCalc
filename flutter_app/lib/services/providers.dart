@@ -77,6 +77,7 @@ class HistoryPoint {
 }
 
 const Map<String, int> _kPeriodDays = {
+  'hour': 1,
   'day': 1,
   'week': 7,
   'month': 30,
@@ -93,12 +94,21 @@ String _nowFormatted() {
 dynamic _mapGet(dynamic obj, String key) => obj is Map ? obj[key] : null;
 dynamic _listGet(dynamic obj, int idx) => (obj is List && idx >= 0 && idx < obj.length) ? obj[idx] : null;
 
+const int _kMaxResponseBytes = 2 * 1024 * 1024;
+
 Future<dynamic> _getJson(String url) async {
+  final uri = Uri.parse(url);
+  if (uri.scheme != 'https' || uri.host.isEmpty) {
+    throw Exception('Only HTTPS URLs are allowed');
+  }
   final res = await http
-      .get(Uri.parse(url), headers: {'User-Agent': 'CoinCalc/0.4.2', 'Accept': 'application/json'})
+      .get(uri, headers: const {'User-Agent': 'CoinCalc/0.4.3', 'Accept': 'application/json'})
       .timeout(const Duration(seconds: 10));
   if (res.statusCode < 200 || res.statusCode >= 300) {
     throw Exception('HTTP ${res.statusCode}');
+  }
+  if (res.bodyBytes.length > _kMaxResponseBytes) {
+    throw Exception('Response payload exceeds 2 MB limit');
   }
   return jsonDecode(res.body);
 }
@@ -466,6 +476,93 @@ Future<List<HistoryPoint>> fetchHistory({
     }).toList();
   }
 
+  if (source == 'bcb') {
+    final end = DateTime.now();
+    final start = end.subtract(Duration(days: _kPeriodDays[period] ?? 7));
+    String fmt(DateTime d) => '${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}-${d.year}';
+    String labelOf(String iso) {
+      final dt = DateTime.tryParse(iso);
+      return dt == null ? iso : '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
+    }
+
+    Future<Map<String, double>> bcbSeries(String code) async {
+      if (code == 'BRL') return {};
+      final url =
+          "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/"
+          "CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)"
+          "?@moeda='$code'&@dataInicial='${fmt(start)}'&@dataFinalCotacao='${fmt(end)}'&%24top=5000&%24format=json";
+      final data = await _getJson(url);
+      final vals = (_mapGet(data, 'value') as List?) ?? [];
+      final byDay = <String, double>{};
+      for (final row in vals) {
+        final rawDate = (row['dataHoraCotacao'] ?? '').toString();
+        final v = double.tryParse((row['cotacaoVenda'] ?? '').toString());
+        if (rawDate.length >= 10 && v != null && v > 0) {
+          byDay[rawDate.substring(0, 10)] = v;
+        }
+      }
+      return byDay;
+    }
+
+    if (target == 'BRL') {
+      final sBase = await bcbSeries(base);
+      final days = sBase.keys.toList()..sort();
+      return days.map((d) => HistoryPoint(timestamp: DateTime.parse(d).millisecondsSinceEpoch ~/ 1000, label: labelOf(d), value: sBase[d]!)).toList();
+    }
+    if (base == 'BRL') {
+      final sTgt = await bcbSeries(target);
+      final days = sTgt.keys.toList()..sort();
+      return days.where((d) => sTgt[d]! > 0).map((d) => HistoryPoint(timestamp: DateTime.parse(d).millisecondsSinceEpoch ~/ 1000, label: labelOf(d), value: 1.0 / sTgt[d]!)).toList();
+    }
+    final sBase = await bcbSeries(base);
+    final sTgt = await bcbSeries(target);
+    final common = sBase.keys.where((d) => sTgt.containsKey(d) && sTgt[d]! > 0).toList()..sort();
+    return common.map((d) => HistoryPoint(timestamp: DateTime.parse(d).millisecondsSinceEpoch ~/ 1000, label: labelOf(d), value: sBase[d]! / sTgt[d]!)).toList();
+  }
+
+  if (source == 'boc') {
+    final param = {
+      'week': 'recent_weeks=2',
+      'month': 'recent_months=1',
+      'year': 'recent_years=1',
+      'decade': 'recent_years=10',
+    }[period];
+    if (param == null) return [];
+    String labelOf(String iso) {
+      final dt = DateTime.tryParse(iso);
+      return dt == null ? iso : '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
+    }
+
+    Future<Map<String, double>> bocSeries(String code) async {
+      if (code == 'CAD') return {};
+      final sName = 'FX${Uri.encodeComponent(code)}CAD';
+      final data = await _getJson('https://www.bankofcanada.ca/valet/observations/$sName/json?$param');
+      final obs = (_mapGet(data, 'observations') as List?) ?? [];
+      final out = <String, double>{};
+      for (final row in obs) {
+        final d = (row['d'] ?? '').toString();
+        final val = double.tryParse((_mapGet(_mapGet(row, sName), 'v') ?? '').toString());
+        if (d.isNotEmpty && val != null && val > 0) out[d] = val;
+      }
+      return out;
+    }
+
+    if (target == 'CAD') {
+      final sBase = await bocSeries(base);
+      final days = sBase.keys.toList()..sort();
+      return days.map((d) => HistoryPoint(timestamp: DateTime.parse(d).millisecondsSinceEpoch ~/ 1000, label: labelOf(d), value: sBase[d]!)).toList();
+    }
+    if (base == 'CAD') {
+      final sTgt = await bocSeries(target);
+      final days = sTgt.keys.toList()..sort();
+      return days.where((d) => sTgt[d]! > 0).map((d) => HistoryPoint(timestamp: DateTime.parse(d).millisecondsSinceEpoch ~/ 1000, label: labelOf(d), value: 1.0 / sTgt[d]!)).toList();
+    }
+    final sBase = await bocSeries(base);
+    final sTgt = await bocSeries(target);
+    final common = sBase.keys.where((d) => sTgt.containsKey(d) && sTgt[d]! > 0).toList()..sort();
+    return common.map((d) => HistoryPoint(timestamp: DateTime.parse(d).millisecondsSinceEpoch ~/ 1000, label: labelOf(d), value: sBase[d]! / sTgt[d]!)).toList();
+  }
+
   if (source == 'coingecko') {
     final days = {'hour': 1, 'day': 1, 'week': 7, 'month': 30, 'year': 365}[period] ?? 7;
     final cgBase = getCurrency(base).coingeckoId;
@@ -511,10 +608,186 @@ Future<List<HistoryPoint>> fetchHistory({
     final rows = await _getJson('https://api.binance.com/api/v3/klines?symbol=$bSym$quoteSym&interval=${map[0]}&limit=${map[1]}') as List;
     return rows.map((r) {
       final ts = ((r[0] as num).toInt() ~/ 1000);
+      final dt = DateTime.fromMillisecondsSinceEpoch(ts * 1000);
+      final lbl = period == 'hour' || period == 'day'
+          ? '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}'
+          : '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}';
       final v = double.parse(r[4].toString());
-      return HistoryPoint(timestamp: ts, label: '$ts', value: invert ? (1.0 / v) : v);
+      return HistoryPoint(timestamp: ts, label: lbl, value: invert ? (1.0 / v) : v);
     }).toList();
   }
 
+  if (source == 'kraken') {
+    const pairMap = {
+      'BTC': 'XBTUSD',
+      'ETH': 'ETHUSD',
+      'SOL': 'SOLUSD',
+      'XRP': 'XRPUSD',
+      'ADA': 'ADAUSD',
+      'LTC': 'LTCUSD',
+      'LINK': 'LINKUSD',
+      'USDT': 'USDTZUSD',
+      'USDC': 'USDCUSD',
+      'DAI': 'DAIUSD',
+    };
+    final intervalMap = {'hour': 1, 'day': 15, 'week': 60, 'month': 1440, 'year': 1440};
+    final sinceSecs = {'hour': 3600, 'day': 86400, 'week': 7 * 86400, 'month': 30 * 86400, 'year': 365 * 86400}[period] ?? 604800;
+    final interval = intervalMap[period];
+    if (interval == null) return [];
+    final sinceTs = (DateTime.now().millisecondsSinceEpoch ~/ 1000) - sinceSecs;
+    final invert = !isCrypto(base) && isCrypto(target);
+    final cCode = isCrypto(base) ? base : target;
+    final fCode = isCrypto(base) ? target : base;
+    if (pairMap.containsKey(cCode) && (fCode == 'USD' || fCode == 'USDT')) {
+      final data = await _getJson('https://api.kraken.com/0/public/OHLC?pair=${pairMap[cCode]}&interval=$interval&since=$sinceTs');
+      final res = (_mapGet(data, 'result') as Map?) ?? {};
+      final key = res.keys.cast<String>().firstWhere((k) => k != 'last', orElse: () => '');
+      if (key.isNotEmpty && res[key] is List) {
+        final out = <HistoryPoint>[];
+        for (final r in (res[key] as List)) {
+          if (r is List && r.length > 4) {
+            final ts = (r[0] as num).toInt();
+            final v = double.tryParse(r[4].toString());
+            if (v != null && v > 0) {
+              final dt = DateTime.fromMillisecondsSinceEpoch(ts * 1000);
+              final lbl = '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}';
+              out.add(HistoryPoint(timestamp: ts, label: lbl, value: invert ? (1.0 / v) : v));
+            }
+          }
+        }
+        return out;
+      }
+    }
+    return [];
+  }
+
+  if (source == 'yahoo_crypto') {
+    final map = {
+      'hour': ['2d', '1m'],
+      'day': ['2d', '15m'],
+      'week': ['5d', '1h'],
+      'month': ['1mo', '1d'],
+      'year': ['1y', '1d'],
+      'decade': ['10y', '1wk'],
+    }[period]!;
+    Future<List<HistoryPoint>> yfCrypto(String sym, bool invert) async {
+      final data = await _getJson('https://query1.finance.yahoo.com/v8/finance/chart/${Uri.encodeComponent(sym)}?range=${map[0]}&interval=${map[1]}');
+      final res = (_mapGet(_mapGet(data, 'chart'), 'result') as List?) ?? [];
+      if (res.isEmpty) return [];
+      final ts = (_mapGet(res.first, 'timestamp') as List?) ?? [];
+      final quote0 = _listGet(_mapGet(_mapGet(res.first, 'indicators'), 'quote'), 0);
+      final closes = (_mapGet(quote0, 'close') as List?) ?? [];
+      final valid = <HistoryPoint>[];
+      for (var i = 0; i < ts.length && i < closes.length; i++) {
+        final v = closes[i];
+        if (v != null && (v as num).toDouble() > 0) {
+          final t = (ts[i] as num).toInt();
+          final dt = DateTime.fromMillisecondsSinceEpoch(t * 1000);
+          final lbl = '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}';
+          final val = v.toDouble();
+          valid.add(HistoryPoint(timestamp: t, label: lbl, value: invert ? (1.0 / val) : val));
+        }
+      }
+      if (valid.isEmpty) return [];
+      final refTs = valid.last.timestamp;
+      final cutoff = period == 'hour' ? (refTs - 3600) : (period == 'day' ? (refTs - 86400) : 0);
+      var out = valid.where((p) => p.timestamp >= cutoff).toList();
+      if (out.length < 2 && valid.length >= 2) {
+        out = valid.sublist(valid.length > 12 ? valid.length - 12 : 0);
+      }
+      return out;
+    }
+
+    if (isCrypto(base) && (target == 'USD' || target == 'USDT')) {
+      return yfCrypto('$base-USD', false);
+    }
+    if ((base == 'USD' || base == 'USDT') && isCrypto(target)) {
+      return yfCrypto('$target-USD', true);
+    }
+    return [];
+  }
+
   return [];
+}
+
+class ReleaseUpdateInfo {
+  final String status; // up_to_date | update_available | error
+  final String latestVersion;
+  final String releaseUrl;
+  final String summary;
+  final String changelogBody;
+  final String errorDetail;
+
+  const ReleaseUpdateInfo({
+    required this.status,
+    this.latestVersion = '',
+    this.releaseUrl = '',
+    this.summary = '',
+    this.changelogBody = '',
+    this.errorDetail = '',
+  });
+}
+
+String extractOneSentenceSummary(String body) {
+  for (final rawLine in body.split('\n')) {
+    final raw = rawLine.trim();
+    if (raw.isEmpty || raw.startsWith('#')) continue;
+    final trimmed = raw.replaceFirst(RegExp(r'^(?:[*\-•>]\s+)+'), '').trim();
+    if (trimmed.isEmpty || trimmed.toLowerCase().startsWith('full changelog')) continue;
+    final clean = trimmed.replaceAll('**', '').replaceAll('`', '');
+    var first = clean.split('. ').first.trim();
+    if (first.isNotEmpty) {
+      if (!first.endsWith('.')) first = '$first.';
+      return first.length > 120 ? '${first.substring(0, 117)}...' : first;
+    }
+  }
+  return '';
+}
+
+int compareSemVer(String a, String b) {
+  List<int> parse(String s) => s
+      .replaceAll(RegExp(r'^[vV]'), '')
+      .split('.')
+      .map((p) => int.tryParse(p.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
+      .toList();
+  final pa = parse(a);
+  final pb = parse(b);
+  final len = pa.length > pb.length ? pa.length : pb.length;
+  for (var i = 0; i < len; i++) {
+    final va = i < pa.length ? pa[i] : 0;
+    final vb = i < pb.length ? pb[i] : 0;
+    if (va != vb) return va.compareTo(vb);
+  }
+  return 0;
+}
+
+Future<ReleaseUpdateInfo> checkLatestGitHubRelease(String currentVersion) async {
+  try {
+    final data = await _getJson('https://api.github.com/repos/TebaldiMaster/CoinCalc/releases/latest');
+    if (data is! Map<String, dynamic>) {
+      return const ReleaseUpdateInfo(status: 'error', errorDetail: 'Invalid release payload');
+    }
+    final tag = (data['tag_name'] ?? '').toString();
+    final url = (data['html_url'] ?? 'https://github.com/TebaldiMaster/CoinCalc/releases/latest').toString();
+    final body = (data['body'] ?? '').toString();
+    final summary = extractOneSentenceSummary(body);
+    if (compareSemVer(tag, currentVersion) > 0) {
+      return ReleaseUpdateInfo(
+        status: 'update_available',
+        latestVersion: tag,
+        releaseUrl: url,
+        summary: summary,
+        changelogBody: body,
+      );
+    }
+    return ReleaseUpdateInfo(
+      status: 'up_to_date',
+      latestVersion: tag.isNotEmpty ? tag : currentVersion,
+      releaseUrl: url,
+      summary: summary,
+      changelogBody: body,
+    );
+  } catch (e) {
+    return ReleaseUpdateInfo(status: 'error', errorDetail: e.toString());
+  }
 }

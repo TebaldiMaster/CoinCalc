@@ -1,0 +1,2 @@
+-keep class com.tebaldi.coincalc.** { *; }
+-dontwarn kotlinx.coroutines.**

@@ -24,6 +24,11 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.4.3" date="2026-12-15">
+      <description>
+        <p>Unified app icon across all platforms, Android Glassmorphism theme and interactive charts, bordered currency buttons, mobile internal calculator suppressing OS keyboard, Code — Name default display, customizable background color, guided update flow, and OWASP security hardening.</p>
+      </description>
+    </release>
     <release version="0.4.2" date="2026-12-14">
       <description>
         <p>Crypto historical chart fixes across CoinGecko, Binance, Kraken and Yahoo Crypto, distinct CC-HIST-002 chart error dialog, GTK 4 collapse stability, Wise small-amount handling and 1h/24h chart periods.</p>

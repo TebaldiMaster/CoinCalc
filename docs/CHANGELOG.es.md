@@ -2,6 +2,18 @@
 
 # Changelog (Español)
 
+## [0.4.3] - 2026-12-15
+
+### Añadido
+- **Icono Unificado en Todas las Plataformas:** El icono de escritorio ([`assets/coincalc.svg`](../assets/coincalc.svg)) ahora está integrado en **Android Kotlin**, **Flutter** (iOS, macOS, Windows) y **Windows GTK 4**.
+- **Paridad Completa & Tema Glassmorphism en Android Kotlin:** Nuevo tema **Glass** predeterminado (inspirado en Semifusa Android Player), pestañas en Configuración (**General**, **Apariencia**, **Ayuda**), **Modo Avanzado + gráfico interactivo `Canvas`**, 28 monedas fiduciarias, 13 criptomonedas, búsqueda, caché sin conexión y todas las fuentes.
+- **Entrada Móvil & Bordes Visibles:** Nueva opción en **Apariencia** (Android/iOS) entre **Calculadora interna (predeterminado)** (oculta el teclado del sistema y se expande debajo del campo activo) y **Teclado numérico con símbolos**; botones de divisa con borde visible.
+- **Etiqueta `Código — Nombre`, Fondo Personalizable & Flujo de Actualización:** Predeterminado **Código — Nombre**, selector de **Color de fondo**, pop-up inicial (**Actualizar / Más tarde / Cancelar**), invitación en Configuración con resumen de 1 frase, recuperación de fallos, guía de permisos APK en Android y tutorial iOS.
+
+### Cambiado y Seguridad
+- **Botón `+` Solo Fiduciario:** Nunca agrega criptomonedas automáticamente y sustituye monedas no calculables.
+- **Endurecimiento OWASP & CI:** Logs privados `0o600`, validación estricta `#RRGGBB` en CSS, límites AST, HTTPS + límite de 2 MB, sanitización CRLF, R8/`allowBackup=false`/`usesCleartextTraffic=false` en Android, historial completo en Flutter y reintentos en uploads de GitHub Actions.
+
 ## [0.4.2] - 2026-12-14
 
 ### Corregido

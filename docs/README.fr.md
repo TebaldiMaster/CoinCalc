@@ -6,7 +6,7 @@
 
 **Calculatrice de devises et suivi des taux de change natif en GTK 4 & Libadwaita pour Linux.**
 
-[![Version](https://img.shields.io/badge/version-0.4.2-blue.svg)](CHANGELOG.fr.md)
+[![Version](https://img.shields.io/badge/version-0.4.3-blue.svg)](CHANGELOG.fr.md)
 [![Licence : MIT](https://img.shields.io/badge/Licence-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -28,7 +28,7 @@
 - **Multiplateforme :** Linux GTK 4, **Flutter** (`flutter_app/`) et **Android Natif Kotlin / Jetpack Compose** (`android_kotlin/`).
 - **Calculatrice Intégrée :** Expressions mathématiques (`150 + 45`, `200 * 1.15`, `%`) et clavier dépliable (`Ctrl+T`).
 - **Modes Simple & Avancé (`Ctrl+M`) :** Graphique **Cairo** (Jour, Semaine, Mois, Année, Décennie) avec Min, Max, Variation (`%`) et infobulle au survol.
-- **Personnalisation (`Ctrl+,` / `Ctrl+S`) :** 2 à 10 décimales, thème Système/Clair/Sombre, couleur d'accent et de police personnalisées, 6 langues, et lecteurs de **Licence** et **Changelog** dans Aide.
+- **Personnalisation (`Ctrl+,` / `Ctrl+S`) :** 2 à 10 décimales, thème **Glass** (Android)/Système/Clair/Sombre, couleurs d'accent, police et arrière-plan, format par défaut **`Code — Nom`**, saisie mobile (**calculatrice interne vs clavier numérique**), bordures visibles, 6 langues et flux de mise à jour guidé.
 - **Diagnostic & Avis :** Codes d'erreur (`CC-NET-001`), journaux de session optionnels et envoi par e-mail.
 
 ## Technologies Utilisées
@@ -74,7 +74,6 @@ Les **seules** données recueillies concernent exclusivement les **rapports d'er
 ## Fonctionnalités Prévues (Roadmap)
 
 > Les éléments ci-dessous sont des **mises à jour prévues** (non encore implémentées) :
-- **v0.4.3 *(Proposé)* :** Couleur d'arrière-plan personnalisable, format d'affichage des devises configurable dans Apparence (**Code seul**, **Code — Nom** par défaut, ou **Nom seul**) et renforcement de sécurité OWASP.
 - **v0.5 :** Nouvelles périodes graphiques (**15 ans**, **20 ans**, **30 ans** et **Période personnalisée** avec Début < Fin) et proposition interactive de source compatible pour le graphique (*« Voulez-vous passer à la source X ? »*).
 - **v0.6 :** Étendre d'abord la limite jusqu'à **6 devises simultanées**, puis ajouter un **sélecteur 3 modes en haut à gauche du graphique** basculant entre le **mode multi-sources** (verrouillé à 2 devises avec fermeture des colonnes supplémentaires, choix des couleurs sur la même plage ou des plages différentes), le **mode multi-devises** (débloque 2 à 6 devises indexées sur la 1re devise avec couleurs personnalisables issues des drapeaux) et le **mode Mèches / Candlestick (OHLC)** (également verrouillé à 2 devises), ainsi que les **styles visuels Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**).
 - **v0.7 :** Interrupteur centré **Change ↔ Ultra Calculatrice** sous la barre principale, avec 3 blocs initiaux devise/montant reliés par des opérateurs mathématiques jusqu'au résultat final, et un sous-interrupteur **« Saisie libre »** acceptant les équations avec fonctions de devises comme `BTC(1) + USD(20)`.

@@ -25,6 +25,8 @@ jobs:
           Remove-Item assets\* -Force -ErrorAction SilentlyContinue
           Copy-Item ..\LICENSE, ..\CHANGELOG.md, ..\docs\CHANGELOG.*.md assets\ -Force
       - run: flutter create . --platforms=windows --org com.tebaldi
+      - shell: pwsh
+        run: Copy-Item ..\assets\coincalc.ico windows\runner\resources\app_icon.ico -Force
       - run: flutter pub get
       - run: flutter test test/calculator_test.dart
       - run: flutter build windows --release
@@ -35,7 +37,7 @@ jobs:
         shell: pwsh
         run: |
           $ver = "${{ github.ref_name }}".TrimStart("v")
-          if (-not $ver -or $ver -eq "main") { $ver = "0.4.2" }
+          if (-not $ver -or $ver -eq "main") { $ver = "0.4.3" }
           iscc "/DMyAppVersion=$ver" ..\packaging\windows\coincalc-flutter.iss
       - uses: actions/upload-artifact@v4
         with:
@@ -45,11 +47,21 @@ jobs:
             flutter_app/CoinCalc-flutter-windows-setup.exe
       - name: Attach Windows Flutter to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            flutter_app/CoinCalc-flutter-windows.zip
-            flutter_app/CoinCalc-flutter-windows-setup.exe
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          for ($i = 1; $i -le 6; $i++) {
+            gh release view $tag 2>$null
+            if ($LASTEXITCODE -ne 0) {
+              gh release create $tag --title "CoinCalc $tag" --generate-notes 2>$null
+            }
+            gh release upload $tag flutter_app/CoinCalc-flutter-windows.zip flutter_app/CoinCalc-flutter-windows-setup.exe --clobber
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds (4 * $i)
+          }
+          if ($LASTEXITCODE -ne 0) { exit 1 }
 
   build-ios:
     runs-on: macos-latest
@@ -63,6 +75,14 @@ jobs:
           channel: stable
       - run: rm -f assets/* && cp ../LICENSE ../CHANGELOG.md ../docs/CHANGELOG.*.md assets/
       - run: flutter create . --platforms=ios --org com.tebaldi
+      - name: Apply unified CoinCalc iOS app icons
+        run: |
+          for png in ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do
+            w=$(sips -g pixelWidth "$png" | awk '/pixelWidth/ {print $2}')
+            if [ -n "$w" ]; then
+              sips -s format png -z "$w" "$w" ../assets/coincalc-ios-1024.png --out "$png" >/dev/null
+            fi
+          done
       - run: flutter pub get
       - run: flutter build ios --config-only --release --no-codesign
       - name: Build unsigned iOS Runner.app via Xcode
@@ -88,9 +108,16 @@ jobs:
           path: flutter_app/CoinCalc-iOS-unsigned.ipa
       - name: Attach iOS IPA to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: flutter_app/CoinCalc-iOS-unsigned.ipa
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          for i in 1 2 3 4 5 6; do
+            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "CoinCalc $TAG" --generate-notes || true
+            if gh release upload "$TAG" flutter_app/CoinCalc-iOS-unsigned.ipa --clobber; then exit 0; fi
+            sleep $((i * 4))
+          done
+          exit 1
 
   build-macos:
     runs-on: macos-latest
@@ -105,6 +132,14 @@ jobs:
       - run: rm -f assets/* && cp ../LICENSE ../CHANGELOG.md ../docs/CHANGELOG.*.md assets/
       - run: flutter config --enable-macos-desktop
       - run: flutter create . --platforms=macos --org com.tebaldi
+      - name: Apply unified CoinCalc macOS app icons
+        run: |
+          for png in macos/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do
+            w=$(sips -g pixelWidth "$png" | awk '/pixelWidth/ {print $2}')
+            if [ -n "$w" ]; then
+              sips -s format png -z "$w" "$w" ../assets/coincalc-1024.png --out "$png" >/dev/null
+            fi
+          done
       - run: flutter pub get
       - run: flutter build macos --release
       - name: Ad-hoc sign and package DMG
@@ -118,6 +153,13 @@ jobs:
           path: flutter_app/CoinCalc-macOS.dmg
       - name: Attach macOS DMG to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: flutter_app/CoinCalc-macOS.dmg
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ github.ref_name }}"
+          for i in 1 2 3 4 5 6; do
+            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "CoinCalc $TAG" --generate-notes || true
+            if gh release upload "$TAG" flutter_app/CoinCalc-macOS.dmg --clobber; then exit 0; fi
+            sleep $((i * 4))
+          done
+          exit 1

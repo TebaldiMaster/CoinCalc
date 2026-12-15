@@ -5,6 +5,27 @@ All notable changes to **CoinCalc** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3] - 2026-12-15
+
+### Added
+- **Unified Desktop App Icon Across All Platforms:** Rendered desktop [`assets/coincalc.svg`](assets/coincalc.svg) into `.png`, `.ico`, and Android adaptive `mipmap-*` assets for **Android Kotlin**, **Flutter** (iOS, macOS, Windows), and **Windows GTK 4** (`.exe` / Inno Setup).
+- **Android Kotlin Feature Parity & Glassmorphism UI:**
+  - New **Glass** default dark theme inspired by Semifusa Android Player with ambient glow orbs, frosted translucent cards, and tabbed Settings (**General**, **Appearance**, **Help**).
+  - Implemented **Advanced Mode + interactive Canvas historical charts** (touch/drag tooltip, `Min`/`Max`/`Var %`, disabled unsupported timeframes), full 28 fiat + 13 crypto list with search, swap buttons, copy value & summary actions, unit rates, offline cache, session logs, and all fiat/crypto providers (`Yahoo`, `AwesomeAPI`, `BCB`, `BoC`, `Kraken`).
+- **Mobile Input UX & Visible Currency Button Borders (Android & Flutter Mobile):**
+  - Added mobile-only option in **Settings → Appearance** to choose between **Internal calculator (default)** and **Numeric keyboard with symbols**.
+  - In **Internal calculator** mode, the OS keyboard is suppressed and the calculator dynamically retracts and expands directly below the focused currency field.
+  - Added crisp visible borders to currency selector buttons on Android Kotlin and Flutter for clear Dark/Glass affordability.
+- **Currency Label Format & Custom Background Color (All Platforms):**
+  - Changed default currency display format to **Code — Name** (e.g., `USD — US Dollar`), configurable in **Appearance** (*Code only*, *Code & name*, *Name only*), alongside customizable **Background color** (`Auto / Custom`).
+- **Startup Update Popup, Auto-Update Recovery & Guided Mobile Flow:**
+  - Added startup update alert (**Update now**, **Remind me later**, **Cancel**), Settings update invite (`current → latest`, one-sentence summary, **View changes**), auto-update failure dialog (**Report error**, **Try again**), guided Android unknown-sources permission flow + `.apk` installer, and iOS sideload tutorial dialog.
+
+### Changed & Security
+- **Fiat-Only `+` Addition:** Pressing `+` never automatically adds crypto; uncalculable auto-added fiat currencies swap cleanly to a calculable fiat currency.
+- **OWASP Security Hardening:** Enforced private `0o600` user session logs (removed `/tmp` logging), strict `#RRGGBB` CSS hex validation, AST/recursion depth and exponent caps, HTTPS-only + redirect/2 MB payload guards, CRLF sanitization in `reply_email`, and Android R8 minification, `allowBackup="false"`, `usesCleartextTraffic="false"`, and `network_security_config.xml`.
+- **Flutter Chart Parity & CI Reliability:** Added `bcb`/`boc`/`kraken`/`yahoo_crypto` history + interactive tooltips in Flutter, added missing `MISSING_FEATURES.md` tracker, and hardened GitHub Release asset uploads with retry loops.
+
 ## [0.4.2] - 2026-12-14
 
 ### Fixed

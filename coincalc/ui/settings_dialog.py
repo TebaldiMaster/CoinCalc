@@ -16,7 +16,7 @@ from ..i18n import LANGUAGES, tr
 from ..logger import set_persist_logs
 from ..settings import AppSettings
 from ..updater import UpdateCheckResult, check_for_updates
-from .theme import ACCENT_PRESETS
+from .theme import ACCENT_PRESETS, sanitize_hex_color
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 ICON_PATH = ROOT_DIR / "assets" / "coincalc.svg"
@@ -55,12 +55,18 @@ class SettingsDialog(Adw.PreferencesWindow):
         parent: Gtk.Window,
         settings: AppSettings,
         on_changed: Callable[[], None],
+        pending_update: UpdateCheckResult | None = None,
+        auto_update_error: str = "",
+        on_trigger_update: Callable[[UpdateCheckResult], None] | None = None,
     ) -> None:
         super().__init__(transient_for=parent, modal=True, search_enabled=False)
         self.settings = settings
         self._on_changed = on_changed
+        self._pending_update = pending_update
+        self._auto_update_error = auto_update_error
+        self._on_trigger_update = on_trigger_update
         self._syncing = False
-        self.set_default_size(520, 560)
+        self.set_default_size(520, 580)
         self._build_ui()
 
     def _build_ui(self) -> None:
@@ -200,6 +206,36 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._font_color_row.set_sensitive(self.settings.font_color_mode == "custom")
         app_group.add(self._font_color_row)
 
+        # Background color (Auto / Custom)
+        self._bg_mode_row = Adw.ComboRow(title=tr(lang, "settings_bg_color"))
+        self._bg_mode_row.set_model(Gtk.StringList.new([tr(lang, "font_auto"), tr(lang, "font_custom")]))
+        self._bg_mode_row.set_selected(0 if self.settings.bg_color_mode == "auto" else 1)
+        self._bg_mode_row.connect("notify::selected", self._on_bg_mode_changed)
+        app_group.add(self._bg_mode_row)
+
+        self._bg_color_row = Adw.ActionRow(title=tr(lang, "settings_custom_bg"))
+        self._bg_picker = Gtk.ColorDialogButton(dialog=Gtk.ColorDialog())
+        self._bg_picker.set_rgba(_hex_to_rgba(self.settings.bg_color))
+        self._bg_picker.set_valign(Gtk.Align.CENTER)
+        self._bg_picker.connect("notify::rgba", self._on_bg_picker)
+        self._bg_color_row.add_suffix(self._bg_picker)
+        self._bg_color_row.set_sensitive(self.settings.bg_color_mode == "custom")
+        app_group.add(self._bg_color_row)
+
+        # Currency display format (Code only / Code & name [default] / Name only)
+        self._display_row = Adw.ComboRow(title=tr(lang, "settings_currency_display"))
+        self._display_row.set_model(
+            Gtk.StringList.new([
+                tr(lang, "display_code_only"),
+                tr(lang, "display_code_name"),
+                tr(lang, "display_name_only"),
+            ])
+        )
+        disp_idx = {"code": 0, "code_name": 1, "name": 2}.get(self.settings.currency_display_mode, 1)
+        self._display_row.set_selected(disp_idx)
+        self._display_row.connect("notify::selected", self._on_display_mode_changed)
+        app_group.add(self._display_row)
+
         # Zoom (%)
         zoom_adj = Gtk.Adjustment(value=self.settings.zoom_percent, lower=75, upper=150, step_increment=5, page_increment=15)
         self._zoom_row = Adw.SpinRow(
@@ -303,6 +339,30 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._updates_row.add_suffix(self._check_updates_btn)
         help_group.add(self._updates_row)
 
+        # Update invite & summary rows shown directly below Check Updates when an update exists
+        self._update_invite_row = Adw.ActionRow(
+            title=tr(lang, "update_invite_title"),
+            icon_name="software-update-urgent-symbolic",
+        )
+        self._update_invite_btn = Gtk.Button(label=tr(lang, "update_now"))
+        self._update_invite_btn.add_css_class("suggested-action")
+        self._update_invite_btn.set_valign(Gtk.Align.CENTER)
+        self._update_invite_btn.connect("clicked", self._on_invite_update_clicked)
+        self._update_invite_row.add_suffix(self._update_invite_btn)
+        help_group.add(self._update_invite_row)
+
+        self._update_changes_row = Adw.ActionRow(
+            title=tr(lang, "update_summary_fallback"),
+            icon_name="document-properties-symbolic",
+        )
+        self._update_changes_btn = Gtk.Button(label=tr(lang, "update_view_changes"))
+        self._update_changes_btn.set_valign(Gtk.Align.CENTER)
+        self._update_changes_btn.connect("clicked", self._on_view_update_changes_clicked)
+        self._update_changes_row.add_suffix(self._update_changes_btn)
+        help_group.add(self._update_changes_row)
+
+        self._sync_update_banner()
+
         # 5. License
         license_row = Adw.ActionRow(
             title=tr(lang, "help_license"),
@@ -371,7 +431,20 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._emit()
 
     def _on_font_picker(self, btn: Gtk.ColorDialogButton, _pspec) -> None:
-        self.settings.font_color = _rgba_to_hex(btn.get_rgba())
+        self.settings.font_color = sanitize_hex_color(_rgba_to_hex(btn.get_rgba()), "#242424")
+        self._emit()
+
+    def _on_bg_mode_changed(self, row: Adw.ComboRow, _pspec) -> None:
+        self.settings.bg_color_mode = "auto" if row.get_selected() == 0 else "custom"
+        self._bg_color_row.set_sensitive(self.settings.bg_color_mode == "custom")
+        self._emit()
+
+    def _on_bg_picker(self, btn: Gtk.ColorDialogButton, _pspec) -> None:
+        self.settings.bg_color = sanitize_hex_color(_rgba_to_hex(btn.get_rgba()), "#fafafa")
+        self._emit()
+
+    def _on_display_mode_changed(self, row: Adw.ComboRow, _pspec) -> None:
+        self.settings.currency_display_mode = ["code", "code_name", "name"][row.get_selected()]
         self._emit()
 
     def _on_zoom_changed(self, row: Adw.SpinRow, _pspec) -> None:
@@ -419,17 +492,50 @@ class SettingsDialog(Adw.PreferencesWindow):
 
         threading.Thread(target=_worker, daemon=True).start()
 
+    def _sync_update_banner(self) -> None:
+        lang = self.settings.language
+        res = self._pending_update
+        has_upd = bool(res and res.status == "update_available")
+        self._update_invite_row.set_visible(has_upd)
+        self._update_changes_row.set_visible(has_upd)
+        if has_upd and res is not None:
+            latest = res.latest_version.lstrip("vV")
+            sub = f"v{__version__} → v{latest}"
+            if self._auto_update_error:
+                sub = f"{sub} · {tr(lang, 'update_auto_failed_title')}"
+            self._update_invite_row.set_subtitle(sub)
+            self._update_changes_row.set_title(res.summary or tr(lang, "update_summary_fallback"))
+
+    def _on_invite_update_clicked(self, _btn: Gtk.Button) -> None:
+        if self._pending_update and self._on_trigger_update:
+            self._on_trigger_update(self._pending_update)
+        elif self._pending_update and self._pending_update.release_url:
+            Gio.AppInfo.launch_default_for_uri(self._pending_update.release_url, None)
+
+    def _on_view_update_changes_clicked(self, _btn: Gtk.Button) -> None:
+        lang = self.settings.language
+        res = self._pending_update
+        if not res:
+            return
+        body = res.changelog_body.strip() or res.summary or tr(lang, "update_summary_fallback")
+        if res.release_url:
+            body = f"{body}\n\n{res.release_url}"
+        self._show_text_window(f"{tr(lang, 'update_changelog_title')} ({res.latest_version})", body)
+
     def _on_updates_checked(self, res: UpdateCheckResult) -> bool:
         lang = self.settings.language
         self._check_updates_btn.set_sensitive(True)
         if res.status == "not_configured":
             self._updates_row.set_subtitle(tr(lang, "updates_not_configured"))
         elif res.status == "up_to_date":
+            self._pending_update = None
             self._updates_row.set_subtitle(f"{tr(lang, 'updates_up_to_date')} (v{__version__})")
         elif res.status == "update_available":
+            self._pending_update = res
             self._updates_row.set_subtitle(f"{tr(lang, 'updates_available')} {res.latest_version}")
         else:
             self._updates_row.set_subtitle(f"{tr(lang, 'updates_error')} ({res.error_detail})")
+        self._sync_update_banner()
         return False
 
     def _on_open_about(self, _row: Adw.ActionRow) -> None:

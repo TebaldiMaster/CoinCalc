@@ -6,7 +6,7 @@
 
 **Calculadora de moedas e gráficos de câmbio nativa em GTK 4 & Libadwaita para Linux.**
 
-[![Versão](https://img.shields.io/badge/versão-0.4.2-blue.svg)](CHANGELOG.pt-BR.md)
+[![Versão](https://img.shields.io/badge/versão-0.4.3-blue.svg)](CHANGELOG.pt-BR.md)
 [![Licença: MIT](https://img.shields.io/badge/Licença-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -36,9 +36,9 @@ O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / 
 - **Personalização, Zoom e Atualizações (`Ctrl+,` / `Ctrl+S`):**
   - **2 a 10 casas decimais**, **Trocar fonte automaticamente**, e opções separadas de **Verificar atualizações automaticamente** / **Atualizar automaticamente**.
   - **Zoom (`75%–150%`):** `Ctrl + Scroll`, `Ctrl+0` para resetar, porcentagem em Aparência e escala dinâmica ao redimensionar/maximizar a janela.
-  - Tema **Sistema / Claro / Escuro** + paleta e seletor livre de **cor de destaque** e **cor da fonte**.
+  - Tema **Sistema / Claro / Escuro** (e **Glassmorphism** padrão no Android) + paleta e seletor livre de **cor de destaque**, **cor da fonte** e **cor de fundo**, rótulo padrão **`Sigla — Nome`** configurável, entrada mobile (**calculadora interna vs teclado numérico com símbolos**) e fluxo completo de **atualização e recuperação de erros**.
   - **6 idiomas:** Português (Brasil), English, Español, Deutsch, Français, 日本語 (com menu unificado **Configurações → Ajuda** reunindo **Sobre** clicável, **Atalhos**, **Enviar feedback**, **Verificar atualizações**, **Licença** e **Changelog**).
-- **Portes Multiplataforma:** **Linux nativo (GTK 4 + Libadwaita)**, **Flutter (`flutter_app/`)** para Android/iOS/Windows e **Android nativo (`android_kotlin/`)** em Kotlin + Jetpack Compose / Material You.
+- **Portes Multiplataforma:** **Linux nativo (GTK 4 + Libadwaita)**, **Flutter (`flutter_app/`)** para Windows/iOS/macOS e **Android nativo (`android_kotlin/`)** em Kotlin + Jetpack Compose (ícone unificado, tema Glassmorphism, gráficos interativos em `Canvas` e hardening OWASP).
 - **Diagnóstico e Feedback:** Códigos de erro estruturados (`CC-NET-001`, etc.), log de sessão opcional entre execuções e envio de relatório/feedback por e-mail em 1 clique.
 
 ## Tecnologias e Linguagens Utilizadas
@@ -115,7 +115,6 @@ Os **únicos** dados reunidos são exclusivamente para **reporte de erros/travam
 ## Funcionalidades Planejadas (Roadmap)
 
 > Os itens abaixo são **atualizações planejadas** (ainda não implementadas):
-- **v0.4.3 *(Proposta)*:** **Cor de fundo** personalizável do aplicativo (`Auto / Personalizada` junto com Tema, Cor de destaque e Cor da fonte), **formato de exibição das moedas** em Aparência (**Apenas sigla**, **Sigla — Nome** como novo padrão, ou **Apenas nome**) e reforço de segurança OWASP nas 3 plataformas.
 - **v0.5:** Quatro novas categorias de gráfico (**15 anos**, **20 anos**, **30 anos** e **Tempo customizado** com Data de Início < Data de Término obrigatória), além de detecção automática de fontes gratuitas disponíveis para o gráfico com pergunta ao usuário (*"Você deseja trocar para a fonte X?"*; a troca automática continua restrita ao cálculo do valor).
 - **v0.6:** Primeiro ampliar o limite para até **6 moedas simultâneas**; em seguida, **seletor de 3 modos no topo esquerdo do gráfico** alternando entre **Modo Multi-Fonte** (travado em 2 moedas fechando colunas extras, cores por linha no mesmo período ou tempos diferentes), **Modo Multi-Moeda** (libera 2 a 6 moedas usando a 1ª como referência, com cores personalizáveis e padrão automático distinto pela cor predominante da bandeira) e **Modo Pavios / Candlestick (OHLC)** (também travado em 2 moedas), além de **estilos visuais do Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero** e temas clássicos).
 - **v0.7:** Switch centralizado **Modo Câmbio ↔ Modo Ultra Calculadora** abaixo da linha principal, com 3 caixas iniciais de moeda/cripto + valor intercaladas por operações matemáticas até o resultado final, e um sub-switch **"Digitar livre"** aceitando funções com siglas oficiais como `BTC(1) + USD(20)`.

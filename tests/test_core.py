@@ -103,6 +103,38 @@ class TestErrorsAndUpdater(unittest.TestCase):
             res = check_for_updates()
             self.assertEqual(res.status, "not_configured")
 
+    def test_security_hardening(self) -> None:
+        from coincalc.settings import AppSettings
+        from coincalc.ui.theme import sanitize_hex_color
+        from coincalc.updater import extract_one_sentence_summary
+
+        # AST & expression length limits
+        self.assertIsNone(evaluate_expression("1+" * 200))
+        self.assertIsNone(evaluate_expression("2 ** 9999"))
+        self.assertIsNone(evaluate_expression("0+(" * 20 + "1" + ")" * 20))
+
+        # CSS hex color injection protection
+        self.assertEqual(sanitize_hex_color("#AAbbCC"), "#aabbcc")
+        self.assertEqual(sanitize_hex_color("#3584e4; window{background:red}"), "#3584e4")
+
+        # Mailto CRLF injection stripped
+        body = format_error_email_body(
+            AppErrorReport("CC-NET-001", "Err", "Det"),
+            reply_email="foo@bar.com\nBcc: evil@attacker.com",
+        )
+        self.assertNotIn("\nBcc:", body)
+
+        # Default display mode & background customization
+        defaults = AppSettings()
+        self.assertEqual(defaults.currency_display_mode, "code_name")
+        self.assertEqual(defaults.bg_color_mode, "auto")
+
+        # Release summary extraction
+        self.assertEqual(
+            extract_one_sentence_summary("## v0.4.3\n- **Security:** Hardened HTTP clients. More details."),
+            "Security: Hardened HTTP clients.",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

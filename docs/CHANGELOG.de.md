@@ -2,6 +2,18 @@
 
 # Changelog (Deutsch)
 
+## [0.4.3] - 2026-12-15
+
+### Hinzugefügt
+- **Einheitliches App-Icon auf allen Plattformen:** Das Desktop-Icon ([`assets/coincalc.svg`](../assets/coincalc.svg)) wird nun für **Android Kotlin**, **Flutter** (iOS, macOS, Windows) und **Windows GTK 4** verwendet.
+- **Android Kotlin Parität & Glassmorphism-Design:** Neues Standard-Theme **Glass** (inspiriert von Semifusa Android Player), geteilte Einstellungen (**Allgemein**, **Erscheinungsbild**, **Hilfe**), **Erweiterter Modus mit interaktivem `Canvas`-Diagramm**, 28 Fiat-Währungen, 13 Kryptowährungen, Suche, Offline-Cache und alle Quellen.
+- **Mobile Eingabe & Sichtbare Rahmen:** Neue Mobil-Option unter **Erscheinungsbild** (**Interner Rechner (Standard)** unterdrückt die Systemtastatur direkt unter dem aktiven Feld vs **Zifferntastatur mit Symbolen**); Währungsbuttons mit klarem Rahmen.
+- **`Kürzel — Name`, Hintergrundfarbe & Update-Dialog:** Neues Standardformat **Kürzel — Name**, benutzerdefinierte **Hintergrundfarbe**, Start-Update-Popup, 1-Satz-Änderungszusammenfassung in den Einstellungen, Auto-Update-Fehlerdialog, geführte Android-APK-Berechtigung und iOS-Update-Anleitung.
+
+### Geändert & Sicherheit
+- **Nur-Fiat-`+`-Button:** Fügt niemals automatisch Kryptowährungen hinzu und ersetzt nicht berechenbare Fiat-Währungen.
+- **OWASP-Härtung & CI:** Private `0o600`-Logs, strikte `#RRGGBB`-Validierung, AST-Limits, HTTPS- und 2-MB-Schutz, CRLF-Bereinigung, Android R8/`allowBackup=false`/`usesCleartextTraffic=false`, vollständige Flutter-Verläufe und Release-Upload-Retries.
+
 ## [0.4.2] - 2026-12-14
 
 ### Behoben

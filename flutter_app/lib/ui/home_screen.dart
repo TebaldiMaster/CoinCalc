@@ -1,7 +1,10 @@
+import 'dart:io' show Platform;
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../models/currency.dart';
 import '../services/calculator.dart';
 import '../services/i18n.dart';
@@ -30,12 +33,20 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _offline = false;
   ErrorReport? _lastError;
   List<HistoryPoint> _history = [];
+  String? _lastAddedFiat;
+  ReleaseUpdateInfo? _pendingUpdate;
+  String _autoUpdateError = '';
+
+  bool get _isMobilePlatform => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   @override
   void initState() {
     super.initState();
     _syncControllers();
     _loadCacheAndRefresh();
+    if (widget.settings.autoCheckUpdates) {
+      Future.microtask(_checkUpdatesStartup);
+    }
   }
 
   void _syncControllers() {
@@ -134,7 +145,20 @@ class _HomeScreenState extends State<HomeScreen> {
       _wiseFees = res.wiseFees;
       _updatedAt = res.updatedAt;
       _offline = false;
-      final missing = s.currencies.where((c) => !res.rates.containsKey(c)).toList();
+      var missing = s.currencies.where((c) => !res.rates.containsKey(c)).toList();
+      if (_lastAddedFiat != null && missing.contains(_lastAddedFiat) && !isCrypto(_lastAddedFiat!)) {
+        final replacement = _pickCalculableFiat(s.currencies.toSet(), availableRates: res.rates);
+        if (res.rates.containsKey(replacement)) {
+          for (var i = 0; i < s.currencies.length; i++) {
+            if (s.currencies[i] == _lastAddedFiat) {
+              s.currencies[i] = replacement;
+            }
+          }
+          await s.save();
+          missing = s.currencies.where((c) => !res.rates.containsKey(c)).toList();
+        }
+      }
+      _lastAddedFiat = null;
       if (missing.isNotEmpty) {
         _lastError = ErrorReport(
           code: 'CC-SRC-003',
@@ -182,7 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final candidates = [
       src,
       if (s.autoFallbackSource)
-        ...(hasCrypto ? ['coingecko', 'binance', 'yahoo_crypto'] : ['yahoo', 'frankfurter', 'awesome']).where((x) => x != src),
+        ...(hasCrypto ? ['coingecko', 'binance', 'kraken', 'yahoo_crypto'] : ['yahoo', 'frankfurter', 'awesome', 'bcb', 'boc']).where((x) => x != src),
     ];
     String? lastErr;
     for (final cand in candidates) {
@@ -296,7 +320,7 @@ class _HomeScreenState extends State<HomeScreen> {
           FilledButton(
             onPressed: () {
               openMailto(
-                subject: '[CoinCalc v0.4.2] ${err.code}: ${err.summary}',
+                subject: '[CoinCalc v0.4.3] ${err.code}: ${err.summary}',
                 body: buildErrorEmailBody(err, replyEmail: replyCtrl.text),
               );
               Navigator.pop(ctx);
@@ -306,6 +330,122 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _checkUpdatesStartup() async {
+    final res = await checkLatestGitHubRelease('0.4.3');
+    if (!mounted || res.status != 'update_available') return;
+    setState(() => _pendingUpdate = res);
+    if (widget.settings.autoUpdate) {
+      final errDetail =
+          'Automatic silent install is unavailable on ${Platform.operatingSystem}. Open Release to update.';
+      setState(() => _autoUpdateError = errDetail);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showAutoUpdateFailedPopup(res, errDetail));
+      return;
+    }
+    if (res.latestVersion != widget.settings.dismissedUpdateVersion) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showUpdateAvailablePopup(res));
+    }
+  }
+
+  void _showUpdateAvailablePopup(ReleaseUpdateInfo res) {
+    final lang = widget.settings.language;
+    final summary = res.summary.isNotEmpty ? res.summary : tr(lang, 'update_summary_fallback');
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr(lang, 'update_popup_title')),
+        content: Text('${tr(lang, 'update_popup_body')} v0.4.3 → ${res.latestVersion}\n\n$summary'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              widget.settings.dismissedUpdateVersion = res.latestVersion;
+              widget.settings.save();
+              Navigator.pop(ctx);
+            },
+            child: Text(tr(lang, 'update_cancel')),
+          ),
+          TextButton(
+            onPressed: () {
+              widget.settings.dismissedUpdateVersion = '';
+              widget.settings.save();
+              Navigator.pop(ctx);
+            },
+            child: Text(tr(lang, 'update_remind_later')),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _triggerUpdateFlow(res);
+            },
+            child: Text(tr(lang, 'update_now')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAutoUpdateFailedPopup(ReleaseUpdateInfo res, String errDetail) {
+    final lang = widget.settings.language;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${tr(lang, 'update_auto_failed_title')} (${res.latestVersion})'),
+        content: Text('${tr(lang, 'update_auto_failed_body')}\n\n$errDetail'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _lastError = ErrorReport(
+                code: 'CC-NET-001',
+                summary: tr(lang, 'update_auto_failed_title'),
+                details: errDetail,
+                source: 'updater (${Platform.operatingSystem})',
+                currencies: widget.settings.currencies.join(','),
+              );
+              _showErrorDialog();
+            },
+            child: Text(tr(lang, 'report_error')),
+          ),
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _triggerUpdateFlow(res);
+            },
+            child: Text(tr(lang, 'update_retry')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _triggerUpdateFlow(ReleaseUpdateInfo res) {
+    final lang = widget.settings.language;
+    final url = res.releaseUrl.isNotEmpty
+        ? res.releaseUrl
+        : 'https://github.com/TebaldiMaster/CoinCalc/releases/latest';
+    if (!kIsWeb && Platform.isIOS) {
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(tr(lang, 'update_ios_tutorial_title')),
+          content: Text(tr(lang, 'update_ios_tutorial_body')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(lang, 'update_cancel'))),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+              },
+              child: Text(tr(lang, 'update_open_release')),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+    launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
   }
 
   void _applyKeypad(String token) {
@@ -474,11 +614,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   await Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => SettingsScreen(settings: s, onChanged: () {
-                        widget.onThemeChanged();
-                        _recalculateAll();
-                        setState(() {});
-                      }),
+                      builder: (_) => SettingsScreen(
+                        settings: s,
+                        pendingUpdate: _pendingUpdate,
+                        autoUpdateError: _autoUpdateError,
+                        onTriggerUpdate: _triggerUpdateFlow,
+                        onChanged: () {
+                          widget.onThemeChanged();
+                          _recalculateAll();
+                          setState(() {});
+                        },
+                      ),
                     ),
                   );
                 },
@@ -493,8 +639,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    isWide ? _buildWideColumns() : _buildMobileColumns(),
-                    if (s.keypadVisible) _buildKeypad(),
+                    isWide ? _buildWideColumns() : _buildMobileColumns(inlineKeypad: _isMobilePlatform && s.mobileInputMode == 'calculator'),
+                    if (s.keypadVisible && !( !isWide && _isMobilePlatform && s.mobileInputMode == 'calculator')) _buildKeypad(),
                     const SizedBox(height: 8),
                     Row(
                       children: [
@@ -567,11 +713,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: children);
   }
 
-  Widget _buildMobileColumns() {
+  Widget _buildMobileColumns({bool inlineKeypad = false}) {
     final s = widget.settings;
     final children = <Widget>[];
     for (var i = 0; i < s.currencies.length; i++) {
       children.add(_buildCurrencyCard(i));
+      if (inlineKeypad && s.keypadVisible && s.activeColumn == i) {
+        children.add(_buildKeypad());
+      }
       if (i < s.currencies.length - 1) {
         children.add(
           Center(
@@ -598,17 +747,34 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
   }
 
+  String _pickCalculableFiat(Set<String> used, {Map<String, double>? availableRates}) {
+    const preferred = ['EUR', 'GBP', 'JPY', 'CHF', 'CAD', 'AUD', 'USD', 'BRL'];
+    final allFiat = [...preferred, ...kCurrencies.where((c) => c.category == 'fiat').map((c) => c.code)];
+    final ratesMap = availableRates ?? _rates;
+    if (ratesMap.isNotEmpty) {
+      for (final c in allFiat) {
+        if (!used.contains(c) && ratesMap.containsKey(c)) return c;
+      }
+    }
+    return allFiat.firstWhere((c) => !used.contains(c), orElse: () => 'EUR');
+  }
+
   void _addColumn() {
     final s = widget.settings;
     if (s.currencies.length >= 4) return;
-    final next = ['EUR', 'GBP', 'JPY', 'CHF', 'USD', 'BRL'].firstWhere(
-      (c) => !s.currencies.contains(c),
-      orElse: () => 'EUR',
-    );
+    final next = _pickCalculableFiat(s.currencies.toSet());
+    _lastAddedFiat = next;
     s.currencies.add(next);
     _syncControllers();
     s.save();
     _refreshRates();
+  }
+
+  String _formatCurrencyButtonText(CurrencyInfo cur, String lang, String mode) {
+    final name = lang == 'pt_BR' ? cur.namePt : cur.nameEn;
+    if (mode == 'code') return cur.code;
+    if (mode == 'name') return name;
+    return '${cur.code} — $name';
   }
 
   void _swapAdjacent(int left) {
@@ -680,13 +846,32 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             Row(
               children: [
-                TextButton.icon(
-                  onPressed: () => _pickCurrency(idx),
-                  icon: Text(cur.flag, style: const TextStyle(fontSize: 20)),
-                  label: Text(cur.code, style: const TextStyle(fontWeight: FontWeight.bold)),
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _pickCurrency(idx),
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(
+                          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.78),
+                          width: 1.3,
+                        ),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      ),
+                      icon: Text(cur.flag, style: const TextStyle(fontSize: 19)),
+                      label: Text(
+                        _formatCurrencyButtonText(cur, s.language, s.currencyDisplayMode),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
+            const SizedBox(height: 6),
             if (cur.scales.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
@@ -705,11 +890,19 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             TextField(
               controller: _controllers[idx],
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              readOnly: _isMobilePlatform && s.mobileInputMode == 'calculator',
+              showCursor: true,
+              keyboardType: (_isMobilePlatform && s.mobileInputMode == 'keyboard')
+                  ? TextInputType.visiblePassword
+                  : const TextInputType.numberWithOptions(decimal: true),
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
               onTap: () {
                 s.activeColumn = idx;
+                if (_isMobilePlatform && s.mobileInputMode == 'calculator') {
+                  s.keypadVisible = true;
+                  s.save();
+                }
                 setState(() {});
               },
               onChanged: (val) {
@@ -719,6 +912,30 @@ class _HomeScreenState extends State<HomeScreen> {
                 _recalculateAll();
               },
             ),
+            if (_isMobilePlatform && s.mobileInputMode == 'keyboard' && isActive)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: ['+', '-', '×', '÷', '(', ')', '.', '%', '=']
+                        .map(
+                          (op) => Padding(
+                            padding: const EdgeInsets.only(right: 4),
+                            child: OutlinedButton(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(38, 32),
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                              ),
+                              onPressed: () => _applyKeypad(op),
+                              child: Text(op, style: const TextStyle(fontWeight: FontWeight.bold)),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                ),
+              ),
             const SizedBox(height: 6),
             if (s.source == 'wise' && s.wiseWithTax && idx != s.activeColumn && _wiseFees.containsKey(s.currencies[idx]) && s.currencies[s.activeColumn] == _baseCurrency)
               Builder(builder: (_) {
@@ -738,12 +955,42 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               }),
             Row(
-              mainAxisAlignment: MainAxisAlignment.end,
               children: [
+                Expanded(
+                  child: Builder(builder: (_) {
+                    final neighborIdx = idx == 0 ? 1 : 0;
+                    if (neighborIdx >= s.currencies.length || s.currencies[neighborIdx] == cur.code) {
+                      return const SizedBox.shrink();
+                    }
+                    final otherCode = s.currencies[neighborIdx];
+                    final unitRate = _getPairRate(cur.code, otherCode);
+                    if (unitRate == null) return const SizedBox.shrink();
+                    return Text(
+                      '1 ${cur.code} = ${MathEvaluator.formatAmount(unitRate, s.decimals)} $otherCode',
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    );
+                  }),
+                ),
                 IconButton(
                   icon: const Icon(Icons.copy, size: 18),
+                  tooltip: tr(s.language, 'copy_value'),
                   onPressed: () {
                     Clipboard.setData(ClipboardData(text: _controllers[idx].text));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(tr(s.language, 'copied')), duration: const Duration(seconds: 1)),
+                    );
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.copy_all, size: 18),
+                  tooltip: tr(s.language, 'copy_formatted'),
+                  onPressed: () {
+                    final activeCode = s.currencies[s.activeColumn];
+                    final srcVal = _controllers[s.activeColumn].text;
+                    final tgtVal = _controllers[idx].text;
+                    final summary = '$srcVal $activeCode = $tgtVal ${cur.code} (${getProvider(isCrypto(cur.code) ? s.cryptoSource : s.source).name})';
+                    Clipboard.setData(ClipboardData(text: summary));
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(tr(s.language, 'copied')), duration: const Duration(seconds: 1)),
                     );
@@ -840,29 +1087,72 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Text(tr(lang, 'chart_unavailable'), textAlign: TextAlign.center),
               )
             else
-              SizedBox(
-                height: 200,
-                child: LineChart(
-                  LineChartData(
-                    titlesData: const FlTitlesData(show: false),
-                    borderData: FlBorderData(show: false),
-                    lineBarsData: [
-                      LineChartBarData(
-                        isCurved: true,
-                        dotData: const FlDotData(show: false),
-                        color: Theme.of(context).colorScheme.primary,
-                        barWidth: 2.5,
-                        belowBarData: BarAreaData(
-                          show: true,
-                          color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
-                        ),
-                        spots: [
-                          for (var i = 0; i < _history.length; i++) FlSpot(i.toDouble(), _history[i].value),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Builder(builder: (_) {
+                    final vals = _history.map((e) => e.value).toList();
+                    final minV = vals.reduce((a, b) => a < b ? a : b);
+                    final maxV = vals.reduce((a, b) => a > b ? a : b);
+                    final firstV = vals.first;
+                    final pct = firstV > 0 ? ((vals.last - firstV) / firstV) * 100.0 : 0.0;
+                    final pos = pct >= 0;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Wrap(
+                        spacing: 14,
+                        children: [
+                          Text('${tr(lang, 'min_label')}: ${minV.toStringAsFixed(s.decimals)}', style: Theme.of(context).textTheme.bodySmall),
+                          Text('${tr(lang, 'max_label')}: ${maxV.toStringAsFixed(s.decimals)}', style: Theme.of(context).textTheme.bodySmall),
+                          Text(
+                            '${tr(lang, 'var_label')}: ${pos ? '+' : ''}${pct.toStringAsFixed(2)}%',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: pos ? Colors.green : Colors.red,
+                            ),
+                          ),
                         ],
                       ),
-                    ],
+                    );
+                  }),
+                  SizedBox(
+                    height: 200,
+                    child: LineChart(
+                      LineChartData(
+                        titlesData: const FlTitlesData(show: false),
+                        borderData: FlBorderData(show: false),
+                        lineTouchData: LineTouchData(
+                          touchTooltipData: LineTouchTooltipData(
+                            getTooltipItems: (spots) => spots.map((sp) {
+                              final idx = sp.x.toInt().clamp(0, _history.length - 1);
+                              final pt = _history[idx];
+                              return LineTooltipItem(
+                                '${pt.label}\n${pt.value.toStringAsFixed(s.decimals)}',
+                                const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+                              );
+                            }).toList(),
+                          ),
+                        ),
+                        lineBarsData: [
+                          LineChartBarData(
+                            isCurved: true,
+                            dotData: const FlDotData(show: false),
+                            color: Theme.of(context).colorScheme.primary,
+                            barWidth: 2.5,
+                            belowBarData: BarAreaData(
+                              show: true,
+                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
+                            ),
+                            spots: [
+                              for (var i = 0; i < _history.length; i++) FlSpot(i.toDouble(), _history[i].value),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
           ],
         ),

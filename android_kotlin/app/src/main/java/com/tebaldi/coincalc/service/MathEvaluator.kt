@@ -1,13 +1,14 @@
 package com.tebaldi.coincalc.service
 
+import java.util.Locale
+
 object MathEvaluator {
+    private const val MAX_EXPR_LENGTH = 256
+    private const val MAX_DEPTH = 16
+
     fun evaluate(raw: String): Double? {
-        val cleaned = raw.trim()
-            .replace("×", "*")
-            .replace("÷", "/")
-            .replace("−", "-")
-            .replace(",", ".")
-            .replace(" ", "")
+        if (raw.length > MAX_EXPR_LENGTH) return null
+        val cleaned = normalize(raw)
         if (cleaned.isEmpty()) return null
         return try {
             val parser = Parser(cleaned)
@@ -18,22 +19,61 @@ object MathEvaluator {
         }
     }
 
-    fun formatAmount(value: Double, decimals: Int): String = "%.${decimals}f".format(value)
+    fun isMathExpression(raw: String): Boolean {
+        val s = raw.trim()
+        if (s.isEmpty()) return false
+        val body = if (s.startsWith("-") || s.startsWith("+")) s.substring(1) else s
+        return body.any { it in charArrayOf('+', '-', '*', '/', '×', '÷', '(', ')', '%') }
+    }
+
+    fun formatAmount(value: Double, decimals: Int): String = String.format(Locale.US, "%.${decimals}f", value)
+
+    private fun normalize(expr: String): String {
+        var s = expr.trim()
+            .replace("×", "*")
+            .replace("÷", "/")
+            .replace("−", "-")
+        if (s.isEmpty()) return ""
+        s = Regex("\\d[\\d.,]*").replace(s) { m ->
+            val tok = m.value
+            when {
+                tok.contains(',') && tok.contains('.') ->
+                    if (tok.lastIndexOf(',') > tok.lastIndexOf('.')) tok.replace(".", "").replace(",", ".")
+                    else tok.replace(",", "")
+                tok.contains(',') -> {
+                    val parts = tok.split(',')
+                    if (parts.size == 2) tok.replace(",", ".") else tok.replace(",", "")
+                }
+                else -> tok
+            }
+        }
+        s = Regex("(\\d+(?:\\.\\d+)?)\\s*%").replace(s) { "(${it.groupValues[1]}/100)" }
+        return s.replace(" ", "")
+    }
 
     private class Parser(val input: String) {
         var pos = 0
+        private var depth = 0
 
         fun parseExpression(): Double {
-            var left = parseTerm()
-            while (pos < input.length) {
-                val ch = input[pos]
-                if (ch == '+' || ch == '-') {
-                    pos++
-                    val right = parseTerm()
-                    left = if (ch == '+') left + right else left - right
-                } else break
+            depth++
+            if (depth > MAX_DEPTH) throw IllegalArgumentException("Max expression depth exceeded")
+            return try {
+                var left = parseTerm()
+                while (pos < input.length) {
+                    val ch = input[pos]
+                    if (ch == '+' || ch == '-') {
+                        pos++
+                        val right = parseTerm()
+                        left = if (ch == '+') left + right else left - right
+                    } else {
+                        break
+                    }
+                }
+                left
+            } finally {
+                depth--
             }
-            return left
         }
 
         fun parseTerm(): Double {
@@ -45,7 +85,9 @@ object MathEvaluator {
                     val right = parseFactor()
                     if (ch == '/' && right == 0.0) throw ArithmeticException("Division by zero")
                     left = if (ch == '*') left * right else left / right
-                } else break
+                } else {
+                    break
+                }
             }
             return left
         }

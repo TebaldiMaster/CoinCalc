@@ -4,6 +4,26 @@
 
 Todas as alterações relevantes do **CoinCalc** serão documentadas neste arquivo.
 
+## [0.4.3] - 2026-12-15
+
+### Adicionado
+- **Ícone Unificado em Todas as Plataformas:** O ícone oficial do Desktop ([`assets/coincalc.svg`](../assets/coincalc.svg)) agora equipa **Android Kotlin**, **Flutter** (iOS, macOS, Windows) e **Windows GTK 4** (`.exe` / instalador).
+- **Paridade Completa & Tema Glassmorphism no Android Kotlin:**
+  - Novo tema padrão **Glass** (inspirado no Semifusa Android Player) com orbes suaves e cartões translúcidos, além de Configurações divididas em abas (**Geral**, **Aparência**, **Ajuda**).
+  - Implementados **Modo Avançado + gráfico histórico interativo em `Canvas`** (tooltip ao toque, `Mín`/`Máx`/`Var %`), todas as 28 fiduciárias e 13 criptos com busca, cópia de valor/resumo, taxa unitária, cache offline, logs e fontes `Yahoo`, `AwesomeAPI`, `BCB`, `BoC` e `Kraken`.
+- **Entrada Mobile & Borda nos Botões de Moeda (Android & iOS/Flutter):**
+  - Nova opção exclusiva para portáteis em **Aparência**: **Calculadora interna (padrão)** (bloqueia o teclado do sistema e retrai/expande dinamicamente abaixo do campo focado) vs **Teclado numérico com símbolos**.
+  - Botões seletores de moeda agora exibem borda nítida em temas escuros e Glass.
+- **Formato `Sigla — Nome` & Cor de Fundo Personalizável (Todas as Plataformas):**
+  - Padrão alterado para **Sigla — Nome** (`USD — Dólar Americano`), configurável em **Aparência** (*Apenas sigla*, *Sigla e nome*, *Apenas nome*), junto à **Cor de fundo** (`Automática / Personalizada`).
+- **Fluxo Completo de Atualização & Guia Mobile:**
+  - Pop-up inicial de atualização (**Atualizar agora**, **Lembrar mais tarde**, **Cancelar**), convite com `versão atual → nova` e **resumo de 1 frase + Ver mudanças** nas Configurações, alerta de falha na atualização automática (**Reportar erro / Tentar novamente**), guia de permissão APK no Android e tutorial de atualização no iOS.
+
+### Alterado & Segurança
+- **Botão `+` Apenas Fiduciário:** Nunca adiciona criptos automaticamente e substitui fiduciárias não calculáveis na fonte ativa.
+- **Endurecimento OWASP:** Logs privados `0o600` (removido `/tmp/`), validação estrita `#RRGGBB` no CSS, limites de AST/profundidade/expoente na calculadora, HTTPS estrito com checagem de redirect e teto de 2 MB, sanitização de CR/LF no feedback, e Android com `allowBackup="false"`, `usesCleartextTraffic="false"`, `network_security_config.xml` e R8.
+- **Paridade de Gráficos no Flutter & CI:** Adicionados históricos `bcb`/`boc`/`kraken`/`yahoo_crypto` + tooltips/estatísticas no Flutter, criado `MISSING_FEATURES.md` e adicionadas retentativas nos uploads de Release do GitHub Actions.
+
 ## [0.4.2] - 2026-12-14
 
 ### Corrigido

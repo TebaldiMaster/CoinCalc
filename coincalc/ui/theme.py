@@ -1,10 +1,21 @@
 """Dynamic theming, accent colors, font colors, and responsive/zoom scaling."""
 
+import re
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gtk
+
+_SAFE_HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def sanitize_hex_color(value: str, fallback: str = "#3584e4") -> str:
+    """Strictly validate a #RRGGBB color before interpolating into CSS."""
+    s = (value or "").strip()
+    if _SAFE_HEX_RE.match(s):
+        return s.lower()
+    return fallback
 
 ACCENT_PRESETS = [
     ("Zorin Blue", "#3584e4"),
@@ -50,6 +61,8 @@ def apply_theme(
     font_color: str,
     zoom_percent: int = 100,
     window_scale: float = 1.0,
+    bg_color_mode: str = "auto",
+    bg_color: str = "#fafafa",
 ) -> None:
     global _css_provider
     style_mgr = Adw.StyleManager.get_default()
@@ -60,17 +73,33 @@ def apply_theme(
     else:
         style_mgr.set_color_scheme(Adw.ColorScheme.DEFAULT)
 
-    accent_fg = contrast_fg_for(accent_color)
+    safe_accent = sanitize_hex_color(accent_color, "#3584e4")
+    safe_font = sanitize_hex_color(font_color, "#242424")
+    safe_bg = sanitize_hex_color(bg_color, "#fafafa")
+
+    accent_fg = contrast_fg_for(safe_accent)
     scale = max(0.72, min(1.85, (zoom_percent / 100.0) * window_scale))
 
     custom_fg_css = ""
-    if font_color_mode == "custom" and font_color:
+    if font_color_mode == "custom" and safe_font:
         custom_fg_css = f"""
-        @define-color window_fg_color {font_color};
-        @define-color view_fg_color {font_color};
-        @define-color card_fg_color {font_color};
+        @define-color window_fg_color {safe_font};
+        @define-color view_fg_color {safe_font};
+        @define-color card_fg_color {safe_font};
         window, .coincalc-root, .coincalc-card, .coincalc-value-entry {{
-            color: {font_color};
+            color: {safe_font};
+        }}
+        """
+
+    custom_bg_css = ""
+    if bg_color_mode == "custom" and safe_bg:
+        custom_bg_css = f"""
+        @define-color window_bg_color {safe_bg};
+        @define-color view_bg_color {safe_bg};
+        @define-color headerbar_bg_color shade({safe_bg}, 0.96);
+        @define-color card_bg_color shade({safe_bg}, 1.03);
+        window, .coincalc-root {{
+            background-color: {safe_bg};
         }}
         """
 
@@ -84,10 +113,11 @@ def apply_theme(
     key_h = round(38 * scale)
 
     css = f"""
-    @define-color accent_color {accent_color};
-    @define-color accent_bg_color {accent_color};
+    @define-color accent_color {safe_accent};
+    @define-color accent_bg_color {safe_accent};
     @define-color accent_fg_color {accent_fg};
     {custom_fg_css}
+    {custom_bg_css}
 
     .coincalc-card {{
         border-radius: 14px;
@@ -161,6 +191,10 @@ def apply_theme(
     .coincalc-var-neg {{
         color: #e01b24;
         font-weight: 700;
+    }}
+    .coincalc-report-btn {{
+        color: #e01b24;
+        font-weight: 600;
     }}
     .coincalc-swatch {{
         min-width: 28px;

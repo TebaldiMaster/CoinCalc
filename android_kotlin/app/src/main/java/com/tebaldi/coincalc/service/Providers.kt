@@ -4,27 +4,43 @@ import com.tebaldi.coincalc.model.getCurrency
 import com.tebaldi.coincalc.model.isCrypto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
+import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-data class ProviderInfo(val id: String, val name: String, val supportsTax: Boolean = false)
+data class ProviderInfo(
+    val id: String,
+    val name: String,
+    val supportedPeriods: Set<String> = emptySet(),
+    val supportsTax: Boolean = false,
+)
 
 val kFiatProviders = listOf(
-    ProviderInfo("wise", "Wise", supportsTax = true),
-    ProviderInfo("yahoo", "Yahoo Finance"),
-    ProviderInfo("awesome", "AwesomeAPI"),
-    ProviderInfo("frankfurter", "Frankfurter (BCE)"),
-    ProviderInfo("bcb", "Banco Central do Brasil (PTAX)"),
-    ProviderInfo("boc", "Bank of Canada"),
-    ProviderInfo("erapi", "ExchangeRate-API"),
+    ProviderInfo("wise", "Wise", emptySet(), supportsTax = true),
+    ProviderInfo("yahoo", "Yahoo Finance", setOf("hour", "day", "week", "month", "year", "decade")),
+    ProviderInfo("awesome", "AwesomeAPI", setOf("week", "month", "year")),
+    ProviderInfo("frankfurter", "Frankfurter (BCE)", setOf("week", "month", "year", "decade")),
+    ProviderInfo("bcb", "Banco Central do Brasil (PTAX)", setOf("week", "month", "year", "decade")),
+    ProviderInfo("boc", "Bank of Canada", setOf("week", "month", "year", "decade")),
+    ProviderInfo("erapi", "ExchangeRate-API", emptySet()),
 )
 
 val kCryptoProviders = listOf(
-    ProviderInfo("coingecko", "CoinGecko"),
-    ProviderInfo("binance", "Binance"),
-    ProviderInfo("yahoo_crypto", "Yahoo Finance (Crypto)"),
+    ProviderInfo("coingecko", "CoinGecko", setOf("hour", "day", "week", "month", "year")),
+    ProviderInfo("binance", "Binance", setOf("hour", "day", "week", "month", "year", "decade")),
+    ProviderInfo("kraken", "Kraken", setOf("hour", "day", "week", "month", "year")),
+    ProviderInfo("yahoo_crypto", "Yahoo Finance (Crypto)", setOf("hour", "day", "week", "month", "year", "decade")),
 )
+
+fun getProviderInfo(id: String): ProviderInfo =
+    (kFiatProviders + kCryptoProviders).firstOrNull { it.id == id } ?: kFiatProviders.first()
 
 data class WiseFeeInfo(
     val fee: Double,
@@ -36,20 +52,69 @@ data class WiseFeeInfo(
 data class QuoteResult(
     val base: String,
     val rates: Map<String, Double>,
+    val updatedAt: String,
     val effectiveRates: Map<String, Double> = emptyMap(),
     val wiseFees: Map<String, WiseFeeInfo> = emptyMap(),
     val usedFiatSource: String? = null,
     val usedCryptoSource: String? = null,
 )
 
+data class HistoryPoint(
+    val timestamp: Long,
+    val label: String,
+    val value: Double,
+)
+
+data class ReleaseUpdateInfo(
+    val status: String, // up_to_date | update_available | error
+    val latestVersion: String = "",
+    val releaseUrl: String = "",
+    val apkDownloadUrl: String = "",
+    val summary: String = "",
+    val changelogBody: String = "",
+    val errorDetail: String = "",
+)
+
+private const val MAX_JSON_BYTES = 2 * 1024 * 1024
+private const val MAX_APK_BYTES = 80 * 1024 * 1024
+
 private fun httpGet(urlStr: String): String {
-    val conn = URL(urlStr).openConnection() as HttpURLConnection
+    val parsed = URI(urlStr)
+    if (parsed.scheme != "https" || parsed.host.isNullOrBlank()) {
+        throw SecurityException("Only HTTPS URLs are allowed")
+    }
+    val conn = parsed.toURL().openConnection() as HttpURLConnection
+    conn.instanceFollowRedirects = true
     conn.connectTimeout = 10_000
     conn.readTimeout = 10_000
-    conn.setRequestProperty("User-Agent", "CoinCalc/0.4.2 (Android)")
+    conn.setRequestProperty("User-Agent", "CoinCalc/0.4.3 (Android)")
     conn.setRequestProperty("Accept", "application/json")
-    return conn.inputStream.bufferedReader().use { it.readText() }
+    try {
+        val code = conn.responseCode
+        if (conn.url.protocol != "https") throw SecurityException("Unsafe non-HTTPS redirect")
+        if (code !in 200..299) throw IllegalStateException("HTTP $code")
+        val baos = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        conn.inputStream.use { input ->
+            var total = 0
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                total += n
+                if (total > MAX_JSON_BYTES) throw SecurityException("Response exceeds 2 MB limit")
+                baos.write(buf, 0, n)
+            }
+        }
+        return baos.toString(Charsets.UTF_8.name())
+    } finally {
+        conn.disconnect()
+    }
 }
+
+private fun nowTimestamp(): String =
+    SimpleDateFormat("dd/MM/yyyy HH:mm:ss", Locale.US).format(Date())
+
+private fun enc(v: String): String = URLEncoder.encode(v, "UTF-8")
 
 suspend fun fetchCombinedRates(
     fiatSource: String,
@@ -72,7 +137,8 @@ suspend fun fetchCombinedRates(
     var wiseFeesOut = emptyMap<String, WiseFeeInfo>()
 
     if (fiatTargets.isNotEmpty()) {
-        val fiatCandidates = if (autoFallback) (listOf(fiatSource) + listOf("erapi", "frankfurter").filter { it != fiatSource }) else listOf(fiatSource)
+        val pool = listOf("yahoo", "erapi", "frankfurter", "awesome", "bcb", "boc")
+        val fiatCandidates = if (autoFallback) (listOf(fiatSource) + pool.filter { it != fiatSource }) else listOf(fiatSource)
         for (cand in fiatCandidates) {
             val attempt = mutableMapOf(fiatBase to 1.0)
             val attEff = mutableMapOf<String, Double>()
@@ -82,7 +148,7 @@ suspend fun fetchCombinedRates(
                     "wise" -> {
                         val amt = if (sendAmount > 0) sendAmount else 1000.0
                         fun queryWise(tgt: String, qAmt: Double): JSONObject? = runCatching {
-                            val json = JSONObject(httpGet("https://api.wise.com/v4/comparisons/?sourceCurrency=$fiatBase&targetCurrency=$tgt&sendAmount=$qAmt"))
+                            val json = JSONObject(httpGet("https://api.wise.com/v4/comparisons/?sourceCurrency=${enc(fiatBase)}&targetCurrency=${enc(tgt)}&sendAmount=$qAmt"))
                             val providers = json.optJSONArray("providers") ?: return null
                             for (i in 0 until providers.length()) {
                                 val p = providers.getJSONObject(i)
@@ -113,9 +179,46 @@ suspend fun fetchCombinedRates(
                             attFees[tgt] = WiseFeeInfo(fee = scaledFee, feePct = feePct, send = usedAmt, effectiveRate = effRate)
                         }
                     }
+                    "yahoo" -> {
+                        for (tgt in fiatTargets) {
+                            runCatching {
+                                val obj = JSONObject(httpGet("https://query1.finance.yahoo.com/v8/finance/chart/${enc(fiatBase)}${enc(tgt)}=X?range=1d&interval=15m"))
+                                val p = obj.getJSONObject("chart").getJSONArray("result").getJSONObject(0)
+                                    .getJSONObject("meta").getDouble("regularMarketPrice")
+                                if (p > 0) attempt[tgt] = p
+                            }
+                        }
+                    }
+                    "awesome" -> {
+                        val pairs = fiatTargets.joinToString(",") { "$fiatBase-$it" }
+                        val obj = JSONObject(httpGet("https://economia.awesomeapi.com.br/json/last/${enc(pairs)}"))
+                        for (tgt in fiatTargets) {
+                            val item = obj.optJSONObject("$fiatBase$tgt")
+                            val bid = item?.optString("bid")?.toDoubleOrNull()
+                            if (bid != null && bid > 0) attempt[tgt] = bid
+                        }
+                    }
                     "frankfurter" -> {
-                        val json = JSONObject(httpGet("https://api.frankfurter.app/latest?from=$fiatBase")).getJSONObject("rates")
+                        val json = JSONObject(httpGet("https://api.frankfurter.app/latest?from=${enc(fiatBase)}")).getJSONObject("rates")
                         json.keys().forEach { k -> attempt[k] = json.getDouble(k) }
+                    }
+                    "bcb" -> {
+                        val now = Date()
+                        val start = Date(now.time - 10L * 86400_000L)
+                        val fmt = SimpleDateFormat("MM-dd-yyyy", Locale.US)
+                        val needed = (listOf(fiatBase) + fiatTargets).distinct().filter { it != "BRL" }
+                        val brlPer = mutableMapOf("BRL" to 1.0)
+                        for (code in needed) {
+                            runCatching {
+                                val u = "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@moeda='${enc(code)}'&@dataInicial='${fmt.format(start)}'&@dataFinalCotacao='${fmt.format(now)}'&%24top=20&%24format=json"
+                                val arr = JSONObject(httpGet(u)).optJSONArray("value")
+                                if (arr != null && arr.length() > 0) {
+                                    brlPer[code] = arr.getJSONObject(arr.length() - 1).getDouble("cotacaoVenda")
+                                }
+                            }
+                        }
+                        val bVal = brlPer[fiatBase] ?: error("Unsupported $fiatBase")
+                        fiatTargets.forEach { t -> brlPer[t]?.takeIf { it > 0 }?.let { attempt[t] = bVal / it } }
                     }
                     "boc" -> {
                         val obs = JSONObject(httpGet("https://www.bankofcanada.ca/valet/observations/group/FX_RATES_DAILY/json?recent=1")).getJSONArray("observations")
@@ -125,7 +228,7 @@ suspend fun fetchCombinedRates(
                             row.keys().forEach { k ->
                                 if (k.startsWith("FX") && k.endsWith("CAD")) {
                                     val v = row.optJSONObject(k)?.optString("v")?.toDoubleOrNull()
-                                    if (v != null) cadPer[k.substring(2, k.length - 3)] = v
+                                    if (v != null && v > 0) cadPer[k.substring(2, k.length - 3)] = v
                                 }
                             }
                         }
@@ -133,7 +236,7 @@ suspend fun fetchCombinedRates(
                         fiatTargets.forEach { t -> cadPer[t]?.let { attempt[t] = baseCad / it } }
                     }
                     else -> {
-                        val json = JSONObject(httpGet("https://open.er-api.com/v6/latest/$fiatBase")).getJSONObject("rates")
+                        val json = JSONObject(httpGet("https://open.er-api.com/v6/latest/${enc(fiatBase)}")).getJSONObject("rates")
                         json.keys().forEach { k -> attempt[k] = json.getDouble(k) }
                     }
                 }
@@ -154,14 +257,17 @@ suspend fun fetchCombinedRates(
     fiatCodes.forEach { fc -> fiatRates[fc]?.takeIf { it > 0 }?.let { usdPer[fc] = usdPerFiatBase / it } }
 
     if (cryptoCodes.isNotEmpty()) {
-        val cryptoCandidates = if (autoFallback) (listOf(cryptoSource) + listOf("coingecko", "binance", "yahoo_crypto").filter { it != cryptoSource }) else listOf(cryptoSource)
+        val cryptoCandidates = if (autoFallback) {
+            listOf(cryptoSource) + listOf("coingecko", "binance", "kraken", "yahoo_crypto").filter { it != cryptoSource }
+        } else listOf(cryptoSource)
+
         for (cc in cryptoCandidates) {
             val cPrices = mutableMapOf<String, Double>()
             when (cc) {
                 "coingecko" -> runCatching {
                     val ids = cryptoCodes.mapNotNull { getCurrency(it).coingeckoId.takeIf(String::isNotEmpty) }.joinToString(",")
                     if (ids.isNotEmpty()) {
-                        val json = JSONObject(httpGet("https://api.coingecko.com/api/v3/simple/price?ids=$ids&vs_currencies=usd"))
+                        val json = JSONObject(httpGet("https://api.coingecko.com/api/v3/simple/price?ids=${enc(ids)}&vs_currencies=usd"))
                         cryptoCodes.forEach { c ->
                             val cid = getCurrency(c).coingeckoId
                             json.optJSONObject(cid)?.optDouble("usd")?.takeIf { !it.isNaN() }?.let { cPrices[c] = it }
@@ -175,9 +281,26 @@ suspend fun fetchCombinedRates(
                         cPrices[c] = json.getString("price").toDouble()
                     }
                 }
+                "kraken" -> {
+                    val kMap = mapOf(
+                        "BTC" to "XBTUSD", "ETH" to "ETHUSD", "SOL" to "SOLUSD", "XRP" to "XRPUSD",
+                        "ADA" to "ADAUSD", "LTC" to "LTCUSD", "LINK" to "LINKUSD", "USDT" to "USDTZUSD",
+                        "USDC" to "USDCUSD", "DAI" to "DAIUSD",
+                    )
+                    cryptoCodes.forEach { c ->
+                        kMap[c]?.let { pair ->
+                            runCatching {
+                                val res = JSONObject(httpGet("https://api.kraken.com/0/public/Ticker?pair=$pair")).optJSONObject("result")
+                                val key = res?.keys()?.asSequence()?.firstOrNull()
+                                val last = key?.let { res.optJSONObject(it)?.optJSONArray("c")?.optString(0)?.toDoubleOrNull() }
+                                if (last != null && last > 0) cPrices[c] = last
+                            }
+                        }
+                    }
+                }
                 else -> cryptoCodes.forEach { c ->
                     runCatching {
-                        val json = JSONObject(httpGet("https://query1.finance.yahoo.com/v8/finance/chart/$c-USD?range=1d&interval=15m"))
+                        val json = JSONObject(httpGet("https://query1.finance.yahoo.com/v8/finance/chart/${enc(c)}-USD?range=1d&interval=15m"))
                         val price = json.getJSONObject("chart").getJSONArray("result").getJSONObject(0)
                             .getJSONObject("meta").getDouble("regularMarketPrice")
                         cPrices[c] = price
@@ -195,5 +318,377 @@ suspend fun fetchCombinedRates(
     val activeUsd = usdPer[activeCode] ?: error("Missing rate for $activeCode")
     val combined = mutableMapOf(activeCode to 1.0)
     currencies.forEach { c -> usdPer[c]?.takeIf { it > 0 }?.let { combined[c] = activeUsd / it } }
-    QuoteResult(base = activeCode, rates = combined, effectiveRates = effective, wiseFees = wiseFeesOut, usedFiatSource = usedFiat, usedCryptoSource = usedCrypto)
+    QuoteResult(
+        base = activeCode,
+        rates = combined,
+        updatedAt = nowTimestamp(),
+        effectiveRates = effective,
+        wiseFees = wiseFeesOut,
+        usedFiatSource = usedFiat,
+        usedCryptoSource = usedCrypto,
+    )
+}
+
+suspend fun fetchHistory(
+    source: String,
+    base: String,
+    target: String,
+    period: String,
+): List<HistoryPoint> = withContext(Dispatchers.IO) {
+    val info = getProviderInfo(source)
+    if (!info.supportedPeriods.contains(period) || base == target) return@withContext emptyList()
+    val periodDays = mapOf("hour" to 1, "day" to 1, "week" to 7, "month" to 30, "year" to 365, "decade" to 3650)
+    val sdfShort = SimpleDateFormat(if (period == "hour") "HH:mm" else "dd/MM HH:mm", Locale.US)
+    val sdfDay = SimpleDateFormat("dd/MM/yyyy", Locale.US)
+
+    fun parseYahoo(symbol: String, range: String, interval: String, invert: Boolean): List<HistoryPoint> {
+        val data = JSONObject(httpGet("https://query1.finance.yahoo.com/v8/finance/chart/${enc(symbol)}?range=$range&interval=$interval"))
+        val res = data.optJSONObject("chart")?.optJSONArray("result") ?: return emptyList()
+        if (res.length() == 0) return emptyList()
+        val obj = res.getJSONObject(0)
+        val ts = obj.optJSONArray("timestamp") ?: return emptyList()
+        val cl = obj.optJSONObject("indicators")?.optJSONArray("quote")?.optJSONObject(0)?.optJSONArray("close") ?: return emptyList()
+        val valid = mutableListOf<HistoryPoint>()
+        for (i in 0 until minOf(ts.length(), cl.length())) {
+            val v = if (!cl.isNull(i)) cl.optDouble(i) else Double.NaN
+            if (!v.isNaN() && v > 0) {
+                val t = ts.getLong(i)
+                val valOut = if (invert) 1.0 / v else v
+                val lbl = (if (period in setOf("hour", "day", "week")) sdfShort else sdfDay).format(Date(t * 1000))
+                valid.add(HistoryPoint(t, lbl, valOut))
+            }
+        }
+        if (valid.isEmpty()) return emptyList()
+        val refTs = valid.last().timestamp
+        val cutoff = when (period) {
+            "hour" -> refTs - 3600L
+            "day" -> refTs - 86400L
+            else -> 0L
+        }
+        val filtered = valid.filter { it.timestamp >= cutoff }
+        return if (filtered.size >= 2) filtered else valid.takeLast(minOf(valid.size, 12))
+    }
+
+    when (source) {
+        "yahoo" -> {
+            val (r, i) = when (period) {
+                "hour" -> "2d" to "1m"
+                "day" -> "2d" to "15m"
+                "week" -> "5d" to "1h"
+                "month" -> "1mo" to "1d"
+                "year" -> "1y" to "1d"
+                else -> "10y" to "1wk"
+            }
+            return@withContext parseYahoo("$base$target=X", r, i, false)
+        }
+        "awesome" -> {
+            val days = periodDays[period] ?: 7
+            val arr = JSONArray(httpGet("https://economia.awesomeapi.com.br/json/daily/${enc(base)}-${enc(target)}/$days"))
+            val out = mutableListOf<HistoryPoint>()
+            for (i in arr.length() - 1 downTo 0) {
+                val item = arr.getJSONObject(i)
+                val ts = item.getString("timestamp").toLong()
+                val bid = item.getString("bid").toDouble()
+                out.add(HistoryPoint(ts, sdfDay.format(Date(ts * 1000)), bid))
+            }
+            return@withContext out
+        }
+        "frankfurter" -> {
+            val days = periodDays[period] ?: 7
+            val end = Date()
+            val start = Date(end.time - days.toLong() * 86400_000L)
+            val iso = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val rates = JSONObject(httpGet("https://api.frankfurter.app/${iso.format(start)}..${iso.format(end)}?from=${enc(base)}&to=${enc(target)}"))
+                .optJSONObject("rates") ?: return@withContext emptyList()
+            val keys = buildList { rates.keys().forEach { add(it) } }.sorted()
+            return@withContext keys.mapNotNull { d ->
+                val v = rates.optJSONObject(d)?.optDouble(target)
+                val dt = iso.parse(d)
+                if (v != null && !v.isNaN() && dt != null) HistoryPoint(dt.time / 1000, sdfDay.format(dt), v) else null
+            }
+        }
+        "bcb" -> {
+            val days = periodDays[period] ?: 7
+            val end = Date()
+            val start = Date(end.time - days.toLong() * 86400_000L)
+            val fmt = SimpleDateFormat("MM-dd-yyyy", Locale.US)
+            val iso = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            fun series(code: String): Map<String, Double> {
+                if (code == "BRL") return emptyMap()
+                val u = "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@moeda='${enc(code)}'&@dataInicial='${fmt.format(start)}'&@dataFinalCotacao='${fmt.format(end)}'&%24top=5000&%24format=json"
+                val arr = JSONObject(httpGet(u)).optJSONArray("value") ?: return emptyMap()
+                val byDay = sortedMapOf<String, Double>()
+                for (i in 0 until arr.length()) {
+                    val row = arr.getJSONObject(i)
+                    val d = row.optString("dataHoraCotacao").take(10)
+                    val v = row.optDouble("cotacaoVenda")
+                    if (d.length == 10 && !v.isNaN() && v > 0) byDay[d] = v
+                }
+                return byDay
+            }
+            if (target == "BRL") {
+                return@withContext series(base).mapNotNull { (d, v) ->
+                    iso.parse(d)?.let { HistoryPoint(it.time / 1000, sdfDay.format(it), v) }
+                }
+            }
+            if (base == "BRL") {
+                return@withContext series(target).mapNotNull { (d, v) ->
+                    iso.parse(d)?.takeIf { v > 0 }?.let { HistoryPoint(it.time / 1000, sdfDay.format(it), 1.0 / v) }
+                }
+            }
+            val sb = series(base)
+            val st = series(target)
+            return@withContext sb.keys.intersect(st.keys).sorted().mapNotNull { d ->
+                val vb = sb[d] ?: return@mapNotNull null
+                val vt = st[d] ?: return@mapNotNull null
+                val dt = iso.parse(d) ?: return@mapNotNull null
+                if (vt > 0) HistoryPoint(dt.time / 1000, sdfDay.format(dt), vb / vt) else null
+            }
+        }
+        "boc" -> {
+            val param = when (period) {
+                "week" -> "recent_weeks=2"
+                "month" -> "recent_months=1"
+                "year" -> "recent_years=1"
+                else -> "recent_years=10"
+            }
+            val iso = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            fun series(code: String): Map<String, Double> {
+                if (code == "CAD") return emptyMap()
+                val sName = "FX${enc(code)}CAD"
+                val obs = JSONObject(httpGet("https://www.bankofcanada.ca/valet/observations/$sName/json?$param")).optJSONArray("observations")
+                    ?: return emptyMap()
+                val out = sortedMapOf<String, Double>()
+                for (i in 0 until obs.length()) {
+                    val row = obs.getJSONObject(i)
+                    val d = row.optString("d")
+                    val v = row.optJSONObject(sName)?.optString("v")?.toDoubleOrNull()
+                    if (d.isNotEmpty() && v != null && v > 0) out[d] = v
+                }
+                return out
+            }
+            if (target == "CAD") {
+                return@withContext series(base).mapNotNull { (d, v) ->
+                    iso.parse(d)?.let { HistoryPoint(it.time / 1000, sdfDay.format(it), v) }
+                }
+            }
+            if (base == "CAD") {
+                return@withContext series(target).mapNotNull { (d, v) ->
+                    iso.parse(d)?.takeIf { v > 0 }?.let { HistoryPoint(it.time / 1000, sdfDay.format(it), 1.0 / v) }
+                }
+            }
+            val sb = series(base)
+            val st = series(target)
+            return@withContext sb.keys.intersect(st.keys).sorted().mapNotNull { d ->
+                val vb = sb[d] ?: return@mapNotNull null
+                val vt = st[d] ?: return@mapNotNull null
+                val dt = iso.parse(d) ?: return@mapNotNull null
+                if (vt > 0) HistoryPoint(dt.time / 1000, sdfDay.format(dt), vb / vt) else null
+            }
+        }
+        "coingecko" -> {
+            val days = periodDays[period] ?: 7
+            val cgBase = getCurrency(base).coingeckoId
+            val cgTgt = getCurrency(target).coingeckoId
+            fun filterCg(raw: List<HistoryPoint>): List<HistoryPoint> {
+                if (raw.isEmpty()) return emptyList()
+                val refTs = raw.last().timestamp
+                val cutoff = when (period) {
+                    "hour" -> refTs - 3600L
+                    "day" -> refTs - 86400L
+                    else -> 0L
+                }
+                val f = raw.filter { it.timestamp >= cutoff }
+                return if (f.size >= 2) f else raw.takeLast(minOf(raw.size, 12))
+            }
+            if (cgBase.isNotEmpty() && !isCrypto(target)) {
+                val arr = JSONObject(httpGet("https://api.coingecko.com/api/v3/coins/$cgBase/market_chart?vs_currency=${target.lowercase()}&days=$days"))
+                    .optJSONArray("prices") ?: return@withContext emptyList()
+                val raw = (0 until arr.length()).mapNotNull { i ->
+                    val row = arr.optJSONArray(i) ?: return@mapNotNull null
+                    val ts = row.getLong(0) / 1000
+                    val v = row.optDouble(1)
+                    if (!v.isNaN() && v > 0) {
+                        val lbl = (if (period in setOf("hour", "day", "week")) sdfShort else sdfDay).format(Date(ts * 1000))
+                        HistoryPoint(ts, lbl, v)
+                    } else null
+                }
+                return@withContext filterCg(raw)
+            }
+            if (!isCrypto(base) && cgTgt.isNotEmpty()) {
+                val arr = JSONObject(httpGet("https://api.coingecko.com/api/v3/coins/$cgTgt/market_chart?vs_currency=${base.lowercase()}&days=$days"))
+                    .optJSONArray("prices") ?: return@withContext emptyList()
+                val raw = (0 until arr.length()).mapNotNull { i ->
+                    val row = arr.optJSONArray(i) ?: return@mapNotNull null
+                    val ts = row.getLong(0) / 1000
+                    val v = row.optDouble(1)
+                    if (!v.isNaN() && v > 0) {
+                        val lbl = (if (period in setOf("hour", "day", "week")) sdfShort else sdfDay).format(Date(ts * 1000))
+                        HistoryPoint(ts, lbl, 1.0 / v)
+                    } else null
+                }
+                return@withContext filterCg(raw)
+            }
+            return@withContext emptyList()
+        }
+        "binance" -> {
+            val (iv, limit) = when (period) {
+                "hour" -> "1m" to 60
+                "day" -> "15m" to 96
+                "week" -> "1h" to 168
+                "month" -> "1d" to 30
+                "year" -> "1d" to 365
+                else -> "1w" to 520
+            }
+            val invert = !isCrypto(base) && isCrypto(target)
+            val bSym = if (invert) target else base
+            val rawTgt = if (invert) base else target
+            val tSym = if (rawTgt == "USD" || rawTgt == "USDT") "USDT" else rawTgt
+            val arr = JSONArray(httpGet("https://api.binance.com/api/v3/klines?symbol=$bSym$tSym&interval=$iv&limit=$limit"))
+            return@withContext (0 until arr.length()).mapNotNull { i ->
+                val r = arr.getJSONArray(i)
+                val ts = r.getLong(0) / 1000
+                val v = r.getString(4).toDoubleOrNull() ?: return@mapNotNull null
+                if (v <= 0) return@mapNotNull null
+                val lbl = (if (period in setOf("hour", "day", "week")) sdfShort else sdfDay).format(Date(ts * 1000))
+                HistoryPoint(ts, lbl, if (invert) 1.0 / v else v)
+            }
+        }
+        "kraken" -> {
+            val pairMap = mapOf(
+                "BTC" to "XBTUSD", "ETH" to "ETHUSD", "SOL" to "SOLUSD", "XRP" to "XRPUSD",
+                "ADA" to "ADAUSD", "LTC" to "LTCUSD", "LINK" to "LINKUSD", "USDT" to "USDTZUSD",
+                "USDC" to "USDCUSD", "DAI" to "DAIUSD",
+            )
+            val iv = mapOf("hour" to 1, "day" to 15, "week" to 60, "month" to 1440, "year" to 1440)[period]
+                ?: return@withContext emptyList()
+            val since = (System.currentTimeMillis() / 1000) - ((periodDays[period] ?: 7) * 86400L)
+            val invert = !isCrypto(base) && isCrypto(target)
+            val cCode = if (isCrypto(base)) base else target
+            val fCode = if (isCrypto(base)) target else base
+            val pair = pairMap[cCode] ?: return@withContext emptyList()
+            if (fCode != "USD" && fCode != "USDT") return@withContext emptyList()
+            val res = JSONObject(httpGet("https://api.kraken.com/0/public/OHLC?pair=$pair&interval=$iv&since=$since")).optJSONObject("result")
+                ?: return@withContext emptyList()
+            val key = res.keys().asSequence().firstOrNull { it != "last" } ?: return@withContext emptyList()
+            val arr = res.optJSONArray(key) ?: return@withContext emptyList()
+            return@withContext (0 until arr.length()).mapNotNull { i ->
+                val r = arr.getJSONArray(i)
+                val ts = r.getLong(0)
+                val v = r.getString(4).toDoubleOrNull() ?: return@mapNotNull null
+                if (v <= 0) return@mapNotNull null
+                val lbl = (if (period in setOf("hour", "day", "week")) sdfShort else sdfDay).format(Date(ts * 1000))
+                HistoryPoint(ts, lbl, if (invert) 1.0 / v else v)
+            }
+        }
+        "yahoo_crypto" -> {
+            val (r, i) = when (period) {
+                "hour" -> "2d" to "1m"
+                "day" -> "2d" to "15m"
+                "week" -> "5d" to "1h"
+                "month" -> "1mo" to "1d"
+                "year" -> "1y" to "1d"
+                else -> "10y" to "1wk"
+            }
+            if (isCrypto(base) && (target == "USD" || target == "USDT")) return@withContext parseYahoo("$base-USD", r, i, false)
+            if ((base == "USD" || base == "USDT") && isCrypto(target)) return@withContext parseYahoo("$target-USD", r, i, true)
+            return@withContext emptyList()
+        }
+        else -> return@withContext emptyList()
+    }
+}
+
+private fun extractOneSentenceSummary(body: String): String {
+    for (rawLine in body.lines()) {
+        val raw = rawLine.trim()
+        if (raw.isEmpty() || raw.startsWith("#")) continue
+        val trimmed = raw.replace(Regex("^(?:[*\\-•>]\\s+)+"), "").trim()
+        if (trimmed.isEmpty() || trimmed.lowercase().startsWith("full changelog")) continue
+        val clean = trimmed.replace("**", "").replace("`", "")
+        var first = clean.split(". ").first().trim()
+        if (first.isNotEmpty()) {
+            if (!first.endsWith(".")) first = "$first."
+            return if (first.length > 120) first.take(117) + "..." else first
+        }
+    }
+    return ""
+}
+
+private fun compareSemVer(a: String, b: String): Int {
+    fun parse(s: String) = s.trim().removePrefix("v").removePrefix("V")
+        .split(".")
+        .map { p -> p.filter { it.isDigit() }.toIntOrNull() ?: 0 }
+    val pa = parse(a)
+    val pb = parse(b)
+    val len = maxOf(pa.size, pb.size)
+    for (i in 0 until len) {
+        val va = pa.getOrElse(i) { 0 }
+        val vb = pb.getOrElse(i) { 0 }
+        if (va != vb) return va.compareTo(vb)
+    }
+    return 0
+}
+
+suspend fun checkLatestGitHubRelease(currentVersion: String = "0.4.3"): ReleaseUpdateInfo = withContext(Dispatchers.IO) {
+    runCatching {
+        val obj = JSONObject(httpGet("https://api.github.com/repos/TebaldiMaster/CoinCalc/releases/latest"))
+        val tag = obj.optString("tag_name", "")
+        val url = obj.optString("html_url", "https://github.com/TebaldiMaster/CoinCalc/releases/latest")
+        val body = obj.optString("body", "")
+        val assets = obj.optJSONArray("assets")
+        var apkUrl = ""
+        if (assets != null) {
+            for (i in 0 until assets.length()) {
+                val a = assets.getJSONObject(i)
+                val name = a.optString("name", "")
+                if (name.endsWith(".apk", ignoreCase = true)) {
+                    apkUrl = a.optString("browser_download_url", "")
+                    break
+                }
+            }
+        }
+        val summary = extractOneSentenceSummary(body)
+        if (compareSemVer(tag, currentVersion) > 0) {
+            ReleaseUpdateInfo("update_available", tag, url, apkUrl, summary, body)
+        } else {
+            ReleaseUpdateInfo("up_to_date", tag.ifEmpty { currentVersion }, url, apkUrl, summary, body)
+        }
+    }.getOrElse { exc ->
+        ReleaseUpdateInfo("error", errorDetail = exc.message ?: "Unknown update error")
+    }
+}
+
+suspend fun downloadApkToCache(apkUrl: String, cacheDir: File): File = withContext(Dispatchers.IO) {
+    val uri = URI(apkUrl)
+    if (uri.scheme != "https" || uri.host.isNullOrBlank()) {
+        throw SecurityException("Only HTTPS APK URLs are allowed")
+    }
+    val dir = File(cacheDir, "updates").apply { mkdirs() }
+    val outFile = File(dir, "CoinCalc-update.apk")
+    val conn = uri.toURL().openConnection() as HttpURLConnection
+    conn.instanceFollowRedirects = true
+    conn.connectTimeout = 15_000
+    conn.readTimeout = 30_000
+    conn.setRequestProperty("User-Agent", "CoinCalc/0.4.3 (Android)")
+    try {
+        val code = conn.responseCode
+        if (conn.url.protocol != "https") throw SecurityException("Unsafe non-HTTPS redirect")
+        if (code !in 200..299) throw IllegalStateException("HTTP $code")
+        conn.inputStream.use { input ->
+            outFile.outputStream().use { output ->
+                val buf = ByteArray(16 * 1024)
+                var total = 0
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    total += n
+                    if (total > MAX_APK_BYTES) throw SecurityException("APK exceeds size limit")
+                    output.write(buf, 0, n)
+                }
+            }
+        }
+        outFile
+    } finally {
+        conn.disconnect()
+    }
 }

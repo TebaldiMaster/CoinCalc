@@ -6,7 +6,7 @@
 
 **A native GTK 4 & Libadwaita currency calculator and exchange rate tracker for Linux.**
 
-[![Version](https://img.shields.io/badge/version-0.4.2-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.4.3-blue.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -36,9 +36,9 @@
 - **Deep Customization, Zoom & Updates (`Ctrl+,` / `Ctrl+S`):**
   - **2 to 10 decimal places**, **Auto-switch source**, and split **Auto-check** / **Auto-update** toggles.
   - **Interface Zoom (`75%–150%`):** `Ctrl + Scroll`, `Ctrl+0` reset, custom percentage in Appearance, and dynamic window-size scaling.
-  - **System / Light / Dark** theme + accent color presets & custom color picker + Auto/Custom **font color**.
+  - **System / Light / Dark** (and **Glassmorphism** default on Android) + accent color presets, custom **font & background colors**, configurable **`Code — Name`** currency labels, mobile **internal calculator vs. numeric symbol keyboard** toggle, and startup/Settings **update notifications & recovery**.
   - **6 languages:** English, Português (Brasil), Español, Deutsch, Français, 日本語 (with unified **Settings → Help** menu featuring clickable **About**, **Shortcuts**, **Send feedback**, **Check for updates**, **License**, and **Changelog**).
-- **Multi-Platform Ports:** Native **Linux (GTK 4 + Libadwaita)**, **Flutter (`flutter_app/`)** for Android/iOS/Windows, and **Android Native (`android_kotlin/`)** in Kotlin + Jetpack Compose / Material You.
+- **Multi-Platform Ports:** Native **Linux (GTK 4 + Libadwaita)**, **Flutter (`flutter_app/`)** for Windows/iOS/macOS, and **Android Native (`android_kotlin/`)** in Kotlin + Jetpack Compose (unified app icon, Glassmorphism UI, interactive Canvas charts, OWASP security hardening).
 - **Diagnostics & Feedback:** Structured error codes (`CC-NET-001`, etc.), optional persistent session logs, and 1-click email error reporting / feedback.
 
 ## Tech Stack & Languages
@@ -116,7 +116,6 @@ The **only** data ever gathered is for **error/crash reports and user feedback**
 ## Planned Features (Roadmap)
 
 > The items below are **planned updates** (not yet implemented):
-- **v0.4.3 *(Proposed)*:** Custom application **background color** (`Auto / Custom` alongside Theme, Accent, and Font color), configurable **currency label format** in Appearance (**Code only**, **Code — Name** as the new default, or **Name only**), plus OWASP security hardening across all platforms.
 - **v0.5:** Four new chart timeframes (**15 years**, **20 years**, **30 years**, and **Custom date range** enforcing Start Date < End Date), plus interactive chart-source probing (*"Do you want to switch to source X?"*; auto-switch applies only to currency calculation failures, not charts).
 - **v0.6:** First expand the simultaneous currency limit up to **6 currencies**, followed by a **top-left 3-mode chart switch** toggling **Multi-source mode** (locked to 2 currencies, auto-closing extra columns, selectable line colors across same/different time windows), **Multi-currency mode** (unlocks 2–6 currencies anchored to the 1st currency with customizable colors defaulting to distinct predominant flag colors), and **Wicks / Candlestick (OHLC) mode** (also locked to 2 currencies), plus **Windows visual design presets** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**, and classic themes).
 - **v0.7:** Centered **Exchange ↔ Ultra Calculator** mode switch below the main header bar, featuring 3 initial currency+amount operand boxes joined by math operator fields to compute cross-currency expressions, plus an inner **"Free Type"** flip switch supporting currency-function syntax like `BTC(1) + USD(20)` using official currency codes.

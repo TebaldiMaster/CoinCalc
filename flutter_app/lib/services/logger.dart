@@ -64,8 +64,10 @@ Future<bool> openMailto({required String subject, required String body}) async {
 }
 
 String buildErrorEmailBody(ErrorReport err, {String replyEmail = ''}) {
-  final replyLine = replyEmail.trim().isNotEmpty ? 'E-mail para resposta: ${replyEmail.trim()}\n' : '';
-  return 'App: CoinCalc v0.4.2 (Flutter)\n'
+  final cleanReply = replyEmail.replaceAll(RegExp(r'[\r\n]'), '').trim();
+  final safeReply = cleanReply.length > 120 ? cleanReply.substring(0, 120) : cleanReply;
+  final replyLine = safeReply.isNotEmpty ? 'E-mail para resposta: $safeReply\n' : '';
+  return 'App: CoinCalc v0.4.3 (Flutter)\n'
       'OS: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}\n'
       '$replyLine'
       'Código do erro: ${err.code}\n'

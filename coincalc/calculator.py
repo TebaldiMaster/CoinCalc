@@ -44,6 +44,23 @@ def _normalize_number_str(expr: str) -> str:
     return re.sub(r"\d[\d.,]*", _fix_token, s)
 
 
+MAX_EXPR_LENGTH = 256
+MAX_AST_NODES = 64
+MAX_AST_DEPTH = 16
+
+
+def _count_ast_stats(node: ast.AST, depth: int = 0) -> tuple[int, int]:
+    """Return (node_count, max_depth) for a parsed AST."""
+    total = 1
+    max_d = depth
+    for child in ast.iter_child_nodes(node):
+        c_cnt, c_depth = _count_ast_stats(child, depth + 1)
+        total += c_cnt
+        if c_depth > max_d:
+            max_d = c_depth
+    return total, max_d
+
+
 def _eval_node(node: ast.AST) -> float:
     if isinstance(node, ast.Expression):
         return _eval_node(node.body)
@@ -56,14 +73,16 @@ def _eval_node(node: ast.AST) -> float:
         right = _eval_node(node.right)
         if isinstance(node.op, ast.Div) and right == 0:
             raise ZeroDivisionError("Division by zero")
-        if isinstance(node.op, ast.Pow) and abs(right) > 100:
-            raise ValueError("Exponent too large")
+        if isinstance(node.op, ast.Pow) and (abs(right) > 100 or abs(left) > 1e6):
+            raise ValueError("Exponent or base too large")
         return float(_BIN_OPS[type(node.op)](left, right))
     raise ValueError(f"Unsupported expression node: {type(node).__name__}")
 
 
 def evaluate_expression(expr: str) -> float | None:
     """Safely evaluate a numeric or arithmetic expression. Returns None if invalid/empty."""
+    if len(expr) > MAX_EXPR_LENGTH:
+        return None
     normalized = _normalize_number_str(expr)
     if not normalized:
         return None
@@ -73,6 +92,9 @@ def evaluate_expression(expr: str) -> float | None:
     cleaned = re.sub(r"(\d+(?:\.\d+)?)\s*%", lambda m: f"({m.group(1)}/100)", cleaned)
     try:
         tree = ast.parse(cleaned, mode="eval")
+        count, depth = _count_ast_stats(tree)
+        if count > MAX_AST_NODES or depth > MAX_AST_DEPTH:
+            return None
         val = _eval_node(tree)
         if val != val or val in (float("inf"), float("-inf")):
             return None

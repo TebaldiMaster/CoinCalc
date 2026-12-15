@@ -6,16 +6,17 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from .. import APP_NAME, __version__
 from ..calculator import evaluate_expression, format_amount
-from ..currencies import get_currency, get_scale_factor, is_crypto
+from ..currencies import CURRENCIES, get_currency, get_scale_factor, is_crypto
 from ..errors import AppErrorReport, ERROR_CODES, format_error_email_body, open_mailto
 from ..i18n import tr
 from ..logger import log_event
 from ..providers import CRYPTO_PROVIDERS, PROVIDERS, PROVIDER_MAP, HistoryPoint, QuoteResult, fetch_combined_rates, fetch_history
 from ..settings import AppSettings, RateCache
+from ..updater import UpdateCheckResult, attempt_auto_update, check_for_updates
 from .chart import HistoryChartWidget
 from .currency_column import CurrencyColumn
 from .keypad import CalculatorKeypad
@@ -48,6 +49,9 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._resize_debounce_id: int | None = None
         self._collapse_chart_id: int | None = None
         self._collapse_keypad_id: int | None = None
+        self._last_added_currency: str | None = None
+        self._pending_update: UpdateCheckResult | None = None
+        self._auto_update_error: str = ""
 
         self.set_default_size(760, 380)
         self._apply_current_theme()
@@ -64,8 +68,10 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._update_translations()
         self._sync_mode_ui()
 
-        # Auto-fetch rates on startup
+        # Auto-fetch rates and optional update check on startup
         GLib.idle_add(self.refresh_rates)
+        if self.settings.auto_check_updates:
+            GLib.idle_add(self._start_startup_update_check)
 
     def _build_ui(self) -> None:
         toolbar_view = Adw.ToolbarView()
@@ -189,7 +195,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
         self.report_err_btn = Gtk.Button()
         self.report_err_btn.add_css_class("flat")
-        self.report_err_btn.add_css_class("destructive-action")
+        self.report_err_btn.add_css_class("coincalc-report-btn")
         self.report_err_btn.set_visible(False)
         self.report_err_btn.connect("clicked", lambda _b: self._show_error_report_dialog())
         status_box.append(self.report_err_btn)
@@ -231,6 +237,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 on_remove=self._on_col_remove,
                 on_copy_formatted=self._format_column_summary,
                 on_scale_changed=self._on_col_scale_changed,
+                display_mode=self.settings.currency_display_mode,
             )
             col.set_removable(n > 2)
             col.set_active(idx == self.settings.active_column)
@@ -314,7 +321,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             base_h = max(base_h, 416)
         elif has_tax_row:
             base_h = max(base_h, 404)
-        extra_h = (225 if self.settings.keypad_visible else 0) + (285 if self.settings.mode == "advanced" else 0)
+        extra_h = (255 if self.settings.keypad_visible else 0) + (285 if self.settings.mode == "advanced" else 0)
         target_w = max(760, base_w)
         target_h = max(340, base_h + extra_h)
         self._programmatic_resize = True
@@ -391,6 +398,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self.settings.font_color,
             zoom_percent=self.settings.zoom_percent,
             window_scale=self._window_scale,
+            bg_color_mode=self.settings.bg_color_mode,
+            bg_color=self.settings.bg_color,
         )
 
     def _on_ctrl_scroll(self, ctrl: Gtk.EventControllerScroll, _dx: float, dy: float) -> bool:
@@ -541,11 +550,23 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self.refresh_rates()
         return False
 
+    def _pick_calculable_fiat(self, used: set[str], available_rates: dict[str, float] | None = None) -> str:
+        rates_map = available_rates if available_rates is not None else self._rates
+        pool = [c for c in DEFAULT_EXTRA_CURRENCIES if not is_crypto(c)] + [
+            c.code for c in CURRENCIES if c.category == "fiat" and c.code not in DEFAULT_EXTRA_CURRENCIES
+        ]
+        if rates_map:
+            calculable = next((c for c in pool if c not in used and c in rates_map), None)
+            if calculable:
+                return calculable
+        return next((c for c in pool if c not in used), "EUR")
+
     def _add_currency_column(self) -> None:
         if len(self.settings.currencies) >= 4:
             return
         used = set(self.settings.currencies)
-        next_code = next((c for c in DEFAULT_EXTRA_CURRENCIES if c not in used), "EUR")
+        next_code = self._pick_calculable_fiat(used)
+        self._last_added_currency = next_code
         self.settings.currencies.append(next_code)
         self.settings.save()
         self._rebuild_columns(animate=True)
@@ -753,6 +774,19 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._wise_fees = res.wise_fees or {}
             self._is_offline = False
             missing = [c for c in self.settings.currencies if c not in res.rates]
+            # If the newly auto-added fiat currency isn't calculable on this source, swap it automatically
+            if self._last_added_currency and self._last_added_currency in missing and not is_crypto(self._last_added_currency):
+                used = set(self.settings.currencies)
+                replacement = self._pick_calculable_fiat(used, available_rates=res.rates)
+                if replacement in res.rates:
+                    for i, c in enumerate(self.settings.currencies):
+                        if c == self._last_added_currency:
+                            self.settings.currencies[i] = replacement
+                    self._last_added_currency = None
+                    self.settings.save()
+                    self._rebuild_columns(animate=False)
+                    missing = [c for c in self.settings.currencies if c not in res.rates]
+            self._last_added_currency = None
             if missing:
                 self._last_error = AppErrorReport(
                     code="CC-SRC-003",
@@ -912,15 +946,115 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._show_error_report_dialog()
         return False
 
-    # --- Settings ---
+    # --- Updates & Settings ---
+
+    def _start_startup_update_check(self) -> bool:
+        def _worker() -> None:
+            res = check_for_updates()
+            auto_err = ""
+            if res.status == "update_available" and self.settings.auto_update:
+                ok, err = attempt_auto_update(res)
+                if not ok:
+                    auto_err = err
+            GLib.idle_add(self._on_startup_update_checked, res, auto_err)
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return False
+
+    def _on_startup_update_checked(self, res: UpdateCheckResult, auto_err: str) -> bool:
+        if res.status != "update_available":
+            return False
+        self._pending_update = res
+        self._auto_update_error = auto_err
+        if self.settings.auto_update and auto_err:
+            self._show_auto_update_failed_dialog(res, auto_err)
+            return False
+        if res.latest_version != self.settings.dismissed_update_version:
+            self._show_update_available_dialog(res)
+        return False
+
+    def _show_update_available_dialog(self, res: UpdateCheckResult) -> None:
+        lang = self.settings.language
+        summary = res.summary or tr(lang, "update_summary_fallback")
+        dlg = Adw.MessageDialog(
+            transient_for=self,
+            heading=tr(lang, "update_popup_title"),
+            body=f"{tr(lang, 'update_popup_body')} v{__version__} → {res.latest_version}\n\n{summary}",
+        )
+        dlg.add_response("cancel", tr(lang, "update_cancel"))
+        dlg.add_response("later", tr(lang, "update_remind_later"))
+        dlg.add_response("update", tr(lang, "update_now"))
+        dlg.set_response_appearance("update", Adw.ResponseAppearance.SUGGESTED)
+        dlg.connect("response", self._on_update_popup_response, res)
+        dlg.present()
+
+    def _on_update_popup_response(self, _dlg: Adw.MessageDialog, response: str, res: UpdateCheckResult) -> None:
+        if response == "later":
+            # Remind again on next launch
+            self.settings.dismissed_update_version = ""
+            self.settings.save()
+        elif response == "cancel":
+            self.settings.dismissed_update_version = res.latest_version
+            self.settings.save()
+        elif response == "update":
+            self._trigger_update_action(res)
+
+    def _show_auto_update_failed_dialog(self, res: UpdateCheckResult, err_detail: str) -> None:
+        lang = self.settings.language
+        dlg = Adw.MessageDialog(
+            transient_for=self,
+            heading=f"{tr(lang, 'update_auto_failed_title')} ({res.latest_version})",
+            body=f"{tr(lang, 'update_auto_failed_body')}\n\n{err_detail}",
+        )
+        dlg.add_response("close", "OK")
+        dlg.add_response("report", tr(lang, "report_error_btn"))
+        dlg.add_response("retry", tr(lang, "update_retry"))
+        dlg.set_response_appearance("retry", Adw.ResponseAppearance.SUGGESTED)
+        dlg.connect("response", self._on_auto_update_failed_response, res, err_detail)
+        dlg.present()
+
+    def _on_auto_update_failed_response(
+        self, _dlg: Adw.MessageDialog, response: str, res: UpdateCheckResult, err_detail: str
+    ) -> None:
+        if response == "report":
+            self._last_error = AppErrorReport(
+                code="CC-NET-001",
+                summary=tr(self.settings.language, "update_auto_failed_title"),
+                details=err_detail,
+                source=f"updater ({res.install_type})",
+                currencies=",".join(self.settings.currencies),
+            )
+            self._show_error_report_dialog()
+        elif response == "retry":
+            self._trigger_update_action(res)
+
+    def _trigger_update_action(self, res: UpdateCheckResult) -> None:
+        if res.install_type == "flatpak":
+            def _worker() -> None:
+                ok, err = attempt_auto_update(res)
+                if not ok:
+                    GLib.idle_add(self._show_auto_update_failed_dialog, res, err)
+
+            threading.Thread(target=_worker, daemon=True).start()
+        elif res.release_url:
+            Gio.AppInfo.launch_default_for_uri(res.release_url, None)
 
     def open_settings(self) -> None:
-        dlg = SettingsDialog(self, self.settings, on_changed=self._on_settings_changed)
+        dlg = SettingsDialog(
+            self,
+            self.settings,
+            on_changed=self._on_settings_changed,
+            pending_update=self._pending_update,
+            auto_update_error=self._auto_update_error,
+            on_trigger_update=self._trigger_update_action,
+        )
         dlg.present()
 
     def _on_settings_changed(self) -> None:
         self._apply_current_theme()
         self.chart.set_style(self.settings.accent_color, self.settings.decimals)
+        for col in self._columns:
+            col.display_mode = self.settings.currency_display_mode
         self._update_translations()
         self._sync_mode_ui()
         self._recalculate_all()
