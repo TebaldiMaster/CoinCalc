@@ -2,6 +2,12 @@
 
 # Changelog (Español)
 
+## [0.4.4.1] - 2026-12-15 (Android)
+
+### Corregido y Mejorado (Solo Android Kotlin)
+- **Menús Desplegables 100% Opacos en Toda la App:** Configurado `opaqueSurface` en `surfaceContainer*` para el tema Glass y `containerColor` explícito opaco (`tonalElevation = 0.dp`) en los 9 `DropdownMenu` de Android (selector de período del gráfico, selector de fuente superior y menús de Configuración), manteniendo translúcidas solo las tarjetas.
+- **Botones Redondeados Estilo Zorin / Libadwaita en *Acerca de*:** Rediseñados los botones del pop-up **Acerca de** (*Sitio oficial*, *GitHub*, *Flathub* y *Otras plataformas*) como cajitas agrupadas, ligeras y redondeadas (`16.dp` exteriores / `6.dp` interiores) con tono contrastado respecto al fondo. *(Linux e iOS continúan en `0.4.4`; Windows y macOS en `0.4.3.2`.)*
+
 ## [0.4.4] - 2026-12-15
 
 ### Añadido y Corregido (Linux GTK 4, Android Kotlin e iOS)

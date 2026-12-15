@@ -12,8 +12,8 @@ android {
         applicationId = "com.tebaldi.coincalc"
         minSdk = 24
         targetSdk = 35
-        versionCode = 12
-        versionName = "0.4.4"
+        versionCode = 13
+        versionName = "0.4.4.1"
     }
 
     signingConfigs {

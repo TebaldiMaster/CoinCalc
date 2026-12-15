@@ -2,6 +2,12 @@
 
 # Changelog (Deutsch)
 
+## [0.4.4.1] - 2026-12-15 (Android)
+
+### Behoben & Verbessert (Nur Android Kotlin)
+- **Alle Dropdown-Menüs 100% Blickdicht:** `opaqueSurface` für `surfaceContainer*` im Glass-Design sowie explizites opakes `containerColor` (`tonalElevation = 0.dp`) für alle 9 Android-`DropdownMenu`-Popups (Diagrammzeitraum, Quellenwahl und Einstellungen) gesetzt, während Karten ihren Glaseffekt behalten.
+- **Abgerundete „Über“-Schaltflächen im Zorin-/Libadwaita-Stil:** Die Zeilen im Android-Dialog **Über** (*Offizielle Website*, *GitHub*, *Flathub*, *Weitere Plattformen*) erscheinen nun als eng gruppierte, leichtere abgerundete Boxen (`16.dp` außen / `6.dp` innen) mit sauberem Kontrast zum Hintergrund. *(Linux & iOS bleiben auf `0.4.4`; Windows & macOS auf `0.4.3.2`.)*
+
 ## [0.4.4] - 2026-12-15
 
 ### Hinzugefügt & Behoben (Linux GTK 4, Android Kotlin & iOS)

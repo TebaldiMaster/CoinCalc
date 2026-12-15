@@ -87,7 +87,7 @@ private fun httpGet(urlStr: String): String {
     conn.instanceFollowRedirects = true
     conn.connectTimeout = 10_000
     conn.readTimeout = 10_000
-    conn.setRequestProperty("User-Agent", "CoinCalc/0.4.4 (Android)")
+    conn.setRequestProperty("User-Agent", "CoinCalc/0.4.4.1 (Android)")
     conn.setRequestProperty("Accept", "application/json")
     try {
         val code = conn.responseCode
@@ -629,7 +629,7 @@ private fun compareSemVer(a: String, b: String): Int {
     return 0
 }
 
-suspend fun checkLatestGitHubRelease(currentVersion: String = "0.4.4"): ReleaseUpdateInfo = withContext(Dispatchers.IO) {
+suspend fun checkLatestGitHubRelease(currentVersion: String = "0.4.4.1"): ReleaseUpdateInfo = withContext(Dispatchers.IO) {
     runCatching {
         val arr = JSONArray(httpGet("https://api.github.com/repos/TebaldiMaster/CoinCalc/releases?per_page=15"))
         var bestObj: JSONObject? = null
@@ -678,7 +678,7 @@ suspend fun checkLatestGitHubRelease(currentVersion: String = "0.4.4"): ReleaseU
             conn.instanceFollowRedirects = false
             conn.connectTimeout = 10_000
             conn.readTimeout = 10_000
-            conn.setRequestProperty("User-Agent", "CoinCalc/0.4.4 (Android)")
+            conn.setRequestProperty("User-Agent", "CoinCalc/0.4.4.1 (Android)")
             try {
                 conn.responseCode
                 val loc = conn.getHeaderField("Location") ?: ""
@@ -713,7 +713,7 @@ suspend fun downloadApkToCache(apkUrl: String, cacheDir: File): File = withConte
     conn.instanceFollowRedirects = true
     conn.connectTimeout = 15_000
     conn.readTimeout = 30_000
-    conn.setRequestProperty("User-Agent", "CoinCalc/0.4.4 (Android)")
+    conn.setRequestProperty("User-Agent", "CoinCalc/0.4.4.1 (Android)")
     try {
         val code = conn.responseCode
         if (conn.url.protocol != "https") throw SecurityException("Unsafe non-HTTPS redirect")

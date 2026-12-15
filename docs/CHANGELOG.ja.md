@@ -2,6 +2,12 @@
 
 # 変更履歴 (Changelog)
 
+## [0.4.4.1] - 2026-12-15 (Android)
+
+### 修正・改善（Android Kotlin のみ）
+- **すべてのドロップダウンメニューを 100% 不透明化:** Glass テーマの `surfaceContainer*` に `opaqueSurface` を設定し、Android 内の全 9 箇所の `DropdownMenu`（チャート期間選択・ソース選択・設定メニュー）に完全不透明の `containerColor`（`tonalElevation = 0.dp`）を指定しました。カード自体のすりガラス表示はそのまま維持されます。
+- **Zorin / Libadwaita 風の丸みある「アプリについて」ボタン:** 「アプリについて」ダイアログ内のリンク（公式ウェブサイト・GitHub・Flathub・その他のプラットフォーム）を、角丸のグループ化ボックス（外側 `16.dp`・内側 `6.dp`・間隔 `3.dp`）と背景とコントラストのある配色へ刷新しました。*(Linux・iOS は `0.4.4`、Windows・macOS は `0.4.3.2` を維持)*
+
 ## [0.4.4] - 2026-12-15
 
 ### 追加・修正（Linux GTK 4・Android Kotlin・iOS）

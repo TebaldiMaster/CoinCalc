@@ -120,7 +120,7 @@ fun SettingsScreenDialog(
                             titleContentColor = safeOnBg,
                             navigationIconContentColor = safeOnBg,
                         ),
-                        title = { Text("${tr(lang, "settings")} · v0.4.4") },
+                        title = { Text("${tr(lang, "settings")} · v0.4.4.1") },
                         navigationIcon = {
                             IconButton(onClick = onClose) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -157,7 +157,12 @@ fun SettingsScreenDialog(
                                     OutlinedButton(onClick = { modeOpen = true }) {
                                         Text(tr(lang, settings.mode))
                                     }
-                                    DropdownMenu(expanded = modeOpen, onDismissRequest = { modeOpen = false }) {
+                                    DropdownMenu(
+                                        expanded = modeOpen,
+                                        onDismissRequest = { modeOpen = false },
+                                        containerColor = opaqueCard,
+                                        tonalElevation = 0.dp,
+                                    ) {
                                         listOf("simple", "advanced").forEach { m ->
                                             DropdownMenuItem(
                                                 text = { Text(tr(lang, m)) },
@@ -178,7 +183,12 @@ fun SettingsScreenDialog(
                                     OutlinedButton(onClick = { langOpen = true }) {
                                         Text(kLanguages.firstOrNull { it.first == settings.language }?.second ?: settings.language)
                                     }
-                                    DropdownMenu(expanded = langOpen, onDismissRequest = { langOpen = false }) {
+                                    DropdownMenu(
+                                        expanded = langOpen,
+                                        onDismissRequest = { langOpen = false },
+                                        containerColor = opaqueCard,
+                                        tonalElevation = 0.dp,
+                                    ) {
                                         kLanguages.forEach { (code, label) ->
                                             DropdownMenuItem(
                                                 text = { Text(label) },
@@ -226,7 +236,12 @@ fun SettingsScreenDialog(
                                     OutlinedButton(onClick = { themeOpen = true }) {
                                         Text(tr(lang, "theme_${settings.theme}"))
                                     }
-                                    DropdownMenu(expanded = themeOpen, onDismissRequest = { themeOpen = false }) {
+                                    DropdownMenu(
+                                        expanded = themeOpen,
+                                        onDismissRequest = { themeOpen = false },
+                                        containerColor = opaqueCard,
+                                        tonalElevation = 0.dp,
+                                    ) {
                                         listOf("glass", "system", "light", "dark").forEach { t ->
                                             DropdownMenuItem(
                                                 text = { Text(tr(lang, "theme_$t")) },
@@ -258,7 +273,12 @@ fun SettingsScreenDialog(
                                     OutlinedButton(onClick = { fontModeOpen = true }) {
                                         Text(tr(lang, settings.fontColorMode))
                                     }
-                                    DropdownMenu(expanded = fontModeOpen, onDismissRequest = { fontModeOpen = false }) {
+                                    DropdownMenu(
+                                        expanded = fontModeOpen,
+                                        onDismissRequest = { fontModeOpen = false },
+                                        containerColor = opaqueCard,
+                                        tonalElevation = 0.dp,
+                                    ) {
                                         listOf("auto", "custom").forEach { fm ->
                                             DropdownMenuItem(
                                                 text = { Text(tr(lang, fm)) },
@@ -290,7 +310,12 @@ fun SettingsScreenDialog(
                                     OutlinedButton(onClick = { bgModeOpen = true }) {
                                         Text(tr(lang, settings.bgColorMode))
                                     }
-                                    DropdownMenu(expanded = bgModeOpen, onDismissRequest = { bgModeOpen = false }) {
+                                    DropdownMenu(
+                                        expanded = bgModeOpen,
+                                        onDismissRequest = { bgModeOpen = false },
+                                        containerColor = opaqueCard,
+                                        tonalElevation = 0.dp,
+                                    ) {
                                         listOf("auto", "custom").forEach { bm ->
                                             DropdownMenuItem(
                                                 text = { Text(tr(lang, bm)) },
@@ -333,7 +358,12 @@ fun SettingsScreenDialog(
                                     OutlinedButton(onClick = { dispOpen = true }) {
                                         Text(tr(lang, lblKey), maxLines = 1)
                                     }
-                                    DropdownMenu(expanded = dispOpen, onDismissRequest = { dispOpen = false }) {
+                                    DropdownMenu(
+                                        expanded = dispOpen,
+                                        onDismissRequest = { dispOpen = false },
+                                        containerColor = opaqueCard,
+                                        tonalElevation = 0.dp,
+                                    ) {
                                         listOf(
                                             "code" to "display_code_only",
                                             "code_name" to "display_code_name",
@@ -359,7 +389,12 @@ fun SettingsScreenDialog(
                                     OutlinedButton(onClick = { inpOpen = true }) {
                                         Text(tr(lang, k), maxLines = 1)
                                     }
-                                    DropdownMenu(expanded = inpOpen, onDismissRequest = { inpOpen = false }) {
+                                    DropdownMenu(
+                                        expanded = inpOpen,
+                                        onDismissRequest = { inpOpen = false },
+                                        containerColor = opaqueCard,
+                                        tonalElevation = 0.dp,
+                                    ) {
                                         listOf(
                                             "calculator" to "mobile_input_calculator",
                                             "keyboard" to "mobile_input_keyboard",
@@ -410,7 +445,7 @@ fun SettingsScreenDialog(
                                                 val msg = feedbackText.trim()
                                                 if (msg.isNotEmpty()) {
                                                     val uri = Uri.parse(
-                                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.4] Feedback")}&body=${Uri.encode(msg)}",
+                                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.4.1] Feedback")}&body=${Uri.encode(msg)}",
                                                     )
                                                     ctx.startActivity(Intent(Intent.ACTION_SENDTO, uri))
                                                 }
@@ -426,13 +461,13 @@ fun SettingsScreenDialog(
                                                 onClick = {
                                                     scope.launch {
                                                         checkStatus = "..."
-                                                        val res = checkLatestGitHubRelease("0.4.4")
+                                                        val res = checkLatestGitHubRelease("0.4.4.1")
                                                         if (res.status == "update_available") {
                                                             localPending = res
                                                             checkStatus = "${tr(lang, "updates_available")} ${res.latestVersion}"
                                                         } else if (res.status == "up_to_date") {
                                                             localPending = null
-                                                            val upMsg = "${tr(lang, "updates_up_to_date")} (v0.4.4)"
+                                                            val upMsg = "${tr(lang, "updates_up_to_date")} (v0.4.4.1)"
                                                             checkStatus = upMsg
                                                             snackbarHostState.showSnackbar(upMsg)
                                                         } else {
@@ -449,7 +484,7 @@ fun SettingsScreenDialog(
                                             headlineContent = { Text(tr(lang, "update_invite_title")) },
                                             supportingContent = {
                                                 Text(
-                                                    "v0.4.4 → ${upd.latestVersion}" +
+                                                    "v0.4.4.1 → ${upd.latestVersion}" +
                                                         if (autoUpdateError.isNotEmpty()) " · ${tr(lang, "update_auto_failed_title")}" else "",
                                                 )
                                             },
@@ -492,9 +527,15 @@ fun SettingsScreenDialog(
 
     if (showAbout) {
         var otherExpanded by remember { mutableStateOf(false) }
+        val dialogBg = if (isDarkBg) Color(0xFF161922) else Color(0xFFF6F7FB)
+        val rowBg = if (isDarkBg) Color(0xFF242A38) else Color(0xFFE7ECF5)
+        val rowBorder = if (isDarkBg) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)
+        val openLink = { url: String ->
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
         AlertDialog(
             onDismissRequest = { showAbout = false },
-            containerColor = opaqueCard,
+            containerColor = dialogBg,
             title = { Text(tr(lang, "about")) },
             text = {
                 Column(
@@ -513,50 +554,83 @@ fun SettingsScreenDialog(
                         Text(
                             "Tebaldi",
                             color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable {
-                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/TebaldiMaster")))
-                            },
+                            modifier = Modifier.clickable { openLink("https://github.com/TebaldiMaster") },
                         )
                     }
-                    Text(tr(lang, "about_assist"), style = MaterialTheme.typography.bodySmall)
-                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                    ListItem(
-                        headlineContent = { Text(tr(lang, "link_website")) },
-                        supportingContent = { Text("tebaldimaster.github.io/CoinCalc", color = MaterialTheme.colorScheme.primary) },
-                        modifier = Modifier.clickable {
-                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://tebaldimaster.github.io/CoinCalc/")))
-                        },
+                    Text(
+                        tr(lang, "about_assist"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = safeOnBg.copy(alpha = 0.72f),
                     )
-                    HorizontalDivider()
-                    ListItem(
-                        headlineContent = { Text("GitHub") },
-                        supportingContent = { Text("TebaldiMaster/CoinCalc", color = MaterialTheme.colorScheme.primary) },
-                        modifier = Modifier.clickable {
-                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/TebaldiMaster/CoinCalc")))
-                        },
-                    )
-                    HorizontalDivider()
-                    ListItem(
-                        headlineContent = { Text(tr(lang, "link_flathub")) },
-                        supportingContent = { Text(tr(lang, "coming_soon")) },
-                    )
-                    HorizontalDivider()
-                    ListItem(
-                        headlineContent = { Text(tr(lang, "other_platforms")) },
-                        trailingContent = { Text(if (otherExpanded) "▲" else "▼") },
-                        modifier = Modifier.clickable { otherExpanded = !otherExpanded },
-                    )
-                    if (otherExpanded) {
-                        listOf("Linux", "iOS", "macOS", "Windows").forEach { platName ->
-                            ListItem(
-                                headlineContent = { Text("• $platName") },
-                                trailingContent = { Text(tr(lang, "link_website"), color = MaterialTheme.colorScheme.primary) },
-                                modifier = Modifier.clickable {
-                                    ctx.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://tebaldimaster.github.io/CoinCalc/#downloads")),
-                                    )
-                                },
-                            )
+                    Spacer(Modifier.height(4.dp))
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        AboutGroupRow(
+                            title = tr(lang, "link_website"),
+                            subtitle = "tebaldimaster.github.io/CoinCalc",
+                            trailing = "↗",
+                            isFirst = true,
+                            isLast = false,
+                            containerColor = rowBg,
+                            borderColor = rowBorder,
+                            titleColor = safeOnBg,
+                            subtitleColor = MaterialTheme.colorScheme.primary,
+                            onClick = { openLink("https://tebaldimaster.github.io/CoinCalc/") },
+                        )
+                        AboutGroupRow(
+                            title = "GitHub",
+                            subtitle = "TebaldiMaster/CoinCalc",
+                            trailing = "↗",
+                            isFirst = false,
+                            isLast = false,
+                            containerColor = rowBg,
+                            borderColor = rowBorder,
+                            titleColor = safeOnBg,
+                            subtitleColor = MaterialTheme.colorScheme.primary,
+                            onClick = { openLink("https://github.com/TebaldiMaster/CoinCalc") },
+                        )
+                        AboutGroupRow(
+                            title = tr(lang, "link_flathub"),
+                            subtitle = tr(lang, "coming_soon"),
+                            trailing = null,
+                            isFirst = false,
+                            isLast = false,
+                            containerColor = rowBg,
+                            borderColor = rowBorder,
+                            titleColor = safeOnBg,
+                            subtitleColor = safeOnBg.copy(alpha = 0.68f),
+                            onClick = null,
+                        )
+                        AboutGroupRow(
+                            title = tr(lang, "other_platforms"),
+                            subtitle = null,
+                            trailing = if (otherExpanded) "▲" else "▼",
+                            isFirst = false,
+                            isLast = !otherExpanded,
+                            containerColor = rowBg,
+                            borderColor = rowBorder,
+                            titleColor = safeOnBg,
+                            subtitleColor = safeOnBg.copy(alpha = 0.68f),
+                            onClick = { otherExpanded = !otherExpanded },
+                        )
+                        if (otherExpanded) {
+                            val others = listOf("Linux", "iOS", "macOS", "Windows")
+                            others.forEachIndexed { idx, platName ->
+                                AboutGroupRow(
+                                    title = "• $platName",
+                                    subtitle = null,
+                                    trailing = tr(lang, "link_website"),
+                                    isFirst = false,
+                                    isLast = idx == others.lastIndex,
+                                    containerColor = rowBg,
+                                    borderColor = rowBorder,
+                                    titleColor = safeOnBg,
+                                    subtitleColor = MaterialTheme.colorScheme.primary,
+                                    onClick = { openLink("https://tebaldimaster.github.io/CoinCalc/#downloads") },
+                                )
+                            }
                         }
                     }
                 }
@@ -581,7 +655,8 @@ fun SettingsScreenDialog(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        "• v0.4.4: Contraste automático adaptativo ao customizar cor de fundo/fonte no Android e Linux, seta 'Recolher' apontando para cima, correção do pop-up Sobre no Android (zero crash) e renderização Markdown no Changelog + Licença sem pré-seleção no Linux.\n\n" +
+                        "• v0.4.4.1 (Android): Todos os menus dropdown (gráfico, fonte e configurações) agora são 100% opacos e os botões do Sobre ganharam visual arredondado e clean em caixinhas agrupadas.\n\n" +
+                            "• v0.4.4: Contraste automático adaptativo ao customizar cor de fundo/fonte no Android e Linux, seta 'Recolher' apontando para cima, correção do pop-up Sobre no Android (zero crash) e renderização Markdown no Changelog + Licença sem pré-seleção no Linux.\n\n" +
                             "• v0.4.3.2: Cores dinâmicas em ícones/setinha/Com imposto, teclado retrátil com botão Recolher e toque no fundo, Configurações 100% opaca, Swap recalculando a moeda inferior, verificação de atualização com fallback e aviso de última versão, e clareza na tradução PT/ES de fonte de cotação.\n\n" +
                             "• v0.4.3.1: Link do Site Oficial acima do GitHub no Sobre, menu retrátil dinâmico 'Outras plataformas' exibindo apenas sistemas distintos da build atual, e ajuste de espaçamento dinâmico no Sobre.\n\n" +
                             "• v0.4.3: Ícone unificado do Desktop, tema Glassmorphism (Semifusa), bordas nos botões de moeda, calculadora interna por campo sem teclado do sistema, Modo Avançado com gráficos interativos, botão '+' apenas com moedas fiduciárias, exibição padrão Sigla — Nome, endurecimento OWASP e fluxo guiado de atualização.\n\n" +
@@ -642,4 +717,66 @@ private fun ColorDot(color: Color, selected: Boolean, onClick: () -> Unit) {
             .border(BorderStroke(if (selected) 2.5.dp else 1.dp, if (selected) Color.White else Color.Gray.copy(alpha = 0.5f)), CircleShape)
             .clickable(onClick = onClick),
     )
+}
+
+@Composable
+private fun AboutGroupRow(
+    title: String,
+    subtitle: String?,
+    trailing: String?,
+    isFirst: Boolean,
+    isLast: Boolean,
+    containerColor: Color,
+    borderColor: Color,
+    titleColor: Color,
+    subtitleColor: Color,
+    onClick: (() -> Unit)?,
+) {
+    val topRadius = if (isFirst) 16.dp else 6.dp
+    val bottomRadius = if (isLast) 16.dp else 6.dp
+    val shape = RoundedCornerShape(
+        topStart = topRadius,
+        topEnd = topRadius,
+        bottomStart = bottomRadius,
+        bottomEnd = bottomRadius,
+    )
+    Surface(
+        color = containerColor,
+        shape = shape,
+        border = BorderStroke(0.75.dp, borderColor),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .let { if (onClick != null) it.clickable(onClick = onClick) else it },
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    color = titleColor,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                if (!subtitle.isNullOrEmpty()) {
+                    Text(
+                        text = subtitle,
+                        color = subtitleColor,
+                        fontSize = 12.sp,
+                    )
+                }
+            }
+            if (!trailing.isNullOrEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = trailing,
+                    color = if (onClick != null && trailing.length > 1) MaterialTheme.colorScheme.primary else titleColor.copy(alpha = 0.72f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+            }
+        }
+    }
 }

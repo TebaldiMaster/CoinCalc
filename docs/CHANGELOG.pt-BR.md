@@ -4,6 +4,12 @@
 
 Todas as alterações relevantes do **CoinCalc** serão documentadas neste arquivo.
 
+## [0.4.4.1] - 2026-12-15 (Android)
+
+### Corrigido & Melhorado (Apenas Android Kotlin)
+- **Menus Dropdown 100% Opacos em Todo o App:** Definido `opaqueSurface` em `surfaceContainer*` no tema Glass e `containerColor` explícito 100% opaco (`tonalElevation = 0.dp`) em todos os 9 menus `DropdownMenu` do Android (seletor de período do gráfico, seletor de fonte no topo e menus das Configurações), mantendo apenas os cartões translúcidos.
+- **Botões do *Sobre* Arredondados Estilo Zorin / Libadwaita:** Repaginados os botões do pop-up **Sobre** (*Site oficial*, *GitHub*, *Flathub* e *Outras plataformas*) em caixinhas agrupadas, mais leves e arredondadas (`16.dp` nas pontas / `6.dp` internas, espaçamento `3.dp`), com fundo contrastado (`#242A38` no escuro / `#E7ECF5` no claro). *(Linux e iOS seguem na `0.4.4`; Windows e macOS na `0.4.3.2`.)*
+
 ## [0.4.4] - 2026-12-15
 
 ### Adicionado & Corrigido (Linux GTK 4, Android Kotlin e iOS)

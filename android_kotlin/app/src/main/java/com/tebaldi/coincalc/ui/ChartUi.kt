@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -75,7 +76,17 @@ fun HistoryChartCard(
                     ) {
                         Text(tr(lang, "period_$period"), fontSize = 12.sp)
                     }
-                    DropdownMenu(expanded = periodMenuOpen, onDismissRequest = { periodMenuOpen = false }) {
+                    val opaqueMenuBg = if (MaterialTheme.colorScheme.background.luminance() < 0.45f) {
+                        Color(0xFF1B1F27)
+                    } else {
+                        Color(0xFFFFFFFF)
+                    }
+                    DropdownMenu(
+                        expanded = periodMenuOpen,
+                        onDismissRequest = { periodMenuOpen = false },
+                        containerColor = opaqueMenuBg,
+                        tonalElevation = 0.dp,
+                    ) {
                         CHART_PERIODS.forEach { p ->
                             val supported = providerInfo.supportedPeriods.contains(p)
                             DropdownMenuItem(

@@ -5,6 +5,12 @@ All notable changes to **CoinCalc** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.4.1] - 2026-12-15 (Android)
+
+### Fixed & Improved (Android Kotlin Only)
+- **100% Opaque Dropdown Menus Everywhere:** Set `opaqueSurface` for `surfaceContainer*` in the Glass theme `colorScheme` and explicit opaque `containerColor` (`tonalElevation = 0.dp`) on all 9 Android `DropdownMenu` popups (Advanced Mode chart period selector, header currency-source selector, and all Settings dropdowns), eliminating translucent dropdowns while keeping Glass cards frosted.
+- **Zorin / Libadwaita-Style Rounded About Buttons:** Redesigned the Android **About** pop-up links (`Official Website`, `GitHub`, `Flathub`, and expandable `Other platforms`) as tightly grouped, lightweight rounded boxes (`16.dp` outer / `6.dp` inner corners, `3.dp` spacing) with a cleanly contrasted surface tint (`#242A38` on dark / `#E7ECF5` on light). *(Linux and iOS stay on `0.4.4`; Windows and macOS stay on `0.4.3.2`.)*
+
 ## [0.4.4] - 2026-12-15
 
 ### Added & Fixed (Linux GTK 4, Android Kotlin & iOS)

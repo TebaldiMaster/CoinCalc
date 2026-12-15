@@ -97,12 +97,16 @@ fun CoinCalcScreen() {
     val fgRatio = (maxOf(rawFg.luminance(), bgBase.luminance()) + 0.05f) /
         (minOf(rawFg.luminance(), bgBase.luminance()) + 0.05f)
     val fgColor = if (settings.autoContrast && fgRatio < 4.2f) defaultFg else rawFg
+    val opaqueSurface = if (effectiveDark) Color(0xFF1B1F27) else Color(0xFFFFFFFF)
     val colorScheme = if (effectiveDark) {
         darkColorScheme(
             primary = accent,
             background = bgBase,
             surface = bgBase,
-            surfaceContainer = cardBg,
+            surfaceContainer = opaqueSurface,
+            surfaceContainerLow = opaqueSurface,
+            surfaceContainerHigh = opaqueSurface,
+            surfaceContainerHighest = opaqueSurface,
             surfaceVariant = cardBg,
             onBackground = fgColor,
             onSurface = fgColor,
@@ -114,7 +118,10 @@ fun CoinCalcScreen() {
             primary = accent,
             background = bgBase,
             surface = bgBase,
-            surfaceContainer = cardBg,
+            surfaceContainer = opaqueSurface,
+            surfaceContainerLow = opaqueSurface,
+            surfaceContainerHigh = opaqueSurface,
+            surfaceContainerHighest = opaqueSurface,
             surfaceVariant = cardBg,
             onBackground = fgColor,
             onSurface = fgColor,
@@ -347,7 +354,7 @@ fun CoinCalcScreen() {
                 }
                 refresh(settings)
                 if (settings.autoCheckUpdates) {
-                    val upd = checkLatestGitHubRelease("0.4.4")
+                    val upd = checkLatestGitHubRelease("0.4.4.1")
                     if (upd.status == "update_available") {
                         pendingUpdate = upd
                         if (settings.autoUpdate) {
@@ -478,7 +485,12 @@ fun CoinCalcScreen() {
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
                                             }
-                                            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                            DropdownMenu(
+                                                expanded = expanded,
+                                                onDismissRequest = { expanded = false },
+                                                containerColor = opaqueSurface,
+                                                tonalElevation = 0.dp,
+                                            ) {
                                                 list.forEach { p ->
                                                     DropdownMenuItem(
                                                         text = { Text(p.name) },
@@ -973,11 +985,11 @@ fun CoinCalcScreen() {
                             Button(
                                 onClick = {
                                     val cleanReply = replyEmail.replace(Regex("[\r\n]"), "").trim().take(120)
-                                    val body = "App: CoinCalc v0.4.4 (Android Kotlin)\n" +
+                                    val body = "App: CoinCalc v0.4.4.1 (Android Kotlin)\n" +
                                         (if (cleanReply.isNotEmpty()) "Resposta: $cleanReply\n" else "") +
                                         "Código: ${errorCode ?: "-"}\nErro: $msg\n\nLog:\n${SessionLogger.recent()}"
                                     val uri = Uri.parse(
-                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.4] ${errorCode ?: "ERR"}")}&body=${Uri.encode(body)}",
+                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.4.1] ${errorCode ?: "ERR"}")}&body=${Uri.encode(body)}",
                                     )
                                     ctx.startActivity(Intent(Intent.ACTION_SENDTO, uri))
                                     errorMsg = null
@@ -994,7 +1006,7 @@ fun CoinCalcScreen() {
                     AlertDialog(
                         onDismissRequest = { showUpdatePopup = null },
                         title = { Text(tr(lang, "update_popup_title")) },
-                        text = { Text("${tr(lang, "update_popup_body")} v0.4.4 → ${upd.latestVersion}\n\n$summary") },
+                        text = { Text("${tr(lang, "update_popup_body")} v0.4.4.1 → ${upd.latestVersion}\n\n$summary") },
                         confirmButton = {
                             Button(
                                 onClick = {

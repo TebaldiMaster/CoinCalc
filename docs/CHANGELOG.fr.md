@@ -2,6 +2,12 @@
 
 # Changelog (Français)
 
+## [0.4.4.1] - 2026-12-15 (Android)
+
+### Corrigé & Amélioré (Android Kotlin Uniquement)
+- **Menus Déroulants 100 % Opaques Partout :** Définition de `opaqueSurface` pour `surfaceContainer*` dans le thème Glass et `containerColor` opaque explicite (`tonalElevation = 0.dp`) sur les 9 `DropdownMenu` Android (période du graphique, source et paramètres), tout en préservant la transparence des cartes.
+- **Boutons « À propos » Arrondis Style Zorin / Libadwaita :** Refonte des liens de la fenêtre **À propos** (*Site officiel*, *GitHub*, *Flathub*, *Autres plateformes*) en cartes groupées plus légères et arrondies (`16.dp` / `6.dp`) avec un fond distinct du dialogue. *(Linux et iOS restent en `0.4.4` ; Windows et macOS en `0.4.3.2`.)*
+
 ## [0.4.4] - 2026-12-15
 
 ### Ajouté & Corrigé (Linux GTK 4, Android Kotlin & iOS)
