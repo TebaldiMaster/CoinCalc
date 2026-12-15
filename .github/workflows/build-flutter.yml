@@ -57,7 +57,7 @@ jobs:
             if ($LASTEXITCODE -ne 0) {
               gh release create $tag --title "CoinCalc $tag" --generate-notes 2>$null
             }
-            gh release upload $tag flutter_app/CoinCalc-flutter-windows.zip flutter_app/CoinCalc-flutter-windows-setup.exe --clobber
+            gh release upload $tag CoinCalc-flutter-windows.zip CoinCalc-flutter-windows-setup.exe --clobber
             if ($LASTEXITCODE -eq 0) { break }
             Start-Sleep -Seconds (4 * $i)
           }
@@ -114,7 +114,7 @@ jobs:
           TAG="${{ github.ref_name }}"
           for i in 1 2 3 4 5 6; do
             gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "CoinCalc $TAG" --generate-notes || true
-            if gh release upload "$TAG" flutter_app/CoinCalc-iOS-unsigned.ipa --clobber; then exit 0; fi
+            if gh release upload "$TAG" CoinCalc-iOS-unsigned.ipa --clobber; then exit 0; fi
             sleep $((i * 4))
           done
           exit 1
@@ -159,7 +159,7 @@ jobs:
           TAG="${{ github.ref_name }}"
           for i in 1 2 3 4 5 6; do
             gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "CoinCalc $TAG" --generate-notes || true
-            if gh release upload "$TAG" flutter_app/CoinCalc-macOS.dmg --clobber; then exit 0; fi
+            if gh release upload "$TAG" CoinCalc-macOS.dmg --clobber; then exit 0; fi
             sleep $((i * 4))
           done
           exit 1
