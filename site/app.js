@@ -644,7 +644,7 @@
       dl_win_flu_exe: 'インストーラ (.exe) · Material You Layout (Flutter)',
       dl_win_flu_zip: 'ポータブル (.zip) · Material You Layout (Flutter)',
       dl_android_btn: '署名済み APK をダウンロード (.apk)',
-      fb_reply_ph: 'you@example.com',
+      fb_reply_ph: 'あなた@例.jp',
       fb_subj_ph: 'メッセージの件名',
       fb_msg_ph: 'ご提案・ご質問・不具合の詳細をご記入ください...',
     },
