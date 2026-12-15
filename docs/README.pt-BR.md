@@ -45,10 +45,13 @@ O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / 
 
 ## Tecnologias e Linguagens Utilizadas
 
-- **Python 3** — Lógica principal, avaliador seguro de expressões (`ast`), provedores HTTP/JSON, configurações, cache e logs
-- **GTK 4 & Libadwaita (PyGObject)** — Interface nativa Linux, animações e janela de preferências
-- **Cairo (`pycairo`)** — Renderização 2D dos gráficos históricos e tooltips
-- **CSS & SVG** — Temas dinâmicos de cor/fonte e ícone vetorial
+- **Python 3** — Lógica principal, avaliador seguro de expressões (`ast`), provedores HTTPS/JSON, configurações, cache offline e logs privados (`0600`)
+- **GTK 4 & Libadwaita (PyGObject)** — Interface nativa Linux e build GTK 4 para Windows (`PyInstaller`)
+- **Cairo (`pycairo`)** — Renderização 2D dos gráficos históricos e tooltips interativos
+- **Dart & Flutter (`flutter_app/`)** — Portes multiplataforma **Material You (Material 3)** para **Windows**, **iOS** e **macOS** (`fl_chart`, `http`, `shared_preferences`, `url_launcher`)
+- **Kotlin & Jetpack Compose (`android_kotlin/`)** — App Android nativo com tema **Glassmorphism** / Material 3, gráficos em `Canvas`, atualização guiada via `FileProvider` e hardening R8/ProGuard (`Gradle`)
+- **HTML5, CSS3 & JavaScript Puro (`site/`)** — Site oficial multilíngue no GitHub Pages
+- **CSS, SVG / PNG / ICO & Empacotamento** — Temas dinâmicos, ícone unificado em todas as plataformas, `.deb`, `.flatpak`, **Inno Setup** (`.exe`), `.ipa`, `.dmg` e **GitHub Actions CI/CD**
 
 ## Instalação no Linux
 

@@ -35,7 +35,11 @@
 
 ## Tecnologías Utilizadas
 
-**Python 3**, **GTK 4 & Libadwaita (PyGObject)**, **Cairo (`pycairo`)**, **CSS** y **SVG**.
+- **Python 3, GTK 4 & Libadwaita (`PyGObject`), Cairo (`pycairo`), CSS & SVG:** Edición nativa Linux y Windows GTK 4 (`PyInstaller`).
+- **Dart & Flutter (`flutter_app/`):** Compilaciones **Material You (Material 3)** para **Windows**, **iOS** y **macOS** (`fl_chart`, `http`, `shared_preferences`, `url_launcher`).
+- **Kotlin & Jetpack Compose (`android_kotlin/`):** App Android nativa con tema **Glassmorphism**, gráficos en `Canvas`, `FileProvider` y R8/ProGuard (`Gradle`).
+- **HTML5, CSS3 & JavaScript (`site/`):** Sitio oficial en GitHub Pages.
+- **Empaquetado y CI/CD:** `.deb`, `.flatpak`, **Inno Setup** (`.exe`), `.ipa`, `.dmg`, SVG/PNG/ICO y **GitHub Actions**.
 
 ## Instalación en Linux
 

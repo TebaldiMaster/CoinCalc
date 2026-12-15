@@ -34,7 +34,11 @@
 
 ## 使用技術
 
-**Python 3**、**GTK 4 & Libadwaita (PyGObject)**、**Cairo (`pycairo`)**、**CSS**、**SVG**
+- **Python 3・GTK 4 & Libadwaita (`PyGObject`)・Cairo (`pycairo`)・CSS・SVG:** Linux ネイティブ版および Windows GTK 4 版 (`PyInstaller`)
+- **Dart & Flutter (`flutter_app/`):** **Windows**・**iOS**・**macOS** 向け **Material You (Material 3)** ビルド（`fl_chart`・`http`・`shared_preferences`・`url_launcher`）
+- **Kotlin & Jetpack Compose (`android_kotlin/`):** **Glassmorphism** デザイン・`Canvas` グラフ・`FileProvider`・R8/ProGuard 対応の Android ネイティブ版 (`Gradle`)
+- **HTML5・CSS3・JavaScript (`site/`):** GitHub Pages 公式サイト
+- **パッケージング & CI/CD:** `.deb`・`.flatpak`・**Inno Setup** (`.exe`)・`.ipa`・`.dmg`・SVG/PNG/ICO・**GitHub Actions**
 
 ## Linux へのインストール
 

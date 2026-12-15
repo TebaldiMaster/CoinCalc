@@ -45,10 +45,13 @@
 
 ## Tech Stack & Languages
 
-- **Python 3** — Core application logic, math expression parser (`ast`), HTTP/JSON providers, settings, cache, and logging
-- **GTK 4 & Libadwaita (PyGObject)** — Native Linux UI, animations, and preferences
-- **Cairo (`pycairo`)** — Custom 2D hardware-accelerated historical charts and tooltips
-- **CSS & SVG** — Dynamic accent/font theming and vector application icon
+- **Python 3** — Core conversion logic, AST math expression evaluator, HTTPS/JSON providers, settings, offline cache, and private `0600` logging
+- **GTK 4 & Libadwaita (PyGObject)** — Native Linux Desktop UI, preferences, animations, and Windows GTK 4 build (`PyInstaller`)
+- **Cairo (`pycairo`)** — Hardware-accelerated 2D historical charts and interactive tooltips
+- **Dart & Flutter (`flutter_app/`)** — Cross-platform **Material You (Material 3)** builds for **Windows**, **iOS**, and **macOS** (`fl_chart`, `http`, `shared_preferences`, `url_launcher`)
+- **Kotlin & Jetpack Compose (`android_kotlin/`)** — Native Android app with **Glassmorphism** & Material 3 UI, `Canvas` charts, `FileProvider` APK self-update flow, and R8/ProGuard hardening (`Gradle`)
+- **HTML5, CSS3 & Vanilla JavaScript (`site/`)** — Official multi-language GitHub Pages website and release showcase
+- **CSS, SVG / PNG / ICO & Packaging** — Dynamic theming, unified application icon across all platforms, `.deb`, `.flatpak`, **Inno Setup** (`.exe`), `.ipa`, `.dmg`, and **GitHub Actions CI/CD**
 
 ## Installation on Linux
 
