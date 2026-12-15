@@ -353,7 +353,10 @@ fun CoinCalcScreen() {
                             HorizontalDivider()
                             ListItem(
                                 headlineContent = { Text("Verificar atualizações") },
-                                supportingContent = { Text("Repositório GitHub ainda não vinculado") },
+                                supportingContent = { Text("GitHub Releases: TebaldiMaster/CoinCalc") },
+                                modifier = Modifier.clickable {
+                                    ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/TebaldiMaster/CoinCalc/releases")))
+                                },
                             )
                             HorizontalDivider()
                             ListItem(
@@ -389,7 +392,14 @@ fun CoinCalcScreen() {
                         }
                         Text("Com o auxílio de Antigravity (Gemini 4 Hydrogen)", style = MaterialTheme.typography.bodySmall)
                         HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                        Text("GitHub: em breve", style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "GitHub: TebaldiMaster/CoinCalc",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable {
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/TebaldiMaster/CoinCalc")))
+                            }
+                        )
                         Text("Flathub: em breve", style = MaterialTheme.typography.bodySmall)
                         Text("Mobile (APK / iOS): em breve", style = MaterialTheme.typography.bodySmall)
                     }

@@ -1,0 +1,31 @@
+id: com.tebaldi.CoinCalc
+runtime: org.gnome.Platform
+runtime-version: '47'
+sdk: org.gnome.Sdk
+command: coincalc
+
+finish-args:
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  - --share=network
+
+modules:
+  - name: coincalc
+    buildsystem: simple
+    build-commands:
+      - mkdir -p /app/share/coincalc /app/bin
+      - cp -r main.py coincalc assets docs LICENSE CHANGELOG.md /app/share/coincalc/
+      - |
+        cat << 'EOF' > /app/bin/coincalc
+        #!/bin/sh
+        exec python3 /app/share/coincalc/main.py "$@"
+        EOF
+      - chmod +x /app/bin/coincalc
+      - install -Dm644 assets/coincalc.svg /app/share/icons/hicolor/scalable/apps/com.tebaldi.CoinCalc.svg
+      - install -Dm644 packaging/linux/com.tebaldi.CoinCalc.desktop /app/share/applications/com.tebaldi.CoinCalc.desktop
+      - install -Dm644 packaging/linux/com.tebaldi.CoinCalc.metainfo.xml /app/share/metainfo/com.tebaldi.CoinCalc.metainfo.xml
+    sources:
+      - type: dir
+        path: ../..

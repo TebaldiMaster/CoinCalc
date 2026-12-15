@@ -2,10 +2,29 @@
 
 from dataclasses import dataclass, field, asdict
 import json
+import os
 from pathlib import Path
 from typing import Any
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+
+def _resolve_data_dir() -> Path:
+    local_dir = Path(__file__).resolve().parent.parent / "data"
+    in_system_dir = any(
+        str(local_dir).startswith(prefix) for prefix in ("/usr/", "/app/", "/opt/")
+    )
+    if not in_system_dir and not Path("/.flatpak-info").exists():
+        try:
+            if local_dir.exists() and os.access(local_dir, os.W_OK):
+                return local_dir
+            if not local_dir.exists() and os.access(local_dir.parent, os.W_OK):
+                return local_dir
+        except OSError:
+            pass
+    xdg_data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+    return xdg_data / "coincalc"
+
+
+DATA_DIR = _resolve_data_dir()
 SETTINGS_FILE = DATA_DIR / "settings.json"
 CACHE_FILE = DATA_DIR / "rates_cache.json"
 

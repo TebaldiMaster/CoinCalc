@@ -8,7 +8,7 @@ import urllib.request
 from . import __version__
 
 # Set this to "owner/CoinCalc" once the GitHub repository is published.
-GITHUB_REPO = ""
+GITHUB_REPO = "TebaldiMaster/CoinCalc"
 
 
 @dataclass
@@ -46,7 +46,7 @@ def check_for_updates() -> UpdateCheckResult:
     try:
         req = urllib.request.Request(
             url,
-            headers={"User-Agent": "CoinCalc/0.4.2", "Accept": "application/vnd.github+json"},
+            headers={"User-Agent": f"CoinCalc/{__version__}", "Accept": "application/vnd.github+json"},
         )
         with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))

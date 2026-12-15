@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import '../services/i18n.dart';
 import '../services/logger.dart';
@@ -34,6 +36,50 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
   void initState() {
     super.initState();
     _tabCtrl = TabController(length: 3, vsync: this);
+  }
+
+  Future<void> _checkGitHubUpdates() async {
+    final lang = widget.settings.language;
+    setState(() => _updateStatus = '...');
+    try {
+      final resp = await http
+          .get(
+            Uri.parse('https://api.github.com/repos/TebaldiMaster/CoinCalc/releases/latest'),
+            headers: const {'Accept': 'application/vnd.github+json', 'User-Agent': 'CoinCalc/0.4.2'},
+          )
+          .timeout(const Duration(seconds: 8));
+      if (resp.statusCode != 200) {
+        setState(() => _updateStatus = '${tr(lang, 'updates_error')} (HTTP ${resp.statusCode})');
+        return;
+      }
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      final tag = (data['tag_name'] ?? '').toString();
+      final isNewer = _compareVersions(tag, '0.4.2') > 0;
+      setState(() {
+        _updateStatus = isNewer
+            ? '${tr(lang, 'updates_available')} $tag'
+            : '${tr(lang, 'updates_up_to_date')} (v0.4.2)';
+      });
+    } catch (_) {
+      setState(() => _updateStatus = tr(lang, 'updates_error'));
+    }
+  }
+
+  int _compareVersions(String a, String b) {
+    List<int> parse(String s) => s
+        .replaceAll(RegExp(r'^[vV]'), '')
+        .split('.')
+        .map((p) => int.tryParse(p.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
+        .toList();
+    final pa = parse(a);
+    final pb = parse(b);
+    final len = pa.length > pb.length ? pa.length : pb.length;
+    for (var i = 0; i < len; i++) {
+      final va = i < pa.length ? pa[i] : 0;
+      final vb = i < pb.length ? pb[i] : 0;
+      if (va != vb) return va.compareTo(vb);
+    }
+    return 0;
   }
 
   @override
@@ -285,7 +331,8 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                               ListTile(
                                 dense: true,
                                 title: Text('${tr(lang, 'link_github')}:'),
-                                trailing: Text(tr(lang, 'coming_soon'), style: Theme.of(context).textTheme.bodySmall),
+                                trailing: const Text('TebaldiMaster/CoinCalc'),
+                                onTap: () => launchUrl(Uri.parse('https://github.com/TebaldiMaster/CoinCalc')),
                               ),
                               ListTile(
                                 dense: true,
@@ -357,7 +404,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       title: Text(tr(lang, 'check_updates')),
                       subtitle: _updateStatus.isNotEmpty ? Text(_updateStatus) : null,
                       trailing: FilledButton.tonal(
-                        onPressed: () => setState(() => _updateStatus = tr(lang, 'updates_not_linked')),
+                        onPressed: _checkGitHubUpdates,
                         child: Text(tr(lang, 'check_updates')),
                       ),
                     ),

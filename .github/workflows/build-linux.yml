@@ -1,0 +1,91 @@
+name: Build Linux Packages (.deb, .tar.gz, .flatpak)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run unit tests
+        run: |
+          PYTHONPATH=. python3 -m unittest discover -s tests -v
+
+      - name: Package portable tarball (.tar.gz)
+        run: |
+          mkdir -p dist/CoinCalc-linux
+          cp -r main.py coincalc assets docs LICENSE CHANGELOG.md README.md packaging dist/CoinCalc-linux/
+          tar -czf CoinCalc-linux-x86_64.tar.gz -C dist CoinCalc-linux
+
+      - name: Build Debian/Ubuntu/Zorin package (.deb)
+        run: |
+          VER="${GITHUB_REF_NAME#v}"
+          if [ -z "$VER" ] || [ "$VER" = "main" ]; then VER="0.4.2"; fi
+          PKG="dist/deb/coincalc_${VER}_all"
+          mkdir -p "$PKG/DEBIAN" "$PKG/usr/share/coincalc" "$PKG/usr/bin"
+          cp -r main.py coincalc assets docs LICENSE CHANGELOG.md "$PKG/usr/share/coincalc/"
+          cat << 'EOF' > "$PKG/usr/bin/coincalc"
+          #!/bin/sh
+          exec python3 /usr/share/coincalc/main.py "$@"
+          EOF
+          chmod 755 "$PKG/usr/bin/coincalc"
+          install -Dm644 assets/coincalc.svg "$PKG/usr/share/icons/hicolor/scalable/apps/com.tebaldi.CoinCalc.svg"
+          install -Dm644 packaging/linux/com.tebaldi.CoinCalc.desktop "$PKG/usr/share/applications/com.tebaldi.CoinCalc.desktop"
+          install -Dm644 packaging/linux/com.tebaldi.CoinCalc.metainfo.xml "$PKG/usr/share/metainfo/com.tebaldi.CoinCalc.metainfo.xml"
+          cat << EOF > "$PKG/DEBIAN/control"
+          Package: coincalc
+          Version: ${VER}
+          Section: utils
+          Priority: optional
+          Architecture: all
+          Depends: python3, python3-gi, python3-cairo, gir1.2-gtk-4.0, gir1.2-adw-1
+          Maintainer: Tebaldi <36236888+TebaldiMaster@users.noreply.github.com>
+          Homepage: https://github.com/TebaldiMaster/CoinCalc
+          Description: Multi-currency and crypto calculator with charts
+          EOF
+          dpkg-deb --build "$PKG" "CoinCalc-linux-all.deb"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CoinCalc-linux-packages
+          path: |
+            CoinCalc-linux-x86_64.tar.gz
+            CoinCalc-linux-all.deb
+
+      - name: Attach Linux deb/tar.gz to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            CoinCalc-linux-x86_64.tar.gz
+            CoinCalc-linux-all.deb
+
+  build-flatpak:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/flathub/flatpak-builder:latest
+      options: --privileged
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Flatpak bundle
+        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
+        with:
+          bundle: CoinCalc-linux-x86_64.flatpak
+          manifest-path: packaging/flatpak/com.tebaldi.CoinCalc.yml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CoinCalc-linux-flatpak
+          path: CoinCalc-linux-x86_64.flatpak
+      - name: Attach Flatpak bundle to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: CoinCalc-linux-x86_64.flatpak

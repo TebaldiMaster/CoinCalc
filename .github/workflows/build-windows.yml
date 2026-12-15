@@ -1,4 +1,4 @@
-name: Build Windows Package
+name: Build Windows Package (GTK 4)
 
 on:
   push:
@@ -45,6 +45,9 @@ jobs:
             --onedir \
             --noconfirm \
             --add-data "assets;assets" \
+            --add-data "docs;docs" \
+            --add-data "LICENSE;." \
+            --add-data "CHANGELOG.md;." \
             --add-data "/ucrt64/lib/girepository-1.0;gi_typelibs" \
             --add-data "/ucrt64/share/glib-2.0/schemas;share/glib-2.0/schemas" \
             main.py
@@ -54,14 +57,25 @@ jobs:
         run: |
           Compress-Archive -Path dist/CoinCalc/* -DestinationPath CoinCalc-windows-x86_64.zip -Force
 
-      - name: Upload build artifact
+      - name: Build Windows Installer (.exe) via Inno Setup
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}".TrimStart("v")
+          if (-not $ver -or $ver -eq "main") { $ver = "0.4.2" }
+          iscc "/DMyAppVersion=$ver" packaging\windows\coincalc-gtk.iss
+
+      - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
           name: CoinCalc-windows-x86_64
-          path: CoinCalc-windows-x86_64.zip
+          path: |
+            CoinCalc-windows-x86_64.zip
+            CoinCalc-windows-x86_64-setup.exe
 
       - name: Attach to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: CoinCalc-windows-x86_64.zip
+          files: |
+            CoinCalc-windows-x86_64.zip
+            CoinCalc-windows-x86_64-setup.exe

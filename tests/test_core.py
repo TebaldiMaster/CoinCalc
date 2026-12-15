@@ -95,8 +95,13 @@ class TestErrorsAndUpdater(unittest.TestCase):
         self.assertIn("user@example.com", body)
 
     def test_updater_not_configured(self) -> None:
-        res = check_for_updates()
-        self.assertEqual(res.status, "not_configured")
+        from unittest.mock import patch
+        import coincalc.updater as updater
+
+        self.assertEqual(updater.GITHUB_REPO, "TebaldiMaster/CoinCalc")
+        with patch.object(updater, "GITHUB_REPO", ""):
+            res = check_for_updates()
+            self.assertEqual(res.status, "not_configured")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-name: Build Flutter (Android, iOS, Windows)
+name: Build Flutter (Windows, iOS, macOS)
 
 on:
   push:
@@ -6,31 +6,10 @@ on:
       - "v*"
   workflow_dispatch:
 
-jobs:
-  build-android:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: flutter_app
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-      - run: cp ../LICENSE ../CHANGELOG.md ../docs/CHANGELOG.*.md assets/
-      - run: flutter create . --platforms=android
-      - run: flutter pub get
-      - run: flutter test
-      - run: flutter build apk --release
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CoinCalc-android-apk
-          path: flutter_app/build/app/outputs/flutter-apk/app-release.apk
+permissions:
+  contents: write
 
+jobs:
   build-windows:
     runs-on: windows-latest
     defaults:
@@ -42,17 +21,35 @@ jobs:
         with:
           channel: stable
       - shell: pwsh
-        run: Copy-Item ..\LICENSE, ..\CHANGELOG.md, ..\docs\CHANGELOG.*.md assets\ -Force
+        run: |
+          Remove-Item assets\* -Force -ErrorAction SilentlyContinue
+          Copy-Item ..\LICENSE, ..\CHANGELOG.md, ..\docs\CHANGELOG.*.md assets\ -Force
       - run: flutter create . --platforms=windows
       - run: flutter pub get
+      - run: flutter test
       - run: flutter build windows --release
       - name: Package Windows ZIP
         shell: pwsh
         run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath CoinCalc-flutter-windows.zip -Force
+      - name: Build Windows Installer (.exe) via Inno Setup
+        shell: pwsh
+        run: |
+          $ver = "${{ github.ref_name }}".TrimStart("v")
+          if (-not $ver -or $ver -eq "main") { $ver = "0.4.2" }
+          iscc "/DMyAppVersion=$ver" ..\packaging\windows\coincalc-flutter.iss
       - uses: actions/upload-artifact@v4
         with:
           name: CoinCalc-flutter-windows
-          path: flutter_app/CoinCalc-flutter-windows.zip
+          path: |
+            flutter_app/CoinCalc-flutter-windows.zip
+            flutter_app/CoinCalc-flutter-windows-setup.exe
+      - name: Attach Windows Flutter to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            flutter_app/CoinCalc-flutter-windows.zip
+            flutter_app/CoinCalc-flutter-windows-setup.exe
 
   build-ios:
     runs-on: macos-latest
@@ -64,11 +61,52 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - run: cp ../LICENSE ../CHANGELOG.md ../docs/CHANGELOG.*.md assets/
+      - run: rm -f assets/* && cp ../LICENSE ../CHANGELOG.md ../docs/CHANGELOG.*.md assets/
       - run: flutter create . --platforms=ios
       - run: flutter pub get
       - run: flutter build ios --release --no-codesign
+      - name: Package unsigned IPA
+        run: |
+          rm -rf Payload CoinCalc-iOS-unsigned.ipa
+          mkdir -p Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -r CoinCalc-iOS-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: CoinCalc-ios-app
-          path: flutter_app/build/ios/iphoneos/Runner.app
+          name: CoinCalc-ios-ipa
+          path: flutter_app/CoinCalc-iOS-unsigned.ipa
+      - name: Attach iOS IPA to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: flutter_app/CoinCalc-iOS-unsigned.ipa
+
+  build-macos:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: flutter_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: rm -f assets/* && cp ../LICENSE ../CHANGELOG.md ../docs/CHANGELOG.*.md assets/
+      - run: flutter config --enable-macos-desktop
+      - run: flutter create . --platforms=macos
+      - run: flutter pub get
+      - run: flutter build macos --release
+      - name: Ad-hoc sign and package DMG
+        run: |
+          APP_PATH=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n 1)
+          codesign --force --deep --sign - "$APP_PATH"
+          hdiutil create -volname "CoinCalc" -srcfolder "$APP_PATH" -ov -format UDZO CoinCalc-macOS.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CoinCalc-macos-dmg
+          path: flutter_app/CoinCalc-macOS.dmg
+      - name: Attach macOS DMG to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: flutter_app/CoinCalc-macOS.dmg

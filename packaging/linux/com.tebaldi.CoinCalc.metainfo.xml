@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.tebaldi.CoinCalc</id>
+  <name>CoinCalc</name>
+  <summary>Multi-currency &amp; crypto converter with calculator and charts</summary>
+  <summary xml:lang="pt-BR">Conversor de moedas e criptomoedas com calculadora e gráficos</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.tebaldimaster">
+    <name>Tebaldi</name>
+  </developer>
+  <description>
+    <p>
+      CoinCalc is a fast, modern currency and cryptocurrency converter built with GTK 4 and Libadwaita.
+      Compare up to 4 currencies simultaneously, evaluate math expressions inline, track Wise fees,
+      and explore historical exchange rate charts across multiple providers.
+    </p>
+  </description>
+  <launchable type="desktop-id">com.tebaldi.CoinCalc.desktop</launchable>
+  <url type="homepage">https://github.com/TebaldiMaster/CoinCalc</url>
+  <url type="bugtracker">https://github.com/TebaldiMaster/CoinCalc/issues</url>
+  <provides>
+    <binary>coincalc</binary>
+  </provides>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="0.4.2" date="2026-12-14">
+      <description>
+        <p>Crypto historical chart fixes across CoinGecko, Binance, Kraken and Yahoo Crypto, distinct CC-HIST-002 chart error dialog, GTK 4 collapse stability, Wise small-amount handling and 1h/24h chart periods.</p>
+      </description>
+    </release>
+  </releases>
+</component>

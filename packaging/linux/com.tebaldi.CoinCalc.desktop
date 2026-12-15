@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=CoinCalc
+GenericName=Currency & Crypto Calculator
+GenericName[pt_BR]=Calculadora de Moedas e Criptomoedas
+Comment=Multi-currency & crypto converter with integrated calculator and historical charts
+Comment[pt_BR]=Conversor de moedas e criptomoedas com calculadora integrada e gráficos históricos
+Exec=coincalc
+Icon=com.tebaldi.CoinCalc
+Terminal=false
+Categories=Utility;Finance;Calculator;
+Keywords=currency;exchange;crypto;bitcoin;calculator;converter;
+StartupNotify=true
+StartupWMClass=com.tebaldi.CoinCalc

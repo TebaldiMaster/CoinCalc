@@ -8,7 +8,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from .. import APP_NAME, __version__
 from ..errors import format_feedback_email_body, open_mailto
@@ -487,9 +487,22 @@ class SettingsDialog(Adw.PreferencesWindow):
         links_list.set_size_request(340, -1)
         for key in ("link_github", "link_flathub", "link_mobile"):
             r = Adw.ActionRow(title=f"{tr(lang, key)}:")
-            lbl = Gtk.Label(label=tr(lang, "coming_soon"))
-            lbl.add_css_class("dim-label")
-            r.add_suffix(lbl)
+            if key == "link_github":
+                r.set_activatable(True)
+                lbl = Gtk.Label(label="TebaldiMaster/CoinCalc")
+                lbl.add_css_class("accent")
+                r.add_suffix(lbl)
+                r.add_suffix(Gtk.Image.new_from_icon_name("adw-external-link-symbolic"))
+                r.connect(
+                    "activated",
+                    lambda _r: Gio.AppInfo.launch_default_for_uri(
+                        "https://github.com/TebaldiMaster/CoinCalc", None
+                    ),
+                )
+            else:
+                lbl = Gtk.Label(label=tr(lang, "coming_soon"))
+                lbl.add_css_class("dim-label")
+                r.add_suffix(lbl)
             links_list.append(r)
         box.append(links_list)
 
