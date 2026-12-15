@@ -104,6 +104,16 @@
       detected_prefix: 'Sistema detectado:',
       footer_license: 'Licença MIT · Desenvolvido por',
       footer_assist: 'com auxílio de Antigravity (Gemini 4 Hydrogen)',
+      nav_theme_title: 'Alternar tema',
+      dl_linux_tar_btn: '.tar.gz (Portátil)',
+      dl_win_gtk_exe: 'Instalador (.exe) · Layout Zorin OS (GTK 4)',
+      dl_win_gtk_zip: 'Portátil (.zip) · Layout Zorin OS (GTK 4)',
+      dl_win_flu_exe: 'Instalador (.exe) · Layout Material You (Flutter)',
+      dl_win_flu_zip: 'Portátil (.zip) · Layout Material You (Flutter)',
+      dl_android_btn: 'Baixar APK Assinado (.apk)',
+      fb_reply_ph: 'voce@exemplo.com',
+      fb_subj_ph: 'Resumo da sua mensagem',
+      fb_msg_ph: 'Escreva aqui sua sugestão, dúvida ou detalhes do erro...',
     },
     en: {
       nav_features: 'Features',
@@ -197,6 +207,16 @@
       detected_prefix: 'Detected OS:',
       footer_license: 'MIT License · Developed by',
       footer_assist: 'with Antigravity (Gemini 4 Hydrogen)',
+      nav_theme_title: 'Toggle theme',
+      dl_linux_tar_btn: '.tar.gz (Portable)',
+      dl_win_gtk_exe: 'Installer (.exe) · Zorin OS Layout (GTK 4)',
+      dl_win_gtk_zip: 'Portable (.zip) · Zorin OS Layout (GTK 4)',
+      dl_win_flu_exe: 'Installer (.exe) · Material You Layout (Flutter)',
+      dl_win_flu_zip: 'Portable (.zip) · Material You Layout (Flutter)',
+      dl_android_btn: 'Download Signed APK (.apk)',
+      fb_reply_ph: 'you@example.com',
+      fb_subj_ph: 'Summary of your message',
+      fb_msg_ph: 'Write your suggestion, question, or bug details here...',
     },
     es: {
       nav_features: 'Funciones',
@@ -290,6 +310,16 @@
       detected_prefix: 'Sistema detectado:',
       footer_license: 'Licencia MIT · Desarrollado por',
       footer_assist: 'con ayuda de Antigravity (Gemini 4 Hydrogen)',
+      nav_theme_title: 'Cambiar tema',
+      dl_linux_tar_btn: '.tar.gz (Portátil)',
+      dl_win_gtk_exe: 'Instalador (.exe) · Layout Zorin OS (GTK 4)',
+      dl_win_gtk_zip: 'Portátil (.zip) · Layout Zorin OS (GTK 4)',
+      dl_win_flu_exe: 'Instalador (.exe) · Layout Material You (Flutter)',
+      dl_win_flu_zip: 'Portátil (.zip) · Layout Material You (Flutter)',
+      dl_android_btn: 'Descargar APK Firmado (.apk)',
+      fb_reply_ph: 'tu@ejemplo.com',
+      fb_subj_ph: 'Resumen de tu mensaje',
+      fb_msg_ph: 'Escribe aquí tu sugerencia, duda o detalles del error...',
     },
     de: {
       nav_features: 'Funktionen',
@@ -383,6 +413,16 @@
       detected_prefix: 'Erkanntes System:',
       footer_license: 'MIT-Lizenz · Entwickelt von',
       footer_assist: 'mit Antigravity (Gemini 4 Hydrogen)',
+      nav_theme_title: 'Design wechseln',
+      dl_linux_tar_btn: '.tar.gz (Portabel)',
+      dl_win_gtk_exe: 'Installer (.exe) · Zorin OS Layout (GTK 4)',
+      dl_win_gtk_zip: 'Portabel (.zip) · Zorin OS Layout (GTK 4)',
+      dl_win_flu_exe: 'Installer (.exe) · Material You Layout (Flutter)',
+      dl_win_flu_zip: 'Portabel (.zip) · Material You Layout (Flutter)',
+      dl_android_btn: 'Signierte APK laden (.apk)',
+      fb_reply_ph: 'du@beispiel.de',
+      fb_subj_ph: 'Kurze Zusammenfassung Ihrer Nachricht',
+      fb_msg_ph: 'Schreiben Sie hier Ihren Vorschlag, Ihre Frage oder Fehlerdetails...',
     },
     fr: {
       nav_features: 'Fonctionnalités',
@@ -476,6 +516,16 @@
       detected_prefix: 'Système détecté :',
       footer_license: 'Licence MIT · Développé par',
       footer_assist: 'avec Antigravity (Gemini 4 Hydrogen)',
+      nav_theme_title: 'Changer de thème',
+      dl_linux_tar_btn: '.tar.gz (Portable)',
+      dl_win_gtk_exe: 'Installateur (.exe) · Layout Zorin OS (GTK 4)',
+      dl_win_gtk_zip: 'Portable (.zip) · Layout Zorin OS (GTK 4)',
+      dl_win_flu_exe: 'Installateur (.exe) · Layout Material You (Flutter)',
+      dl_win_flu_zip: 'Portable (.zip) · Layout Material You (Flutter)',
+      dl_android_btn: 'Télécharger APK Signé (.apk)',
+      fb_reply_ph: 'vous@exemple.com',
+      fb_subj_ph: 'Résumé de votre message',
+      fb_msg_ph: 'Écrivez ici votre suggestion, question ou détails du bogue...',
     },
     ja: {
       nav_features: '機能',
@@ -569,6 +619,16 @@
       detected_prefix: '検出された OS:',
       footer_license: 'MIT ライセンス · 開発:',
       footer_assist: 'Antigravity (Gemini 4 Hydrogen) の支援で構築',
+      nav_theme_title: 'テーマ切替',
+      dl_linux_tar_btn: '.tar.gz (ポータブル)',
+      dl_win_gtk_exe: 'インストーラ (.exe) · Zorin OS Layout (GTK 4)',
+      dl_win_gtk_zip: 'ポータブル (.zip) · Zorin OS Layout (GTK 4)',
+      dl_win_flu_exe: 'インストーラ (.exe) · Material You Layout (Flutter)',
+      dl_win_flu_zip: 'ポータブル (.zip) · Material You Layout (Flutter)',
+      dl_android_btn: '署名済み APK をダウンロード (.apk)',
+      fb_reply_ph: 'you@example.com',
+      fb_subj_ph: 'メッセージの件名',
+      fb_msg_ph: 'ご提案・ご質問・不具合の詳細をご記入ください...',
     },
   };
 
@@ -585,6 +645,19 @@
       const key = el.getAttribute('data-i18n');
       const val = t(key);
       if (val) el.textContent = val;
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+      const key = el.getAttribute('data-i18n-placeholder');
+      const val = t(key);
+      if (val) el.setAttribute('placeholder', val);
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach((el) => {
+      const key = el.getAttribute('data-i18n-title');
+      const val = t(key);
+      if (val) {
+        el.setAttribute('title', val);
+        el.setAttribute('aria-label', val);
+      }
     });
     updateDetectedOsHint();
   }

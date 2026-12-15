@@ -29,7 +29,7 @@
       </nav>
       <div class="nav-actions">
         <label class="sr-only" for="lang-select">Language</label>
-        <select id="lang-select" class="lang-select" aria-label="Idioma">
+        <select id="lang-select" class="lang-select" aria-label="Language">
           <option value="pt_BR">PT-BR</option>
           <option value="en">EN</option>
           <option value="es">ES</option>
@@ -37,7 +37,7 @@
           <option value="fr">FR</option>
           <option value="ja">JA</option>
         </select>
-        <button id="theme-toggle" class="icon-btn" type="button" title="Alternar tema" aria-label="Alternar tema">◐</button>
+        <button id="theme-toggle" class="icon-btn" type="button" title="Alternar tema" aria-label="Alternar tema" data-i18n-title="nav_theme_title">◐</button>
         <a class="btn btn-outline btn-sm" href="https://github.com/TebaldiMaster/CoinCalc" target="_blank" rel="noopener noreferrer" data-i18n="nav_github">GitHub</a>
       </div>
     </div>
@@ -114,7 +114,7 @@
             <div class="dl-buttons">
               <a class="btn btn-primary btn-sm" data-asset="CoinCalc-linux-all.deb" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-linux-all.deb" target="_blank" rel="noopener noreferrer">.deb (Debian / Ubuntu / Zorin)</a>
               <a class="btn btn-outline btn-sm" data-asset="CoinCalc-linux-x86_64.flatpak" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-linux-x86_64.flatpak" target="_blank" rel="noopener noreferrer">.flatpak (Bundle)</a>
-              <a class="btn btn-ghost btn-sm" data-asset="CoinCalc-linux-x86_64.tar.gz" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-linux-x86_64.tar.gz" target="_blank" rel="noopener noreferrer">.tar.gz (Portátil)</a>
+              <a class="btn btn-ghost btn-sm" data-asset="CoinCalc-linux-x86_64.tar.gz" data-i18n="dl_linux_tar_btn" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-linux-x86_64.tar.gz" target="_blank" rel="noopener noreferrer">.tar.gz (Portátil)</a>
             </div>
           </article>
 
@@ -125,10 +125,10 @@
             </div>
             <p data-i18n="dl_win_desc">Escolha entre instalador (.exe) ou portátil (.zip) com visual inspirado no Layout Zorin OS (GTK 4) ou Layout Material You (Flutter).</p>
             <div class="dl-buttons">
-              <a class="btn btn-primary btn-sm" data-asset="CoinCalc-windows-x86_64-setup.exe" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-windows-x86_64-setup.exe" target="_blank" rel="noopener noreferrer">Instalador (.exe) · Layout Zorin OS (GTK 4)</a>
-              <a class="btn btn-outline btn-sm" data-asset="CoinCalc-windows-x86_64.zip" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-windows-x86_64.zip" target="_blank" rel="noopener noreferrer">Portátil (.zip) · Layout Zorin OS (GTK 4)</a>
-              <a class="btn btn-outline btn-sm" data-asset="CoinCalc-flutter-windows-setup.exe" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-flutter-windows-setup.exe" target="_blank" rel="noopener noreferrer">Instalador (.exe) · Layout Material You (Flutter)</a>
-              <a class="btn btn-ghost btn-sm" data-asset="CoinCalc-flutter-windows.zip" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-flutter-windows.zip" target="_blank" rel="noopener noreferrer">Portátil (.zip) · Layout Material You (Flutter)</a>
+              <a class="btn btn-primary btn-sm" data-asset="CoinCalc-windows-x86_64-setup.exe" data-i18n="dl_win_gtk_exe" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-windows-x86_64-setup.exe" target="_blank" rel="noopener noreferrer">Instalador (.exe) · Layout Zorin OS (GTK 4)</a>
+              <a class="btn btn-outline btn-sm" data-asset="CoinCalc-windows-x86_64.zip" data-i18n="dl_win_gtk_zip" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-windows-x86_64.zip" target="_blank" rel="noopener noreferrer">Portátil (.zip) · Layout Zorin OS (GTK 4)</a>
+              <a class="btn btn-outline btn-sm" data-asset="CoinCalc-flutter-windows-setup.exe" data-i18n="dl_win_flu_exe" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-flutter-windows-setup.exe" target="_blank" rel="noopener noreferrer">Instalador (.exe) · Layout Material You (Flutter)</a>
+              <a class="btn btn-ghost btn-sm" data-asset="CoinCalc-flutter-windows.zip" data-i18n="dl_win_flu_zip" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-flutter-windows.zip" target="_blank" rel="noopener noreferrer">Portátil (.zip) · Layout Material You (Flutter)</a>
             </div>
           </article>
 
@@ -139,7 +139,7 @@
             </div>
             <p data-i18n="dl_android_desc">Aplicativo nativo em Jetpack Compose com tema Glassmorphism padrão, gráficos Canvas e APK assinado.</p>
             <div class="dl-buttons">
-              <a class="btn btn-primary btn-sm" data-asset="CoinCalc-android-kotlin.apk" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-android-kotlin.apk" target="_blank" rel="noopener noreferrer">Baixar APK Assinado (.apk)</a>
+              <a class="btn btn-primary btn-sm" data-asset="CoinCalc-android-kotlin.apk" data-i18n="dl_android_btn" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-android-kotlin.apk" target="_blank" rel="noopener noreferrer">Baixar APK Assinado (.apk)</a>
             </div>
           </article>
 
@@ -318,16 +318,16 @@
                   </div>
                   <div class="fb-field">
                     <label for="fb-reply" data-i18n="fb_reply_lbl">Seu e-mail para resposta (opcional)</label>
-                    <input id="fb-reply" type="email" maxlength="120" placeholder="voce@exemplo.com">
+                    <input id="fb-reply" type="email" maxlength="120" data-i18n-placeholder="fb_reply_ph" placeholder="voce@exemplo.com">
                   </div>
                 </div>
                 <div class="fb-field">
                   <label for="fb-subject" data-i18n="fb_subj_lbl">Assunto</label>
-                  <input id="fb-subject" type="text" maxlength="120" required placeholder="Resumo da sua mensagem">
+                  <input id="fb-subject" type="text" maxlength="120" required data-i18n-placeholder="fb_subj_ph" placeholder="Resumo da sua mensagem">
                 </div>
                 <div class="fb-field">
                   <label for="fb-message" data-i18n="fb_msg_lbl">Mensagem</label>
-                  <textarea id="fb-message" rows="4" maxlength="2000" required placeholder="Escreva aqui sua sugestão, dúvida ou detalhes do erro..."></textarea>
+                  <textarea id="fb-message" rows="4" maxlength="2000" required data-i18n-placeholder="fb_msg_ph" placeholder="Escreva aqui sua sugestão, dúvida ou detalhes do erro..."></textarea>
                 </div>
                 <div class="fb-actions">
                   <button type="submit" class="btn btn-primary" data-i18n="fb_send_btn">Enviar via Cliente de E-mail</button>
