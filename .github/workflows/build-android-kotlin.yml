@@ -26,35 +26,26 @@ jobs:
           gradle-version: "8.10.2"
       - name: Prepare release keystore and credentials
         env:
-          KEYSTORE_B64: ${{ secrets.KEYSTORE || secrets.KEYSTORE_BASE64 }}
+          KS_PRIMARY: ${{ secrets.KEYSTORE_BASE64 }}
+          KS_ALT: ${{ secrets.KEYSTORE }}
           BUNDLE_SECRET: ${{ secrets.COINCALC_SECRET || secrets.COIN_CALC_SECRET }}
           DIRECT_STORE_PW: ${{ secrets.KEYSTORE_PASSWORD }}
           DIRECT_ALIAS: ${{ secrets.KEY_ALIAS }}
           DIRECT_KEY_PW: ${{ secrets.KEY_PASSWORD }}
         run: |
           python3 - << 'PY'
-          import base64, os, sys
+          import base64, os, subprocess, sys
 
-          ks_b64 = (os.environ.get("KEYSTORE_B64") or "").strip()
           bundle = os.environ.get("BUNDLE_SECRET") or ""
           parsed = {}
+          bundle_b64 = []
           for line in bundle.splitlines():
               line = line.strip()
               if "=" in line and not line.startswith("==="):
                   k, v = line.split("=", 1)
                   parsed[k.strip()] = v.strip()
-              elif not ks_b64 and len(line) > 200 and " " not in line:
-                  ks_b64 = line
-
-          ks_b64 = "".join(ks_b64.split())
-          if not ks_b64:
-              print("ERROR: Neither 'keystore' nor 'KEYSTORE_BASE64' secret contains the Base64 keystore.")
-              sys.exit(1)
-
-          ks_bytes = base64.b64decode(ks_b64)
-          ks_path = os.path.abspath("app/release-keystore.jks")
-          with open(ks_path, "wb") as f:
-              f.write(ks_bytes)
+              elif len(line) > 200 and " " not in line:
+                  bundle_b64.append(line)
 
           store_pw = os.environ.get("DIRECT_STORE_PW") or parsed.get("KEYSTORE_PASSWORD", "")
           key_alias = os.environ.get("DIRECT_ALIAS") or parsed.get("KEY_ALIAS", "coincalc")
@@ -67,12 +58,42 @@ jobs:
           for secret_val in (store_pw, key_pw):
               print(f"::add-mask::{secret_val}")
 
+          candidates = [
+              ("KEYSTORE_BASE64", os.environ.get("KS_PRIMARY") or ""),
+              *[(f"COINCALC_SECRET_B64_{i}", x) for i, x in enumerate(bundle_b64)],
+              ("KEYSTORE", os.environ.get("KS_ALT") or ""),
+          ]
+          ks_path = os.path.abspath("app/release-keystore.jks")
+          valid_source = None
+          for name, raw in candidates:
+              cleaned = "".join(raw.split())
+              if not cleaned:
+                  continue
+              try:
+                  ks_bytes = base64.b64decode(cleaned, validate=True)
+              except Exception:
+                  continue
+              with open(ks_path, "wb") as f:
+                  f.write(ks_bytes)
+              chk = subprocess.run(
+                  ["keytool", "-list", "-keystore", ks_path, "-storepass", store_pw, "-alias", key_alias],
+                  capture_output=True,
+                  text=True,
+              )
+              if chk.returncode == 0:
+                  valid_source = name
+                  print("Validated keystore from:", name, "bytes:", len(ks_bytes), "alias:", key_alias)
+                  break
+
+          if not valid_source:
+              print("ERROR: No valid PKCS12/JKS keystore decoded from KEYSTORE_BASE64 / COINCALC_SECRET / KEYSTORE.")
+              sys.exit(1)
+
           with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as envf:
               envf.write(f"KEYSTORE_FILE={ks_path}\n")
               envf.write(f"KEYSTORE_PASSWORD={store_pw}\n")
               envf.write(f"KEY_ALIAS={key_alias}\n")
               envf.write(f"KEY_PASSWORD={key_pw}\n")
-          print("Prepared keystore:", ks_path, "bytes:", len(ks_bytes), "alias:", key_alias)
           PY
       - name: Build signed Release APK
         run: |
