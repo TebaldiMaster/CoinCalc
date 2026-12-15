@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added & Fixed (Linux GTK 4, Android Kotlin & iOS)
 - **Adaptive Auto-Contrast Mode (Linux GTK 4 & Android):** Added the **Keep automatic contrast** toggle in **Appearance** (enabled by default). Custom light/dark background colors automatically adapt card surfaces, entry/button borders, muted text, and foreground contrast (`WCAG >= 4.2:1`) so text and borders always remain readable.
-- **Linux GTK 4 Markdown Changelog & Non-Selected License:** Rendered Changelog Markdown headings, bold/italic, inline code, bullet lists, and links cleanly with Pango markup, and replaced the auto-highlighting License view with a non-preselected scrollable `Gtk.TextView`.
+- **Linux GTK 4 Markdown Changelog, Non-Selected License & Neutral About Menu:** Rendered Changelog Markdown headings, bold/italic, inline code, bullet lists, and links cleanly with Pango markup, replaced the auto-highlighting License view with a non-preselected scrollable `Gtk.TextView`, and disabled selection-accent blue tinting on the collapsible **Other platforms** row in About so it matches the neutral list palette.
 - **Android About Pop-up Crash Fix & Upward Collapse Arrow (Android & iOS):** Restored Android's **About** modal `AlertDialog` (matching License & Changelog) using raster PNG `R.drawable.ic_launcher_fg` (preventing Compose adaptive-icon XML crash); changed the mobile keypad **Collapse** button icon to point upward (`↑`) on Android and iOS (`v0.4.4` isolated releases for Linux, Android, and iOS; Windows and macOS remain unchanged on `v0.4.3.2`).
 
 ## [0.4.3.2] - 2026-12-15

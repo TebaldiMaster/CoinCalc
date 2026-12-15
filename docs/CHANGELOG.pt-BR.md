@@ -8,7 +8,7 @@ Todas as alterações relevantes do **CoinCalc** serão documentadas neste arqui
 
 ### Adicionado & Corrigido (Linux GTK 4, Android Kotlin e iOS)
 - **Modo de Contraste Automático Adaptativo (Linux GTK 4 e Android):** Adicionada a opção **Manter contraste automático** em **Aparência** (ativada por padrão). Ao escolher cores de fundo ou fonte personalizadas, cartões, bordas, campos e textos se ajustam automaticamente para manter leitura clara.
-- **Changelog em Markdown e Licença sem pré-seleção (Linux GTK 4):** O histórico de versões agora renderiza títulos, listas com marcadores, **negrito**, `código` e links via Pango, e a Licença abre sem texto pré-selecionado automaticamente.
+- **Changelog em Markdown, Licença sem pré-seleção e Menu Sobre neutro (Linux GTK 4):** O histórico de versões agora renderiza títulos, listas com marcadores, **negrito**, `código` e links via Pango, a Licença abre sem texto pré-selecionado e o item retrátil **Outras plataformas** mantém a mesma paleta neutra dos demais itens no Sobre.
 - **Pop-up Sobre sem crash no Android e seta ↑ de Recolher (Android e iOS):** Restaurado o **Sobre** no Android em formato pop-up (`AlertDialog`) usando o PNG rasterizado `R.drawable.ic_launcher_fg` (corrigindo o fechamento inesperado); alterada a seta do botão **Recolher** para apontar para cima (`↑`) no Android e no iOS *(Windows e macOS seguem estáveis na `v0.4.3.2`)*.
 
 ## [0.4.3.2] - 2026-12-15

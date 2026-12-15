@@ -6,7 +6,7 @@
 
 ### Ajouté & Corrigé (Linux GTK 4, Android Kotlin & iOS)
 - **Contraste Automatique Adaptatif (Linux GTK 4 & Android) :** Option **Maintenir le contraste automatique** ajoutée dans **Apparence** (activée par défaut) ajustant automatiquement cartes, bordures et lisibilité du texte selon le fond personnalisé.
-- **Journal Markdown & Licence non présélectionnée (Linux GTK 4) :** Le Changelog met en forme titres, listes, **gras**, `code` et liens ; la Licence s'ouvre sans sélectionner automatiquement le texte.
+- **Journal Markdown, Licence non présélectionnée & Menu À propos neutre (Linux GTK 4) :** Le Changelog met en forme titres, listes, **gras**, `code` et liens ; la Licence s'ouvre sans sélectionner le texte et **Autres plateformes** conserve la même palette neutre que les autres options.
 - **Pop-up À propos sans plantage (Android) & flèche ↑ Réduire (Android & iOS) :** Fenêtre `AlertDialog` rétablie sur Android via le PNG `R.drawable.ic_launcher_fg` ; icône **Réduire** orientée vers le haut (`↑`) sur Android et iOS *(Windows et macOS restent en `v0.4.3.2`)*.
 
 ## [0.4.3.2] - 2026-12-15

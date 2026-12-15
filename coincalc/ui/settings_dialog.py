@@ -607,9 +607,33 @@ class SettingsDialog(Adw.PreferencesWindow):
 
         links_list = Gtk.ListBox()
         links_list.add_css_class("boxed-list")
+        links_list.add_css_class("coincalc-about-links")
+        links_list.set_selection_mode(Gtk.SelectionMode.NONE)
         links_list.set_margin_top(14)
         links_list.set_margin_bottom(8)
         links_list.set_size_request(360, -1)
+        about_css = Gtk.CssProvider()
+        about_css.load_from_data(
+            b"""
+            .coincalc-about-links row:selected,
+            .coincalc-about-links row:checked,
+            .coincalc-about-links row.expander:checked,
+            .coincalc-about-links row.expander:checked > box.header {
+                background-color: transparent;
+                color: inherit;
+            }
+            .coincalc-about-links row:hover,
+            .coincalc-about-links row.expander:hover > box.header {
+                background-color: alpha(@window_fg_color, 0.06);
+                color: inherit;
+            }
+            """
+        )
+        Gtk.StyleContext.add_provider_for_display(
+            Gdk.Display.get_default(),
+            about_css,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
 
         # 1. Website link (above GitHub)
         site_row = Adw.ActionRow(title=f"{tr(lang, 'link_website')}:", activatable=True)
