@@ -39,17 +39,21 @@ jobs:
 
       - name: Build CoinCalc with PyInstaller
         run: |
-          pyinstaller \
+          GI_TYPELIBS=$(cygpath -w /ucrt64/lib/girepository-1.0)
+          GLIB_SCHEMAS=$(cygpath -w /ucrt64/share/glib-2.0/schemas)
+          MSYS2_ARG_CONV_EXCL="*" pyinstaller \
             --name CoinCalc \
             --windowed \
             --onedir \
             --noconfirm \
+            --hidden-import gi \
+            --hidden-import cairo \
             --add-data "assets;assets" \
             --add-data "docs;docs" \
             --add-data "LICENSE;." \
             --add-data "CHANGELOG.md;." \
-            --add-data "/ucrt64/lib/girepository-1.0;gi_typelibs" \
-            --add-data "/ucrt64/share/glib-2.0/schemas;share/glib-2.0/schemas" \
+            --add-data "${GI_TYPELIBS};gi_typelibs" \
+            --add-data "${GLIB_SCHEMAS};share/glib-2.0/schemas" \
             main.py
 
       - name: Package ZIP archive

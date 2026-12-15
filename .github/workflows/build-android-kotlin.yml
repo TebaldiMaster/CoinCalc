@@ -32,7 +32,7 @@ jobs:
             echo "ERROR: KEYSTORE_BASE64 secret is not configured in GitHub repository Settings -> Secrets -> Actions."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 --decode > app/release-keystore.jks
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > app/release-keystore.jks
       - name: Build signed Release APK
         env:
           KEYSTORE_FILE: app/release-keystore.jks

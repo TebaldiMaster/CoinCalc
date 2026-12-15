@@ -15,6 +15,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install GTK 4 & PyGObject test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-cairo
+
       - name: Run unit tests
         run: |
           PYTHONPATH=. python3 -m unittest discover -s tests -v
@@ -70,20 +75,25 @@ jobs:
 
   build-flatpak:
     runs-on: ubuntu-latest
-    container:
-      image: ghcr.io/flathub/flatpak-builder:latest
-      options: --privileged
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Flatpak & Flatpak Builder
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
       - name: Build Flatpak bundle
-        uses: flatpak/flatpak-github-actions/flatpak-builder@v6
-        with:
-          bundle: CoinCalc-linux-x86_64.flatpak
-          manifest-path: packaging/flatpak/com.tebaldi.CoinCalc.yml
+        run: |
+          flatpak-builder --user --force-clean --install-deps-from=flathub --repo=flatpak-repo build-flatpak packaging/flatpak/com.tebaldi.CoinCalc.yml
+          flatpak build-bundle flatpak-repo CoinCalc-linux-x86_64.flatpak com.tebaldi.CoinCalc
+
       - uses: actions/upload-artifact@v4
         with:
           name: CoinCalc-linux-flatpak
           path: CoinCalc-linux-x86_64.flatpak
+
       - name: Attach Flatpak bundle to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
