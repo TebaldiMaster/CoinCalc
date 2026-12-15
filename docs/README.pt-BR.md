@@ -1,0 +1,128 @@
+<div align="center">
+
+🌐 [English](../README.md) | **Português (Brasil)** | [Español](README.es.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [日本語](README.ja.md)
+
+# CoinCalc
+
+**Calculadora de moedas e gráficos de câmbio nativa em GTK 4 & Libadwaita para Linux.**
+
+[![Versão](https://img.shields.io/badge/versão-0.4.2-blue.svg)](CHANGELOG.pt-BR.md)
+[![Licença: MIT](https://img.shields.io/badge/Licença-MIT-green.svg)](../LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
+[![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
+[![Libadwaita](https://img.shields.io/badge/Libadwaita-1.5%2B-3584E4.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
+
+</div>
+
+---
+
+## Propósito
+
+O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / GNOME, oferecendo conversões de moedas rápidas e precisas com análise histórica de câmbio. Seja para comparar taxas comerciais em tempo real, simular o valor final com tarifas e IOF na **Wise**, ou acompanhar tendências de até uma década, o CoinCalc é leve, funciona com cache offline e é altamente personalizável.
+
+## Funcionalidades
+
+- **Conversor Multi-Moedas (2 a 4 Colunas):** Compare 2 moedas por padrão ou adicione até 4 colunas simultâneas (`+`), remova colunas extras (`×`), edite em qualquer coluna de forma bidirecional, inverta moedas adjacentes (`⇄`) e recupere automaticamente as últimas moedas usadas.
+- **Múltiplas Fontes Simultâneas (Fiduciária + Cripto):**
+  - **Fiduciárias:** **Wise** (com opção **Com imposto** para simular tarifa + IOF aproximado), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (BCE)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada** e **Open ExchangeRate-API**.
+  - **Criptomoedas e Stablecoins:** **CoinGecko**, **Binance**, **Kraken** e **Yahoo Finance (Crypto)** com 12 moedas consolidadas (`BTC`, `ETH`, `SOL`, `BNB`, `XRP`, `ADA`, `LTC`, `LINK`, `USDT`, `USDC`, `DAI`, `EURC`) + **Pearl (`PEARL`)**.
+  - **Execução Simultânea e Troca Automática:** Ambas as fontes rodam juntas para misturar fiduciárias e criptos na mesma tela, com fallback automático configurável.
+- **Switch de Escala (Subunidades):** Seletor de escala abaixo das criptos fracionadas (`BTC / mBTC / sat`, `ETH / mETH / Gwei`, `SOL / mSOL / lamport`, `LTC / mLTC / litoshi`).
+- **Calculadora Integrada:** Aceita expressões matemáticas (`150 + 45`, `200 * 1.15`, `500 / 2`, `%`) diretamente nos campos de valor ou pelo teclado expansível na tela (`Ctrl+T`).
+- **Modos Simples e Avançado (`Ctrl+M`):**
+  - **Modo Simples:** Foco total na conversão rápida. Ao voltar do Modo Avançado, a janela retorna ao tamanho original.
+  - **Modo Avançado:** Gráfico histórico em **Cairo** (padrão de 1 semana; dropdown com **Dia**, **Semana**, **Mês**, **Ano**, **Década**; períodos não suportados pela fonte ficam desativados) com Mínima, Máxima, Variação (`%`) e tooltip ao passar o mouse.
+- **Atualização Automática e Cache Offline:** Atualiza ao abrir, possui botão manual (`Ctrl+R`) e exibe a data/hora da última atualização com aviso visual quando offline.
+- **Personalização, Zoom e Atualizações (`Ctrl+,` / `Ctrl+S`):**
+  - **2 a 10 casas decimais**, **Trocar fonte automaticamente**, e opções separadas de **Verificar atualizações automaticamente** / **Atualizar automaticamente**.
+  - **Zoom (`75%–150%`):** `Ctrl + Scroll`, `Ctrl+0` para resetar, porcentagem em Aparência e escala dinâmica ao redimensionar/maximizar a janela.
+  - Tema **Sistema / Claro / Escuro** + paleta e seletor livre de **cor de destaque** e **cor da fonte**.
+  - **6 idiomas:** Português (Brasil), English, Español, Deutsch, Français, 日本語 (com menu unificado **Configurações → Ajuda** reunindo **Sobre** clicável, **Atalhos**, **Enviar feedback**, **Verificar atualizações**, **Licença** e **Changelog**).
+- **Portes Multiplataforma:** **Linux nativo (GTK 4 + Libadwaita)**, **Flutter (`flutter_app/`)** para Android/iOS/Windows e **Android nativo (`android_kotlin/`)** em Kotlin + Jetpack Compose / Material You.
+- **Diagnóstico e Feedback:** Códigos de erro estruturados (`CC-NET-001`, etc.), log de sessão opcional entre execuções e envio de relatório/feedback por e-mail em 1 clique.
+
+## Tecnologias e Linguagens Utilizadas
+
+- **Python 3** — Lógica principal, avaliador seguro de expressões (`ast`), provedores HTTP/JSON, configurações, cache e logs
+- **GTK 4 & Libadwaita (PyGObject)** — Interface nativa Linux, animações e janela de preferências
+- **Cairo (`pycairo`)** — Renderização 2D dos gráficos históricos e tooltips
+- **CSS & SVG** — Temas dinâmicos de cor/fonte e ícone vetorial
+
+## Instalação no Linux
+
+### Opção 1: Pacotes / Binários Prontos (Recomendado)
+
+Quando disponíveis no **GitHub Releases**, **APT** ou **Flathub**:
+
+- **Ubuntu / Zorin OS / Debian (`.deb`):**
+  ```bash
+  sudo apt install ./coincalc_0.2.0_all.deb
+  ```
+- **Flatpak (Todas as distros Linux):**
+  ```bash
+  flatpak install flathub com.tebaldi.CoinCalc
+  ```
+
+### Opção 2: Instalar e Executar pelo Código-Fonte
+
+1. **Instale as dependências do sistema:**
+   - **Ubuntu / Zorin OS / Debian:**
+     ```bash
+     sudo apt update
+     sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1
+     ```
+   - **Fedora:**
+     ```bash
+     sudo dnf install -y git python3 python3-gobject python3-cairo gtk4 libadwaita
+     ```
+   - **Arch Linux:**
+     ```bash
+     sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita
+     ```
+
+2. **Clone o repositório e execute:**
+   ```bash
+   git clone https://github.com/SEU_USUARIO/CoinCalc.git ~/.CoinCalc
+   cd ~/.CoinCalc
+   python3 main.py
+   ```
+
+3. *(Opcional)* **Adicionar ao menu de aplicativos:**
+   Crie `~/.local/share/applications/com.tebaldi.CoinCalc.desktop` apontando `Exec=/usr/bin/python3 /home/SEU_USUARIO/.CoinCalc/main.py` e `Icon=/home/SEU_USUARIO/.CoinCalc/assets/coincalc.svg`.
+
+## Atalhos de Teclado
+
+| Atalho | Ação |
+| :--- | :--- |
+| `Ctrl+R` | Atualizar cotações |
+| `Ctrl+M` | Alternar Modo Simples / Avançado |
+| `Ctrl+T` | Expandir / ocultar teclado da calculadora |
+| `Ctrl + Scroll` / `Ctrl+0` | Aumentar / diminuir / resetar zoom (100%) |
+| `Ctrl+,` ou `Ctrl+S` | Abrir Configurações |
+
+## Feedback e Reporte de Erros
+
+Sua opinião ajuda a evoluir o **CoinCalc**!
+- **Pelo próprio app:** Acesse **Configurações → Ajuda → Enviar feedback**.
+- **Em caso de erro:** Clique em **Reportar erro** na barra de status para enviar o código do erro e o log da sessão por e-mail (com campo opcional para seu e-mail de resposta).
+- **E-mail direto:** `36236888+TebaldiMaster@users.noreply.github.com`
+- **GitHub Issues:** Abra uma *issue* descrevendo o ocorrido.
+
+## Privacidade
+
+O **CoinCalc** não coleta nenhum tipo de telemetria automática, métricas de uso ou dados pessoais em segundo plano.
+Os **únicos** dados reunidos são exclusivamente para **reporte de erros/travamentos e feedback**, e **ainda assim isso é totalmente opcional** — nada é enviado automaticamente. Um rascunho de e-mail (`mailto:`) só é aberto se você clicar explicitamente em **Reportar erro** ou **Enviar feedback**, sendo o campo de e-mail para resposta também opcional.
+
+## Funcionalidades Planejadas (Roadmap)
+
+> Os itens abaixo são **atualizações planejadas** (ainda não implementadas):
+- **v0.4.3 *(Proposta)*:** **Cor de fundo** personalizável do aplicativo (`Auto / Personalizada` junto com Tema, Cor de destaque e Cor da fonte) e **formato de exibição das moedas** em Aparência (**Apenas sigla**, **Sigla — Nome** como novo padrão, ou **Apenas nome**).
+- **Pré-v0.5 (Site):** Site moderno de divulgação no **GitHub Pages** reunindo GitHub, Flatpak/Flathub, Windows `.exe`, Android APK/Play Store e iOS/macOS.
+- **v0.5:** Quatro novas categorias de gráfico (**15 anos**, **20 anos**, **30 anos** e **Tempo customizado** com Data de Início < Data de Término obrigatória), além de detecção automática de fontes gratuitas disponíveis para o gráfico com pergunta ao usuário (*"Você deseja trocar para a fonte X?"*; a troca automática continua restrita ao cálculo do valor).
+- **v0.6:** Primeiro ampliar o limite para até **6 moedas simultâneas**; em seguida, **seletor de 3 modos no topo esquerdo do gráfico** alternando entre **Modo Multi-Fonte** (travado em 2 moedas fechando colunas extras, cores por linha no mesmo período ou tempos diferentes), **Modo Multi-Moeda** (libera 2 a 6 moedas usando a 1ª como referência, com cores personalizáveis e padrão automático distinto pela cor predominante da bandeira) e **Modo Pavios / Candlestick (OHLC)** (também travado em 2 moedas), além de **estilos visuais do Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero** e temas clássicos).
+- **v0.7:** Switch centralizado **Modo Câmbio ↔ Modo Ultra Calculadora** abaixo da linha principal, com 3 caixas iniciais de moeda/cripto + valor intercaladas por operações matemáticas até o resultado final, e um sub-switch **"Digitar livre"** aceitando funções com siglas oficiais como `BTC(1) + USD(20)`.
+
+## Changelog
+
+Confira o histórico completo de versões em português:
+- [Changelog em Português (Brasil)](CHANGELOG.pt-BR.md) | [English](../CHANGELOG.md) | [Español](CHANGELOG.es.md) | [Deutsch](CHANGELOG.de.md) | [Français](CHANGELOG.fr.md) | [日本語](CHANGELOG.ja.md)

@@ -1,0 +1,926 @@
+"""Main Adwaita ApplicationWindow for CoinCalc."""
+
+import threading
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, GLib, Gtk
+
+from .. import APP_NAME, __version__
+from ..calculator import evaluate_expression, format_amount
+from ..currencies import get_currency, get_scale_factor, is_crypto
+from ..errors import AppErrorReport, ERROR_CODES, format_error_email_body, open_mailto
+from ..i18n import tr
+from ..logger import log_event
+from ..providers import CRYPTO_PROVIDERS, PROVIDERS, PROVIDER_MAP, HistoryPoint, QuoteResult, fetch_combined_rates, fetch_history
+from ..settings import AppSettings, RateCache
+from .chart import HistoryChartWidget
+from .currency_column import CurrencyColumn
+from .keypad import CalculatorKeypad
+from .settings_dialog import SettingsDialog
+from .theme import ZOOM_STEPS, apply_theme
+
+DEFAULT_EXTRA_CURRENCIES = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "USD", "BRL"]
+
+
+class CoinCalcWindow(Adw.ApplicationWindow):
+    """Main CoinCalc window with multi-column converter, keypad, and chart."""
+
+    def __init__(self, app: Adw.Application) -> None:
+        super().__init__(application=app, title="CoinCalc")
+        self.settings = AppSettings.load()
+        self.cache = RateCache()
+        self._rates: dict[str, float] = {}
+        self._base_currency = self.settings.currencies[self.settings.active_column]
+        self._wise_fees: dict[str, dict[str, float]] = {}
+        self._is_offline = False
+        self._updated_at = ""
+        self._fetch_seq = 0
+        self._hist_seq = 0
+        self._wise_debounce_id: int | None = None
+        self._columns: list[CurrencyColumn] = []
+        self._simple_size: tuple[int, int] = (760, 380)
+        self._last_error: AppErrorReport | None = None
+        self._window_scale: float = 1.0
+        self._programmatic_resize = False
+        self._resize_debounce_id: int | None = None
+        self._collapse_chart_id: int | None = None
+        self._collapse_keypad_id: int | None = None
+
+        self.set_default_size(760, 380)
+        self._apply_current_theme()
+
+        # Ctrl + Scroll zoom & debounced window size scaling
+        scroll_ctrl = Gtk.EventControllerScroll.new(Gtk.EventControllerScrollFlags.VERTICAL)
+        scroll_ctrl.connect("scroll", self._on_ctrl_scroll)
+        self.add_controller(scroll_ctrl)
+        self.connect("notify::maximized", lambda *_: self._schedule_resize_scale())
+
+        self._build_ui()
+        self._load_cached_rates()
+        self._rebuild_columns(animate=False)
+        self._update_translations()
+        self._sync_mode_ui()
+
+        # Auto-fetch rates on startup
+        GLib.idle_add(self.refresh_rates)
+
+    def _build_ui(self) -> None:
+        toolbar_view = Adw.ToolbarView()
+        self.set_content(toolbar_view)
+
+        # HeaderBar
+        header = Adw.HeaderBar()
+        toolbar_view.add_top_bar(header)
+
+        # Grouped source pill: [Fiat | Crypto] + active source dropdown
+        source_pill = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        source_pill.add_css_class("coincalc-source-pill")
+
+        src_view_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        src_view_box.add_css_class("linked")
+        self.src_fiat_btn = Gtk.ToggleButton()
+        self.src_fiat_btn.add_css_class("coincalc-mini-toggle")
+        self.src_crypto_btn = Gtk.ToggleButton(group=self.src_fiat_btn)
+        self.src_crypto_btn.add_css_class("coincalc-mini-toggle")
+        self.src_fiat_btn.set_active(self.settings.source_view != "crypto")
+        self.src_crypto_btn.set_active(self.settings.source_view == "crypto")
+        self.src_fiat_btn.connect("toggled", self._on_source_view_toggled, "fiat")
+        self.src_crypto_btn.connect("toggled", self._on_source_view_toggled, "crypto")
+        src_view_box.append(self.src_fiat_btn)
+        src_view_box.append(self.src_crypto_btn)
+        source_pill.append(src_view_box)
+
+        # Fiat source selector
+        self.source_dropdown = Gtk.DropDown.new_from_strings([p.name for p in PROVIDERS])
+        src_idx = next((i for i, p in enumerate(PROVIDERS) if p.id == self.settings.source), 0)
+        self.source_dropdown.set_selected(src_idx)
+        self.source_dropdown.connect("notify::selected", self._on_source_changed)
+        source_pill.append(self.source_dropdown)
+
+        # Crypto source selector
+        self.crypto_source_dropdown = Gtk.DropDown.new_from_strings([p.name for p in CRYPTO_PROVIDERS])
+        csrc_idx = next((i for i, p in enumerate(CRYPTO_PROVIDERS) if p.id == self.settings.crypto_source), 0)
+        self.crypto_source_dropdown.set_selected(csrc_idx)
+        self.crypto_source_dropdown.connect("notify::selected", self._on_crypto_source_changed)
+        source_pill.append(self.crypto_source_dropdown)
+        header.pack_start(source_pill)
+
+        # Wise "Com imposto" checkbox
+        self.tax_check = Gtk.CheckButton()
+        self.tax_check.set_active(self.settings.wise_with_tax)
+        self.tax_check.connect("toggled", self._on_tax_toggled)
+        header.pack_start(self.tax_check)
+
+        # Right header controls
+        self.settings_btn = Gtk.Button.new_from_icon_name("emblem-system-symbolic")
+        self.settings_btn.connect("clicked", lambda _b: self.open_settings())
+        header.pack_end(self.settings_btn)
+
+        self.mode_btn = Gtk.ToggleButton()
+        self.mode_btn.set_active(self.settings.mode == "advanced")
+        self.mode_btn.connect("toggled", self._on_mode_btn_toggled)
+        header.pack_end(self.mode_btn)
+
+        self.keypad_btn = Gtk.ToggleButton()
+        self.keypad_btn.set_icon_name("accessories-calculator-symbolic")
+        self.keypad_btn.set_active(self.settings.keypad_visible)
+        self.keypad_btn.connect("toggled", self._on_keypad_toggled)
+        header.pack_end(self.keypad_btn)
+
+        self.refresh_btn = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
+        self.refresh_btn.connect("clicked", lambda _b: self.refresh_rates())
+        header.pack_end(self.refresh_btn)
+
+        # Main scrollable content (NEVER horizontal policy avoids wrap-label layout loops)
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        toolbar_view.set_content(scroll)
+
+        main_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        main_box.add_css_class("coincalc-root")
+        main_box.set_margin_top(14)
+        main_box.set_margin_bottom(14)
+        main_box.set_margin_start(16)
+        main_box.set_margin_end(16)
+        scroll.set_child(main_box)
+
+        # Columns container + Add button
+        cols_outer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        cols_outer.set_hexpand(True)
+        cols_outer.set_vexpand(True)
+
+        self.columns_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.columns_box.set_hexpand(True)
+        cols_outer.append(self.columns_box)
+
+        self.add_col_btn = Gtk.Button.new_from_icon_name("list-add-symbolic")
+        self.add_col_btn.add_css_class("coincalc-add-btn")
+        self.add_col_btn.add_css_class("suggested-action")
+        self.add_col_btn.connect("clicked", lambda _b: self._add_currency_column())
+        cols_outer.append(self.add_col_btn)
+
+        main_box.append(cols_outer)
+
+        # Expandable calculator keypad
+        self.keypad = CalculatorKeypad(on_key=self._on_keypad_key)
+        self.keypad.set_visible(self.settings.keypad_visible)
+        self.keypad.set_reveal_child(self.settings.keypad_visible)
+        main_box.append(self.keypad)
+
+        # Status bar
+        status_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        status_box.set_margin_top(2)
+        self.spinner = Gtk.Spinner()
+        self.spinner.set_visible(False)
+        status_box.append(self.spinner)
+
+        self.status_label = Gtk.Label(xalign=0.0)
+        self.status_label.add_css_class("dim-label")
+        self.status_label.set_hexpand(True)
+        status_box.append(self.status_label)
+
+        self.offline_pill = Gtk.Label()
+        self.offline_pill.add_css_class("coincalc-offline-pill")
+        self.offline_pill.set_visible(False)
+        status_box.append(self.offline_pill)
+
+        self.report_err_btn = Gtk.Button()
+        self.report_err_btn.add_css_class("flat")
+        self.report_err_btn.add_css_class("destructive-action")
+        self.report_err_btn.set_visible(False)
+        self.report_err_btn.connect("clicked", lambda _b: self._show_error_report_dialog())
+        status_box.append(self.report_err_btn)
+
+        main_box.append(status_box)
+
+        # Historical chart (Advanced mode)
+        self.chart = HistoryChartWidget(
+            lang=self.settings.language,
+            period=self.settings.chart_period,
+            accent_color=self.settings.accent_color,
+            decimals=self.settings.decimals,
+            on_period_changed=self._on_chart_period_changed,
+        )
+        main_box.append(self.chart)
+
+    def _rebuild_columns(self, animate: bool = True) -> None:
+        while True:
+            child = self.columns_box.get_first_child()
+            if child is None:
+                break
+            self.columns_box.remove(child)
+        self._columns.clear()
+
+        currencies = self.settings.currencies
+        n = len(currencies)
+        self.add_col_btn.set_visible(n < 4)
+
+        for idx, code in enumerate(currencies):
+            saved_scale = self.settings.column_scales.get(str(idx))
+            col = CurrencyColumn(
+                index=idx,
+                code=code,
+                lang=self.settings.language,
+                scale_name=saved_scale,
+                on_currency_changed=self._on_col_currency_changed,
+                on_value_changed=self._on_col_value_changed,
+                on_focus=self._on_col_focus,
+                on_remove=self._on_col_remove,
+                on_copy_formatted=self._format_column_summary,
+                on_scale_changed=self._on_col_scale_changed,
+            )
+            col.set_removable(n > 2)
+            col.set_active(idx == self.settings.active_column)
+            self._columns.append(col)
+
+            if animate and idx == n - 1 and n > 2:
+                rev = Gtk.Revealer(
+                    transition_type=Gtk.RevealerTransitionType.SLIDE_RIGHT,
+                    transition_duration=220,
+                    reveal_child=False,
+                )
+                rev.set_hexpand(True)
+                rev.set_child(col)
+                self.columns_box.append(rev)
+                GLib.idle_add(lambda r=rev: r.set_reveal_child(True) and False)
+            else:
+                self.columns_box.append(col)
+
+            if idx < n - 1:
+                swap_btn = Gtk.Button.new_from_icon_name("object-flip-horizontal-symbolic")
+                swap_btn.add_css_class("flat")
+                swap_btn.add_css_class("coincalc-swap-btn")
+                swap_btn.set_valign(Gtk.Align.CENTER)
+                swap_btn.set_tooltip_text(tr(self.settings.language, "swap_tooltip"))
+                swap_btn.connect("clicked", lambda _b, i=idx: self._swap_adjacent(i))
+                self.columns_box.append(swap_btn)
+
+        active_idx = self.settings.active_column
+        if 0 <= active_idx < len(self._columns):
+            self._columns[active_idx].set_value_text(self.settings.last_amount)
+            self._recalculate_all()
+
+        self._update_tax_visibility()
+        self._refresh_chart()
+
+    def _update_tax_visibility(self) -> None:
+        is_fiat_view = self.settings.source_view != "crypto"
+        self.source_dropdown.set_visible(is_fiat_view)
+        self.crypto_source_dropdown.set_visible(not is_fiat_view)
+        info = PROVIDER_MAP.get(self.settings.source)
+        self.tax_check.set_visible(is_fiat_view and bool(info and info.supports_tax_option))
+
+    def _update_translations(self) -> None:
+        lang = self.settings.language
+        self.src_fiat_btn.set_label(tr(lang, "cat_fiat"))
+        self.src_crypto_btn.set_label(tr(lang, "cat_crypto"))
+        self.tax_check.set_label(tr(lang, "with_tax"))
+        self.tax_check.set_tooltip_text(tr(lang, "with_tax_tooltip"))
+        self.refresh_btn.set_tooltip_text(f"{tr(lang, 'refresh')} (Ctrl+R)")
+        self.keypad_btn.set_tooltip_text(f"{tr(lang, 'keypad_toggle')} (Ctrl+T)")
+        self.settings_btn.set_tooltip_text(f"{tr(lang, 'settings')} (Ctrl+, / Ctrl+S)")
+        self.add_col_btn.set_tooltip_text(tr(lang, "add_currency"))
+        self.offline_pill.set_text(tr(lang, "offline_cache"))
+        self.report_err_btn.set_label(tr(lang, "report_error_btn"))
+        self.mode_btn.set_label(
+            tr(lang, "advanced_mode") if self.settings.mode == "advanced" else tr(lang, "simple_mode")
+        )
+        self.mode_btn.set_tooltip_text(f"{tr(lang, 'settings_mode')} (Ctrl+M)")
+        for col in self._columns:
+            col.update_translations(lang)
+        self.chart.update_translations(lang)
+        self._update_status_label()
+
+    def _update_status_label(self) -> None:
+        lang = self.settings.language
+        if self._updated_at:
+            self.status_label.set_text(f"{tr(lang, 'last_update')} {self._updated_at}")
+        else:
+            self.status_label.set_text("")
+        self.offline_pill.set_visible(self._is_offline)
+
+    def _update_window_geometry(self) -> None:
+        if self.is_maximized():
+            return
+        base_w, base_h = self._simple_size
+        has_scales = any(col.scale_box.get_visible() for col in self._columns)
+        has_tax_row = self.settings.source == "wise" and self.settings.wise_with_tax
+        if has_scales and has_tax_row:
+            base_h = max(base_h, 436)
+        elif has_scales:
+            base_h = max(base_h, 416)
+        elif has_tax_row:
+            base_h = max(base_h, 404)
+        extra_h = (225 if self.settings.keypad_visible else 0) + (285 if self.settings.mode == "advanced" else 0)
+        target_w = max(760, base_w)
+        target_h = max(340, base_h + extra_h)
+        self._programmatic_resize = True
+        self.set_default_size(target_w, target_h)
+        GLib.timeout_add(80, self._clear_programmatic_resize)
+
+    def _clear_programmatic_resize(self) -> bool:
+        self._programmatic_resize = False
+        return False
+
+    def _sync_mode_ui(self) -> None:
+        is_adv = self.settings.mode == "advanced"
+        self.mode_btn.set_active(is_adv)
+        self.mode_btn.set_label(
+            tr(self.settings.language, "advanced_mode") if is_adv else tr(self.settings.language, "simple_mode")
+        )
+        if self._collapse_chart_id is not None:
+            GLib.source_remove(self._collapse_chart_id)
+            self._collapse_chart_id = None
+        if is_adv:
+            self.chart.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+            self.chart.set_visible(True)
+            self.chart.set_reveal_child(True)
+            self._update_window_geometry()
+            self._refresh_chart()
+        else:
+            # Cancel any in-flight history fetch and collapse without SLIDE_DOWN
+            # to prevent GTK4 ScrolledWindow/DrawingArea allocation loops.
+            self._hist_seq += 1
+            self.chart.set_transition_type(Gtk.RevealerTransitionType.NONE)
+            self.chart.set_reveal_child(False)
+            self.chart.set_visible(False)
+            self._update_window_geometry()
+
+    # --- Event handlers ---
+
+    def _on_source_view_toggled(self, btn: Gtk.ToggleButton, view: str) -> None:
+        if not btn.get_active():
+            return
+        self.settings.source_view = view
+        self.settings.save()
+        self._update_tax_visibility()
+
+    def _on_source_changed(self, dropdown: Gtk.DropDown, _pspec) -> None:
+        idx = dropdown.get_selected()
+        if 0 <= idx < len(PROVIDERS):
+            self.settings.source = PROVIDERS[idx].id
+            log_event("SOURCE", f"Changed fiat source to {self.settings.source}")
+            self.settings.save()
+            self._update_tax_visibility()
+            self._load_cached_rates()
+            self.refresh_rates()
+            self._refresh_chart()
+
+    def _on_crypto_source_changed(self, dropdown: Gtk.DropDown, _pspec) -> None:
+        idx = dropdown.get_selected()
+        if 0 <= idx < len(CRYPTO_PROVIDERS):
+            self.settings.crypto_source = CRYPTO_PROVIDERS[idx].id
+            log_event("SOURCE", f"Changed crypto source to {self.settings.crypto_source}")
+            self.settings.save()
+            self.refresh_rates()
+            self._refresh_chart()
+
+    def _on_col_scale_changed(self, idx: int, scale_name: str) -> None:
+        self.settings.column_scales[str(idx)] = scale_name
+        self.settings.save()
+        self._recalculate_all()
+
+    def _apply_current_theme(self) -> None:
+        apply_theme(
+            self.settings.theme,
+            self.settings.accent_color,
+            self.settings.font_color_mode,
+            self.settings.font_color,
+            zoom_percent=self.settings.zoom_percent,
+            window_scale=self._window_scale,
+        )
+
+    def _on_ctrl_scroll(self, ctrl: Gtk.EventControllerScroll, _dx: float, dy: float) -> bool:
+        state = ctrl.get_current_event_state()
+        if not (state & Gdk.ModifierType.CONTROL_MASK):
+            return False
+        cur = self.settings.zoom_percent
+        if dy < 0:
+            nxt = next((z for z in ZOOM_STEPS if z > cur), ZOOM_STEPS[-1])
+        else:
+            nxt = next((z for z in reversed(ZOOM_STEPS) if z < cur), ZOOM_STEPS[0])
+        if nxt != cur:
+            self.settings.zoom_percent = nxt
+            self.settings.save()
+            self._apply_current_theme()
+        return True
+
+    def reset_zoom(self) -> None:
+        self.settings.zoom_percent = 100
+        self.settings.save()
+        self._apply_current_theme()
+
+    def _schedule_resize_scale(self) -> None:
+        if self._programmatic_resize:
+            return
+        if self._resize_debounce_id is not None:
+            GLib.source_remove(self._resize_debounce_id)
+        self._resize_debounce_id = GLib.timeout_add(160, self._on_window_resized)
+
+    def _on_window_resized(self) -> bool:
+        self._resize_debounce_id = None
+        if self._programmatic_resize:
+            return False
+        w = self.get_width() or 760
+        h = self.get_height() or 380
+        is_max = self.is_maximized()
+        scale = 1.0
+        if is_max or (w > 960 and h > 560):
+            scale = min(1.26, max(1.0, min(w / 920.0, h / 500.0)))
+        if abs(scale - self._window_scale) > 0.04:
+            self._window_scale = scale
+            self._apply_current_theme()
+        return False
+
+    def _on_tax_toggled(self, btn: Gtk.CheckButton) -> None:
+        self.settings.wise_with_tax = btn.get_active()
+        # Keep the 1st block (index 0) as the reference so toggling tax only updates blocks 2..N
+        self.settings.active_column = 0
+        if self._columns:
+            self.settings.last_amount = self._columns[0].get_value_text()
+            for i, col in enumerate(self._columns):
+                col.set_active(i == 0)
+        self.settings.save()
+        self._update_window_geometry()
+        self._recalculate_all()
+        self.refresh_rates()
+
+    def _on_mode_btn_toggled(self, btn: Gtk.ToggleButton) -> None:
+        self.settings.mode = "advanced" if btn.get_active() else "simple"
+        log_event("MODE", f"Switched to {self.settings.mode}")
+        self.settings.save()
+        self._sync_mode_ui()
+
+    def toggle_mode(self) -> None:
+        self.mode_btn.set_active(not self.mode_btn.get_active())
+
+    def _on_keypad_toggled(self, btn: Gtk.ToggleButton) -> None:
+        self.settings.keypad_visible = btn.get_active()
+        self.settings.save()
+        if self._collapse_keypad_id is not None:
+            GLib.source_remove(self._collapse_keypad_id)
+            self._collapse_keypad_id = None
+        if self.settings.keypad_visible:
+            self.keypad.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+            self.keypad.set_visible(True)
+            self.keypad.set_reveal_child(True)
+            self._update_window_geometry()
+        else:
+            self.keypad.set_transition_type(Gtk.RevealerTransitionType.NONE)
+            self.keypad.set_reveal_child(False)
+            self.keypad.set_visible(False)
+            self._update_window_geometry()
+
+    def toggle_keypad(self) -> None:
+        self.keypad_btn.set_active(not self.keypad_btn.get_active())
+
+    def _on_keypad_key(self, token: str) -> None:
+        idx = self.settings.active_column
+        if 0 <= idx < len(self._columns):
+            self._columns[idx].apply_keypad_token(token, self.settings.decimals)
+
+    def _on_col_focus(self, idx: int) -> None:
+        if idx == self.settings.active_column:
+            return
+        self.settings.active_column = idx
+        self.settings.last_amount = self._columns[idx].get_value_text()
+        self.settings.save()
+        for i, col in enumerate(self._columns):
+            col.set_active(i == idx)
+        if self.settings.source == "wise":
+            self.refresh_rates()
+
+    def _on_col_currency_changed(self, idx: int, code: str) -> None:
+        self.settings.currencies[idx] = code
+        self.settings.column_scales.pop(str(idx), None)
+        if is_crypto(code):
+            self.settings.source_view = "crypto"
+            self.src_crypto_btn.set_active(True)
+        else:
+            self.settings.source_view = "fiat"
+            self.src_fiat_btn.set_active(True)
+        # If Crypto -> Fiat created identical pair (e.g. USD & USD) in Advanced mode,
+        # collapse automatically back to Simple mode instead of failing chart history.
+        if (
+            self.settings.mode == "advanced"
+            and len(self.settings.currencies) == 2
+            and self.settings.currencies[0] == self.settings.currencies[1]
+        ):
+            self.settings.mode = "simple"
+            self.settings.save()
+            self._update_tax_visibility()
+            self._sync_mode_ui()
+            self._recalculate_all()
+            self.refresh_rates()
+            return
+        self._update_tax_visibility()
+        self.settings.save()
+        self._update_window_geometry()
+        self._recalculate_all()
+        self.refresh_rates()
+        self._refresh_chart()
+
+    def _on_col_value_changed(self, idx: int, text: str) -> None:
+        self.settings.active_column = idx
+        self.settings.last_amount = text
+        self.settings.save()
+        for i, col in enumerate(self._columns):
+            col.set_active(i == idx)
+        self._recalculate_all()
+
+        if self.settings.source == "wise" and self.settings.wise_with_tax:
+            if self._wise_debounce_id:
+                GLib.source_remove(self._wise_debounce_id)
+            self._wise_debounce_id = GLib.timeout_add(450, self._debounced_wise_refresh)
+
+    def _debounced_wise_refresh(self) -> bool:
+        self._wise_debounce_id = None
+        self.refresh_rates()
+        return False
+
+    def _add_currency_column(self) -> None:
+        if len(self.settings.currencies) >= 4:
+            return
+        used = set(self.settings.currencies)
+        next_code = next((c for c in DEFAULT_EXTRA_CURRENCIES if c not in used), "EUR")
+        self.settings.currencies.append(next_code)
+        self.settings.save()
+        self._rebuild_columns(animate=True)
+        self.refresh_rates()
+
+    def _on_col_remove(self, idx: int) -> None:
+        if len(self.settings.currencies) <= 2:
+            return
+        self.settings.currencies.pop(idx)
+        if self.settings.active_column >= len(self.settings.currencies):
+            self.settings.active_column = 0
+        self.settings.save()
+        self._rebuild_columns(animate=False)
+        self.refresh_rates()
+
+    def _swap_adjacent(self, left_idx: int) -> None:
+        right_idx = left_idx + 1
+        if right_idx >= len(self.settings.currencies):
+            return
+        c = self.settings.currencies
+        c[left_idx], c[right_idx] = c[right_idx], c[left_idx]
+        if self.settings.active_column == left_idx:
+            self.settings.active_column = right_idx
+        elif self.settings.active_column == right_idx:
+            self.settings.active_column = left_idx
+        self.settings.save()
+        self._rebuild_columns(animate=False)
+        if self.settings.source == "wise":
+            self.refresh_rates()
+
+    def _on_chart_period_changed(self, period: str) -> None:
+        self.settings.chart_period = period
+        self.settings.save()
+        self._refresh_chart()
+
+    # --- Rate calculation & fetching ---
+
+    def _load_cached_rates(self) -> None:
+        cached = self.cache.get_provider(self.settings.source)
+        if cached:
+            self._base_currency = cached.get("base", "USD")
+            self._rates = {k: float(v) for k, v in cached.get("rates", {}).items()}
+            self._updated_at = cached.get("updated_at", "")
+            self._wise_fees = cached.get("extra", {}).get("wise_fees", {})
+            self._is_offline = True
+            self._recalculate_all()
+            self._update_status_label()
+
+    def _get_pair_rate(self, src: str, tgt: str) -> float | None:
+        if src == tgt:
+            return 1.0
+        if not self._rates:
+            return None
+        if src == self._base_currency and tgt in self._rates:
+            return self._rates[tgt]
+        if src in self._rates and tgt in self._rates and self._rates[src] > 0:
+            return self._rates[tgt] / self._rates[src]
+        return None
+
+    def _recalculate_all(self) -> None:
+        active_idx = self.settings.active_column
+        if not (0 <= active_idx < len(self._columns)):
+            return
+        active_col = self._columns[active_idx]
+        active_code = active_col.code
+        active_scale = get_scale_factor(active_code, active_col.scale_name)
+        raw_amount = evaluate_expression(active_col.get_value_text())
+        amount = (raw_amount * active_scale) if raw_amount is not None else None
+        decimals = self.settings.decimals
+
+        for idx, col in enumerate(self._columns):
+            col_scale = get_scale_factor(col.code, col.scale_name)
+            if idx == active_idx:
+                col.set_tax_info("")
+                # Show direct -> inverse rate with first neighbor
+                other_idx = 1 if idx == 0 else 0
+                if other_idx < len(self._columns):
+                    other_code = self._columns[other_idx].code
+                    r = self._get_pair_rate(active_code, other_code)
+                    if r:
+                        col.set_rate_info(f"1 {active_code} = {r:.{decimals}f} {other_code}")
+                    else:
+                        col.set_rate_info("")
+                continue
+
+            if amount is None:
+                col.set_value_text("")
+                col.set_rate_info("")
+                col.set_tax_info("")
+                continue
+
+            rate = self._get_pair_rate(active_code, col.code)
+            if rate is None:
+                col.set_value_text("—")
+                col.set_rate_info("")
+                col.set_tax_info("")
+                continue
+
+            converted = (amount * rate) / col_scale
+            tax_note = ""
+            if (
+                self.settings.source == "wise"
+                and self.settings.wise_with_tax
+                and col.code in self._wise_fees
+                and active_code == self._base_currency
+            ):
+                wf = self._wise_fees[col.code]
+                eff = wf.get("effective_rate", rate)
+                converted = (amount * eff) / col_scale
+                fee_pct = wf.get("fee_pct")
+                if fee_pct is None:
+                    fee_pct = max(0.0, (1.0 - (eff / rate)) * 100.0) if rate > 0 else 0.0
+                fee_val = wf.get("fee", 0.0)
+                if wf.get("send") != amount or fee_val <= 0:
+                    fee_val = amount * (fee_pct / 100.0)
+                if fee_val > 0 or fee_pct > 0:
+                    cur = get_currency(active_code)
+                    tax_note = (
+                        f"{tr(self.settings.language, 'fee_info')}: "
+                        f"-{cur.symbol}{fee_val:.2f} (-{fee_pct:.2f}%)"
+                    )
+
+            col.set_value_text(format_amount(converted, decimals))
+            inv = (1.0 / rate) if rate > 0 else 0.0
+            col.set_rate_info(f"1 {col.code} = {inv:.{decimals}f} {active_code}")
+            col.set_tax_info(tax_note)
+
+    def _format_column_summary(self, idx: int) -> str:
+        active_idx = self.settings.active_column
+        src_col = self._columns[active_idx]
+        tgt_col = self._columns[idx]
+        src_name = PROVIDER_MAP.get(self.settings.source).name if self.settings.source in PROVIDER_MAP else self.settings.source
+        return f"{src_col.get_value_text()} {src_col.code} = {tgt_col.get_value_text()} {tgt_col.code} ({src_name})"
+
+    def refresh_rates(self) -> bool:
+        self._fetch_seq += 1
+        seq = self._fetch_seq
+        source = self.settings.source
+        crypto_source = self.settings.crypto_source
+        active_idx = self.settings.active_column
+        base = self.settings.currencies[active_idx]
+        currencies = list(self.settings.currencies)
+        amt = evaluate_expression(self._columns[active_idx].get_value_text()) if self._columns else 1000.0
+        scale = get_scale_factor(base, self._columns[active_idx].scale_name) if self._columns else 1.0
+        send_amt = (amt * scale) if (amt is not None and amt > 0) else 1000.0
+        with_tax = self.settings.wise_with_tax
+
+        auto_fallback = self.settings.auto_fallback_source
+
+        self.spinner.set_visible(True)
+        self.spinner.start()
+        self.status_label.set_text(tr(self.settings.language, "updating"))
+        log_event("FETCH", f"fiat={source} crypto={crypto_source} base={base} all={currencies} tax={with_tax}")
+
+        def _worker() -> None:
+            try:
+                res, used_fiat, used_crypto = fetch_combined_rates(
+                    fiat_source=source,
+                    crypto_source=crypto_source,
+                    currencies=currencies,
+                    active_code=base,
+                    send_amount=send_amt,
+                    with_tax=with_tax,
+                    auto_fallback=auto_fallback,
+                )
+                GLib.idle_add(self._on_rates_fetched, seq, source, res, None, used_fiat, used_crypto)
+            except Exception as exc:
+                GLib.idle_add(self._on_rates_fetched, seq, source, None, str(exc), source, crypto_source)
+
+        threading.Thread(target=_worker, daemon=True).start()
+        return False
+
+    def _on_rates_fetched(
+        self,
+        seq: int,
+        source: str,
+        res: QuoteResult | None,
+        err: str | None,
+        used_fiat: str = "",
+        used_crypto: str = "",
+    ) -> bool:
+        if seq != self._fetch_seq or source != self.settings.source:
+            return False
+        self.spinner.stop()
+        self.spinner.set_visible(False)
+
+        if res is not None:
+            if used_fiat and used_fiat != self.settings.source:
+                self.settings.source = used_fiat
+                idx = next((i for i, p in enumerate(PROVIDERS) if p.id == used_fiat), None)
+                if idx is not None:
+                    self.source_dropdown.set_selected(idx)
+                self._update_tax_visibility()
+                self.settings.save()
+            if used_crypto and used_crypto != self.settings.crypto_source:
+                self.settings.crypto_source = used_crypto
+                cidx = next((i for i, p in enumerate(CRYPTO_PROVIDERS) if p.id == used_crypto), None)
+                if cidx is not None:
+                    self.crypto_source_dropdown.set_selected(cidx)
+                self.settings.save()
+            log_event("FETCH_OK", f"source={source} rates={len(res.rates)}")
+            self._base_currency = res.base
+            self._rates = res.rates
+            self._updated_at = res.updated_at
+            self._wise_fees = res.wise_fees or {}
+            self._is_offline = False
+            missing = [c for c in self.settings.currencies if c not in res.rates]
+            if missing:
+                self._last_error = AppErrorReport(
+                    code="CC-SRC-003",
+                    summary=ERROR_CODES["CC-SRC-003"],
+                    details=f"Moedas sem cotação na fonte selecionada: {', '.join(missing)}",
+                    source=f"{source} / {self.settings.crypto_source}",
+                    currencies=",".join(self.settings.currencies),
+                )
+                self.report_err_btn.set_visible(True)
+                self._show_error_report_dialog()
+            else:
+                self._last_error = None
+                self.report_err_btn.set_visible(False)
+            self.cache.set_provider(
+                source,
+                res.base,
+                res.rates,
+                res.updated_at,
+                extra={"wise_fees": self._wise_fees},
+            )
+            self._recalculate_all()
+            self._update_status_label()
+        else:
+            log_event("FETCH_ERR", f"source={source} err={err}")
+            self._is_offline = True
+            self._last_error = AppErrorReport(
+                code="CC-NET-001",
+                summary=ERROR_CODES["CC-NET-001"],
+                details=err or "Unknown network error",
+                source=f"{source} / {self.settings.crypto_source}",
+                currencies=",".join(self.settings.currencies),
+            )
+            self._recalculate_all()
+            self._update_status_label()
+            self.report_err_btn.set_visible(True)
+            if not self._rates:
+                self.status_label.set_text(f"{tr(self.settings.language, 'error_fetch')} [CC-NET-001]")
+            self._show_error_report_dialog()
+        return False
+
+    def _show_error_report_dialog(self) -> None:
+        if self._last_error is None:
+            return
+        lang = self.settings.language
+        err = self._last_error
+        dlg = Adw.MessageDialog(
+            transient_for=self,
+            heading=f"{tr(lang, 'error_dialog_title')} ({err.code})",
+            body=f"{tr(lang, 'error_code_label')}: {err.code}\n{err.summary}\n\n{err.details}",
+        )
+        email_entry = Gtk.Entry()
+        email_entry.set_placeholder_text(tr(lang, "error_reply_email_placeholder"))
+        email_entry.set_input_purpose(Gtk.InputPurpose.EMAIL)
+        dlg.set_extra_child(email_entry)
+
+        dlg.add_response("close", "OK")
+        dlg.add_response("send", tr(lang, "error_send_report"))
+        dlg.set_response_appearance("send", Adw.ResponseAppearance.SUGGESTED)
+        dlg.connect("response", self._on_error_dialog_response, err, email_entry)
+        dlg.present()
+
+    def _on_error_dialog_response(
+        self, _dlg: Adw.MessageDialog, response: str, err: AppErrorReport, email_entry: Gtk.Entry
+    ) -> None:
+        if response == "send":
+            subject = f"[{APP_NAME} v{__version__}] {err.code}: {err.summary}"
+            reply_email = email_entry.get_text().strip()
+            open_mailto(subject, format_error_email_body(err, reply_email=reply_email))
+
+    def _effective_chart_support_source(self, base: str, target: str) -> str:
+        has_crypto = is_crypto(base) or is_crypto(target)
+        source = self.settings.crypto_source if has_crypto else self.settings.source
+        info = PROVIDER_MAP.get(source)
+        if self.settings.auto_fallback_source and (not info or not info.supported_periods):
+            return "coingecko" if has_crypto else "yahoo"
+        return source
+
+    def _refresh_chart(self) -> None:
+        if self.settings.mode != "advanced":
+            return
+        if len(self.settings.currencies) > 2:
+            self.chart.set_disabled_multi()
+            return
+
+        base, target = self.settings.currencies[0], self.settings.currencies[1]
+        if base == target:
+            self.settings.mode = "simple"
+            self.settings.save()
+            self._sync_mode_ui()
+            return
+
+        has_crypto = is_crypto(base) or is_crypto(target)
+        source = self.settings.crypto_source if has_crypto else self.settings.source
+        support_source = self._effective_chart_support_source(base, target)
+        self.chart.update_source_support(support_source)
+        period = self.settings.chart_period
+        auto_fallback = self.settings.auto_fallback_source
+
+        info = PROVIDER_MAP.get(source)
+        if not auto_fallback and (not info or period not in info.supported_periods):
+            self.chart.set_data(base, target, [], source, support_source_id=support_source)
+            return
+
+        self._hist_seq += 1
+        seq = self._hist_seq
+
+        def _worker() -> None:
+            pts: list[HistoryPoint] = []
+            used_src = source
+            hist_err: str | None = None
+            candidates = [source]
+            if auto_fallback:
+                pool = ("coingecko", "yahoo_crypto", "binance", "kraken") if has_crypto else ("yahoo", "frankfurter", "awesome", "bcb", "boc")
+                candidates.extend(s for s in pool if s != source)
+            for cand in candidates:
+                c_info = PROVIDER_MAP.get(cand)
+                if not c_info or period not in c_info.supported_periods:
+                    continue
+                try:
+                    attempt = fetch_history(cand, base, target, period)
+                    if len(attempt) >= 2:
+                        pts = attempt
+                        used_src = cand
+                        hist_err = None
+                        break
+                except Exception as exc:
+                    hist_err = str(exc)
+            if len(pts) < 2 and hist_err is None:
+                hist_err = f"No chart history available for {base}->{target} ({period}) on {source}"
+            GLib.idle_add(self._on_history_fetched, seq, base, target, pts, used_src, support_source, hist_err)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _on_history_fetched(
+        self,
+        seq: int,
+        base: str,
+        target: str,
+        pts: list[HistoryPoint],
+        source: str,
+        support_source: str,
+        hist_err: str | None = None,
+    ) -> bool:
+        if seq != self._hist_seq:
+            return False
+        self.chart.set_data(base, target, pts, source, support_source_id=support_source)
+        if len(pts) < 2 and hist_err:
+            log_event("HIST_ERR", f"source={source} pair={base}->{target} err={hist_err}")
+            self._last_error = AppErrorReport(
+                code="CC-HIST-002",
+                summary=tr(self.settings.language, "chart_error_summary"),
+                details=hist_err,
+                source=source,
+                currencies=f"{base}->{target}",
+            )
+            self.report_err_btn.set_visible(True)
+            self._show_error_report_dialog()
+        return False
+
+    # --- Settings ---
+
+    def open_settings(self) -> None:
+        dlg = SettingsDialog(self, self.settings, on_changed=self._on_settings_changed)
+        dlg.present()
+
+    def _on_settings_changed(self) -> None:
+        self._apply_current_theme()
+        self.chart.set_style(self.settings.accent_color, self.settings.decimals)
+        self._update_translations()
+        self._sync_mode_ui()
+        self._recalculate_all()

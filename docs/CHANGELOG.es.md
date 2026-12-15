@@ -1,0 +1,59 @@
+🌐 [English](../CHANGELOG.md) | [Português (Brasil)](CHANGELOG.pt-BR.md) | **Español** | [Deutsch](CHANGELOG.de.md) | [Français](CHANGELOG.fr.md) | [日本語](CHANGELOG.ja.md)
+
+# Changelog (Español)
+
+## [0.4.2] - 2026-12-14
+
+### Corregido
+- **Gráficos Históricos Cripto (CoinGecko, Binance, Kraken, Yahoo Crypto):** Corregidos pares Fiduciaria → Cripto (inversión automática), implementado OHLC en **Kraken**, soporte de pares no-USD en **Yahoo Crypto** y fallback automático de historial.
+- **Consistencia de Períodos y Regresión Automática a Simple (`chart.py`, `window.py`, Flutter):** El menú de períodos mantiene de forma consistente las opciones activas/atenuadas de la fuente seleccionada; cambiar Cripto → Fiduciaria generando par duplicado (`USD/USD`) en modo Avanzado contrae automáticamente a modo Simple sin error.
+- **Errores Diferenciados (`CC-HIST-002`), Ventana/Memoria, Wise y Períodos `1h`/`24h`:** Eliminado el bucle de layout en GTK 4 al volver de Avanzado a Simple con criptos; corregido el cambio automático indebido desde **Wise** con importes pequeños y restaurada la descripción de comisión/impuesto debajo del valor con **importe y porcentaje deducido**; añadido período **Hora (1h)**, corregido **Día (24h)** a 24 horas reales y añadida verificación visual Xvfb (`coincalc-verify` + checklist interno).
+
+## [0.4.1] - 2026-12-14
+
+### Añadido
+- **Versión Nativa Android (Kotlin + Jetpack Compose / Material You) (`android_kotlin/`):** App Material 3 con colores dinámicos, píldora de fuentes agrupada, 2–4 divisas, escalas de subunidades, calculadora y reporte de errores.
+- **Cambio Automático de Fuente (`auto_fallback_source`):** Activado por defecto en **General**; cambia automáticamente a una fuente compatible si una divisa no está disponible (con opción para desactivar).
+- **Visor de Changelog y Menú Ayuda Unificado (`Configuración → Ayuda`):** Opción **Historial de cambios** en los 6 idiomas, **Acerca de** clicable con diálogo propio y todas las opciones agrupadas en Linux GTK 4, Flutter y Android Kotlin.
+- **Preferencias de Actualización Separadas:** **Buscar actualizaciones automáticamente** separado de **Actualizar automáticamente** (deshabilitado si la búsqueda automática está desactivada).
+- **Píldora Intuitiva de Fuentes:** Interruptor `[Fiduciaria | Cripto]` agrupado con el selector de fuente activo.
+
+### Corregido
+- **Cambio de Divisas (Fiduciaria ↔ Cripto):** Limpia escalas previas, sincroniza la fuente, recalcula de inmediato y muestra ventana de error (`CC-SRC-003` / `CC-NET-001`) si no se puede calcular.
+
+## [0.4.0] - 2026-12-14
+
+### Añadido
+- **13 Criptomonedas y Stablecoins:** `BTC`, `ETH`, `SOL`, `BNB`, `XRP`, `ADA`, `LTC`, `LINK`, `USDT`, `USDC`, `DAI`, `EURC` + **Pearl (`PEARL`)**, con **CoinGecko**, **Binance**, **Kraken** y **Yahoo Finance (Crypto)** ejecutándose simultáneamente con fuentes fiduciarias.
+- **Escalas de Subunidades:** `BTC / mBTC / sat`, `ETH / mETH / Gwei`, `SOL / mSOL / lamport`, `LTC / mLTC / litoshi`.
+- **Zoom y Escala Dinámica:** `Ctrl + Scroll`, `Ctrl+0`, porcentaje en **Apariencia**, escala automática al maximizar y resultado matemático ~4–5 pt mayor.
+
+## [0.3.1] - 2026-12-14
+
+### Añadido
+- **Banco Central do Brasil (PTAX)** y **Bank of Canada**; enlace discreto en **Tebaldi** hacia GitHub y sección de enlaces (*próximamente*).
+
+### Corregido
+- **Wise "Con impuesto":** Mantiene siempre el 1.er bloque como referencia fija.
+
+## [0.3.0] - 2026-12-14
+
+### Añadido
+- **Aplicación Multiplataforma en Flutter (`flutter_app/`):** Material 3 para **Android**, **iOS** y **Windows** con paridad de funciones (2–4 divisas, 6 fuentes, calculadora, gráficos `fl_chart`, 6 idiomas y reporte de errores).
+- **Licencia MIT, Privacidad y Documentación:** Archivo `LICENSE` integrado en **Ayuda → Licencia** en todas las versiones, READMEs y Changelogs en 6 idiomas, y aviso explícito de privacidad.
+- **GitHub Actions:** Workflows `build-windows.yml` y `build-flutter.yml` (Android APK, Windows, iOS).
+
+## [0.2.0] - 2026-12-14
+
+### Añadido
+- **Reporte de Errores y Diagnóstico:** Códigos de error (`CC-NET-001`, `CC-HIST-002`, `CC-SRC-003`, `CC-UI-004`), botón **Reportar error** con campo opcional para correo de respuesta y generación automática de `mailto:36236888+TebaldiMaster@users.noreply.github.com` con el registro de sesión.
+- **Registro de Sesión y Persistente:** Registro temporal (`/tmp/coincalc-session.log`) con captura de fallos e interruptor **Guardar registros al salir** (`persist_logs`) en **Configuración → General** (desactivado por defecto).
+- **Comentarios y Actualizaciones en Ayuda:** Sección **Enviar comentarios**, botón **Buscar actualizaciones** (`updater.py` listo para GitHub/APT/Flathub) e interruptor **Actualizar automáticamente** en **General**.
+- **Traducciones y Pruebas:** Traducciones en los 6 idiomas y pruebas unitarias.
+
+## [0.1.0] - 2026-12-14
+
+### Añadido
+- Interfaz nativa **GTK 4 + Libadwaita** con caché sin conexión, 2 a 4 divisas simultáneas (`+`, `×`, `⇄`), edición bidireccional y buscador de divisas.
+- Fuentes: **Wise** (con opción **Con impuesto**), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (BCE)**, **Banco Central (PTAX)** y **Open ExchangeRate-API**.
+- Calculadora integrada con teclado desplegable (`Ctrl+T`), Modo Simple/Avanzado (`Ctrl+M`) con gráficos **Cairo**, 2–10 decimales, temas/colores/fuentes personalizables, 6 idiomas y accesos directos `.desktop`.

@@ -1,0 +1,84 @@
+<div align="center">
+
+🌐 [English](../README.md) | [Português (Brasil)](README.pt-BR.md) | [Español](README.es.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | **日本語**
+
+# CoinCalc
+
+**Linux向け GTK 4 & Libadwaita ネイティブ通貨計算・為替チャートアプリ**
+
+[![バージョン](https://img.shields.io/badge/version-0.4.2-blue.svg)](CHANGELOG.ja.md)
+[![ライセンス: MIT](https://img.shields.io/badge/License-MIT-green.svg)](../LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
+[![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
+[![Libadwaita](https://img.shields.io/badge/Libadwaita-1.5%2B-3584E4.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
+
+</div>
+
+---
+
+## 目的
+
+**CoinCalc** は Zorin OS / GNOME 環境に自然に調和する高速・高精度な通貨換算アプリです。リアルタイム為替レート、**Wise** の手数料・税金シミュレーション、過去10年までの為替チャートを1つの軽量アプリで利用できます。
+
+## 主な機能
+
+- **マルチ通貨比較 (2〜4列):** 最大4通貨を同時表示 (`+` / `×`)、双方向入力、隣接通貨の入れ替え (`⇄`)、前回通貨の自動記憶。
+- **同時取得元 (法定通貨 + 暗号資産):** **CoinGecko**・**Binance**・**Kraken**・**Yahoo Finance (Crypto)**（主要12銘柄 + **Pearl (`PEARL`)**、単位スケール、自動切替）、**Bank of Canada**、**ズーム (`Ctrl + Scroll` / `Ctrl+0`)**、**Flutter** & **Android Kotlin / Jetpack Compose** 対応。
+- **複数のレート取得元:** **Wise**（手数料・税込み切替対応）、**Yahoo Finance**、**AwesomeAPI**、**Frankfurter (ECB)**、**Banco Central do Brasil (PTAX)**、**Open ExchangeRate-API**。
+- **電卓機能:** 入力欄での数式計算 (`150 + 45`, `200 * 1.15`, `%`) と折りたたみ式キーパッド (`Ctrl+T`)。
+- **シンプル / 詳細モード (`Ctrl+M`):** **Cairo** による推移グラフ（1日・1週間・1ヶ月・1年・10年）、最安・最高・変動率 (`%`)、ホバーツールチップ表示。
+- **カスタマイズ (`Ctrl+,` / `Ctrl+S`):** 小数点2〜10桁、システム/ライト/ダークテーマ、アクセント・文字色変更、6言語対応、ヘルプ内の **ライセンス**・**Changelog** 表示。
+- **診断とフィードバック:** エラーコード表示 (`CC-NET-001`)、オプションのセッションログ保存、ワンクリックのメール報告。
+
+## 使用技術
+
+**Python 3**、**GTK 4 & Libadwaita (PyGObject)**、**Cairo (`pycairo`)**、**CSS**、**SVG**
+
+## Linux へのインストール
+
+### 方法 1: パッケージ / バイナリからインストール
+- **Ubuntu / Zorin OS / Debian (`.deb`):** `sudo apt install ./coincalc_0.2.0_all.deb`
+- **Flatpak:** `flatpak install flathub com.tebaldi.CoinCalc`
+
+### 方法 2: ソースコードから実行
+1. **依存パッケージのインストール:**
+   - Ubuntu/Debian/Zorin: `sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1`
+   - Fedora: `sudo dnf install -y git python3 python3-gobject python3-cairo gtk4 libadwaita`
+   - Arch: `sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita`
+2. **クローンして起動:**
+   ```bash
+   git clone https://github.com/YOUR_USER/CoinCalc.git ~/.CoinCalc
+   cd ~/.CoinCalc && python3 main.py
+   ```
+
+## キーボードショートカット
+
+| ショートカット | 動作 |
+| :--- | :--- |
+| `Ctrl+R` | レートを更新 |
+| `Ctrl+M` | シンプル / 詳細を切り替え |
+| `Ctrl+T` | 電卓を表示 / 非表示 |
+| `Ctrl + Scroll` / `Ctrl+0` | ズーム (+ / - / 100%) |
+| `Ctrl+,` / `Ctrl+S` | 設定を開く |
+
+## フィードバック・不具合報告
+
+ご意見やバグ報告はアプリ内の **設定 → ヘルプ → フィードバックを送信**、**エラーを報告** ボタン、または `36236888+TebaldiMaster@users.noreply.github.com` までお送りください。
+
+## プライバシーについて
+
+**CoinCalc** はバックグラウンドでの自動テレメトリーや個人データの収集を一切行いません。
+収集される**唯一**のデータは **エラー・クラッシュ報告およびフィードバック** のみであり、**それも完全に任意**です。ユーザーが **エラーを報告** または **フィードバックを送信** を明示的にクリックした場合にのみメール作成画面 (`mailto:`) が開き、返信用メールアドレスの入力も任意です。
+
+## 今後の実装予定 (Roadmap)
+
+> 以下は**計画中の機能**です（未実装）：
+- **v0.4.3 *(提案中)*:** アプリの背景色カスタマイズおよび外観設定での通貨表示形式切替（**コードのみ**・**コード — 通貨名**〔新デフォルト〕・**通貨名のみ**）。
+- **v0.5 以前 (Web サイト):** **GitHub Pages** 向けの紹介サイト（GitHub・Flatpak・Windows `.exe`・Android APK/Play Store・iOS/macOS 対応）。
+- **v0.5:** グラフ期間追加（**15年**・**20年**・**30年**・**カスタム期間**〔開始日 < 終了日〕）と利用可能ソースの切替確認ダイアログ（*「ソース X に切り替えますか？」*）。
+- **v0.6:** まず同時比較の上限を**最大6通貨**まで拡張し、続いて**グラフ左上の3モード切替スイッチ**（**複数ソースモード**〔2通貨固定・余分な列を自動で閉じ、同一/別時間帯の色分け重ね合わせ〕・**複数通貨モード**〔第1通貨基準で2〜6通貨を解放し、国旗の主要色から重複なしのデフォルト色を自動設定〕・**ヒゲ足 / Candlestick (OHLC) モード**〔同様に2通貨固定〕）および **Windows デザインプリセット**（**Windows 11**・**Windows 7 / Vista Frutiger Aero**）を追加。
+- **v0.7:** メインバー下中央に**為替モード ↔ ウルトラ計算機モード**切替スイッチを追加（初期3枠の通貨・暗号資産入力と演算子ボックスによる計算結果表示、さらに `BTC(1) + USD(20)` のような公式通貨コード関数を直接入力できる**「自由入力」**サブスイッチを搭載）。
+
+## 変更履歴 (Changelog)
+
+- [日本語版 Changelog](CHANGELOG.ja.md)

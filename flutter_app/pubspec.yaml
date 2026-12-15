@@ -1,0 +1,31 @@
+name: coincalc
+description: CoinCalc — Multi-platform currency calculator and exchange rate tracker (Android, iOS, Windows).
+publish_to: "none"
+version: 0.4.2+7
+
+environment:
+  sdk: ">=3.2.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  shared_preferences: ^2.3.0
+  url_launcher: ^6.3.0
+  fl_chart: ^0.69.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/LICENSE
+    - assets/CHANGELOG.md
+    - assets/CHANGELOG.pt-BR.md
+    - assets/CHANGELOG.es.md
+    - assets/CHANGELOG.de.md
+    - assets/CHANGELOG.fr.md
+    - assets/CHANGELOG.ja.md

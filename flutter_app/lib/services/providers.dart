@@ -1,0 +1,516 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../models/currency.dart';
+
+class ProviderInfo {
+  final String id;
+  final String name;
+  final Set<String> supportedPeriods;
+  final bool supportsTaxOption;
+
+  const ProviderInfo({
+    required this.id,
+    required this.name,
+    required this.supportedPeriods,
+    this.supportsTaxOption = false,
+  });
+}
+
+const List<ProviderInfo> kProviders = [
+  ProviderInfo(id: 'wise', name: 'Wise', supportedPeriods: {}, supportsTaxOption: true),
+  ProviderInfo(id: 'yahoo', name: 'Yahoo Finance', supportedPeriods: {'hour', 'day', 'week', 'month', 'year', 'decade'}),
+  ProviderInfo(id: 'awesome', name: 'AwesomeAPI', supportedPeriods: {'week', 'month', 'year'}),
+  ProviderInfo(id: 'frankfurter', name: 'Frankfurter (BCE)', supportedPeriods: {'week', 'month', 'year', 'decade'}),
+  ProviderInfo(id: 'bcb', name: 'Banco Central do Brasil (PTAX)', supportedPeriods: {'week', 'month', 'year', 'decade'}),
+  ProviderInfo(id: 'boc', name: 'Bank of Canada', supportedPeriods: {'week', 'month', 'year', 'decade'}),
+  ProviderInfo(id: 'erapi', name: 'ExchangeRate-API', supportedPeriods: {}),
+];
+
+const List<ProviderInfo> kCryptoProviders = [
+  ProviderInfo(id: 'coingecko', name: 'CoinGecko', supportedPeriods: {'hour', 'day', 'week', 'month', 'year'}),
+  ProviderInfo(id: 'binance', name: 'Binance', supportedPeriods: {'hour', 'day', 'week', 'month', 'year', 'decade'}),
+  ProviderInfo(id: 'kraken', name: 'Kraken', supportedPeriods: {'hour', 'day', 'week', 'month', 'year'}),
+  ProviderInfo(id: 'yahoo_crypto', name: 'Yahoo Finance (Crypto)', supportedPeriods: {'hour', 'day', 'week', 'month', 'year', 'decade'}),
+];
+
+ProviderInfo getProvider(String id) =>
+    [...kProviders, ...kCryptoProviders].firstWhere((p) => p.id == id, orElse: () => kProviders.first);
+
+class WiseFeeInfo {
+  final double fee;
+  final double feePct;
+  final double send;
+  final double received;
+  final double effectiveRate;
+  const WiseFeeInfo({
+    required this.fee,
+    required this.feePct,
+    required this.send,
+    required this.received,
+    required this.effectiveRate,
+  });
+}
+
+class QuoteResult {
+  final String base;
+  final Map<String, double> rates;
+  final String updatedAt;
+  final Map<String, WiseFeeInfo> wiseFees;
+  final String? usedFiatSource;
+  final String? usedCryptoSource;
+
+  const QuoteResult({
+    required this.base,
+    required this.rates,
+    required this.updatedAt,
+    this.wiseFees = const {},
+    this.usedFiatSource,
+    this.usedCryptoSource,
+  });
+}
+
+class HistoryPoint {
+  final int timestamp;
+  final String label;
+  final double value;
+  const HistoryPoint({required this.timestamp, required this.label, required this.value});
+}
+
+const Map<String, int> _kPeriodDays = {
+  'day': 1,
+  'week': 7,
+  'month': 30,
+  'year': 365,
+  'decade': 3650,
+};
+
+String _nowFormatted() {
+  final n = DateTime.now();
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${two(n.day)}/${two(n.month)}/${n.year} ${two(n.hour)}:${two(n.minute)}:${two(n.second)}';
+}
+
+Future<dynamic> _getJson(String url) async {
+  final res = await http
+      .get(Uri.parse(url), headers: {'User-Agent': 'CoinCalc/0.4.2', 'Accept': 'application/json'})
+      .timeout(const Duration(seconds: 10));
+  if (res.statusCode < 200 || res.statusCode >= 300) {
+    throw Exception('HTTP ${res.statusCode}');
+  }
+  return jsonDecode(res.body);
+}
+
+Future<QuoteResult> fetchRates({
+  required String source,
+  required String base,
+  required List<String> targets,
+  double sendAmount = 1000.0,
+  bool withTax = false,
+}) async {
+  final amt = sendAmount > 0 ? sendAmount : 1000.0;
+  final rates = <String, double>{base: 1.0};
+  final wiseFees = <String, WiseFeeInfo>{};
+
+  if (source == 'wise') {
+    Future<Map<String, dynamic>?> queryWise(String tgt, double qAmt) async {
+      try {
+        final data = await _getJson(
+          'https://api.wise.com/v4/comparisons/?sourceCurrency=$base&targetCurrency=$tgt&sendAmount=$qAmt',
+        );
+        final providers = (data['providers'] as List?) ?? [];
+        final wise = providers.cast<Map<String, dynamic>>().where((p) => p['alias'] == 'wise').toList();
+        if (wise.isEmpty || ((wise.first['quotes'] as List?) ?? []).isEmpty) return null;
+        return (wise.first['quotes'] as List).first as Map<String, dynamic>;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    for (final tgt in targets) {
+      if (tgt == base) continue;
+      var usedAmt = amt;
+      var q = await queryWise(tgt, amt);
+      if (q == null && amt != 1000.0) {
+        q = await queryWise(tgt, 1000.0);
+        usedAmt = 1000.0;
+      }
+      if (q == null) continue;
+      final rate = (q['rate'] as num).toDouble();
+      final fee = ((q['fee'] as num?) ?? 0).toDouble();
+      final received = ((q['receivedAmount'] as num?) ?? ((usedAmt - fee).clamp(0, double.infinity) * rate)).toDouble();
+      final effRate = usedAmt > 0 ? (received / usedAmt) : rate;
+      final feePct = rate > 0 ? (1.0 - (effRate / rate)).clamp(0.0, 1.0) * 100.0 : 0.0;
+      final scaledFee = usedAmt == amt ? fee : (usedAmt > 0 ? fee * (amt / usedAmt) : 0.0);
+      rates[tgt] = rate;
+      wiseFees[tgt] = WiseFeeInfo(
+        fee: scaledFee,
+        feePct: feePct,
+        send: usedAmt,
+        received: received,
+        effectiveRate: effRate,
+      );
+    }
+    return QuoteResult(base: base, rates: rates, updatedAt: _nowFormatted(), wiseFees: wiseFees);
+  }
+
+  if (source == 'erapi') {
+    final data = await _getJson('https://open.er-api.com/v6/latest/$base');
+    final rawRates = (data['rates'] as Map<String, dynamic>?) ?? {};
+    for (final e in rawRates.entries) {
+      rates[e.key] = (e.value as num).toDouble();
+    }
+    rates[base] = 1.0;
+    return QuoteResult(base: base, rates: rates, updatedAt: _nowFormatted());
+  }
+
+  if (source == 'frankfurter') {
+    final data = await _getJson('https://api.frankfurter.app/latest?from=$base');
+    final rawRates = (data['rates'] as Map<String, dynamic>?) ?? {};
+    for (final e in rawRates.entries) {
+      rates[e.key] = (e.value as num).toDouble();
+    }
+    rates[base] = 1.0;
+    return QuoteResult(base: base, rates: rates, updatedAt: _nowFormatted());
+  }
+
+  if (source == 'yahoo') {
+    for (final tgt in targets) {
+      if (tgt == base) continue;
+      final data = await _getJson(
+        'https://query1.finance.yahoo.com/v8/finance/chart/$base$tgt=X?range=1d&interval=15m',
+      );
+      final results = ((data['chart']?['result']) as List?) ?? [];
+      if (results.isEmpty) continue;
+      final price = results.first['meta']?['regularMarketPrice'];
+      if (price != null) rates[tgt] = (price as num).toDouble();
+    }
+    return QuoteResult(base: base, rates: rates, updatedAt: _nowFormatted());
+  }
+
+  if (source == 'awesome') {
+    final needed = targets.where((t) => t != base).toList();
+    if (needed.isNotEmpty) {
+      final pairs = needed.map((t) => '$base-$t').join(',');
+      try {
+        final data = await _getJson('https://economia.awesomeapi.com.br/json/last/$pairs') as Map<String, dynamic>;
+        for (final t in needed) {
+          final key = '$base$t';
+          if (data.containsKey(key)) {
+            rates[t] = double.parse(data[key]['bid'].toString());
+          }
+        }
+      } catch (_) {}
+    }
+    return QuoteResult(base: base, rates: rates, updatedAt: _nowFormatted());
+  }
+
+  if (source == 'bcb') {
+    final needed = {...targets, base};
+    final brlPer = <String, double>{'BRL': 1.0};
+    final end = DateTime.now();
+    final start = end.subtract(const Duration(days: 10));
+    String fmt(DateTime d) => '${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}-${d.year}';
+    for (final code in needed) {
+      if (code == 'BRL') continue;
+      final url =
+          "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/"
+          "CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)"
+          "?@moeda='$code'&@dataInicial='${fmt(start)}'&@dataFinalCotacao='${fmt(end)}'&%24top=50&%24format=json";
+      final data = await _getJson(url);
+      final vals = (data['value'] as List?) ?? [];
+      if (vals.isNotEmpty) {
+        brlPer[code] = (vals.last['cotacaoVenda'] as num).toDouble();
+      }
+    }
+    if (!brlPer.containsKey(base)) throw Exception('BCB PTAX unsupported base $base');
+    for (final t in targets) {
+      if (brlPer.containsKey(t) && brlPer[t]! > 0) {
+        rates[t] = brlPer[base]! / brlPer[t]!;
+      }
+    }
+    return QuoteResult(base: base, rates: rates, updatedAt: _nowFormatted());
+  }
+
+  if (source == 'boc') {
+    final data = await _getJson('https://www.bankofcanada.ca/valet/observations/group/FX_RATES_DAILY/json?recent=1');
+    final obs = (data['observations'] as List?) ?? [];
+    final cadPer = <String, double>{'CAD': 1.0};
+    for (final row in obs.cast<Map<String, dynamic>>()) {
+      for (final e in row.entries) {
+        if (e.key.startsWith('FX') && e.key.endsWith('CAD') && e.value is Map && e.value['v'] != null) {
+          final code = e.key.substring(2, e.key.length - 3);
+          cadPer[code] = double.parse(e.value['v'].toString());
+        }
+      }
+    }
+    if (!cadPer.containsKey(base)) throw Exception('Bank of Canada unsupported base $base');
+    for (final t in targets) {
+      if (cadPer.containsKey(t) && cadPer[t]! > 0) {
+        rates[t] = cadPer[base]! / cadPer[t]!;
+      }
+    }
+    return QuoteResult(base: base, rates: rates, updatedAt: _nowFormatted());
+  }
+
+  throw Exception('Unknown source $source');
+}
+
+Future<Map<String, double>> _fetchCryptoUsd(String cryptoSource, List<String> cryptoCodes) async {
+  if (cryptoCodes.isEmpty) return {};
+  final out = <String, double>{};
+  if (cryptoSource == 'coingecko') {
+    final ids = cryptoCodes.map((c) => getCurrency(c).coingeckoId).where((id) => id.isNotEmpty).join(',');
+    if (ids.isNotEmpty) {
+      final data = await _getJson('https://api.coingecko.com/api/v3/simple/price?ids=$ids&vs_currencies=usd')
+          as Map<String, dynamic>;
+      for (final c in cryptoCodes) {
+        final cid = getCurrency(c).coingeckoId;
+        if (data[cid] is Map && data[cid]['usd'] != null) {
+          out[c] = (data[cid]['usd'] as num).toDouble();
+        }
+      }
+    }
+  } else if (cryptoSource == 'binance') {
+    for (final c in cryptoCodes) {
+      if (c == 'USDT' || c == 'USDC') {
+        out[c] = 1.0;
+        continue;
+      }
+      try {
+        final data = await _getJson('https://api.binance.com/api/v3/ticker/price?symbol=${c}USDT');
+        if (data['price'] != null) out[c] = double.parse(data['price'].toString());
+      } catch (_) {}
+    }
+  } else if (cryptoSource == 'yahoo_crypto') {
+    for (final c in cryptoCodes) {
+      try {
+        final data = await _getJson('https://query1.finance.yahoo.com/v8/finance/chart/$c-USD?range=1d&interval=15m');
+        final res = ((data['chart']?['result']) as List?) ?? [];
+        final price = res.isNotEmpty ? res.first['meta']?['regularMarketPrice'] : null;
+        if (price != null) out[c] = (price as num).toDouble();
+      } catch (_) {}
+    }
+  }
+  return out;
+}
+
+Future<QuoteResult> fetchCombinedRates({
+  required String fiatSource,
+  required String cryptoSource,
+  required List<String> currencies,
+  required String activeCode,
+  double sendAmount = 1000.0,
+  bool withTax = false,
+  bool autoFallback = true,
+}) async {
+  final fiatCodes = currencies.where((c) => !isCrypto(c)).toList();
+  final cryptoCodes = currencies.where((c) => isCrypto(c)).toList();
+
+  var usedFiat = fiatSource;
+  var usedCrypto = cryptoSource;
+
+  if (cryptoCodes.isEmpty) {
+    final fiatCandidates = [fiatSource, if (autoFallback) ...['erapi', 'yahoo', 'frankfurter'].where((s) => s != fiatSource)];
+    Object? lastErr;
+    for (final cand in fiatCandidates) {
+      try {
+        final res = await fetchRates(
+          source: cand,
+          base: activeCode,
+          targets: fiatCodes.where((c) => c != activeCode).toList(),
+          sendAmount: sendAmount,
+          withTax: withTax,
+        );
+        if (currencies.every((c) => res.rates.containsKey(c)) || !autoFallback) {
+          return QuoteResult(base: res.base, rates: res.rates, updatedAt: res.updatedAt, wiseFees: res.wiseFees, usedFiatSource: cand, usedCryptoSource: usedCrypto);
+        }
+      } catch (e) {
+        lastErr = e;
+      }
+    }
+    throw lastErr ?? Exception('Unable to fetch fiat rates');
+  }
+
+  final fiatBase = !isCrypto(activeCode) ? activeCode : 'USD';
+  final fiatTargets = {...fiatCodes, 'USD'}.where((c) => c != fiatBase).toList();
+  final fiatCandidates = [fiatSource, if (autoFallback) ...['erapi', 'yahoo', 'frankfurter'].where((s) => s != fiatSource)];
+  QuoteResult? fiatRes;
+  Object? lastFiatErr;
+  for (final cand in fiatCandidates) {
+    try {
+      final r = await fetchRates(source: cand, base: fiatBase, targets: fiatTargets, sendAmount: sendAmount, withTax: withTax);
+      if ((fiatCodes.every((c) => r.rates.containsKey(c)) && (fiatBase == 'USD' || r.rates.containsKey('USD'))) || !autoFallback) {
+        fiatRes = r;
+        usedFiat = cand;
+        break;
+      }
+    } catch (e) {
+      lastFiatErr = e;
+    }
+  }
+  if (fiatRes == null) throw lastFiatErr ?? Exception('Unable to fetch fiat rates');
+
+  final usdPerFiatBase = fiatBase == 'USD' ? 1.0 : (fiatRes.rates['USD'] ?? 1.0);
+  final usdPer = <String, double>{'USD': 1.0};
+  for (final fc in fiatCodes) {
+    final r = fiatRes.rates[fc];
+    if (r != null && r > 0) usdPer[fc] = usdPerFiatBase / r;
+  }
+
+  final cryptoCandidates = [cryptoSource, if (autoFallback) ...['coingecko', 'binance', 'yahoo_crypto'].where((s) => s != cryptoSource)];
+  var cryptoUsd = <String, double>{};
+  for (final cc in cryptoCandidates) {
+    final prices = await _fetchCryptoUsd(cc, cryptoCodes);
+    if (cryptoCodes.every((c) => prices.containsKey(c)) || !autoFallback) {
+      cryptoUsd = prices;
+      usedCrypto = cc;
+      break;
+    }
+  }
+  usdPer.addAll(cryptoUsd);
+
+  final activeUsd = usdPer[activeCode];
+  if (activeUsd == null || activeUsd <= 0) throw Exception('Missing rate for $activeCode');
+  final combined = <String, double>{activeCode: 1.0};
+  for (final c in currencies) {
+    if (usdPer[c] != null && usdPer[c]! > 0) combined[c] = activeUsd / usdPer[c]!;
+  }
+  return QuoteResult(
+    base: activeCode,
+    rates: combined,
+    updatedAt: fiatRes.updatedAt,
+    wiseFees: fiatRes.wiseFees,
+    usedFiatSource: usedFiat,
+    usedCryptoSource: usedCrypto,
+  );
+}
+
+Future<List<HistoryPoint>> fetchHistory({
+  required String source,
+  required String base,
+  required String target,
+  required String period,
+}) async {
+  final info = getProvider(source);
+  if (!info.supportedPeriods.contains(period) || base == target) return [];
+
+  if (source == 'yahoo') {
+    final map = {
+      'hour': ['2d', '1m'],
+      'day': ['2d', '15m'],
+      'week': ['5d', '1h'],
+      'month': ['1mo', '1d'],
+      'year': ['1y', '1d'],
+      'decade': ['10y', '1wk'],
+    }[period]!;
+    final data = await _getJson(
+      'https://query1.finance.yahoo.com/v8/finance/chart/$base$target=X?range=${map[0]}&interval=${map[1]}',
+    );
+    final res = ((data['chart']?['result']) as List?) ?? [];
+    if (res.isEmpty) return [];
+    final ts = (res.first['timestamp'] as List?) ?? [];
+    final closes = (res.first['indicators']?['quote']?[0]?['close'] as List?) ?? [];
+    final valid = <HistoryPoint>[];
+    for (var i = 0; i < ts.length && i < closes.length; i++) {
+      final v = closes[i];
+      if (v != null && (v as num).toDouble() > 0) {
+        final t = (ts[i] as num).toInt();
+        final dt = DateTime.fromMillisecondsSinceEpoch(t * 1000);
+        final lbl = '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}';
+        valid.add(HistoryPoint(timestamp: t, label: lbl, value: v.toDouble()));
+      }
+    }
+    if (valid.isEmpty) return [];
+    final refTs = valid.last.timestamp;
+    final cutoff = period == 'hour' ? (refTs - 3600) : (period == 'day' ? (refTs - 86400) : 0);
+    var out = valid.where((p) => p.timestamp >= cutoff).toList();
+    if (out.length < 2 && valid.length >= 2) {
+      out = valid.sublist(valid.length > 12 ? valid.length - 12 : 0);
+    }
+    return out;
+  }
+
+  if (source == 'awesome') {
+    final days = _kPeriodDays[period] ?? 7;
+    final data = await _getJson('https://economia.awesomeapi.com.br/json/daily/$base-$target/$days');
+    if (data is! List) return [];
+    return data.reversed.map((item) {
+      final t = int.parse(item['timestamp'].toString());
+      final dt = DateTime.fromMillisecondsSinceEpoch(t * 1000);
+      return HistoryPoint(
+        timestamp: t,
+        label: '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}',
+        value: double.parse(item['bid'].toString()),
+      );
+    }).toList();
+  }
+
+  if (source == 'frankfurter') {
+    final end = DateTime.now();
+    final start = end.subtract(Duration(days: _kPeriodDays[period] ?? 7));
+    String iso(DateTime d) => d.toIso8601String().substring(0, 10);
+    final data = await _getJson('https://api.frankfurter.app/${iso(start)}..${iso(end)}?from=$base&to=$target');
+    final ratesMap = (data['rates'] as Map<String, dynamic>?) ?? {};
+    final keys = ratesMap.keys.toList()..sort();
+    return keys.where((k) => ratesMap[k][target] != null).map((k) {
+      final dt = DateTime.parse(k);
+      return HistoryPoint(
+        timestamp: dt.millisecondsSinceEpoch ~/ 1000,
+        label: '${dt.day.toString().padLeft(2, '0')}/${dt.month.toString().padLeft(2, '0')}/${dt.year}',
+        value: (ratesMap[k][target] as num).toDouble(),
+      );
+    }).toList();
+  }
+
+  if (source == 'coingecko') {
+    final days = {'hour': 1, 'day': 1, 'week': 7, 'month': 30, 'year': 365}[period] ?? 7;
+    final cgBase = getCurrency(base).coingeckoId;
+    final cgTgt = getCurrency(target).coingeckoId;
+    List<HistoryPoint> cgFilter(List<HistoryPoint> raw) {
+      if (raw.isEmpty) return [];
+      final refTs = raw.last.timestamp;
+      final cutoff = period == 'hour' ? (refTs - 3600) : (period == 'day' ? (refTs - 86400) : 0);
+      var out = raw.where((p) => p.timestamp >= cutoff).toList();
+      if (out.length < 2 && raw.length >= 2) {
+        out = raw.sublist(raw.length > 12 ? raw.length - 12 : 0);
+      }
+      return out;
+    }
+
+    if (cgBase.isNotEmpty && !isCrypto(target)) {
+      final data = await _getJson('https://api.coingecko.com/api/v3/coins/$cgBase/market_chart?vs_currency=${target.toLowerCase()}&days=$days');
+      final prices = (data['prices'] as List?) ?? [];
+      final raw = prices.where((p) => p[1] != null).map((p) {
+        final ts = ((p[0] as num).toInt() ~/ 1000);
+        return HistoryPoint(timestamp: ts, label: '$ts', value: (p[1] as num).toDouble());
+      }).toList();
+      return cgFilter(raw);
+    }
+    if (!isCrypto(base) && cgTgt.isNotEmpty) {
+      final data = await _getJson('https://api.coingecko.com/api/v3/coins/$cgTgt/market_chart?vs_currency=${base.toLowerCase()}&days=$days');
+      final prices = (data['prices'] as List?) ?? [];
+      final raw = prices.where((p) => p[1] != null && (p[1] as num) > 0).map((p) {
+        final ts = ((p[0] as num).toInt() ~/ 1000);
+        return HistoryPoint(timestamp: ts, label: '$ts', value: 1.0 / (p[1] as num).toDouble());
+      }).toList();
+      return cgFilter(raw);
+    }
+    return [];
+  }
+
+  if (source == 'binance') {
+    final map = {'hour': ['1m', '60'], 'day': ['15m', '96'], 'week': ['1h', '168'], 'month': ['1d', '30'], 'year': ['1d', '365'], 'decade': ['1w', '520']}[period]!;
+    final invert = !isCrypto(base) && isCrypto(target);
+    final bSym = invert ? target : base;
+    final tSym = (invert ? base : target);
+    final quoteSym = (tSym == 'USD' || tSym == 'USDT') ? 'USDT' : tSym;
+    final rows = await _getJson('https://api.binance.com/api/v3/klines?symbol=$bSym$quoteSym&interval=${map[0]}&limit=${map[1]}') as List;
+    return rows.map((r) {
+      final ts = ((r[0] as num).toInt() ~/ 1000);
+      final v = double.parse(r[4].toString());
+      return HistoryPoint(timestamp: ts, label: '$ts', value: invert ? (1.0 / v) : v);
+    }).toList();
+  }
+
+  return [];
+}

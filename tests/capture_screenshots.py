@@ -1,0 +1,161 @@
+"""Headless GTK 4 screenshot capture and UI regression verification under Xvfb."""
+
+import os
+import sys
+import time
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, GLib, Graphene, Gsk, Gtk
+
+from pathlib import Path
+import tempfile
+
+import coincalc.settings as _cc_settings
+_TMP_DIR = Path(tempfile.mkdtemp(prefix="coincalc_test_"))
+_cc_settings.DATA_DIR = _TMP_DIR
+_cc_settings.SETTINGS_FILE = _TMP_DIR / "settings.json"
+_cc_settings.CACHE_FILE = _TMP_DIR / "rates_cache.json"
+
+from coincalc.providers import HistoryPoint
+from coincalc.ui.window import CoinCalcWindow
+
+
+def _pump(ms: int = 250) -> None:
+    ctx = GLib.MainContext.default()
+    end = time.monotonic() + (ms / 1000.0)
+    while time.monotonic() < end:
+        while ctx.pending():
+            ctx.iteration(False)
+        time.sleep(0.01)
+
+
+def _snapshot_widget(widget: Gtk.Widget, out_path: str) -> bool:
+    paintable = Gtk.WidgetPaintable.new(widget)
+    w = max(1, widget.get_width())
+    h = max(1, widget.get_height())
+    snap = Gtk.Snapshot.new()
+    paintable.snapshot(snap, float(w), float(h))
+    node = snap.to_node()
+    if node is None:
+        return False
+    native = widget.get_native()
+    renderer = native.get_renderer() if native else None
+    if renderer is None:
+        renderer = Gsk.CairoRenderer.new()
+        renderer.realize(None)
+    rect = Graphene.Rect().init(0, 0, float(w), float(h))
+    texture = renderer.render_texture(node, rect)
+    texture.save_to_png(out_path)
+    return True
+
+
+class ScreenshotApp(Adw.Application):
+    def __init__(self, out_dir: str) -> None:
+        super().__init__(application_id="com.tebaldi.CoinCalc.TestCapture")
+        self.out_dir = out_dir
+        self.results: list[str] = []
+
+    def do_activate(self) -> None:
+        os.makedirs(self.out_dir, exist_ok=True)
+        win = CoinCalcWindow(self)
+        # Prevent background network calls from popping dialogs in headless test
+        win._fetch_seq += 9999
+        win.spinner.stop()
+        win.spinner.set_visible(False)
+        win._rates = {"USD": 1.0, "BRL": 5.77, "EUR": 0.92, "BTC": 0.00001}
+        win._base_currency = "USD"
+        win._updated_at = "14/12/2026 22:55:00"
+        win._is_offline = False
+
+        # 1. Simple Fiat with Wise Tax description (value + %)
+        win.settings.mode = "simple"
+        win.settings.keypad_visible = False
+        win.settings.currencies = ["USD", "BRL"]
+        win.settings.source_view = "fiat"
+        win.settings.source = "wise"
+        win.settings.wise_with_tax = True
+        win._wise_fees = {
+            "BRL": {
+                "fee": 7.70,
+                "fee_pct": 7.70,
+                "send": 100.0,
+                "effective_rate": 5.3264,
+            }
+        }
+        win.tax_check.set_active(True)
+        win._rebuild_columns(animate=False)
+        win._sync_mode_ui()
+        win._recalculate_all()
+        win.present()
+        _pump(400)
+        p1 = os.path.join(self.out_dir, "01_simple_fiat.png")
+        if _snapshot_widget(win, p1):
+            self.results.append(p1)
+
+        # 2. Simple Crypto with scales (USD -> BTC)
+        win.settings.currencies = ["USD", "BTC"]
+        win.settings.source_view = "crypto"
+        win._rebuild_columns(animate=False)
+        win._update_window_geometry()
+        win._recalculate_all()
+        _pump(350)
+        p2 = os.path.join(self.out_dir, "02_simple_crypto.png")
+        if _snapshot_widget(win, p2):
+            self.results.append(p2)
+
+        # 3. Keypad expanded
+        win.keypad_btn.set_active(True)
+        _pump(400)
+        p3 = os.path.join(self.out_dir, "03_keypad_open.png")
+        if _snapshot_widget(win, p3):
+            self.results.append(p3)
+        win.keypad_btn.set_active(False)
+        _pump(300)
+
+        # 4. Advanced Mode with 24h chart data + period sensitivity check
+        win.mode_btn.set_active(True)
+        _pump(300)
+        pts = [
+            HistoryPoint(1734134400 + i * 3600, f"{i:02d}:00", 98000.0 + (i % 5) * 350.0)
+            for i in range(24)
+        ]
+        win.chart.set_data("BTC", "USD", pts, "yahoo_crypto", support_source_id="coingecko")
+        assert win.chart._period_buttons["decade"].get_sensitive() is False, "CoinGecko decade must stay dimmed"
+        assert win.chart._period_buttons["day"].get_sensitive() is True, "CoinGecko day must be enabled"
+        _pump(400)
+        p4 = os.path.join(self.out_dir, "04_advanced_chart.png")
+        if _snapshot_widget(win, p4):
+            self.results.append(p4)
+
+        # 5. Switching Crypto -> Fiat when USD is already selected auto-collapses Advanced -> Simple
+        win._columns[1].fiat_btn.set_active(True)
+        _pump(400)
+        assert win.settings.mode == "simple", "Duplicate USD/USD in Advanced must regress to Simple"
+        assert win.chart.get_visible() is False, "Chart must hide on duplicate USD/USD collapse"
+        # Also restore USD -> BTC and collapse check
+        win.settings.currencies = ["USD", "BTC"]
+        win._rebuild_columns(animate=False)
+        win._update_window_geometry()
+        _pump(300)
+        p5 = os.path.join(self.out_dir, "05_collapsed_simple.png")
+        if _snapshot_widget(win, p5):
+            self.results.append(p5)
+
+        win.close()
+        self.quit()
+
+
+def main() -> int:
+    out_dir = sys.argv[1] if len(sys.argv) > 1 else "/tmp/coincalc_screenshots"
+    app = ScreenshotApp(out_dir)
+    app.run(None)
+    for path in app.results:
+        print(f"CAPTURED: {path}")
+    return 0 if len(app.results) == 5 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

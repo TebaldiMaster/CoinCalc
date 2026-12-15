@@ -1,0 +1,102 @@
+"""Persistent configuration and offline rate cache."""
+
+from dataclasses import dataclass, field, asdict
+import json
+from pathlib import Path
+from typing import Any
+
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+SETTINGS_FILE = DATA_DIR / "settings.json"
+CACHE_FILE = DATA_DIR / "rates_cache.json"
+
+
+@dataclass
+class AppSettings:
+    language: str = "pt_BR"
+    theme: str = "system"          # system | light | dark
+    accent_color: str = "#3584e4"  # Zorin/Adwaita blue default
+    font_color_mode: str = "auto"  # auto | custom
+    font_color: str = "#242424"
+    decimals: int = 2
+    mode: str = "simple"           # simple | advanced
+    source: str = "wise"
+    crypto_source: str = "coingecko"
+    source_view: str = "fiat"      # fiat | crypto (UI toggle only; both run simultaneously)
+    wise_with_tax: bool = False
+    keypad_visible: bool = False
+    chart_period: str = "week"     # day | week | month | year | decade
+    currencies: list[str] = field(default_factory=lambda: ["USD", "BRL"])
+    column_scales: dict[str, str] = field(default_factory=dict)
+    last_amount: str = "100"
+    active_column: int = 0
+    auto_check_updates: bool = True
+    auto_update: bool = False
+    persist_logs: bool = False
+    auto_fallback_source: bool = True
+    zoom_percent: int = 100
+
+    @classmethod
+    def load(cls) -> "AppSettings":
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        if not SETTINGS_FILE.exists():
+            return cls()
+        try:
+            raw = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+            obj = cls()
+            for key, val in raw.items():
+                if hasattr(obj, key):
+                    setattr(obj, key, val)
+            if not isinstance(obj.currencies, list) or len(obj.currencies) < 2:
+                obj.currencies = ["USD", "BRL"]
+            obj.currencies = obj.currencies[:4]
+            obj.decimals = max(2, min(10, int(obj.decimals)))
+            obj.zoom_percent = max(75, min(150, int(obj.zoom_percent)))
+            if obj.active_column >= len(obj.currencies):
+                obj.active_column = 0
+            return obj
+        except Exception:
+            return cls()
+
+    def save(self) -> None:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        SETTINGS_FILE.write_text(
+            json.dumps(asdict(self), indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
+
+class RateCache:
+    """Offline JSON cache of exchange rates keyed by provider."""
+
+    def __init__(self) -> None:
+        self._data: dict[str, Any] = {}
+        self.load()
+
+    def load(self) -> None:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        if not CACHE_FILE.exists():
+            self._data = {}
+            return
+        try:
+            self._data = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            self._data = {}
+
+    def save(self) -> None:
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        CACHE_FILE.write_text(
+            json.dumps(self._data, indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
+    def get_provider(self, source: str) -> dict[str, Any] | None:
+        return self._data.get(source)
+
+    def set_provider(self, source: str, base: str, rates: dict[str, float], updated_at: str, extra: dict[str, Any] | None = None) -> None:
+        self._data[source] = {
+            "base": base,
+            "rates": rates,
+            "updated_at": updated_at,
+            "extra": extra or {},
+        }
+        self.save()

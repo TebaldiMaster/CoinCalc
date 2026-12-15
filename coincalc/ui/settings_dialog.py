@@ -1,0 +1,540 @@
+"""Adwaita PreferencesWindow for CoinCalc settings."""
+
+from pathlib import Path
+import threading
+from typing import Callable
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+from gi.repository import Adw, Gdk, GLib, Gtk
+
+from .. import APP_NAME, __version__
+from ..errors import format_feedback_email_body, open_mailto
+from ..i18n import LANGUAGES, tr
+from ..logger import set_persist_logs
+from ..settings import AppSettings
+from ..updater import UpdateCheckResult, check_for_updates
+from .theme import ACCENT_PRESETS
+
+ROOT_DIR = Path(__file__).resolve().parent.parent.parent
+ICON_PATH = ROOT_DIR / "assets" / "coincalc.svg"
+LICENSE_PATH = ROOT_DIR / "LICENSE"
+
+CHANGELOG_FILES = {
+    "pt_BR": ROOT_DIR / "docs" / "CHANGELOG.pt-BR.md",
+    "es": ROOT_DIR / "docs" / "CHANGELOG.es.md",
+    "de": ROOT_DIR / "docs" / "CHANGELOG.de.md",
+    "fr": ROOT_DIR / "docs" / "CHANGELOG.fr.md",
+    "ja": ROOT_DIR / "docs" / "CHANGELOG.ja.md",
+    "en": ROOT_DIR / "CHANGELOG.md",
+}
+
+
+def _rgba_to_hex(rgba: Gdk.RGBA) -> str:
+    return "#{:02x}{:02x}{:02x}".format(
+        max(0, min(255, round(rgba.red * 255))),
+        max(0, min(255, round(rgba.green * 255))),
+        max(0, min(255, round(rgba.blue * 255))),
+    )
+
+
+def _hex_to_rgba(hex_color: str) -> Gdk.RGBA:
+    rgba = Gdk.RGBA()
+    if not rgba.parse(hex_color):
+        rgba.parse("#3584e4")
+    return rgba
+
+
+class SettingsDialog(Adw.PreferencesWindow):
+    """Settings window for decimals, mode, language, theme, accent & font colors."""
+
+    def __init__(
+        self,
+        parent: Gtk.Window,
+        settings: AppSettings,
+        on_changed: Callable[[], None],
+    ) -> None:
+        super().__init__(transient_for=parent, modal=True, search_enabled=False)
+        self.settings = settings
+        self._on_changed = on_changed
+        self._syncing = False
+        self.set_default_size(520, 560)
+        self._build_ui()
+
+    def _build_ui(self) -> None:
+        lang = self.settings.language
+        self.set_title(tr(lang, "settings"))
+
+        # Page 1: General
+        self._general_page = Adw.PreferencesPage(
+            title=tr(lang, "settings_general"),
+            icon_name="preferences-system-symbolic",
+        )
+        self.add(self._general_page)
+
+        gen_group = Adw.PreferencesGroup()
+        self._general_page.add(gen_group)
+
+        # Decimals (2-10)
+        adj = Gtk.Adjustment(value=self.settings.decimals, lower=2, upper=10, step_increment=1, page_increment=1)
+        self._decimals_row = Adw.SpinRow(
+            title=tr(lang, "settings_decimals"),
+            subtitle=tr(lang, "settings_decimals_sub"),
+            adjustment=adj,
+        )
+        self._decimals_row.connect("notify::value", self._on_decimals_changed)
+        gen_group.add(self._decimals_row)
+
+        # Mode (Simple / Advanced)
+        self._mode_row = Adw.ComboRow(title=tr(lang, "settings_mode"))
+        self._mode_row.set_model(Gtk.StringList.new([tr(lang, "simple_mode"), tr(lang, "advanced_mode")]))
+        self._mode_row.set_selected(0 if self.settings.mode == "simple" else 1)
+        self._mode_row.connect("notify::selected", self._on_mode_changed)
+        gen_group.add(self._mode_row)
+
+        # Language (6 languages)
+        self._lang_row = Adw.ComboRow(title=tr(lang, "settings_language"))
+        self._lang_row.set_model(Gtk.StringList.new([name for _code, name in LANGUAGES]))
+        lang_idx = next((i for i, (c, _n) in enumerate(LANGUAGES) if c == lang), 0)
+        self._lang_row.set_selected(lang_idx)
+        self._lang_row.connect("notify::selected", self._on_lang_changed)
+        gen_group.add(self._lang_row)
+
+        # Auto-check updates switch
+        self._auto_check_row = Adw.SwitchRow(
+            title=tr(lang, "settings_auto_check"),
+            subtitle=tr(lang, "settings_auto_check_sub"),
+        )
+        self._auto_check_row.set_active(self.settings.auto_check_updates)
+        self._auto_check_row.connect("notify::active", self._on_auto_check_changed)
+        gen_group.add(self._auto_check_row)
+
+        # Auto-update switch (only enabled when auto_check_updates is active)
+        self._auto_update_row = Adw.SwitchRow(
+            title=tr(lang, "settings_auto_update"),
+            subtitle=tr(lang, "settings_auto_update_sub"),
+        )
+        self._auto_update_row.set_active(self.settings.auto_update)
+        self._auto_update_row.set_sensitive(self.settings.auto_check_updates)
+        self._auto_update_row.connect("notify::active", self._on_auto_update_changed)
+        gen_group.add(self._auto_update_row)
+
+        # Persist logs switch
+        self._persist_logs_row = Adw.SwitchRow(
+            title=tr(lang, "settings_persist_logs"),
+            subtitle=tr(lang, "settings_persist_logs_sub"),
+        )
+        self._persist_logs_row.set_active(self.settings.persist_logs)
+        self._persist_logs_row.connect("notify::active", self._on_persist_logs_changed)
+        gen_group.add(self._persist_logs_row)
+
+        # Auto-fallback source switch
+        self._auto_fallback_row = Adw.SwitchRow(
+            title=tr(lang, "settings_auto_fallback"),
+            subtitle=tr(lang, "settings_auto_fallback_sub"),
+        )
+        self._auto_fallback_row.set_active(self.settings.auto_fallback_source)
+        self._auto_fallback_row.connect("notify::active", self._on_auto_fallback_changed)
+        gen_group.add(self._auto_fallback_row)
+
+        # Page 2: Appearance
+        self._app_page = Adw.PreferencesPage(
+            title=tr(lang, "settings_appearance"),
+            icon_name="applications-graphics-symbolic",
+        )
+        self.add(self._app_page)
+
+        app_group = Adw.PreferencesGroup()
+        self._app_page.add(app_group)
+
+        # Theme (System / Light / Dark)
+        self._theme_row = Adw.ComboRow(title=tr(lang, "settings_theme"))
+        self._theme_row.set_model(
+            Gtk.StringList.new([tr(lang, "theme_system"), tr(lang, "theme_light"), tr(lang, "theme_dark")])
+        )
+        theme_idx = {"system": 0, "light": 1, "dark": 2}.get(self.settings.theme, 0)
+        self._theme_row.set_selected(theme_idx)
+        self._theme_row.connect("notify::selected", self._on_theme_changed)
+        app_group.add(self._theme_row)
+
+        # Accent color presets
+        accent_row = Adw.ActionRow(title=tr(lang, "settings_accent"))
+        swatch_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        swatch_box.set_valign(Gtk.Align.CENTER)
+        for name, hex_val in ACCENT_PRESETS:
+            btn = Gtk.Button()
+            btn.add_css_class("coincalc-swatch")
+            btn.set_tooltip_text(name)
+            prov = Gtk.CssProvider()
+            prov.load_from_data(f"button {{ background: {hex_val}; border: 2px solid alpha(#000, 0.2); }}".encode())
+            btn.get_style_context().add_provider(prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            btn.connect("clicked", lambda _b, c=hex_val: self._set_accent(c))
+            swatch_box.append(btn)
+        accent_row.add_suffix(swatch_box)
+        app_group.add(accent_row)
+
+        # Custom accent color picker
+        custom_accent_row = Adw.ActionRow(title=tr(lang, "settings_custom_accent"))
+        self._accent_picker = Gtk.ColorDialogButton(dialog=Gtk.ColorDialog())
+        self._accent_picker.set_rgba(_hex_to_rgba(self.settings.accent_color))
+        self._accent_picker.set_valign(Gtk.Align.CENTER)
+        self._accent_picker.connect("notify::rgba", self._on_accent_picker)
+        custom_accent_row.add_suffix(self._accent_picker)
+        app_group.add(custom_accent_row)
+
+        # Font color (Auto / Custom)
+        self._font_mode_row = Adw.ComboRow(title=tr(lang, "settings_font_color"))
+        self._font_mode_row.set_model(Gtk.StringList.new([tr(lang, "font_auto"), tr(lang, "font_custom")]))
+        self._font_mode_row.set_selected(0 if self.settings.font_color_mode == "auto" else 1)
+        self._font_mode_row.connect("notify::selected", self._on_font_mode_changed)
+        app_group.add(self._font_mode_row)
+
+        self._font_color_row = Adw.ActionRow(title=tr(lang, "settings_custom_accent"))
+        self._font_picker = Gtk.ColorDialogButton(dialog=Gtk.ColorDialog())
+        self._font_picker.set_rgba(_hex_to_rgba(self.settings.font_color))
+        self._font_picker.set_valign(Gtk.Align.CENTER)
+        self._font_picker.connect("notify::rgba", self._on_font_picker)
+        self._font_color_row.add_suffix(self._font_picker)
+        self._font_color_row.set_sensitive(self.settings.font_color_mode == "custom")
+        app_group.add(self._font_color_row)
+
+        # Zoom (%)
+        zoom_adj = Gtk.Adjustment(value=self.settings.zoom_percent, lower=75, upper=150, step_increment=5, page_increment=15)
+        self._zoom_row = Adw.SpinRow(
+            title=tr(lang, "settings_zoom"),
+            subtitle=tr(lang, "settings_zoom_sub"),
+            adjustment=zoom_adj,
+        )
+        self._zoom_row.connect("notify::value", self._on_zoom_changed)
+        app_group.add(self._zoom_row)
+
+        # Page 3: Help (all options grouped together; About is clickable)
+        self._help_page = Adw.PreferencesPage(
+            title=tr(lang, "settings_help"),
+            icon_name="help-about-symbolic",
+        )
+        self.add(self._help_page)
+
+        help_group = Adw.PreferencesGroup()
+        self._help_page.add(help_group)
+
+        # 1. About (clickable)
+        about_row = Adw.ActionRow(
+            title=tr(lang, "help_about"),
+            subtitle=f"{APP_NAME} · {tr(lang, 'about_version')}",
+            icon_name="help-about-symbolic",
+            activatable=True,
+        )
+        about_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        about_row.connect("activated", self._on_open_about)
+        help_group.add(about_row)
+
+        # 2. Shortcuts (expandable)
+        shortcuts_expander = Adw.ExpanderRow(
+            title=tr(lang, "help_shortcuts"),
+            subtitle=tr(lang, "settings_shortcuts"),
+            icon_name="preferences-desktop-keyboard-shortcuts-symbolic",
+        )
+        for key, accel in [
+            ("shortcut_refresh", "Ctrl+R"),
+            ("shortcut_mode", "Ctrl+M"),
+            ("shortcut_keypad", "Ctrl+T"),
+            ("shortcut_zoom", "Ctrl + Scroll / Ctrl+0"),
+            ("shortcut_settings", "Ctrl+, / Ctrl+S"),
+        ]:
+            row = Adw.ActionRow(title=tr(lang, key))
+            lbl = Gtk.Label(label=accel)
+            lbl.add_css_class("dim-label")
+            row.add_suffix(lbl)
+            shortcuts_expander.add_row(row)
+        help_group.add(shortcuts_expander)
+
+        # 3. Send feedback (expandable, no separate group title)
+        feedback_expander = Adw.ExpanderRow(
+            title=tr(lang, "help_feedback"),
+            subtitle=tr(lang, "help_feedback_sub"),
+            icon_name="mail-send-symbolic",
+        )
+        fb_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        fb_box.set_margin_top(10)
+        fb_box.set_margin_bottom(10)
+        fb_box.set_margin_start(12)
+        fb_box.set_margin_end(12)
+
+        fb_scroll = Gtk.ScrolledWindow()
+        fb_scroll.set_min_content_height(90)
+        fb_scroll.add_css_class("card")
+        self._fb_text = Gtk.TextView()
+        self._fb_text.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self._fb_text.set_top_margin(8)
+        self._fb_text.set_bottom_margin(8)
+        self._fb_text.set_left_margin(8)
+        self._fb_text.set_right_margin(8)
+        fb_scroll.set_child(self._fb_text)
+        fb_box.append(fb_scroll)
+
+        fb_footer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self._fb_status = Gtk.Label(xalign=0.0)
+        self._fb_status.add_css_class("dim-label")
+        self._fb_status.set_hexpand(True)
+        fb_footer.append(self._fb_status)
+
+        fb_send_btn = Gtk.Button(label=tr(lang, "feedback_send"))
+        fb_send_btn.add_css_class("suggested-action")
+        fb_send_btn.connect("clicked", self._on_send_feedback)
+        fb_footer.append(fb_send_btn)
+        fb_box.append(fb_footer)
+
+        fb_row = Gtk.ListBoxRow(activatable=False, selectable=False)
+        fb_row.set_child(fb_box)
+        feedback_expander.add_row(fb_row)
+        help_group.add(feedback_expander)
+
+        # 4. Check for updates (no separate group title)
+        self._updates_row = Adw.ActionRow(
+            title=tr(lang, "check_updates"),
+            icon_name="software-update-available-symbolic",
+        )
+        self._check_updates_btn = Gtk.Button(label=tr(lang, "check_updates"))
+        self._check_updates_btn.set_valign(Gtk.Align.CENTER)
+        self._check_updates_btn.connect("clicked", self._on_check_updates)
+        self._updates_row.add_suffix(self._check_updates_btn)
+        help_group.add(self._updates_row)
+
+        # 5. License
+        license_row = Adw.ActionRow(
+            title=tr(lang, "help_license"),
+            subtitle=tr(lang, "help_license_sub"),
+            icon_name="text-x-generic-symbolic",
+            activatable=True,
+        )
+        license_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        license_row.connect("activated", self._on_open_license)
+        help_group.add(license_row)
+
+        # 6. Changelog
+        changelog_row = Adw.ActionRow(
+            title=tr(lang, "help_changelog"),
+            subtitle=tr(lang, "help_changelog_sub"),
+            icon_name="view-list-symbolic",
+            activatable=True,
+        )
+        changelog_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        changelog_row.connect("activated", self._on_open_changelog)
+        help_group.add(changelog_row)
+
+    def _emit(self) -> None:
+        self.settings.save()
+        self._on_changed()
+
+    def _on_decimals_changed(self, row: Adw.SpinRow, _pspec) -> None:
+        self.settings.decimals = int(row.get_value())
+        self._emit()
+
+    def _on_mode_changed(self, row: Adw.ComboRow, _pspec) -> None:
+        self.settings.mode = "simple" if row.get_selected() == 0 else "advanced"
+        self._emit()
+
+    def _on_lang_changed(self, row: Adw.ComboRow, _pspec) -> None:
+        idx = row.get_selected()
+        if 0 <= idx < len(LANGUAGES):
+            self.settings.language = LANGUAGES[idx][0]
+            self._emit()
+            # Rebuild dialog labels cleanly
+            self.remove(self._general_page)
+            self.remove(self._app_page)
+            self.remove(self._help_page)
+            self._build_ui()
+
+    def _on_theme_changed(self, row: Adw.ComboRow, _pspec) -> None:
+        self.settings.theme = ["system", "light", "dark"][row.get_selected()]
+        self._emit()
+
+    def _set_accent(self, hex_color: str) -> None:
+        self._syncing = True
+        self.settings.accent_color = hex_color
+        self._accent_picker.set_rgba(_hex_to_rgba(hex_color))
+        self._syncing = False
+        self._emit()
+
+    def _on_accent_picker(self, btn: Gtk.ColorDialogButton, _pspec) -> None:
+        if self._syncing:
+            return
+        self.settings.accent_color = _rgba_to_hex(btn.get_rgba())
+        self._emit()
+
+    def _on_font_mode_changed(self, row: Adw.ComboRow, _pspec) -> None:
+        self.settings.font_color_mode = "auto" if row.get_selected() == 0 else "custom"
+        self._font_color_row.set_sensitive(self.settings.font_color_mode == "custom")
+        self._emit()
+
+    def _on_font_picker(self, btn: Gtk.ColorDialogButton, _pspec) -> None:
+        self.settings.font_color = _rgba_to_hex(btn.get_rgba())
+        self._emit()
+
+    def _on_zoom_changed(self, row: Adw.SpinRow, _pspec) -> None:
+        self.settings.zoom_percent = int(row.get_value())
+        self._emit()
+
+    def _on_auto_check_changed(self, row: Adw.SwitchRow, _pspec) -> None:
+        enabled = row.get_active()
+        self.settings.auto_check_updates = enabled
+        self._auto_update_row.set_sensitive(enabled)
+        self._emit()
+
+    def _on_auto_update_changed(self, row: Adw.SwitchRow, _pspec) -> None:
+        self.settings.auto_update = row.get_active()
+        self._emit()
+
+    def _on_persist_logs_changed(self, row: Adw.SwitchRow, _pspec) -> None:
+        self.settings.persist_logs = row.get_active()
+        set_persist_logs(self.settings.persist_logs)
+        self._emit()
+
+    def _on_auto_fallback_changed(self, row: Adw.SwitchRow, _pspec) -> None:
+        self.settings.auto_fallback_source = row.get_active()
+        self._emit()
+
+    def _on_send_feedback(self, _btn: Gtk.Button) -> None:
+        buf = self._fb_text.get_buffer()
+        start, end = buf.get_bounds()
+        msg = buf.get_text(start, end, False).strip()
+        lang = self.settings.language
+        if not msg:
+            self._fb_status.set_text(tr(lang, "feedback_empty"))
+            return
+        ok = open_mailto(f"[{APP_NAME} v{__version__}] Feedback", format_feedback_email_body(msg))
+        self._fb_status.set_text(tr(lang, "feedback_opened") if ok else tr(lang, "error_dialog_title"))
+
+    def _on_check_updates(self, _btn: Gtk.Button) -> None:
+        lang = self.settings.language
+        self._check_updates_btn.set_sensitive(False)
+        self._updates_row.set_subtitle(tr(lang, "checking_updates"))
+
+        def _worker() -> None:
+            res = check_for_updates()
+            GLib.idle_add(self._on_updates_checked, res)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _on_updates_checked(self, res: UpdateCheckResult) -> bool:
+        lang = self.settings.language
+        self._check_updates_btn.set_sensitive(True)
+        if res.status == "not_configured":
+            self._updates_row.set_subtitle(tr(lang, "updates_not_configured"))
+        elif res.status == "up_to_date":
+            self._updates_row.set_subtitle(f"{tr(lang, 'updates_up_to_date')} (v{__version__})")
+        elif res.status == "update_available":
+            self._updates_row.set_subtitle(f"{tr(lang, 'updates_available')} {res.latest_version}")
+        else:
+            self._updates_row.set_subtitle(f"{tr(lang, 'updates_error')} ({res.error_detail})")
+        return False
+
+    def _on_open_about(self, _row: Adw.ActionRow) -> None:
+        lang = self.settings.language
+        win = Adw.Window(
+            transient_for=self,
+            modal=True,
+            title=tr(lang, "help_about"),
+            default_width=420,
+            default_height=420,
+        )
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(Adw.HeaderBar())
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.set_margin_top(20)
+        box.set_margin_bottom(20)
+        box.set_margin_start(20)
+        box.set_margin_end(20)
+        box.set_halign(Gtk.Align.CENTER)
+
+        if ICON_PATH.exists():
+            icon_img = Gtk.Image.new_from_file(str(ICON_PATH))
+            icon_img.set_pixel_size(64)
+            box.append(icon_img)
+
+        name_lbl = Gtk.Label(label=APP_NAME)
+        name_lbl.add_css_class("title-2")
+        box.append(name_lbl)
+
+        ver_lbl = Gtk.Label(label=tr(lang, "about_version"))
+        ver_lbl.add_css_class("dim-label")
+        box.append(ver_lbl)
+
+        dev_lbl = Gtk.Label()
+        dev_lbl.set_markup(
+            f"{tr(lang, 'about_developer_prefix')} "
+            f'<a href="https://github.com/TebaldiMaster">Tebaldi</a>'
+        )
+        dev_lbl.set_margin_top(6)
+        dev_css = Gtk.CssProvider()
+        dev_css.load_from_data(b"label link { color: inherit; text-decoration: none; }")
+        dev_lbl.get_style_context().add_provider(dev_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        box.append(dev_lbl)
+
+        assist_lbl = Gtk.Label(label=tr(lang, "about_assistant"))
+        assist_lbl.add_css_class("dim-label")
+        assist_lbl.set_wrap(True)
+        assist_lbl.set_justify(Gtk.Justification.CENTER)
+        box.append(assist_lbl)
+
+        links_list = Gtk.ListBox()
+        links_list.add_css_class("boxed-list")
+        links_list.set_margin_top(14)
+        links_list.set_size_request(340, -1)
+        for key in ("link_github", "link_flathub", "link_mobile"):
+            r = Adw.ActionRow(title=f"{tr(lang, key)}:")
+            lbl = Gtk.Label(label=tr(lang, "coming_soon"))
+            lbl.add_css_class("dim-label")
+            r.add_suffix(lbl)
+            links_list.append(r)
+        box.append(links_list)
+
+        tv.set_content(box)
+        win.set_content(tv)
+        win.present()
+
+    def _show_text_window(self, title: str, text: str) -> None:
+        win = Adw.Window(
+            transient_for=self,
+            modal=True,
+            title=title,
+            default_width=560,
+            default_height=460,
+        )
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(Adw.HeaderBar())
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        lbl = Gtk.Label(label=text, xalign=0.0, yalign=0.0, wrap=True, selectable=True)
+        lbl.set_margin_top(16)
+        lbl.set_margin_bottom(16)
+        lbl.set_margin_start(18)
+        lbl.set_margin_end(18)
+        scroll.set_child(lbl)
+        tv.set_content(scroll)
+        win.set_content(tv)
+        win.present()
+
+    def _on_open_license(self, _row: Adw.ActionRow) -> None:
+        lang = self.settings.language
+        try:
+            text = LICENSE_PATH.read_text(encoding="utf-8")
+        except Exception:
+            text = "LICENSE file not found."
+        self._show_text_window(tr(lang, "help_license"), text)
+
+    def _on_open_changelog(self, _row: Adw.ActionRow) -> None:
+        lang = self.settings.language
+        path = CHANGELOG_FILES.get(lang, CHANGELOG_FILES["en"])
+        if not path.exists():
+            path = CHANGELOG_FILES["en"]
+        try:
+            text = path.read_text(encoding="utf-8")
+        except Exception:
+            text = "CHANGELOG file not found."
+        self._show_text_window(tr(lang, "help_changelog"), text)

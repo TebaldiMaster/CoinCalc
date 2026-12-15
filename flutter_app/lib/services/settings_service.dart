@@ -1,0 +1,105 @@
+import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class AppSettings {
+  String language = 'pt_BR';
+  String theme = 'system'; // system | light | dark
+  int accentColor = 0xFF3584E4;
+  String fontColorMode = 'auto'; // auto | custom
+  int fontColor = 0xFF242424;
+  int decimals = 2;
+  String mode = 'simple'; // simple | advanced
+  String source = 'wise';
+  String cryptoSource = 'coingecko';
+  String sourceView = 'fiat';
+  bool wiseWithTax = false;
+  bool keypadVisible = false;
+  String chartPeriod = 'week';
+  List<String> currencies = ['USD', 'BRL'];
+  Map<String, String> columnScales = {};
+  String lastAmount = '100';
+  int activeColumn = 0;
+  bool autoCheckUpdates = true;
+  bool autoUpdate = false;
+  bool persistLogs = false;
+  bool autoFallbackSource = true;
+  int zoomPercent = 100;
+
+  Future<void> load() async {
+    final prefs = await SharedPreferences.getInstance();
+    language = prefs.getString('language') ?? 'pt_BR';
+    theme = prefs.getString('theme') ?? 'system';
+    accentColor = prefs.getInt('accentColor') ?? 0xFF3584E4;
+    fontColorMode = prefs.getString('fontColorMode') ?? 'auto';
+    fontColor = prefs.getInt('fontColor') ?? 0xFF242424;
+    decimals = (prefs.getInt('decimals') ?? 2).clamp(2, 10);
+    mode = prefs.getString('mode') ?? 'simple';
+    source = prefs.getString('source') ?? 'wise';
+    cryptoSource = prefs.getString('cryptoSource') ?? 'coingecko';
+    sourceView = prefs.getString('sourceView') ?? 'fiat';
+    wiseWithTax = prefs.getBool('wiseWithTax') ?? false;
+    keypadVisible = prefs.getBool('keypadVisible') ?? false;
+    chartPeriod = prefs.getString('chartPeriod') ?? 'week';
+    currencies = prefs.getStringList('currencies') ?? ['USD', 'BRL'];
+    if (currencies.length < 2) currencies = ['USD', 'BRL'];
+    if (currencies.length > 4) currencies = currencies.sublist(0, 4);
+    final rawScales = prefs.getString('columnScales');
+    if (rawScales != null) {
+      try {
+        columnScales = Map<String, String>.from(jsonDecode(rawScales) as Map);
+      } catch (_) {}
+    }
+    lastAmount = prefs.getString('lastAmount') ?? '100';
+    activeColumn = (prefs.getInt('activeColumn') ?? 0).clamp(0, currencies.length - 1);
+    autoCheckUpdates = prefs.getBool('autoCheckUpdates') ?? true;
+    autoUpdate = prefs.getBool('autoUpdate') ?? false;
+    persistLogs = prefs.getBool('persistLogs') ?? false;
+    autoFallbackSource = prefs.getBool('autoFallbackSource') ?? true;
+    zoomPercent = (prefs.getInt('zoomPercent') ?? 100).clamp(75, 150);
+  }
+
+  Future<void> save() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('language', language);
+    await prefs.setString('theme', theme);
+    await prefs.setInt('accentColor', accentColor);
+    await prefs.setString('fontColorMode', fontColorMode);
+    await prefs.setInt('fontColor', fontColor);
+    await prefs.setInt('decimals', decimals);
+    await prefs.setString('mode', mode);
+    await prefs.setString('source', source);
+    await prefs.setString('cryptoSource', cryptoSource);
+    await prefs.setString('sourceView', sourceView);
+    await prefs.setBool('wiseWithTax', wiseWithTax);
+    await prefs.setBool('keypadVisible', keypadVisible);
+    await prefs.setString('chartPeriod', chartPeriod);
+    await prefs.setStringList('currencies', currencies);
+    await prefs.setString('columnScales', jsonEncode(columnScales));
+    await prefs.setString('lastAmount', lastAmount);
+    await prefs.setInt('activeColumn', activeColumn);
+    await prefs.setBool('autoCheckUpdates', autoCheckUpdates);
+    await prefs.setBool('autoUpdate', autoUpdate);
+    await prefs.setBool('persistLogs', persistLogs);
+    await prefs.setBool('autoFallbackSource', autoFallbackSource);
+    await prefs.setInt('zoomPercent', zoomPercent);
+  }
+
+  Future<void> saveCachedRates(String src, String base, Map<String, double> rates, String updatedAt) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      'cache_$src',
+      jsonEncode({'base': base, 'rates': rates, 'updatedAt': updatedAt}),
+    );
+  }
+
+  Future<Map<String, dynamic>?> loadCachedRates(String src) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString('cache_$src');
+    if (raw == null) return null;
+    try {
+      return jsonDecode(raw) as Map<String, dynamic>;
+    } catch (_) {
+      return null;
+    }
+  }
+}

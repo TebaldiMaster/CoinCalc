@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3584e4"/>
+      <stop offset="100%" stop-color="#1c5bb8"/>
+    </linearGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f9f06b"/>
+      <stop offset="100%" stop-color="#e5a50a"/>
+    </linearGradient>
+  </defs>
+  <rect x="10" y="10" width="108" height="108" rx="24" fill="url(#bg)"/>
+  <circle cx="52" cy="54" r="28" fill="url(#coin)" stroke="#ffffff" stroke-width="3"/>
+  <text x="52" y="64" font-family="Sans" font-weight="bold" font-size="30" text-anchor="middle" fill="#7a4c00">$</text>
+  <circle cx="80" cy="78" r="24" fill="#ffffff" fill-opacity="0.95" stroke="#3584e4" stroke-width="3"/>
+  <text x="80" y="87" font-family="Sans" font-weight="bold" font-size="25" text-anchor="middle" fill="#1c5bb8">€</text>
+</svg>

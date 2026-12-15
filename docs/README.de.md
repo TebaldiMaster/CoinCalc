@@ -1,0 +1,85 @@
+<div align="center">
+
+🌐 [English](../README.md) | [Português (Brasil)](README.pt-BR.md) | [Español](README.es.md) | **Deutsch** | [Français](README.fr.md) | [日本語](README.ja.md)
+
+# CoinCalc
+
+**Nativer GTK 4 & Libadwaita Währungsrechner und Wechselkurs-Tracker für Linux.**
+
+[![Version](https://img.shields.io/badge/Version-0.4.2-blue.svg)](CHANGELOG.de.md)
+[![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-green.svg)](../LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
+[![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
+[![Libadwaita](https://img.shields.io/badge/Libadwaita-1.5%2B-3584E4.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
+
+</div>
+
+---
+
+## Zweck
+
+**CoinCalc** integriert sich nahtlos in Zorin OS und GNOME und bietet schnelle Währungsumrechnungen sowie historische Kursanalysen — inklusive **Wise**-Gebührensimulation, Offline-Cache und umfangreicher Anpassung.
+
+## Funktionen
+
+- **Mehrwährungsrechner (2 bis 4 Spalten):** Bis zu 4 Währungen gleichzeitig (`+` / `×`), bidirektionale Bearbeitung, benachbartes Tauschen (`⇄`) und Speicherung der zuletzt genutzten Währungen.
+- **Simultane Kursquellen (Fiat + Krypto):** **Wise** (inkl. Gebühr/Steuer), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (EZB)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada**, **Open ExchangeRate-API** + **CoinGecko**, **Binance**, **Kraken** und **Yahoo Finance (Crypto)** für 12 Kryptos/Stablecoins + **Pearl (`PEARL`)**, mit Untereinheiten-Skalen (`sat`, `Gwei`, `lamport`, `litoshi`) und automatischem Quellenwechsel.
+- **Zoom & Dynamische Skalierung:** `Ctrl + Scroll`, `Ctrl+0`, Prozentwert unter Erscheinungsbild und automatische Fensterskalierung.
+- **Multiplattform:** Linux GTK 4, **Flutter** (`flutter_app/`) und **Natives Android Kotlin / Jetpack Compose** (`android_kotlin/`).
+- **Integrierter Rechner:** Mathematische Ausdrücke (`150 + 45`, `200 * 1.15`, `%`) und ausklappbares Tastenfeld (`Ctrl+T`).
+- **Einfacher & Erweiterter Modus (`Ctrl+M`):** Interaktive **Cairo**-Verlaufsdiagramme (Tag, Woche, Monat, Jahr, Jahrzehnt) mit Min, Max, Änderung (`%`) und Hover-Tooltip.
+- **Einstellungen (`Ctrl+,` / `Ctrl+S`):** 2–10 Nachkommastellen, System/Hell/Dunkel-Design, Akzent- & Schriftfarbe, 6 Sprachen sowie **Lizenz**- und **Changelog**-Ansicht unter Hilfe.
+- **Diagnose & Feedback:** Fehlercodes (`CC-NET-001`), optionales Sitzungsprotokoll und 1-Klick-E-Mail-Bericht.
+
+## Technologien
+
+**Python 3**, **GTK 4 & Libadwaita (PyGObject)**, **Cairo (`pycairo`)**, **CSS** und **SVG**.
+
+## Installation unter Linux
+
+### Option 1: Fertige Pakete / Binärdateien
+- **Ubuntu / Zorin OS / Debian (`.deb`):** `sudo apt install ./coincalc_0.2.0_all.deb`
+- **Flatpak:** `flatpak install flathub com.tebaldi.CoinCalc`
+
+### Option 2: Aus dem Quellcode
+1. **Abhängigkeiten installieren:**
+   - Ubuntu/Debian/Zorin: `sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1`
+   - Fedora: `sudo dnf install -y git python3 python3-gobject python3-cairo gtk4 libadwaita`
+   - Arch: `sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita`
+2. **Klonen & Starten:**
+   ```bash
+   git clone https://github.com/DEIN_BENUTZER/CoinCalc.git ~/.CoinCalc
+   cd ~/.CoinCalc && python3 main.py
+   ```
+
+## Tastenkürzel
+
+| Kürzel | Aktion |
+| :--- | :--- |
+| `Ctrl+R` | Kurse aktualisieren |
+| `Ctrl+M` | Einfach / Erweitert wechseln |
+| `Ctrl+T` | Rechner ein-/ausblenden |
+| `Ctrl + Scroll` / `Ctrl+0` | Zoom (+ / - / 100%) |
+| `Ctrl+,` / `Ctrl+S` | Einstellungen öffnen |
+
+## Feedback & Fehlerberichte
+
+Feedback hilft, **CoinCalc** zu verbessern! Nutzen Sie **Einstellungen → Hilfe → Feedback senden**, die Schaltfläche **Fehler melden** oder schreiben Sie an `36236888+TebaldiMaster@users.noreply.github.com`.
+
+## Datenschutz
+
+**CoinCalc** erfasst keine automatische Telemetrie und keine Nutzungsdaten im Hintergrund.
+Die **einzigen** erfassten Daten dienen ausschließlich **Fehler-/Absturzberichten sowie Feedback**, und **auch das ist völlig optional** — es wird nichts automatisch gesendet. Ein E-Mail-Entwurf (`mailto:`) wird nur geöffnet, wenn Sie ausdrücklich auf **Fehler melden** oder **Feedback senden** klicken (eine Antwort-E-Mail-Adresse ist ebenfalls optional).
+
+## Geplante Funktionen (Roadmap)
+
+> Die folgenden Punkte sind **geplante Updates** (noch nicht implementiert):
+- **v0.4.3 *(Vorschlag)*:** Anpassbare Hintergrundfarbe der App und konfigurierbare Währungsanzeige unter Darstellung (**Nur Kürzel**, **Kürzel — Name** als Standard oder **Nur Name**).
+- **Vor v0.5 (Website):** Moderne Projekt-Website auf **GitHub Pages** für GitHub, Flatpak, Windows `.exe`, Android APK/Play Store & iOS/macOS.
+- **v0.5:** Neue Diagramm-Zeiträume (**15 Jahre**, **20 Jahre**, **30 Jahre** und **Benutzerdefinierter Zeitraum** mit Start < Ende) sowie interaktive Quellen-Abfrage im Diagramm (*„Möchten Sie zu Quelle X wechseln?“*).
+- **v0.6:** Zuerst das Limit auf bis zu **6 gleichzeitige Währungen** erweitern; danach ein **3-Modi-Umschalter oben links im Diagramm** zwischen **Multi-Quellen-Modus** (auf 2 Währungen begrenzt, schließt Zusatzspalten automatisch, Farbwahl bei gleichem/verschiedenem Zeitraum), **Multi-Währungs-Modus** (gibt 2–6 Währungen bezogen auf die 1. Währung frei, anpassbare Flaggenfarben) und **Dochte- / Candlestick-Modus (OHLC)** (ebenfalls auf 2 Währungen begrenzt) sowie **Windows-Design-Stile** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**).
+- **v0.7:** Zentrierter **Wechselkurs ↔ Ultra-Rechner**-Umschalter unterhalb der Hauptleiste mit anfangs 3 Währungs-/Betragsfeldern samt Rechenoperatoren bis zum Gesamtergebnis sowie einem kleinen **„Freie Eingabe“**-Schalter für Gleichungen mit Währungsfunktionen wie `BTC(1) + USD(20)`.
+
+## Changelog
+
+- [Changelog auf Deutsch](CHANGELOG.de.md)

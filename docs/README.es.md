@@ -1,0 +1,85 @@
+<div align="center">
+
+🌐 [English](../README.md) | [Português (Brasil)](README.pt-BR.md) | **Español** | [Deutsch](README.de.md) | [Français](README.fr.md) | [日本語](README.ja.md)
+
+# CoinCalc
+
+**Calculadora de divisas y gráficos de tipo de cambio nativa en GTK 4 & Libadwaita para Linux.**
+
+[![Versión](https://img.shields.io/badge/versión-0.4.2-blue.svg)](CHANGELOG.es.md)
+[![Licencia: MIT](https://img.shields.io/badge/Licencia-MIT-green.svg)](../LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
+[![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
+[![Libadwaita](https://img.shields.io/badge/Libadwaita-1.5%2B-3584E4.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
+
+</div>
+
+---
+
+## Propósito
+
+**CoinCalc** ofrece una experiencia nativa para Zorin OS y GNOME, permitiendo conversiones rápidas y precisas junto con gráficos históricos de divisas. Permite comparar tasas comerciales en tiempo real, simular el monto final en **Wise** (incluyendo tarifas e impuestos) y analizar tendencias de hasta una década.
+
+## Características
+
+- **Conversor Multidivisa (2 a 4 Columnas):** Compara 2 divisas por defecto o añade hasta 4 (`+`), elimina columnas (`×`), edita bidireccionalmente en cualquiera de ellas, intercambia divisas adyacentes (`⇄`) y guarda las últimas usadas.
+- **Múltiples Fuentes Simultáneas:** **Wise** (con impuesto), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (BCE)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada**, **Open ExchangeRate-API** + **CoinGecko**, **Binance**, **Kraken** y **Yahoo Finance (Crypto)** para 12 criptos/stablecoins + **Pearl (`PEARL`)**, con escalas (`sat`, `Gwei`, `lamport`, `litoshi`) y cambio automático de fuente.
+- **Zoom y Escala Dinámica:** `Ctrl + Scroll`, `Ctrl+0`, porcentaje en Apariencia y escala automática de ventana.
+- **Multiplataforma:** Linux GTK 4, **Flutter** (`flutter_app/`) y **Android Nativo Kotlin / Jetpack Compose** (`android_kotlin/`).
+- **Calculadora Integrada:** Admite expresiones (`150 + 45`, `200 * 1.15`, `%`) y teclado desplegable (`Ctrl+T`).
+- **Modo Simple y Avanzado (`Ctrl+M`):** Restaura el tamaño original de la ventana en Modo Simple; en Modo Avanzado muestra gráficos **Cairo** (Día, Semana, Mes, Año, Década) con Mín, Máx, Variación (`%`) y tooltip interactivo.
+- **Caché Sin Conexión y Personalización (`Ctrl+,` / `Ctrl+S`):** 2 a 10 decimales, tema Sistema/Claro/Oscuro, color de énfasis y fuente personalizables, 6 idiomas y visores de **Licencia** y **Changelog** en Ayuda.
+- **Diagnóstico y Comentarios:** Códigos de error (`CC-NET-001`), registro de sesión opcional y envío directo por correo.
+
+## Tecnologías Utilizadas
+
+**Python 3**, **GTK 4 & Libadwaita (PyGObject)**, **Cairo (`pycairo`)**, **CSS** y **SVG**.
+
+## Instalación en Linux
+
+### Opción 1: Paquetes / Binarios Listos
+- **Ubuntu / Zorin OS / Debian (`.deb`):** `sudo apt install ./coincalc_0.2.0_all.deb`
+- **Flatpak:** `flatpak install flathub com.tebaldi.CoinCalc`
+
+### Opción 2: Desde el Código Fuente
+1. **Instalar dependencias:**
+   - Ubuntu/Debian/Zorin: `sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1`
+   - Fedora: `sudo dnf install -y git python3 python3-gobject python3-cairo gtk4 libadwaita`
+   - Arch: `sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita`
+2. **Clonar y ejecutar:**
+   ```bash
+   git clone https://github.com/TU_USUARIO/CoinCalc.git ~/.CoinCalc
+   cd ~/.CoinCalc && python3 main.py
+   ```
+
+## Atajos de Teclado
+
+| Atajo | Acción |
+| :--- | :--- |
+| `Ctrl+R` | Actualizar tasas |
+| `Ctrl+M` | Alternar Simple / Avanzado |
+| `Ctrl+T` | Mostrar / ocultar teclado |
+| `Ctrl + Scroll` / `Ctrl+0` | Zoom (+ / - / 100%) |
+| `Ctrl+,` / `Ctrl+S` | Abrir Configuración |
+
+## Comentarios y Reportes
+
+¡Tu opinión es bienvenida! Usa **Configuración → Ayuda → Enviar comentarios**, el botón **Reportar error**, o escribe a `36236888+TebaldiMaster@users.noreply.github.com`.
+
+## Privacidad
+
+**CoinCalc** no recopila telemetría automática ni datos personales en segundo plano.
+Los **únicos** datos que se recopilan son exclusivamente para **reportes de errores/fallos y comentarios**, y **aun así es completamente opcional**: nada se envía automáticamente. Solo se abre un borrador de correo (`mailto:`) cuando haces clic en **Reportar error** o **Enviar comentarios** (y el correo de respuesta también es opcional).
+
+## Funciones Planificadas (Roadmap)
+
+> Los siguientes elementos son **actualizaciones planificadas** (aún no implementadas):
+- **v0.4.3 *(Propuesta)*:** Color de fondo personalizable de la aplicación y formato de visualización de monedas configurable en Apariencia (**Solo código**, **Código — Nombre** por defecto, o **Solo nombre**).
+- **Pre-v0.5 (Sitio Web):** Sitio moderno en **GitHub Pages** con enlaces a GitHub, Flatpak, Windows `.exe`, Android APK/Play Store e iOS/macOS.
+- **v0.5:** Nuevos períodos de gráfico (**15 años**, **20 años**, **30 años** y **Rango personalizado** con Fecha Inicio < Fecha Fin) y pregunta interactiva al detectar otra fuente de gráfico disponible (*"¿Desea cambiar a la fuente X?"*).
+- **v0.6:** Primero ampliar el límite hasta **6 monedas simultáneas**; después, **selector de 3 modos arriba a la izquierda del gráfico** para alternar entre **modo multi-fuente** (bloqueado en 2 monedas cerrando columnas extra, colores seleccionables en mismo o distinto rango temporal), **modo multi-moneda** (habilita 2 a 6 monedas tomando la 1.ª como referencia, colores personalizables según el color predominante de cada bandera) y **modo Mechas / Candlestick (OHLC)** (también bloqueado en 2 monedas), más **estilos visuales de Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**).
+- **v0.7:** Interruptor centrado **Cambio ↔ Ultra Calculadora** debajo de la barra principal, con 3 cajas iniciales de moneda/cripto + valor conectadas por operadores matemáticos y un sub-interruptor **"Escritura libre"** para ecuaciones con funciones por código oficial como `BTC(1) + USD(20)`.
+
+## Changelog
+
+- [Changelog en Español](CHANGELOG.es.md)

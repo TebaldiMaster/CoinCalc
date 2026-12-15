@@ -1,0 +1,85 @@
+<div align="center">
+
+🌐 [English](../README.md) | [Português (Brasil)](README.pt-BR.md) | [Español](README.es.md) | [Deutsch](README.de.md) | **Français** | [日本語](README.ja.md)
+
+# CoinCalc
+
+**Calculatrice de devises et suivi des taux de change natif en GTK 4 & Libadwaita pour Linux.**
+
+[![Version](https://img.shields.io/badge/version-0.4.2-blue.svg)](CHANGELOG.fr.md)
+[![Licence : MIT](https://img.shields.io/badge/Licence-MIT-green.svg)](../LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
+[![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
+[![Libadwaita](https://img.shields.io/badge/Libadwaita-1.5%2B-3584E4.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
+
+</div>
+
+---
+
+## Objectif
+
+**CoinCalc** s'intègre naturellement à Zorin OS et GNOME pour offrir des conversions rapides et précises, l'estimation des frais **Wise** et l'analyse graphique des taux historiques.
+
+## Fonctionnalités
+
+- **Convertisseur Multi-Devises (2 à 4 Colonnes) :** Jusqu'à 4 devises simultanées (`+` / `×`), édition bidirectionnelle, inversion adjacente (`⇄`) et sauvegarde des dernières devises.
+- **Sources Simultanées (Fiduciaire + Crypto) :** **Wise** (avec frais/taxes), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (BCE)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada**, **Open ExchangeRate-API** + **CoinGecko**, **Binance**, **Kraken** et **Yahoo Finance (Crypto)** pour 12 cryptos/stablecoins + **Pearl (`PEARL`)**, avec échelles (`sat`, `Gwei`, `lamport`, `litoshi`) et basculement automatique de source.
+- **Zoom & Mise à l'échelle Dynamique :** `Ctrl + Scroll`, `Ctrl+0`, pourcentage dans Apparence et adaptation à la fenêtre.
+- **Multiplateforme :** Linux GTK 4, **Flutter** (`flutter_app/`) et **Android Natif Kotlin / Jetpack Compose** (`android_kotlin/`).
+- **Calculatrice Intégrée :** Expressions mathématiques (`150 + 45`, `200 * 1.15`, `%`) et clavier dépliable (`Ctrl+T`).
+- **Modes Simple & Avancé (`Ctrl+M`) :** Graphique **Cairo** (Jour, Semaine, Mois, Année, Décennie) avec Min, Max, Variation (`%`) et infobulle au survol.
+- **Personnalisation (`Ctrl+,` / `Ctrl+S`) :** 2 à 10 décimales, thème Système/Clair/Sombre, couleur d'accent et de police personnalisées, 6 langues, et lecteurs de **Licence** et **Changelog** dans Aide.
+- **Diagnostic & Avis :** Codes d'erreur (`CC-NET-001`), journaux de session optionnels et envoi par e-mail.
+
+## Technologies Utilisées
+
+**Python 3**, **GTK 4 & Libadwaita (PyGObject)**, **Cairo (`pycairo`)**, **CSS** et **SVG**.
+
+## Installation sur Linux
+
+### Option 1 : Paquets / Binaires Prêts à l'Emploi
+- **Ubuntu / Zorin OS / Debian (`.deb`) :** `sudo apt install ./coincalc_0.2.0_all.deb`
+- **Flatpak :** `flatpak install flathub com.tebaldi.CoinCalc`
+
+### Option 2 : Depuis les Sources
+1. **Installer les dépendances :**
+   - Ubuntu/Debian/Zorin : `sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1`
+   - Fedora : `sudo dnf install -y git python3 python3-gobject python3-cairo gtk4 libadwaita`
+   - Arch : `sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita`
+2. **Cloner et exécuter :**
+   ```bash
+   git clone https://github.com/VOTRE_COMPTE/CoinCalc.git ~/.CoinCalc
+   cd ~/.CoinCalc && python3 main.py
+   ```
+
+## Raccourcis Clavier
+
+| Raccourci | Action |
+| :--- | :--- |
+| `Ctrl+R` | Actualiser les taux |
+| `Ctrl+M` | Basculer Simple / Avancé |
+| `Ctrl+T` | Afficher / masquer la calculatrice |
+| `Ctrl + Scroll` / `Ctrl+0` | Zoom (+ / - / 100%) |
+| `Ctrl+,` / `Ctrl+S` | Ouvrir les Paramètres |
+
+## Commentaires & Signalement de Bugs
+
+Vos retours sont précieux ! Utilisez **Paramètres → Aide → Envoyer un avis**, le bouton **Signaler l'erreur**, ou écrivez à `36236888+TebaldiMaster@users.noreply.github.com`.
+
+## Confidentialité
+
+**CoinCalc** ne collecte aucune télémétrie automatique ni donnée personnelle en arrière-plan.
+Les **seules** données recueillies concernent exclusivement les **rapports d'erreurs/plantages et les avis**, et **cela reste entièrement optionnel** — rien n'est envoyé automatiquement. Un brouillon d'e-mail (`mailto:`) n'est ouvert que si vous cliquez explicitement sur **Signaler l'erreur** ou **Envoyer un avis** (l'e-mail de réponse est également optionnel).
+
+## Fonctionnalités Prévues (Roadmap)
+
+> Les éléments ci-dessous sont des **mises à jour prévues** (non encore implémentées) :
+- **v0.4.3 *(Proposé)* :** Couleur d'arrière-plan personnalisable de l'application et format d'affichage des devises configurable dans Apparence (**Code seul**, **Code — Nom** par défaut, ou **Nom seul**).
+- **Pré-v0.5 (Site Web) :** Site vitrine moderne sur **GitHub Pages** regroupant GitHub, Flatpak, Windows `.exe`, Android APK/Play Store et iOS/macOS.
+- **v0.5 :** Nouvelles périodes graphiques (**15 ans**, **20 ans**, **30 ans** et **Période personnalisée** avec Début < Fin) et proposition interactive de source compatible pour le graphique (*« Voulez-vous passer à la source X ? »*).
+- **v0.6 :** Étendre d'abord la limite jusqu'à **6 devises simultanées**, puis ajouter un **sélecteur 3 modes en haut à gauche du graphique** basculant entre le **mode multi-sources** (verrouillé à 2 devises avec fermeture des colonnes supplémentaires, choix des couleurs sur la même plage ou des plages différentes), le **mode multi-devises** (débloque 2 à 6 devises indexées sur la 1re devise avec couleurs personnalisables issues des drapeaux) et le **mode Mèches / Candlestick (OHLC)** (également verrouillé à 2 devises), ainsi que les **styles visuels Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**).
+- **v0.7 :** Interrupteur centré **Change ↔ Ultra Calculatrice** sous la barre principale, avec 3 blocs initiaux devise/montant reliés par des opérateurs mathématiques jusqu'au résultat final, et un sous-interrupteur **« Saisie libre »** acceptant les équations avec fonctions de devises comme `BTC(1) + USD(20)`.
+
+## Changelog
+
+- [Changelog en Français](CHANGELOG.fr.md)
