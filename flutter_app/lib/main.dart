@@ -40,10 +40,17 @@ class _CoinCalcAppState extends State<CoinCalcApp> {
     final darkScheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark);
 
     ThemeData buildTheme(ColorScheme scheme) {
-      final adjustedScheme = customBg != null ? scheme.copyWith(surface: customBg) : scheme;
+      var adjustedScheme = customBg != null ? scheme.copyWith(surface: customBg) : scheme;
+      if (customFg != null) {
+        adjustedScheme = adjustedScheme.copyWith(
+          onSurface: customFg,
+          onPrimaryContainer: customFg,
+        );
+      }
       final base = ThemeData(useMaterial3: true, colorScheme: adjustedScheme);
       return base.copyWith(
         scaffoldBackgroundColor: customBg ?? base.scaffoldBackgroundColor,
+        iconTheme: customFg != null ? base.iconTheme.copyWith(color: customFg) : base.iconTheme,
         textTheme: customFg != null
             ? base.textTheme.apply(bodyColor: customFg, displayColor: customFg)
             : base.textTheme,

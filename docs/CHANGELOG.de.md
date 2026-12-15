@@ -2,6 +2,16 @@
 
 # Changelog (Deutsch)
 
+## [0.4.3.2] - 2026-12-15
+
+### Behoben & Verbessert (Alle Plattformen)
+- **Klarere Übersetzung für Quellenwechsel (PT-BR & ES in GTK 4, Flutter & Android):** Portugiesisch und Spanisch präzisiert (Französisch unverändert), um Verwechslungen mit der Schriftfarbe zu vermeiden.
+- **Dynamische Text-/Symbolfarben & 100% deckende Einstellungen:** `LocalContentColor` unter Android korrigiert, damit Tausch-Pfeil (`⇄`), *"Mit Gebühr (Wise)"* und App-Leisten-Symbole der Schrift-/Akzentfarbe folgen (sowie `iconTheme`/`onSurface` in Flutter); Einstellungen unter Android sind nun vollständig blickdicht.
+- **Sofortige Neuberechnung beim Währungstausch (`⇄`):** `getPairRate()` und Swap-Logik unter Android/Flutter korrigiert (oberer Betrag bleibt fix, unterer Betrag und Wise-Gebühr werden sofort neu berechnet; GTK 4 aktualisiert zudem das Diagramm).
+- **Einklappbarer Rechner & Hintergrund-Tipp (Android & Flutter):** Neue Schaltfläche **Einklappen** unter dem Tastenfeld sowie Schließen durch Tippen auf den Hintergrund.
+- **Eigene „Über“-Seite mit Zurück-Pfeil (Android & Flutter):** Kompaktes Popup durch eine integrierte App-Seite mit Zurück-Navigation (`←`) ersetzt.
+- **Robuste Update-Prüfung & Aktuell-Hinweis:** Web-Redirect-Fallback gegen API-Ratenlimits ergänzt sowie deutlicher Hinweis mit aktueller Versionsnummer bei bereits aktuellem Stand.
+
 ## [0.4.3.1] - 2026-12-15
 
 ### Hinzugefügt & Verbessert

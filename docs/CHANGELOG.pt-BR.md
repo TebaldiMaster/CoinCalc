@@ -4,6 +4,16 @@
 
 Todas as alterações relevantes do **CoinCalc** serão documentadas neste arquivo.
 
+## [0.4.3.2] - 2026-12-15
+
+### Corrigido & Melhorado (Todas as Plataformas)
+- **Tradução clara de Fonte de Cotação (PT-BR e ES em GTK 4, Flutter e Android):** Alterado em português para **"Trocar fonte de cotação automaticamente"** e em espanhol para **"Cambiar fuente de cotización automáticamente"** para não confundir com *"Cor da fonte"* (francês mantido).
+- **Cores dinâmicas de texto/ícones e Configurações 100% opaca (Android e Flutter):** Corrigida a propagação de `LocalContentColor` no Android para que a setinha `⇄`, *"Com imposto (Wise)"* e ícones sigam sempre a cor do tema/fonte (e `iconTheme`/`onSurface` no Flutter), com opacidade de **100%** nas Configurações do Android.
+- **Recálculo ao clicar no Swap (`⇄`):** Corrigidos `getPairRate()` e a troca de moedas no Android e Flutter mantendo o valor superior fixo, trocando escalas e recalculando o campo inferior + tarifa Wise na hora; no GTK 4 Desktop também atualiza o gráfico no Modo Avançado.
+- **Recolher teclado calculadora (Android e Flutter):** Adicionado botão **Recolher** abaixo da calculadora interna e toque no fundo fora dos cards para fechar.
+- **Tela Sobre dedicada no aplicativo (Android e Flutter):** Substituído o pop-up compacto por uma página interna dedicada com seta de voltar (`←`).
+- **Verificador de atualizações resiliente & aviso de última versão:** Adicionado fallback direto de redirecionamento do GitHub contra erro `403` da API e notificação clara exibindo a versão atual quando já estiver atualizado.
+
 ## [0.4.3.1] - 2026-12-15
 
 ### Adicionado & Melhorado

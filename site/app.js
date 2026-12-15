@@ -721,37 +721,62 @@
 
   async function hydrateLatestRelease() {
     try {
-      const resp = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+      const resp = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=15`, {
         headers: { Accept: 'application/vnd.github+json' },
       });
       if (!resp.ok) return;
-      const data = await resp.json();
-      const tag = typeof data.tag_name === 'string' ? data.tag_name.trim() : '';
+      const list = await resp.json();
+      if (!Array.isArray(list) || list.length === 0) return;
+
+      const baseRelease =
+        list.find((r) => r && !r.draft && !r.prerelease && typeof r.tag_name === 'string' && /^v?[0-9]+\.[0-9]+/.test(r.tag_name.trim())) ||
+        list.find((r) => r && !r.draft);
+      if (!baseRelease) return;
+
+      const tag = typeof baseRelease.tag_name === 'string' ? baseRelease.tag_name.trim() : '';
       if (tag && /^v?[0-9]+\.[0-9]+\.[0-9]+/.test(tag)) {
         const navVer = document.getElementById('nav-version');
         if (navVer) navVer.textContent = tag;
       }
-      if (typeof data.html_url === 'string' && data.html_url.startsWith(`https://github.com/${REPO}/releases/`)) {
+      if (typeof baseRelease.html_url === 'string' && baseRelease.html_url.startsWith(`https://github.com/${REPO}/releases/`)) {
         const tagLink = document.getElementById('release-tag-link');
-        if (tagLink) tagLink.setAttribute('href', data.html_url);
+        if (tagLink) tagLink.setAttribute('href', baseRelease.html_url);
       }
-      const assets = Array.isArray(data.assets) ? data.assets : [];
+
       const urlByName = new Map();
       const sizeByName = new Map();
-      for (const a of assets) {
-        if (
-          a &&
-          typeof a.name === 'string' &&
-          typeof a.browser_download_url === 'string' &&
-          a.browser_download_url.startsWith(RELEASE_DOWNLOAD_PREFIX)
-        ) {
-          urlByName.set(a.name, a.browser_download_url);
-          const formattedSize = formatApproxSize(a.size);
-          if (formattedSize) {
-            sizeByName.set(a.name, formattedSize);
+      const collectAssets = (rel) => {
+        const assets = Array.isArray(rel.assets) ? rel.assets : [];
+        for (const a of assets) {
+          if (
+            a &&
+            typeof a.name === 'string' &&
+            typeof a.browser_download_url === 'string' &&
+            a.browser_download_url.startsWith(RELEASE_DOWNLOAD_PREFIX)
+          ) {
+            urlByName.set(a.name, a.browser_download_url);
+            const formattedSize = formatApproxSize(a.size);
+            if (formattedSize) {
+              sizeByName.set(a.name, formattedSize);
+            }
           }
         }
-      }
+      };
+
+      collectAssets(baseRelease);
+
+      // Apply newer isolated platform pre-release overrides (e.g., android-v0.4.3.x) without touching other OSes
+      const baseTime = Date.parse(baseRelease.published_at || baseRelease.created_at || '') || 0;
+      const newerPlatformReleases = list
+        .filter((r) => {
+          if (!r || r.draft || r === baseRelease) return false;
+          const t = typeof r.tag_name === 'string' ? r.tag_name.trim() : '';
+          if (!/^(?:android|windows|linux|macos|ios)-v[0-9]+\.[0-9]+/i.test(t)) return false;
+          const rTime = Date.parse(r.published_at || r.created_at || '') || 0;
+          return rTime > baseTime;
+        })
+        .reverse();
+      newerPlatformReleases.forEach(collectAssets);
       document.querySelectorAll('[data-asset]').forEach((el) => {
         const assetName = el.getAttribute('data-asset');
         const safeUrl = assetName ? urlByName.get(assetName) : null;

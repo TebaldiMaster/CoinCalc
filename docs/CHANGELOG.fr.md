@@ -2,6 +2,16 @@
 
 # Changelog (Français)
 
+## [0.4.3.2] - 2026-12-15
+
+### Corrigé & Amélioré (Toutes Plateformes)
+- **Libellés plus explicites en PT-BR & ES (GTK 4, Flutter & Android) :** Distinction claire entre source de cotation et couleur de police (libellé français conservé).
+- **Couleurs dynamiques texte/icônes & Paramètres 100 % opaques :** `LocalContentColor` corrigé sur Android pour que la flèche d'inversion (`⇄`), *« Avec taxe (Wise) »* et les icônes respectent la couleur du thème/police (ainsi que `iconTheme`/`onSurface` sous Flutter) ; opacité à **100 %** sur les Paramètres Android.
+- **Recalcul fiable au clic sur Inversion (`⇄`) :** Correction de `getPairRate()` et du swap sur Android et Flutter (valeur du haut conservée, valeur inférieure et frais Wise recalculés aussitôt ; GTK 4 rafraîchit aussi le graphique en Mode Avancé).
+- **Clavier calculatrice rétractable (Android & Flutter) :** Bouton **Réduire** ajouté sous le pavé et fermeture en touchant l'arrière-plan.
+- **Page À propos dédiée dans l'application (Android & Flutter) :** Remplacement de la fenêtre modale par une page interne avec flèche retour (`←`).
+- **Vérification de mises à jour résiliente :** Secours par redirection web GitHub contre les limites d'API et notification claire affichant le numéro de version lorsque l'app est déjà à jour.
+
 ## [0.4.3.1] - 2026-12-15
 
 ### Ajouté & Amélioré

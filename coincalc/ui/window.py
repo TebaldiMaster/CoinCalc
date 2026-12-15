@@ -594,6 +594,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self.settings.active_column = left_idx
         self.settings.save()
         self._rebuild_columns(animate=False)
+        if self.settings.mode == "advanced" and len(self.settings.currencies) <= 2:
+            self._refresh_chart()
         if self.settings.source == "wise":
             self.refresh_rates()
 

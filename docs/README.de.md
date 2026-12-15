@@ -8,7 +8,7 @@
 
 **Nativer GTK 4 & Libadwaita Währungsrechner und Wechselkurs-Tracker für Linux.**
 
-[![Version](https://img.shields.io/badge/Version-0.4.3.1-blue.svg)](CHANGELOG.de.md)
+[![Version](https://img.shields.io/badge/Version-0.4.3.2-blue.svg)](CHANGELOG.de.md)
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)

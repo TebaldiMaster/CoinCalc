@@ -93,14 +93,17 @@ fun CoinCalcScreen() {
         else -> Color.Black.copy(alpha = 0.28f)
     }
 
+    val defaultFg = if (darkPalette) Color(0xFFF5F5F7) else Color(0xFF1E1E24)
+    val fgColor = customFg ?: defaultFg
     val colorScheme = if (darkPalette) {
         darkColorScheme(
             primary = accent,
             background = bgBase,
             surface = bgBase,
             surfaceContainer = cardBg,
-            onBackground = customFg ?: Color(0xFFF5F5F7),
-            onSurface = customFg ?: Color(0xFFF5F5F7),
+            onBackground = fgColor,
+            onSurface = fgColor,
+            onSurfaceVariant = fgColor.copy(alpha = 0.72f),
             outline = buttonBorder,
         )
     } else {
@@ -109,8 +112,9 @@ fun CoinCalcScreen() {
             background = bgBase,
             surface = bgBase,
             surfaceContainer = cardBg,
-            onBackground = customFg ?: Color(0xFF1E1E24),
-            onSurface = customFg ?: Color(0xFF1E1E24),
+            onBackground = fgColor,
+            onSurface = fgColor,
+            onSurfaceVariant = fgColor.copy(alpha = 0.72f),
             outline = buttonBorder,
         )
     }
@@ -121,7 +125,10 @@ fun CoinCalcScreen() {
     }
 
     MaterialTheme(colorScheme = colorScheme) {
-        CompositionLocalProvider(LocalDensity provides zoomedDensity) {
+        CompositionLocalProvider(
+            LocalDensity provides zoomedDensity,
+            LocalContentColor provides fgColor,
+        ) {
             val lang = settings.language
             val values = remember(settings.currencies.size) {
                 mutableStateListOf<String>().apply {
@@ -154,8 +161,6 @@ fun CoinCalcScreen() {
             fun getPairRate(src: String, tgt: String, rMap: Map<String, Double> = rates): Double? {
                 if (src == tgt) return 1.0
                 if (rMap.isEmpty()) return null
-                val bCode = settings.currencies.getOrNull(settings.activeColumn) ?: src
-                if (src == bCode && rMap.containsKey(tgt)) return rMap[tgt]
                 val rs = rMap[src]
                 val rt = rMap[tgt]
                 return if (rs != null && rt != null && rs > 0.0) rt / rs else null
@@ -338,7 +343,7 @@ fun CoinCalcScreen() {
                 }
                 refresh(settings)
                 if (settings.autoCheckUpdates) {
-                    val upd = checkLatestGitHubRelease("0.4.3.1")
+                    val upd = checkLatestGitHubRelease("0.4.3.2")
                     if (upd.status == "update_available") {
                         pendingUpdate = upd
                         if (settings.autoUpdate) {
@@ -384,7 +389,15 @@ fun CoinCalcScreen() {
                 }
             }
 
-            Box(modifier = Modifier.fillMaxSize().background(bgBase)) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(bgBase)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) { showKeypad = false },
+            ) {
                 if (isGlass) {
                     // Ambient Semifusa-style aurora glow orbs
                     Canvas(modifier = Modifier.fillMaxSize()) {
@@ -420,14 +433,20 @@ fun CoinCalcScreen() {
 
                 Scaffold(
                     containerColor = Color.Transparent,
+                    contentColor = fgColor,
                     topBar = {
                         TopAppBar(
-                            colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = Color.Transparent,
+                                titleContentColor = fgColor,
+                                actionIconContentColor = fgColor,
+                            ),
                             title = {
                                 Surface(
                                     shape = RoundedCornerShape(14.dp),
                                     border = BorderStroke(1.dp, cardBorder),
                                     color = cardBg,
+                                    contentColor = fgColor,
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -521,7 +540,7 @@ fun CoinCalcScreen() {
                                         refresh(next)
                                     },
                                 )
-                                Text(tr(lang, "with_tax"))
+                                Text(tr(lang, "with_tax"), color = fgColor)
                             }
                         }
 
@@ -533,6 +552,7 @@ fun CoinCalcScreen() {
                             Surface(
                                 shape = RoundedCornerShape(20.dp),
                                 color = cardBg,
+                                contentColor = fgColor,
                                 border = BorderStroke(
                                     width = if (isActive) 1.6.dp else 1.dp,
                                     color = if (isActive) accent else cardBorder,
@@ -765,7 +785,10 @@ fun CoinCalcScreen() {
                                     cardBg = cardBg,
                                     cardBorder = cardBorder,
                                     accent = accent,
+                                    fgColor = fgColor,
+                                    collapseLabel = tr(lang, "collapse_keypad"),
                                     onKey = { tok -> applyKeypad(tok) },
+                                    onCollapse = { showKeypad = false },
                                 )
                             }
 
@@ -777,14 +800,26 @@ fun CoinCalcScreen() {
                                             val tmp = list[idx]
                                             list[idx] = list[idx + 1]
                                             list[idx + 1] = tmp
-                                            val next = settings.copy(currencies = list)
+                                            val newScales = settings.columnScales.toMutableMap()
+                                            val sa = newScales[idx]
+                                            val sb = newScales[idx + 1]
+                                            if (sb != null) newScales[idx] = sb else newScales.remove(idx)
+                                            if (sa != null) newScales[idx + 1] = sa else newScales.remove(idx + 1)
+                                            val keptAmount = values.getOrNull(idx) ?: settings.lastAmount
+                                            val next = settings.copy(
+                                                currencies = list,
+                                                columnScales = newScales,
+                                                activeColumn = idx,
+                                                lastAmount = keptAmount,
+                                            )
                                             persist(next)
                                             recalculate(next)
+                                            refresh(next)
                                             refreshHistory(next)
                                         },
-                                        modifier = Modifier.size(32.dp),
+                                        modifier = Modifier.size(36.dp),
                                     ) {
-                                        Icon(Icons.Default.SwapVert, contentDescription = "Swap")
+                                        Icon(Icons.Default.SwapVert, contentDescription = "Swap", tint = fgColor)
                                     }
                                 }
                             }
@@ -934,11 +969,11 @@ fun CoinCalcScreen() {
                             Button(
                                 onClick = {
                                     val cleanReply = replyEmail.replace(Regex("[\r\n]"), "").trim().take(120)
-                                    val body = "App: CoinCalc v0.4.3.1 (Android Kotlin)\n" +
+                                    val body = "App: CoinCalc v0.4.3.2 (Android Kotlin)\n" +
                                         (if (cleanReply.isNotEmpty()) "Resposta: $cleanReply\n" else "") +
                                         "Código: ${errorCode ?: "-"}\nErro: $msg\n\nLog:\n${SessionLogger.recent()}"
                                     val uri = Uri.parse(
-                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.3.1] ${errorCode ?: "ERR"}")}&body=${Uri.encode(body)}",
+                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.3.2] ${errorCode ?: "ERR"}")}&body=${Uri.encode(body)}",
                                     )
                                     ctx.startActivity(Intent(Intent.ACTION_SENDTO, uri))
                                     errorMsg = null
@@ -955,7 +990,7 @@ fun CoinCalcScreen() {
                     AlertDialog(
                         onDismissRequest = { showUpdatePopup = null },
                         title = { Text(tr(lang, "update_popup_title")) },
-                        text = { Text("${tr(lang, "update_popup_body")} v0.4.3.1 → ${upd.latestVersion}\n\n$summary") },
+                        text = { Text("${tr(lang, "update_popup_body")} v0.4.3.2 → ${upd.latestVersion}\n\n$summary") },
                         confirmButton = {
                             Button(
                                 onClick = {
@@ -1074,7 +1109,10 @@ private fun CalculatorKeypadCard(
     cardBg: Color,
     cardBorder: Color,
     accent: Color,
+    fgColor: Color,
+    collapseLabel: String,
     onKey: (String) -> Unit,
+    onCollapse: () -> Unit,
 ) {
     val rows = listOf(
         listOf("C", "(", ")", "⌫"),
@@ -1086,6 +1124,7 @@ private fun CalculatorKeypadCard(
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = cardBg,
+        contentColor = fgColor,
         border = BorderStroke(1.dp, cardBorder),
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -1108,6 +1147,16 @@ private fun CalculatorKeypadCard(
                         }
                     }
                 }
+            }
+            OutlinedButton(
+                onClick = onCollapse,
+                border = BorderStroke(1.dp, cardBorder),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth().height(40.dp),
+            ) {
+                Icon(Icons.Default.KeyboardArrowDown, contentDescription = collapseLabel, tint = fgColor)
+                Spacer(Modifier.width(6.dp))
+                Text(collapseLabel, color = fgColor, fontWeight = FontWeight.Medium)
             }
         }
     }

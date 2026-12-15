@@ -77,20 +77,57 @@ fun SettingsScreenDialog(
     var showLicense by remember { mutableStateOf(false) }
     var showReleaseChanges by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
     var feedbackText by remember { mutableStateOf("") }
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = { Text("${tr(lang, "settings")} · v0.4.3.1") },
-                    navigationIcon = {
-                        IconButton(onClick = onClose) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                    },
+    val baseBg = MaterialTheme.colorScheme.background
+    val isDarkBg = baseBg.luminance() < 0.5f
+    val opaqueBg = baseBg.copy(alpha = 1f)
+    val opaqueCard = if (isDarkBg) Color(0xFF1B1F27) else Color(0xFFFFFFFF)
+    val opaqueBar = if (isDarkBg) Color(0xFF13161E) else Color(0xFFF1F4F9)
+    val opaqueScheme = MaterialTheme.colorScheme.copy(
+        background = opaqueBg,
+        surface = opaqueBg,
+        surfaceContainer = opaqueCard,
+        surfaceContainerLow = opaqueCard,
+        surfaceContainerHigh = opaqueCard,
+        surfaceContainerHighest = opaqueCard,
+    )
+
+    MaterialTheme(colorScheme = opaqueScheme) {
+        Surface(
+            modifier = Modifier.fillMaxSize().clickable(enabled = false) {},
+            color = opaqueBg,
+            contentColor = opaqueScheme.onBackground,
+        ) {
+            if (showAbout) {
+                AboutSettingsPage(
+                    lang = lang,
+                    opaqueBg = opaqueBg,
+                    opaqueBar = opaqueBar,
+                    opaqueCard = opaqueCard,
+                    onBack = { showAbout = false },
                 )
-            },
-        ) { pad ->
+            } else {
+                Scaffold(
+                    containerColor = opaqueBg,
+                    contentColor = opaqueScheme.onBackground,
+                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                    topBar = {
+                        TopAppBar(
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = opaqueBar,
+                                titleContentColor = opaqueScheme.onBackground,
+                                navigationIconContentColor = opaqueScheme.onBackground,
+                            ),
+                            title = { Text("${tr(lang, "settings")} · v0.4.3.2") },
+                            navigationIcon = {
+                                IconButton(onClick = onClose) {
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                }
+                            },
+                        )
+                    },
+                ) { pad ->
             Column(modifier = Modifier.padding(pad).fillMaxSize()) {
                 TabRow(selectedTabIndex = tabIdx) {
                     Tab(selected = tabIdx == 0, onClick = { tabIdx = 0 }, text = { Text(tr(lang, "general")) })
@@ -342,7 +379,10 @@ fun SettingsScreenDialog(
                         }
 
                         else -> {
-                            Card(modifier = Modifier.fillMaxWidth()) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = opaqueCard),
+                            ) {
                                 Column {
                                     ListItem(
                                         headlineContent = { Text(tr(lang, "about")) },
@@ -363,7 +403,7 @@ fun SettingsScreenDialog(
                                                 val msg = feedbackText.trim()
                                                 if (msg.isNotEmpty()) {
                                                     val uri = Uri.parse(
-                                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.3.1] Feedback")}&body=${Uri.encode(msg)}",
+                                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.3.2] Feedback")}&body=${Uri.encode(msg)}",
                                                     )
                                                     ctx.startActivity(Intent(Intent.ACTION_SENDTO, uri))
                                                 }
@@ -379,13 +419,15 @@ fun SettingsScreenDialog(
                                                 onClick = {
                                                     scope.launch {
                                                         checkStatus = "..."
-                                                        val res = checkLatestGitHubRelease("0.4.3.1")
+                                                        val res = checkLatestGitHubRelease("0.4.3.2")
                                                         if (res.status == "update_available") {
                                                             localPending = res
                                                             checkStatus = "${tr(lang, "updates_available")} ${res.latestVersion}"
                                                         } else if (res.status == "up_to_date") {
                                                             localPending = null
-                                                            checkStatus = "${tr(lang, "updates_up_to_date")} (v0.4.3.1)"
+                                                            val upMsg = "${tr(lang, "updates_up_to_date")} (v0.4.3.2)"
+                                                            checkStatus = upMsg
+                                                            snackbarHostState.showSnackbar(upMsg)
                                                         } else {
                                                             checkStatus = "${tr(lang, "updates_error")} (${res.errorDetail})"
                                                         }
@@ -400,7 +442,7 @@ fun SettingsScreenDialog(
                                             headlineContent = { Text(tr(lang, "update_invite_title")) },
                                             supportingContent = {
                                                 Text(
-                                                    "v0.4.3.1 → ${upd.latestVersion}" +
+                                                    "v0.4.3.2 → ${upd.latestVersion}" +
                                                         if (autoUpdateError.isNotEmpty()) " · ${tr(lang, "update_auto_failed_title")}" else "",
                                                 )
                                             },
@@ -436,83 +478,11 @@ fun SettingsScreenDialog(
                             }
                         }
                     }
-                }
-            }
-        }
-    }
-
-    if (showAbout) {
-        var otherExpanded by remember { mutableStateOf(false) }
-        AlertDialog(
-            onDismissRequest = { showAbout = false },
-            title = { Text(tr(lang, "about")) },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Image(
-                        painter = painterResource(id = R.mipmap.ic_launcher_round),
-                        contentDescription = "CoinCalc",
-                        modifier = Modifier.size(64.dp),
-                    )
-                    Text("CoinCalc · ${tr(lang, "about_version")}", fontWeight = FontWeight.Bold)
-                    Row {
-                        Text("${tr(lang, "about_dev")} ")
-                        Text(
-                            "Tebaldi",
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable {
-                                ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/TebaldiMaster")))
-                            },
-                        )
-                    }
-                    Text(tr(lang, "about_assist"), style = MaterialTheme.typography.bodySmall)
-                    HorizontalDivider(Modifier.padding(vertical = 4.dp))
-                    ListItem(
-                        headlineContent = { Text(tr(lang, "link_website")) },
-                        supportingContent = { Text("tebaldimaster.github.io/CoinCalc", color = MaterialTheme.colorScheme.primary) },
-                        modifier = Modifier.clickable {
-                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://tebaldimaster.github.io/CoinCalc/")))
-                        },
-                    )
-                    HorizontalDivider()
-                    ListItem(
-                        headlineContent = { Text("GitHub") },
-                        supportingContent = { Text("TebaldiMaster/CoinCalc", color = MaterialTheme.colorScheme.primary) },
-                        modifier = Modifier.clickable {
-                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/TebaldiMaster/CoinCalc")))
-                        },
-                    )
-                    HorizontalDivider()
-                    ListItem(
-                        headlineContent = { Text(tr(lang, "link_flathub")) },
-                        supportingContent = { Text(tr(lang, "coming_soon")) },
-                    )
-                    HorizontalDivider()
-                    ListItem(
-                        headlineContent = { Text(tr(lang, "other_platforms")) },
-                        trailingContent = { Text(if (otherExpanded) "▲" else "▼") },
-                        modifier = Modifier.clickable { otherExpanded = !otherExpanded },
-                    )
-                    if (otherExpanded) {
-                        listOf("Linux", "iOS", "macOS", "Windows").forEach { platName ->
-                            ListItem(
-                                headlineContent = { Text("• $platName") },
-                                trailingContent = { Text(tr(lang, "link_website"), color = MaterialTheme.colorScheme.primary) },
-                                modifier = Modifier.clickable {
-                                    ctx.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://tebaldimaster.github.io/CoinCalc/#downloads")),
-                                    )
-                                },
-                            )
                         }
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { showAbout = false }) { Text("OK") } },
-        )
+            }
+        }
     }
 
     if (showLicense) {
@@ -531,7 +501,8 @@ fun SettingsScreenDialog(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        "• v0.4.3.1: Link do Site Oficial acima do GitHub no Sobre, menu retrátil dinâmico 'Outras plataformas' exibindo apenas sistemas distintos da build atual, e ajuste de espaçamento dinâmico no Sobre.\n\n" +
+                        "• v0.4.3.2: Cores dinâmicas em ícones/setinha/Com imposto, teclado retrátil com botão Recolher e toque no fundo, Configurações 100% opaca, tela Sobre dedicada no app com seta de voltar, Swap recalculando a moeda inferior, verificação de atualização com fallback e aviso de última versão, e clareza na tradução PT/ES de fonte de cotação.\n\n" +
+                            "• v0.4.3.1: Link do Site Oficial acima do GitHub no Sobre, menu retrátil dinâmico 'Outras plataformas' exibindo apenas sistemas distintos da build atual, e ajuste de espaçamento dinâmico no Sobre.\n\n" +
                             "• v0.4.3: Ícone unificado do Desktop, tema Glassmorphism (Semifusa), bordas nos botões de moeda, calculadora interna por campo sem teclado do sistema, Modo Avançado com gráficos interativos, botão '+' apenas com moedas fiduciárias, exibição padrão Sigla — Nome, endurecimento OWASP e fluxo guiado de atualização.\n\n" +
                             "• v0.4.2: Múltiplas moedas e cripto, subunidades (sat/Gwei/lamport/litoshi), Wise com IOF, relatório de erros CC-NET-001 / CC-SRC-003.",
                     )
@@ -576,6 +547,117 @@ private fun SwitchRow(
             color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         )
         Switch(checked = checked, enabled = enabled, onCheckedChange = onCheckedChange)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AboutSettingsPage(
+    lang: String,
+    opaqueBg: Color,
+    opaqueBar: Color,
+    opaqueCard: Color,
+    onBack: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    var otherExpanded by remember { mutableStateOf(false) }
+
+    Scaffold(
+        containerColor = opaqueBg,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+        topBar = {
+            TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = opaqueBar,
+                    titleContentColor = MaterialTheme.colorScheme.onBackground,
+                    navigationIconContentColor = MaterialTheme.colorScheme.onBackground,
+                ),
+                title = { Text(tr(lang, "about")) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+            )
+        },
+    ) { pad ->
+        Column(
+            modifier = Modifier
+                .padding(pad)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Image(
+                painter = painterResource(id = R.mipmap.ic_launcher_round),
+                contentDescription = "CoinCalc",
+                modifier = Modifier.size(72.dp),
+            )
+            Text("CoinCalc", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Text(tr(lang, "about_version"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row {
+                Text("${tr(lang, "about_dev")} ")
+                Text(
+                    "Tebaldi",
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clickable {
+                        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/TebaldiMaster")))
+                    },
+                )
+            }
+            Text(tr(lang, "about_assist"), style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(6.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = opaqueCard),
+            ) {
+                Column {
+                    ListItem(
+                        headlineContent = { Text(tr(lang, "link_website")) },
+                        supportingContent = { Text("tebaldimaster.github.io/CoinCalc", color = MaterialTheme.colorScheme.primary) },
+                        modifier = Modifier.clickable {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://tebaldimaster.github.io/CoinCalc/")))
+                        },
+                    )
+                    HorizontalDivider()
+                    ListItem(
+                        headlineContent = { Text("GitHub") },
+                        supportingContent = { Text("TebaldiMaster/CoinCalc", color = MaterialTheme.colorScheme.primary) },
+                        modifier = Modifier.clickable {
+                            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/TebaldiMaster/CoinCalc")))
+                        },
+                    )
+                    HorizontalDivider()
+                    ListItem(
+                        headlineContent = { Text(tr(lang, "link_flathub")) },
+                        supportingContent = { Text(tr(lang, "coming_soon")) },
+                    )
+                    HorizontalDivider()
+                    ListItem(
+                        headlineContent = { Text(tr(lang, "other_platforms")) },
+                        trailingContent = { Text(if (otherExpanded) "▲" else "▼") },
+                        modifier = Modifier.clickable { otherExpanded = !otherExpanded },
+                    )
+                    if (otherExpanded) {
+                        listOf("Linux", "iOS", "macOS", "Windows").forEach { platName ->
+                            HorizontalDivider()
+                            ListItem(
+                                headlineContent = { Text("• $platName") },
+                                trailingContent = { Text(tr(lang, "link_website"), color = MaterialTheme.colorScheme.primary) },
+                                modifier = Modifier.clickable {
+                                    ctx.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://tebaldimaster.github.io/CoinCalc/#downloads")),
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 

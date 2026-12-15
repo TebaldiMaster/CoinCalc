@@ -2,6 +2,16 @@
 
 # Changelog (Español)
 
+## [0.4.3.2] - 2026-12-15
+
+### Corregido y Mejorado (Todas las Plataformas)
+- **Traducción más clara de Fuente de Cotización (PT-BR y ES en GTK 4, Flutter y Android):** Cambiado en español a **"Cambiar fuente de cotización automáticamente"** y en portugués a **"Trocar fonte de cotação automaticamente"** para evitar confusión con el color de fuente (francés sin cambios).
+- **Colores dinámicos de texto/iconos y Configuración 100% opaca:** Corregido `LocalContentColor` en Android para que la flecha `⇄`, *"Con impuesto (Wise)"* e iconos respeten el color de tema/fuente (y `iconTheme`/`onSurface` en Flutter), con opacidad del **100%** en la pantalla de Configuración en Android.
+- **Recálculo automático al pulsar Swap (`⇄`):** Corregidos `getPairRate()` e intercambio en Android y Flutter manteniendo fijo el valor superior y recalculando al instante la divisa inferior y comisiones Wise; en GTK 4 también actualiza el gráfico en Modo Avanzado.
+- **Teclado calculadora retráctil (Android y Flutter):** Añadido botón inferior **Contraer** y toque en el fondo para cerrar el teclado.
+- **Pantalla Acerca de dedicada en la app (Android y Flutter):** Sustituido el diálogo compacto por una página interna con flecha de retroceso (`←`).
+- **Comprobador de actualizaciones con respaldo y aviso al día:** Añadido fallback directo por redirección web ante límites de API y aviso claro con la versión actual cuando ya está actualizada.
+
 ## [0.4.3.1] - 2026-12-15
 
 ### Añadido y Mejorado

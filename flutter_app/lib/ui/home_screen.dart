@@ -320,7 +320,7 @@ class _HomeScreenState extends State<HomeScreen> {
           FilledButton(
             onPressed: () {
               openMailto(
-                subject: '[CoinCalc v0.4.3.1] ${err.code}: ${err.summary}',
+                subject: '[CoinCalc v0.4.3.2] ${err.code}: ${err.summary}',
                 body: buildErrorEmailBody(err, replyEmail: replyCtrl.text),
               );
               Navigator.pop(ctx);
@@ -333,7 +333,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _checkUpdatesStartup() async {
-    final res = await checkLatestGitHubRelease('0.4.3.1');
+    final res = await checkLatestGitHubRelease('0.4.3.2');
     if (!mounted || res.status != 'update_available') return;
     setState(() => _pendingUpdate = res);
     if (widget.settings.autoUpdate) {
@@ -355,7 +355,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr(lang, 'update_popup_title')),
-        content: Text('${tr(lang, 'update_popup_body')} v0.4.3.1 → ${res.latestVersion}\n\n$summary'),
+        content: Text('${tr(lang, 'update_popup_body')} v0.4.3.2 → ${res.latestVersion}\n\n$summary'),
         actions: [
           TextButton(
             onPressed: () {
@@ -631,56 +631,66 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          body: LayoutBuilder(
-            builder: (ctx, constraints) {
-              final isWide = constraints.maxWidth >= 720;
-              return SingleChildScrollView(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    isWide ? _buildWideColumns() : _buildMobileColumns(inlineKeypad: _isMobilePlatform && s.mobileInputMode == 'calculator'),
-                    if (s.keypadVisible && !( !isWide && _isMobilePlatform && s.mobileInputMode == 'calculator')) _buildKeypad(),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        if (_loading)
-                          const Padding(
-                            padding: EdgeInsets.only(right: 8),
-                            child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
-                          ),
-                        Expanded(
-                          child: Text(
-                            _loading
-                                ? tr(lang, 'updating')
-                                : (_updatedAt.isNotEmpty ? '${tr(lang, 'last_update')} $_updatedAt' : ''),
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        ),
-                        if (_offline)
-                          Chip(
-                            label: Text(tr(lang, 'offline_cache')),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        if (_lastError != null)
-                          TextButton(
-                            onPressed: _showErrorDialog,
-                            child: Text('${tr(lang, 'report_error')} (${_lastError!.code})'),
-                          ),
-                      ],
-                    ),
-                    if (s.mode == 'advanced')
-                      _buildChartCard(
-                        (s.currencies.length >= 2 && (isCrypto(s.currencies[0]) || isCrypto(s.currencies[1])))
-                            ? getProvider(s.cryptoSource)
-                            : ((s.autoFallbackSource && providerInfo.supportedPeriods.isEmpty)
-                                ? getProvider('yahoo')
-                                : providerInfo),
-                      ),
-                  ],
-                ),
-              );
+          body: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: () {
+              FocusManager.instance.primaryFocus?.unfocus();
+              if (s.keypadVisible) {
+                setState(() => s.keypadVisible = false);
+                s.save();
+              }
             },
+            child: LayoutBuilder(
+              builder: (ctx, constraints) {
+                final isWide = constraints.maxWidth >= 720;
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      isWide ? _buildWideColumns() : _buildMobileColumns(inlineKeypad: _isMobilePlatform && s.mobileInputMode == 'calculator'),
+                      if (s.keypadVisible && !(!isWide && _isMobilePlatform && s.mobileInputMode == 'calculator')) _buildKeypad(),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          if (_loading)
+                            const Padding(
+                              padding: EdgeInsets.only(right: 8),
+                              child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                            ),
+                          Expanded(
+                            child: Text(
+                              _loading
+                                  ? tr(lang, 'updating')
+                                  : (_updatedAt.isNotEmpty ? '${tr(lang, 'last_update')} $_updatedAt' : ''),
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                          if (_offline)
+                            Chip(
+                              label: Text(tr(lang, 'offline_cache')),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          if (_lastError != null)
+                            TextButton(
+                              onPressed: _showErrorDialog,
+                              child: Text('${tr(lang, 'report_error')} (${_lastError!.code})'),
+                            ),
+                        ],
+                      ),
+                      if (s.mode == 'advanced')
+                        _buildChartCard(
+                          (s.currencies.length >= 2 && (isCrypto(s.currencies[0]) || isCrypto(s.currencies[1])))
+                              ? getProvider(s.cryptoSource)
+                              : ((s.autoFallbackSource && providerInfo.supportedPeriods.isEmpty)
+                                  ? getProvider('yahoo')
+                                  : providerInfo),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -779,12 +789,32 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _swapAdjacent(int left) {
     final s = widget.settings;
+    if (left + 1 >= s.currencies.length) return;
     final tmp = s.currencies[left];
     s.currencies[left] = s.currencies[left + 1];
     s.currencies[left + 1] = tmp;
+
+    final scaleA = s.columnScales['$left'];
+    final scaleB = s.columnScales['${left + 1}'];
+    if (scaleB != null) {
+      s.columnScales['$left'] = scaleB;
+    } else {
+      s.columnScales.remove('$left');
+    }
+    if (scaleA != null) {
+      s.columnScales['${left + 1}'] = scaleA;
+    } else {
+      s.columnScales.remove('${left + 1}');
+    }
+
+    s.activeColumn = left;
+    if (left < _controllers.length) {
+      s.lastAmount = _controllers[left].text;
+    }
     s.save();
     _recalculateAll();
     _refreshHistory();
+    _refreshRates();
   }
 
   Widget _buildCurrencyCard(int idx) {
@@ -1005,26 +1035,42 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildKeypad() {
+    final s = widget.settings;
     final keys = ['C', '(', ')', '⌫', '7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0', '.', '=', '+'];
     return Card(
       margin: const EdgeInsets.only(top: 10),
       child: Padding(
         padding: const EdgeInsets.all(8),
-        child: GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 4,
-          childAspectRatio: 2.2,
-          mainAxisSpacing: 6,
-          crossAxisSpacing: 6,
-          children: keys
-              .map(
-                (k) => FilledButton.tonal(
-                  onPressed: () => _applyKeypad(k),
-                  child: Text(k, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                ),
-              )
-              .toList(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: 4,
+              childAspectRatio: 2.2,
+              mainAxisSpacing: 6,
+              crossAxisSpacing: 6,
+              children: keys
+                  .map(
+                    (k) => FilledButton.tonal(
+                      onPressed: () => _applyKeypad(k),
+                      child: Text(k, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    ),
+                  )
+                  .toList(),
+            ),
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              icon: const Icon(Icons.keyboard_arrow_down),
+              label: Text(tr(s.language, 'collapse_keypad')),
+              onPressed: () {
+                setState(() => s.keypadVisible = false);
+                s.save();
+              },
+            ),
+          ],
         ),
       ),
     );

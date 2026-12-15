@@ -87,7 +87,7 @@ private fun httpGet(urlStr: String): String {
     conn.instanceFollowRedirects = true
     conn.connectTimeout = 10_000
     conn.readTimeout = 10_000
-    conn.setRequestProperty("User-Agent", "CoinCalc/0.4.3.1 (Android)")
+    conn.setRequestProperty("User-Agent", "CoinCalc/0.4.3.2 (Android)")
     conn.setRequestProperty("Accept", "application/json")
     try {
         val code = conn.responseCode
@@ -629,10 +629,27 @@ private fun compareSemVer(a: String, b: String): Int {
     return 0
 }
 
-suspend fun checkLatestGitHubRelease(currentVersion: String = "0.4.3.1"): ReleaseUpdateInfo = withContext(Dispatchers.IO) {
+suspend fun checkLatestGitHubRelease(currentVersion: String = "0.4.3.2"): ReleaseUpdateInfo = withContext(Dispatchers.IO) {
     runCatching {
-        val obj = JSONObject(httpGet("https://api.github.com/repos/TebaldiMaster/CoinCalc/releases/latest"))
-        val tag = obj.optString("tag_name", "")
+        val arr = JSONArray(httpGet("https://api.github.com/repos/TebaldiMaster/CoinCalc/releases?per_page=15"))
+        var bestObj: JSONObject? = null
+        var bestClean = ""
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            if (item.optBoolean("draft", false)) continue
+            val t = item.optString("tag_name", "").trim()
+            val isMain = Regex("^v[0-9]+\\.[0-9]+").containsMatchIn(t) && !item.optBoolean("prerelease", false)
+            val isAndroid = t.lowercase(Locale.US).startsWith("android-v")
+            if (!isMain && !isAndroid) continue
+            val clean = if (isAndroid) t.substring("android-v".length) else t
+            if (bestObj == null || compareSemVer(clean, bestClean) > 0) {
+                bestObj = item
+                bestClean = clean
+            }
+        }
+        val obj = bestObj ?: JSONObject(httpGet("https://api.github.com/repos/TebaldiMaster/CoinCalc/releases/latest"))
+        val rawTag = obj.optString("tag_name", "")
+        val cmpTag = if (rawTag.lowercase(Locale.US).startsWith("android-v")) rawTag.substring("android-v".length) else rawTag
         val url = obj.optString("html_url", "https://github.com/TebaldiMaster/CoinCalc/releases/latest")
         val body = obj.optString("body", "")
         val assets = obj.optJSONArray("assets")
@@ -648,12 +665,39 @@ suspend fun checkLatestGitHubRelease(currentVersion: String = "0.4.3.1"): Releas
             }
         }
         val summary = extractOneSentenceSummary(body)
-        if (compareSemVer(tag, currentVersion) > 0) {
-            ReleaseUpdateInfo("update_available", tag, url, apkUrl, summary, body)
+        if (compareSemVer(cmpTag, currentVersion) > 0) {
+            ReleaseUpdateInfo("update_available", rawTag, url, apkUrl, summary, body)
         } else {
-            ReleaseUpdateInfo("up_to_date", tag.ifEmpty { currentVersion }, url, apkUrl, summary, body)
+            ReleaseUpdateInfo("up_to_date", rawTag.ifEmpty { currentVersion }, url, apkUrl, summary, body)
         }
     }.getOrElse { exc ->
+        // Web redirect fallback prevents false error dialogs when REST API hits IP rate limits
+        runCatching {
+            val uri = URI("https://github.com/TebaldiMaster/CoinCalc/releases/latest")
+            val conn = uri.toURL().openConnection() as HttpURLConnection
+            conn.instanceFollowRedirects = false
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 10_000
+            conn.setRequestProperty("User-Agent", "CoinCalc/0.4.3.2 (Android)")
+            try {
+                conn.responseCode
+                val loc = conn.getHeaderField("Location") ?: ""
+                val locUri = if (loc.isNotBlank()) URI(loc) else null
+                if (locUri != null && locUri.scheme == "https" && locUri.host?.endsWith("github.com") == true) {
+                    val tag = locUri.path.trimEnd('/').substringAfterLast('/')
+                    if (Regex("^v?[0-9]+\\.[0-9]+").containsMatchIn(tag)) {
+                        val apkFallback = "https://github.com/TebaldiMaster/CoinCalc/releases/download/$tag/CoinCalc-android-kotlin.apk"
+                        return@withContext if (compareSemVer(tag, currentVersion) > 0) {
+                            ReleaseUpdateInfo("update_available", tag, loc, apkFallback)
+                        } else {
+                            ReleaseUpdateInfo("up_to_date", tag, loc, apkFallback)
+                        }
+                    }
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
         ReleaseUpdateInfo("error", errorDetail = exc.message ?: "Unknown update error")
     }
 }
@@ -669,7 +713,7 @@ suspend fun downloadApkToCache(apkUrl: String, cacheDir: File): File = withConte
     conn.instanceFollowRedirects = true
     conn.connectTimeout = 15_000
     conn.readTimeout = 30_000
-    conn.setRequestProperty("User-Agent", "CoinCalc/0.4.3.1 (Android)")
+    conn.setRequestProperty("User-Agent", "CoinCalc/0.4.3.2 (Android)")
     try {
         val code = conn.responseCode
         if (conn.url.protocol != "https") throw SecurityException("Unsafe non-HTTPS redirect")

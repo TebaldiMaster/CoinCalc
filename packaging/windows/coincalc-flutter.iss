@@ -1,6 +1,6 @@
 #define MyAppName "CoinCalc Flutter"
 #ifndef MyAppVersion
-  #define MyAppVersion "0.4.3.1"
+  #define MyAppVersion "0.4.3.2"
 #endif
 #define MyAppPublisher "Tebaldi"
 #define MyAppURL "https://github.com/TebaldiMaster/CoinCalc"

@@ -530,7 +530,9 @@ class SettingsDialog(Adw.PreferencesWindow):
             self._updates_row.set_subtitle(tr(lang, "updates_not_configured"))
         elif res.status == "up_to_date":
             self._pending_update = None
-            self._updates_row.set_subtitle(f"{tr(lang, 'updates_up_to_date')} (v{__version__})")
+            msg = f"{tr(lang, 'updates_up_to_date')} (v{__version__})"
+            self._updates_row.set_subtitle(msg)
+            self.add_toast(Adw.Toast.new(msg))
         elif res.status == "update_available":
             self._pending_update = res
             self._updates_row.set_subtitle(f"{tr(lang, 'updates_available')} {res.latest_version}")

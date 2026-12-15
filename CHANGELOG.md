@@ -5,6 +5,16 @@ All notable changes to **CoinCalc** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3.2] - 2026-12-15
+
+### Fixed & Improved (All Platforms)
+- **Clearer Auto-Switch Source Labels (PT-BR & ES across GTK 4, Flutter & Android):** Updated `auto_fallback` in Portuguese to **"Trocar fonte de cotação automaticamente"** and Spanish to **"Cambiar fuente de cotización automáticamente"** so quote source switching is never confused with font color settings (French unchanged).
+- **Dynamic Theme Text/Icon Colors & Opaque Android Settings:** Provided `LocalContentColor` across Android's root `Scaffold` and translucent surfaces so the swap arrow (`⇄`), *"With tax (Wise)"*, and top-bar icons always honor the theme/custom font color; updated Flutter `buildTheme` so custom font colors tint icons and secondary labels too; enforced **100% opaque** Settings panels on Android.
+- **Swap (`⇄`) Recalculation & Chart Sync:** Fixed `getPairRate()` and swap handlers on Android and Flutter so swapping adjacent currencies keeps the top amount fixed, swaps scale selectors, immediately recalculates lower fields, and refreshes Wise fees; GTK 4 desktop swap now also refreshes the chart in Advanced Mode.
+- **Collapsible Mobile Keypad & Tap-Outside Dismiss (Android & Flutter):** Added a bottom **Collapse** button inside the calculator keypad and background tap dismissal outside input fields.
+- **In-App About Screen with Back Navigation (Android & Flutter):** Replaced the cramped About modal dialog with a dedicated in-app page featuring a top bar back arrow (`←`) alongside Website, GitHub, Flathub, and collapsible Other Platforms links.
+- **Update Checker Resilience & Up-to-Date Notice (All Platforms):** Added direct GitHub Releases web-redirect fallback (avoiding API rate-limit false errors) plus explicit notification showing the current version number when already up to date.
+
 ## [0.4.3.1] - 2026-12-15
 
 ### Added & Improved

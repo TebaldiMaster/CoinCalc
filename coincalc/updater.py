@@ -61,6 +61,27 @@ def extract_one_sentence_summary(body: str) -> str:
     return ""
 
 
+def _fallback_latest_from_web(install_type: str) -> UpdateCheckResult | None:
+    """Resolve latest GitHub release tag via web redirect if REST API is rate-limited."""
+    web_url = f"https://github.com/{GITHUB_REPO}/releases/latest"
+    req = urllib.request.Request(web_url, headers={"User-Agent": f"CoinCalc/{__version__}"})
+    with urllib.request.urlopen(req, timeout=8) as resp:
+        final_url = resp.geturl()
+        parsed = urllib.parse.urlparse(final_url)
+        if parsed.scheme != "https" or parsed.netloc not in ("github.com", "www.github.com"):
+            raise ValueError("Unsafe redirect host during fallback update check")
+        tag = parsed.path.rstrip("/").split("/")[-1]
+        if not re.match(r"^v?[0-9]+\.[0-9]+", tag):
+            return None
+        status = "update_available" if _parse_version(tag) > _parse_version(__version__) else "up_to_date"
+        return UpdateCheckResult(
+            status=status,
+            latest_version=tag,
+            release_url=final_url,
+            install_type=install_type,
+        )
+
+
 def check_for_updates() -> UpdateCheckResult:
     install_type = detect_install_type()
     if not GITHUB_REPO:
@@ -101,6 +122,12 @@ def check_for_updates() -> UpdateCheckResult:
             changelog_body=body,
         )
     except Exception as exc:
+        try:
+            fallback = _fallback_latest_from_web(install_type)
+            if fallback is not None:
+                return fallback
+        except Exception:
+            pass
         return UpdateCheckResult(
             status="error",
             install_type=install_type,

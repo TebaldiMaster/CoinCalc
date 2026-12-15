@@ -24,6 +24,11 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.4.3.2" date="2026-12-15">
+      <description>
+        <p>Android dynamic font/accent colors, 100% opaque Settings UI, collapsible calculator keypad with tap-outside dismiss, dedicated in-app About page with back navigation across Android and Flutter, reliable swap recalculation anchoring the top amount, fallback update checks with up-to-date version notice, and clearer source translation in Portuguese and Spanish.</p>
+      </description>
+    </release>
     <release version="0.4.3.1" date="2026-12-15">
       <description>
         <p>Updated About dialog with Official Website link above GitHub, collapsible Other Platforms menu filtered dynamically per OS, and dynamic spacing/resizing in GTK 4 About window.</p>
