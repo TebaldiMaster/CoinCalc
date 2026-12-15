@@ -312,6 +312,27 @@ a {
   margin-top: 14px;
 }
 
+.dl-buttons .btn {
+  flex-wrap: wrap;
+  text-align: left;
+  max-width: 100%;
+}
+
+.dl-size {
+  font-size: 0.74rem;
+  font-weight: 500;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.2);
+  color: inherit;
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
+.btn-primary .dl-size {
+  background: rgba(255, 255, 255, 0.22);
+}
+
 .compat-section {
   margin-top: 26px;
 }

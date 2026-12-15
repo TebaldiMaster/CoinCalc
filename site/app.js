@@ -56,16 +56,19 @@
       compat_win_2: 'Sem dependências externas: GTK 4 / Cairo ou motor Flutter já vão embutidos no .exe e .zip',
       compat_win_3: 'Instalação simples por usuário (não exige privilégios de administrador)',
       compat_win_4: 'Edições: Layout Zorin OS (GTK 4) e Layout Material You (Flutter)',
+      compat_win_5: 'Espaço requerido: ~30 MB (Flutter) a ~65 MB (GTK 4) em disco',
       compat_android_short: 'Android 7.0+ (API 24–35)',
       compat_android_1: 'Sistema mínimo: Android 7.0 Nougat (API 24) até Android 15 (API 35)',
       compat_android_2: 'Dependências: Nenhuma (APK assinado e compilado nativamente em Kotlin + Jetpack Compose)',
       compat_android_3: 'Permissões mínimas: Internet (cotações) e Instalar pacotes (apenas ao atualizar pelo app)',
       compat_android_4: 'Zero telemetria e sem exigência de Google Play Services',
+      compat_android_5: 'Espaço requerido: ~10 MB de armazenamento livre',
       compat_apple_short: 'iPhone/iPad (Sideload) · Mac arm64/x64',
       compat_apple_1: 'iOS (iPhone/iPad): Arquitetura 64 bits (iOS 12+) · Requer AltStore, SideStore ou Sideloadly',
       compat_apple_2: 'Criptografia iOS: Nenhuma proprietária (ITSAppUsesNonExemptEncryption = false)',
       compat_apple_3: 'macOS: Apple Silicon (M1–M4) e Intel Mac via .dmg (assinado ad-hoc)',
       compat_apple_4: 'Dependências externas: Nenhuma (motor Flutter e bibliotecas incluídos no pacote)',
+      compat_apple_5: 'Espaço requerido: ~20 MB (iOS) / ~45 MB (macOS) livres',
       install_toggle_title: 'Instruções completas de instalação (Linux, Windows, Android, iOS e macOS)',
       inst_linux_p: 'No Debian, Ubuntu ou Zorin OS, dê duplo clique no .deb ou instale pelo terminal:',
       inst_linux_flatpak: 'Para instalar o pacote universal Flatpak:',
@@ -159,16 +162,19 @@
       compat_win_2: 'Zero external dependencies: GTK 4 / Cairo or Flutter engine bundled inside .exe and .zip',
       compat_win_3: 'Per-user installation (no administrator password required)',
       compat_win_4: 'Editions: Zorin OS Layout (GTK 4) and Material You Layout (Flutter)',
+      compat_win_5: 'Disk space: ~30 MB (Flutter) to ~65 MB (GTK 4) free space',
       compat_android_short: 'Android 7.0+ (API 24–35)',
       compat_android_1: 'Minimum OS: Android 7.0 Nougat (API 24) through Android 15 (API 35)',
       compat_android_2: 'Dependencies: None (signed APK compiled natively with Kotlin + Jetpack Compose)',
       compat_android_3: 'Minimal permissions: Internet (live rates) and Install Packages (only when updating in-app)',
       compat_android_4: 'Zero telemetry and no Google Play Services required',
+      compat_android_5: 'Storage space: ~10 MB free space',
       compat_apple_short: 'iPhone/iPad (Sideload) · Mac arm64/x64',
       compat_apple_1: 'iOS (iPhone/iPad): 64-bit iOS 12+ · Requires AltStore, SideStore, or Sideloadly',
       compat_apple_2: 'iOS Cryptography: Non-exempt encryption disabled (ITSAppUsesNonExemptEncryption = false)',
       compat_apple_3: 'macOS: Apple Silicon (M1–M4) & Intel Mac via ad-hoc signed .dmg',
       compat_apple_4: 'External dependencies: None (Flutter engine and libraries bundled inside)',
+      compat_apple_5: 'Storage space: ~20 MB (iOS) / ~45 MB (macOS) free space',
       install_toggle_title: 'Complete installation instructions (Linux, Windows, Android, iOS & macOS)',
       inst_linux_p: 'On Debian, Ubuntu, or Zorin OS, double-click the .deb package or install via terminal:',
       inst_linux_flatpak: 'To install the universal Flatpak bundle:',
@@ -262,16 +268,19 @@
       compat_win_2: 'Sin dependencias externas: GTK 4 / Cairo o motor Flutter integrados en .exe y .zip',
       compat_win_3: 'Instalación por usuario (no requiere permisos de administrador)',
       compat_win_4: 'Ediciones: Layout Zorin OS (GTK 4) y Layout Material You (Flutter)',
+      compat_win_5: 'Espacio requerido: ~30 MB (Flutter) a ~65 MB (GTK 4) en disco',
       compat_android_short: 'Android 7.0+ (API 24–35)',
       compat_android_1: 'Sistema mínimo: Android 7.0 Nougat (API 24) hasta Android 15 (API 35)',
       compat_android_2: 'Dependencias: Ninguna (APK firmado compilado de forma nativa en Kotlin + Jetpack Compose)',
       compat_android_3: 'Permisos mínimos: Internet (cotizaciones) e Instalar paquetes (solo al actualizar desde la app)',
       compat_android_4: 'Cero telemetría y sin necesidad de Google Play Services',
+      compat_android_5: 'Espacio requerido: ~10 MB de almacenamiento libre',
       compat_apple_short: 'iPhone/iPad (Sideload) · Mac arm64/x64',
       compat_apple_1: 'iOS (iPhone/iPad): Arquitectura 64 bits (iOS 12+) · Requiere AltStore, SideStore o Sideloadly',
       compat_apple_2: 'Cifrado iOS: Sin cifrado propietario (ITSAppUsesNonExemptEncryption = false)',
       compat_apple_3: 'macOS: Apple Silicon (M1–M4) e Intel Mac mediante .dmg firmado ad-hoc',
       compat_apple_4: 'Dependencias externas: Ninguna (motor Flutter y bibliotecas incluidos)',
+      compat_apple_5: 'Espacio requerido: ~20 MB (iOS) / ~45 MB (macOS) libres',
       install_toggle_title: 'Instrucciones completas de instalación (Linux, Windows, Android, iOS y macOS)',
       inst_linux_p: 'En Debian, Ubuntu o Zorin OS, haz doble clic en el paquete .deb o instálalo en terminal:',
       inst_linux_flatpak: 'Para instalar el paquete universal Flatpak:',
@@ -365,16 +374,19 @@
       compat_win_2: 'Keine externen Abhängigkeiten: GTK 4 / Cairo bzw. Flutter bereits in .exe & .zip gebündelt',
       compat_win_3: 'Installation pro Benutzer (kein Administratorpasswort nötig)',
       compat_win_4: 'Editionen: Zorin OS Layout (GTK 4) und Material You Layout (Flutter)',
+      compat_win_5: 'Speicherbedarf: ~30 MB (Flutter) bis ~65 MB (GTK 4) frei',
       compat_android_short: 'Android 7.0+ (API 24–35)',
       compat_android_1: 'Mindestsystem: Android 7.0 Nougat (API 24) bis Android 15 (API 35)',
       compat_android_2: 'Abhängigkeiten: Keine (signierte APK nativ in Kotlin + Jetpack Compose kompiliert)',
       compat_android_3: 'Minimale Rechte: Internet (Kurse) & Pakete installieren (nur beim In-App-Update)',
       compat_android_4: 'Keine Telemetrie und keine Google Play Services erforderlich',
+      compat_android_5: 'Speicherbedarf: ~10 MB freier Speicherplatz',
       compat_apple_short: 'iPhone/iPad (Sideload) · Mac arm64/x64',
       compat_apple_1: 'iOS (iPhone/iPad): 64-Bit iOS 12+ · Benötigt AltStore, SideStore oder Sideloadly',
       compat_apple_2: 'iOS-Verschlüsselung: Keine proprietäre Verschlüsselung (ITSAppUsesNonExemptEncryption = false)',
       compat_apple_3: 'macOS: Apple Silicon (M1–M4) & Intel Mac per Ad-hoc-signiertem .dmg',
       compat_apple_4: 'Externe Abhängigkeiten: Keine (Flutter-Engine bereits enthalten)',
+      compat_apple_5: 'Speicherbedarf: ~20 MB (iOS) / ~45 MB (macOS) frei',
       install_toggle_title: 'Vollständige Installationsanleitung (Linux, Windows, Android, iOS & macOS)',
       inst_linux_p: 'Unter Debian, Ubuntu oder Zorin OS das .deb-Paket per Doppelklick oder Terminal installieren:',
       inst_linux_flatpak: 'Universelles Flatpak-Paket installieren:',
@@ -468,16 +480,19 @@
       compat_win_2: 'Aucune dépendance externe : GTK 4 / Cairo ou moteur Flutter inclus dans .exe et .zip',
       compat_win_3: 'Installation utilisateur simple (sans droits administrateur requis)',
       compat_win_4: 'Éditions : Layout Zorin OS (GTK 4) et Layout Material You (Flutter)',
+      compat_win_5: 'Espace requis : ~30 Mo (Flutter) à ~65 Mo (GTK 4) sur disque',
       compat_android_short: 'Android 7.0+ (API 24–35)',
       compat_android_1: 'Système minimal : Android 7.0 Nougat (API 24) à Android 15 (API 35)',
       compat_android_2: 'Dépendances : Aucune (APK signé compilé nativement en Kotlin + Jetpack Compose)',
       compat_android_3: 'Permissions minimales : Internet (taux) et Installer des paquets (uniquement lors d’une mise à jour)',
       compat_android_4: 'Zéro télémétrie et sans Google Play Services requis',
+      compat_android_5: 'Espace requis : ~10 Mo d’espace libre',
       compat_apple_short: 'iPhone/iPad (Sideload) · Mac arm64/x64',
       compat_apple_1: 'iOS (iPhone/iPad) : 64 bits iOS 12+ · Requiert AltStore, SideStore ou Sideloadly',
       compat_apple_2: 'Chiffrement iOS : Aucun chiffrement propriétaire (ITSAppUsesNonExemptEncryption = false)',
       compat_apple_3: 'macOS : Apple Silicon (M1–M4) & Intel Mac via .dmg signé ad-hoc',
       compat_apple_4: 'Dépendances externes : Aucune (moteur Flutter et bibliothèques inclus)',
+      compat_apple_5: 'Espace requis : ~20 Mo (iOS) / ~45 Mo (macOS) libres',
       install_toggle_title: 'Instructions complètes d’installation (Linux, Windows, Android, iOS et macOS)',
       inst_linux_p: 'Sous Debian, Ubuntu ou Zorin OS, double-cliquez sur le .deb ou installez-le via terminal :',
       inst_linux_flatpak: 'Pour installer le paquet universel Flatpak :',
@@ -571,16 +586,19 @@
       compat_win_2: '外部依存なし: GTK 4 / Cairo または Flutter エンジンを .exe と .zip に同梱',
       compat_win_3: 'ユーザー権限のみで簡単インストール可能（管理者パスワード不要）',
       compat_win_4: 'エディション: Zorin OS Layout (GTK 4) / Material You Layout (Flutter)',
+      compat_win_5: '必要容量: 約 30 MB (Flutter) 〜 約 65 MB (GTK 4) の空き容量',
       compat_android_short: 'Android 7.0+ (API 24–35)',
       compat_android_1: '対応 OS: Android 7.0 Nougat (API 24) 〜 Android 15 (API 35)',
       compat_android_2: '外部依存なし: Kotlin + Jetpack Compose でネイティブビルドされた署名済み APK',
       compat_android_3: '最小限の権限: インターネット（レート取得）およびパッケージインストール（アプリ内更新時のみ）',
       compat_android_4: 'テレメトリーなし・Google Play 開発者サービス不要',
+      compat_android_5: '必要容量: 約 10 MB の空きストレージ',
       compat_apple_short: 'iPhone/iPad (Sideload) · Mac arm64/x64',
       compat_apple_1: 'iOS (iPhone/iPad): 64ビット iOS 12+ · AltStore / SideStore / Sideloadly が必要',
       compat_apple_2: 'iOS 暗号化申告: 独自の非免除暗号を使用しない（ITSAppUsesNonExemptEncryption = false）',
       compat_apple_3: 'macOS: Apple Silicon (M1〜M4) & Intel Mac 対応（アドホック署名 .dmg）',
       compat_apple_4: '外部依存なし: Flutter エンジンおよび必要ライブラリを同梱',
+      compat_apple_5: '必要容量: 約 20 MB (iOS) / 約 45 MB (macOS) の空き容量',
       install_toggle_title: 'インストール手順（Linux・Windows・Android・iOS・macOS）',
       inst_linux_p: 'Debian・Ubuntu・Zorin OS では .deb をダブルクリックするか端末から実行します:',
       inst_linux_flatpak: 'ユニバーサル Flatpak パッケージのインストール:',
@@ -691,6 +709,16 @@
     }
   }
 
+  function formatApproxSize(bytes) {
+    if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) {
+      return '';
+    }
+    if (bytes < 1048576) {
+      return `~${Math.round(bytes / 1024)} KB`;
+    }
+    return `~${(bytes / 1048576).toFixed(1)} MB`;
+  }
+
   async function hydrateLatestRelease() {
     try {
       const resp = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
@@ -709,6 +737,7 @@
       }
       const assets = Array.isArray(data.assets) ? data.assets : [];
       const urlByName = new Map();
+      const sizeByName = new Map();
       for (const a of assets) {
         if (
           a &&
@@ -717,6 +746,10 @@
           a.browser_download_url.startsWith(RELEASE_DOWNLOAD_PREFIX)
         ) {
           urlByName.set(a.name, a.browser_download_url);
+          const formattedSize = formatApproxSize(a.size);
+          if (formattedSize) {
+            sizeByName.set(a.name, formattedSize);
+          }
         }
       }
       document.querySelectorAll('[data-asset]').forEach((el) => {
@@ -724,6 +757,13 @@
         const safeUrl = assetName ? urlByName.get(assetName) : null;
         if (safeUrl) {
           el.setAttribute('href', safeUrl);
+        }
+      });
+      document.querySelectorAll('[data-size-asset]').forEach((el) => {
+        const assetName = el.getAttribute('data-size-asset');
+        const sizeLabel = assetName ? sizeByName.get(assetName) : null;
+        if (sizeLabel) {
+          el.textContent = sizeLabel;
         }
       });
       updateDetectedOsHint();
