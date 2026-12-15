@@ -612,6 +612,7 @@ fun SettingsScreenDialog(
             dismissButton = { TextButton(onClick = { showReleaseChanges = null }) { Text("OK") } },
         )
     }
+    }
 }
 
 @Composable
