@@ -2,6 +2,8 @@
 
 🌐 [English](../README.md) | [Português (Brasil)](README.pt-BR.md) | [Español](README.es.md) | [Deutsch](README.de.md) | **Français** | [日本語](README.ja.md)
 
+<sub>Changelog: [English](../CHANGELOG.md) | [Português (Brasil)](CHANGELOG.pt-BR.md) | [Español](CHANGELOG.es.md) | [Deutsch](CHANGELOG.de.md) | [Français](CHANGELOG.fr.md) | [日本語](CHANGELOG.ja.md)</sub>
+
 # CoinCalc
 
 **Calculatrice de devises et suivi des taux de change natif en GTK 4 & Libadwaita pour Linux.**
@@ -90,7 +92,3 @@ Les **seules** données recueillies concernent exclusivement les **rapports d'er
 - **v0.5 :** Nouvelles périodes graphiques (**15 ans**, **20 ans**, **30 ans** et **Période personnalisée** avec Début < Fin) et proposition interactive de source compatible pour le graphique (*« Voulez-vous passer à la source X ? »*).
 - **v0.6 :** Étendre d'abord la limite jusqu'à **6 devises simultanées**, puis ajouter un **sélecteur 3 modes en haut à gauche du graphique** basculant entre le **mode multi-sources** (verrouillé à 2 devises avec fermeture des colonnes supplémentaires, choix des couleurs sur la même plage ou des plages différentes), le **mode multi-devises** (débloque 2 à 6 devises indexées sur la 1re devise avec couleurs personnalisables issues des drapeaux) et le **mode Mèches / Candlestick (OHLC)** (également verrouillé à 2 devises), ainsi que les **styles visuels Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**).
 - **v0.7 :** Interrupteur centré **Change ↔ Ultra Calculatrice** sous la barre principale, avec 3 blocs initiaux devise/montant reliés par des opérateurs mathématiques jusqu'au résultat final, et un sous-interrupteur **« Saisie libre »** acceptant les équations avec fonctions de devises comme `BTC(1) + USD(20)`.
-
-## Changelog
-
-- [Changelog en Français](CHANGELOG.fr.md)

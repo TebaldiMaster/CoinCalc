@@ -2,6 +2,8 @@
 
 🌐 **English** | [Português (Brasil)](docs/README.pt-BR.md) | [Español](docs/README.es.md) | [Deutsch](docs/README.de.md) | [Français](docs/README.fr.md) | [日本語](docs/README.ja.md)
 
+<sub>Changelog: [English](CHANGELOG.md) | [Português (Brasil)](docs/CHANGELOG.pt-BR.md) | [Español](docs/CHANGELOG.es.md) | [Deutsch](docs/CHANGELOG.de.md) | [Français](docs/CHANGELOG.fr.md) | [日本語](docs/CHANGELOG.ja.md)</sub>
+
 # CoinCalc
 
 **A native GTK 4 & Libadwaita currency calculator and exchange rate tracker for Linux.**
@@ -133,8 +135,3 @@ The **only** data ever gathered is for **error/crash reports and user feedback**
 - **v0.5:** Four new chart timeframes (**15 years**, **20 years**, **30 years**, and **Custom date range** enforcing Start Date < End Date), plus interactive chart-source probing (*"Do you want to switch to source X?"*; auto-switch applies only to currency calculation failures, not charts).
 - **v0.6:** First expand the simultaneous currency limit up to **6 currencies**, followed by a **top-left 3-mode chart switch** toggling **Multi-source mode** (locked to 2 currencies, auto-closing extra columns, selectable line colors across same/different time windows), **Multi-currency mode** (unlocks 2–6 currencies anchored to the 1st currency with customizable colors defaulting to distinct predominant flag colors), and **Wicks / Candlestick (OHLC) mode** (also locked to 2 currencies), plus **Windows visual design presets** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**, and classic themes).
 - **v0.7:** Centered **Exchange ↔ Ultra Calculator** mode switch below the main header bar, featuring 3 initial currency+amount operand boxes joined by math operator fields to compute cross-currency expressions, plus an inner **"Free Type"** flip switch supporting currency-function syntax like `BTC(1) + USD(20)` using official currency codes.
-
-## Changelog
-
-View the full release history in your language:
-- [English Changelog](CHANGELOG.md) | [Português (Brasil)](docs/CHANGELOG.pt-BR.md) | [Español](docs/CHANGELOG.es.md) | [Deutsch](docs/CHANGELOG.de.md) | [Français](docs/CHANGELOG.fr.md) | [日本語](docs/CHANGELOG.ja.md)

@@ -2,6 +2,8 @@
 
 🌐 [English](../README.md) | [Português (Brasil)](README.pt-BR.md) | [Español](README.es.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | **日本語**
 
+<sub>Changelog: [English](../CHANGELOG.md) | [Português (Brasil)](CHANGELOG.pt-BR.md) | [Español](CHANGELOG.es.md) | [Deutsch](CHANGELOG.de.md) | [Français](CHANGELOG.fr.md) | [日本語](CHANGELOG.ja.md)</sub>
+
 # CoinCalc
 
 **Linux向け GTK 4 & Libadwaita ネイティブ通貨計算・為替チャートアプリ**
@@ -89,7 +91,3 @@
 - **v0.5:** グラフ期間追加（**15年**・**20年**・**30年**・**カスタム期間**〔開始日 < 終了日〕）と利用可能ソースの切替確認ダイアログ（*「ソース X に切り替えますか？」*）。
 - **v0.6:** まず同時比較の上限を**最大6通貨**まで拡張し、続いて**グラフ左上の3モード切替スイッチ**（**複数ソースモード**〔2通貨固定・余分な列を自動で閉じ、同一/別時間帯の色分け重ね合わせ〕・**複数通貨モード**〔第1通貨基準で2〜6通貨を解放し、国旗の主要色から重複なしのデフォルト色を自動設定〕・**ヒゲ足 / Candlestick (OHLC) モード**〔同様に2通貨固定〕）および **Windows デザインプリセット**（**Windows 11**・**Windows 7 / Vista Frutiger Aero**）を追加。
 - **v0.7:** メインバー下中央に**為替モード ↔ ウルトラ計算機モード**切替スイッチを追加（初期3枠の通貨・暗号資産入力と演算子ボックスによる計算結果表示、さらに `BTC(1) + USD(20)` のような公式通貨コード関数を直接入力できる**「自由入力」**サブスイッチを搭載）。
-
-## 変更履歴 (Changelog)
-
-- [日本語版 Changelog](CHANGELOG.ja.md)

@@ -2,6 +2,8 @@
 
 🌐 [English](../README.md) | [Português (Brasil)](README.pt-BR.md) | [Español](README.es.md) | **Deutsch** | [Français](README.fr.md) | [日本語](README.ja.md)
 
+<sub>Changelog: [English](../CHANGELOG.md) | [Português (Brasil)](CHANGELOG.pt-BR.md) | [Español](CHANGELOG.es.md) | [Deutsch](CHANGELOG.de.md) | [Français](CHANGELOG.fr.md) | [日本語](CHANGELOG.ja.md)</sub>
+
 # CoinCalc
 
 **Nativer GTK 4 & Libadwaita Währungsrechner und Wechselkurs-Tracker für Linux.**
@@ -90,7 +92,3 @@ Die **einzigen** erfassten Daten dienen ausschließlich **Fehler-/Absturzbericht
 - **v0.5:** Neue Diagramm-Zeiträume (**15 Jahre**, **20 Jahre**, **30 Jahre** und **Benutzerdefinierter Zeitraum** mit Start < Ende) sowie interaktive Quellen-Abfrage im Diagramm (*„Möchten Sie zu Quelle X wechseln?“*).
 - **v0.6:** Zuerst das Limit auf bis zu **6 gleichzeitige Währungen** erweitern; danach ein **3-Modi-Umschalter oben links im Diagramm** zwischen **Multi-Quellen-Modus** (auf 2 Währungen begrenzt, schließt Zusatzspalten automatisch, Farbwahl bei gleichem/verschiedenem Zeitraum), **Multi-Währungs-Modus** (gibt 2–6 Währungen bezogen auf die 1. Währung frei, anpassbare Flaggenfarben) und **Dochte- / Candlestick-Modus (OHLC)** (ebenfalls auf 2 Währungen begrenzt) sowie **Windows-Design-Stile** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**).
 - **v0.7:** Zentrierter **Wechselkurs ↔ Ultra-Rechner**-Umschalter unterhalb der Hauptleiste mit anfangs 3 Währungs-/Betragsfeldern samt Rechenoperatoren bis zum Gesamtergebnis sowie einem kleinen **„Freie Eingabe“**-Schalter für Gleichungen mit Währungsfunktionen wie `BTC(1) + USD(20)`.
-
-## Changelog
-
-- [Changelog auf Deutsch](CHANGELOG.de.md)

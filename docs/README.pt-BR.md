@@ -2,6 +2,8 @@
 
 🌐 [English](../README.md) | **Português (Brasil)** | [Español](README.es.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | [日本語](README.ja.md)
 
+<sub>Changelog: [English](../CHANGELOG.md) | [Português (Brasil)](CHANGELOG.pt-BR.md) | [Español](CHANGELOG.es.md) | [Deutsch](CHANGELOG.de.md) | [Français](CHANGELOG.fr.md) | [日本語](CHANGELOG.ja.md)</sub>
+
 # CoinCalc
 
 **Calculadora de moedas e gráficos de câmbio nativa em GTK 4 & Libadwaita para Linux.**
@@ -132,8 +134,3 @@ Os **únicos** dados reunidos são exclusivamente para **reporte de erros/travam
 - **v0.5:** Quatro novas categorias de gráfico (**15 anos**, **20 anos**, **30 anos** e **Tempo customizado** com Data de Início < Data de Término obrigatória), além de detecção automática de fontes gratuitas disponíveis para o gráfico com pergunta ao usuário (*"Você deseja trocar para a fonte X?"*; a troca automática continua restrita ao cálculo do valor).
 - **v0.6:** Primeiro ampliar o limite para até **6 moedas simultâneas**; em seguida, **seletor de 3 modos no topo esquerdo do gráfico** alternando entre **Modo Multi-Fonte** (travado em 2 moedas fechando colunas extras, cores por linha no mesmo período ou tempos diferentes), **Modo Multi-Moeda** (libera 2 a 6 moedas usando a 1ª como referência, com cores personalizáveis e padrão automático distinto pela cor predominante da bandeira) e **Modo Pavios / Candlestick (OHLC)** (também travado em 2 moedas), além de **estilos visuais do Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero** e temas clássicos).
 - **v0.7:** Switch centralizado **Modo Câmbio ↔ Modo Ultra Calculadora** abaixo da linha principal, com 3 caixas iniciais de moeda/cripto + valor intercaladas por operações matemáticas até o resultado final, e um sub-switch **"Digitar livre"** aceitando funções com siglas oficiais como `BTC(1) + USD(20)`.
-
-## Changelog
-
-Confira o histórico completo de versões em português:
-- [Changelog em Português (Brasil)](CHANGELOG.pt-BR.md) | [English](../CHANGELOG.md) | [Español](CHANGELOG.es.md) | [Deutsch](CHANGELOG.de.md) | [Français](CHANGELOG.fr.md) | [日本語](CHANGELOG.ja.md)

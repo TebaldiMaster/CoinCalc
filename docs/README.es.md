@@ -2,6 +2,8 @@
 
 🌐 [English](../README.md) | [Português (Brasil)](README.pt-BR.md) | **Español** | [Deutsch](README.de.md) | [Français](README.fr.md) | [日本語](README.ja.md)
 
+<sub>Changelog: [English](../CHANGELOG.md) | [Português (Brasil)](CHANGELOG.pt-BR.md) | [Español](CHANGELOG.es.md) | [Deutsch](CHANGELOG.de.md) | [Français](CHANGELOG.fr.md) | [日本語](CHANGELOG.ja.md)</sub>
+
 # CoinCalc
 
 **Calculadora de divisas y gráficos de tipo de cambio nativa en GTK 4 & Libadwaita para Linux.**
@@ -90,7 +92,3 @@ Los **únicos** datos que se recopilan son exclusivamente para **reportes de err
 - **v0.5:** Nuevos períodos de gráfico (**15 años**, **20 años**, **30 años** y **Rango personalizado** con Fecha Inicio < Fecha Fin) y pregunta interactiva al detectar otra fuente de gráfico disponible (*"¿Desea cambiar a la fuente X?"*).
 - **v0.6:** Primero ampliar el límite hasta **6 monedas simultáneas**; después, **selector de 3 modos arriba a la izquierda del gráfico** para alternar entre **modo multi-fuente** (bloqueado en 2 monedas cerrando columnas extra, colores seleccionables en mismo o distinto rango temporal), **modo multi-moneda** (habilita 2 a 6 monedas tomando la 1.ª como referencia, colores personalizables según el color predominante de cada bandera) y **modo Mechas / Candlestick (OHLC)** (también bloqueado en 2 monedas), más **estilos visuales de Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**).
 - **v0.7:** Interruptor centrado **Cambio ↔ Ultra Calculadora** debajo de la barra principal, con 3 cajas iniciales de moneda/cripto + valor conectadas por operadores matemáticos y un sub-interruptor **"Escritura libre"** para ecuaciones con funciones por código oficial como `BTC(1) + USD(20)`.
-
-## Changelog
-
-- [Changelog en Español](CHANGELOG.es.md)
