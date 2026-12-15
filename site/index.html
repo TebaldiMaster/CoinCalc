@@ -150,10 +150,82 @@
             </div>
             <p data-i18n="dl_apple_desc">Pacotes gratuitos compilados para iPhone/iPad (sideload) e Apple Silicon / Intel Mac.</p>
             <div class="dl-buttons">
-              <a class="btn btn-primary btn-sm" data-asset="CoinCalc-macOS.dmg" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-macOS.dmg" target="_blank" rel="noopener noreferrer">macOS (.dmg)</a>
-              <a class="btn btn-outline btn-sm" data-asset="CoinCalc-iOS-unsigned.ipa" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-iOS-unsigned.ipa" target="_blank" rel="noopener noreferrer">iOS Sideload (.ipa)</a>
+              <a class="btn btn-primary btn-sm" data-asset="CoinCalc-macOS.dmg" data-i18n="dl_macos_btn" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-macOS.dmg" target="_blank" rel="noopener noreferrer">Baixar macOS (.dmg)</a>
+              <a class="btn btn-outline btn-sm" data-asset="CoinCalc-iOS-unsigned.ipa" data-i18n="dl_ios_btn" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest/download/CoinCalc-iOS-unsigned.ipa" target="_blank" rel="noopener noreferrer">Baixar iOS Sideload (.ipa)</a>
             </div>
           </article>
+        </div>
+
+        <div id="compatibility" class="compat-section">
+          <div class="compat-header">
+            <h3 data-i18n="compat_title">Compatibilidade &amp; Requisitos por Sistema</h3>
+            <p class="section-sub compat-sub" data-i18n="compat_sub">Clique em qualquer sistema para expandir requisitos mínimos, arquitetura e dependências.</p>
+          </div>
+          <div class="compat-grid">
+            <details class="card compat-card" data-os="linux">
+              <summary class="compat-summary">
+                <div class="compat-head-main">
+                  <span class="compat-os-name">🐧 Linux</span>
+                  <span class="badge" data-i18n="compat_linux_short">Zorin 18+ · Ubuntu · Fedora · Arch</span>
+                </div>
+                <span class="compat-pill" data-i18n="compat_details_btn">Ver requisitos ▾</span>
+              </summary>
+              <ul class="compat-list">
+                <li data-i18n="compat_linux_1">Arquitetura: x86_64 / arm64 (X11 ou Wayland com DRI/Cairo)</li>
+                <li data-i18n="compat_linux_2">Flatpak: Runtime org.gnome.Platform 47 (dependências incluídas automaticamente)</li>
+                <li data-i18n="compat_linux_3">Pacote .deb / fonte: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject e pycairo</li>
+                <li data-i18n="compat_linux_4">Espaço: ~25 MB · Funciona offline via cache JSON local</li>
+              </ul>
+            </details>
+
+            <details class="card compat-card" data-os="windows">
+              <summary class="compat-summary">
+                <div class="compat-head-main">
+                  <span class="compat-os-name">🪟 Windows</span>
+                  <span class="badge" data-i18n="compat_win_short">Windows 10 / 11 (64 bits)</span>
+                </div>
+                <span class="compat-pill" data-i18n="compat_details_btn">Ver requisitos ▾</span>
+              </summary>
+              <ul class="compat-list">
+                <li data-i18n="compat_win_1">Arquitetura: x86_64 (64 bits) · Windows 10 ou 11</li>
+                <li data-i18n="compat_win_2">Sem dependências externas: GTK 4 / Cairo ou motor Flutter já vão embutidos no .exe e .zip</li>
+                <li data-i18n="compat_win_3">Instalação simples por usuário (não exige privilégios de administrador)</li>
+                <li data-i18n="compat_win_4">Edições: Layout Zorin OS (GTK 4) e Layout Material You (Flutter)</li>
+              </ul>
+            </details>
+
+            <details class="card compat-card" data-os="android">
+              <summary class="compat-summary">
+                <div class="compat-head-main">
+                  <span class="compat-os-name">🤖 Android</span>
+                  <span class="badge" data-i18n="compat_android_short">Android 7.0+ (API 24–35)</span>
+                </div>
+                <span class="compat-pill" data-i18n="compat_details_btn">Ver requisitos ▾</span>
+              </summary>
+              <ul class="compat-list">
+                <li data-i18n="compat_android_1">Sistema mínimo: Android 7.0 Nougat (API 24) até Android 15 (API 35)</li>
+                <li data-i18n="compat_android_2">Dependências: Nenhuma (APK assinado e compilado nativamente em Kotlin + Jetpack Compose)</li>
+                <li data-i18n="compat_android_3">Permissões mínimas: Internet (cotações) e Instalar pacotes (apenas ao atualizar pelo app)</li>
+                <li data-i18n="compat_android_4">Zero telemetria e sem exigência de Google Play Services</li>
+              </ul>
+            </details>
+
+            <details class="card compat-card" data-os="apple">
+              <summary class="compat-summary">
+                <div class="compat-head-main">
+                  <span class="compat-os-name">🍎 iOS &amp; macOS</span>
+                  <span class="badge" data-i18n="compat_apple_short">iPhone/iPad (Sideload) · Mac arm64/x64</span>
+                </div>
+                <span class="compat-pill" data-i18n="compat_details_btn">Ver requisitos ▾</span>
+              </summary>
+              <ul class="compat-list">
+                <li data-i18n="compat_apple_1">iOS (iPhone/iPad): Arquitetura 64 bits (iOS 12+) · Requer AltStore, SideStore ou Sideloadly</li>
+                <li data-i18n="compat_apple_2">Criptografia iOS: Nenhuma proprietária (ITSAppUsesNonExemptEncryption = false)</li>
+                <li data-i18n="compat_apple_3">macOS: Apple Silicon (M1–M4) e Intel Mac via .dmg (assinado ad-hoc)</li>
+                <li data-i18n="compat_apple_4">Dependências externas: Nenhuma (motor Flutter e bibliotecas incluídos no pacote)</li>
+              </ul>
+            </details>
+          </div>
         </div>
 
         <details id="install-guide" class="retractable-box">
@@ -163,25 +235,34 @@
           </summary>
           <div class="retractable-content install-grid">
             <div class="install-item">
-              <h4>Linux (.deb / .flatpak / .tar.gz)</h4>
-              <p data-i18n="inst_linux_p">No Debian, Ubuntu ou Zorin OS, instale o pacote .deb com duplo clique ou no terminal:</p>
+              <h4>🐧 Linux (.deb / .flatpak / .tar.gz)</h4>
+              <p data-i18n="inst_linux_p">No Debian, Ubuntu ou Zorin OS, dê duplo clique no .deb ou instale pelo terminal:</p>
               <pre><code>sudo apt install ./CoinCalc-linux-all.deb</code></pre>
-              <p data-i18n="inst_linux_flatpak">Para instalar o bundle Flatpak:</p>
+              <p data-i18n="inst_linux_flatpak">Para instalar o pacote universal Flatpak:</p>
               <pre><code>flatpak install ./CoinCalc-linux-x86_64.flatpak</code></pre>
-              <p data-i18n="inst_linux_tar">Ou execute direto pelo pacote portátil:</p>
+              <p data-i18n="inst_linux_tar">Ou execute direto pelo arquivo portátil (.tar.gz):</p>
               <pre><code>tar -xzf CoinCalc-linux-x86_64.tar.gz &amp;&amp; python3 CoinCalc-linux/main.py</code></pre>
             </div>
             <div class="install-item">
-              <h4>Windows (.exe / .zip)</h4>
-              <p data-i18n="inst_win_p">Execute o instalador <strong>-setup.exe</strong> (sem exigir administrador) ou extraia o <strong>.zip</strong> e abra <code>CoinCalc.exe</code>. Se o Windows SmartScreen exibir aviso de editor desconhecido por ser projeto independente gratuito, clique em <em>Mais informações → Executar assim mesmo</em>.</p>
+              <h4>🪟 Windows (.exe / .zip)</h4>
+              <p data-i18n="inst_win_p">1. Baixe o instalador (-setup.exe) e execute o arquivo. A instalação é automática e não pede senha de administrador.</p>
+              <p data-i18n="inst_win_smartscreen">2. Caso o Windows Defender SmartScreen exiba uma trava de segurança ("O Windows protegeu o computador"), clique em "Mais informações" → "Executar assim mesmo". Na versão portátil (.zip), basta extrair e abrir CoinCalc.exe.</p>
             </div>
             <div class="install-item">
-              <h4>Android (.apk)</h4>
-              <p data-i18n="inst_android_p">Baixe <code>CoinCalc-android-kotlin.apk</code> no celular, toque no arquivo e autorize a instalação de fontes conhecidas no seu navegador/gerenciador de arquivos.</p>
+              <h4>🤖 Android (.apk)</h4>
+              <p data-i18n="inst_android_p">1. Baixe CoinCalc-android-kotlin.apk no celular e toque no arquivo para abrir.</p>
+              <p data-i18n="inst_android_perm">2. Se o Android exibir o bloqueio de segurança na 1ª vez, toque em Configurações → Permitir fontes desconhecidas para o navegador/gerenciador e confirme em Instalar. Nas próximas versões, o próprio CoinCalc guia a atualização.</p>
             </div>
             <div class="install-item">
-              <h4>iOS (.ipa) &amp; macOS (.dmg)</h4>
-              <p data-i18n="inst_apple_p"><strong>iOS:</strong> Instale o arquivo <code>CoinCalc-iOS-unsigned.ipa</code> gratuitamente usando <strong>AltStore</strong>, <strong>SideStore</strong> ou <strong>Sideloadly</strong> com seu Apple ID comum (requer renovação a cada 7 dias em contas gratuitas).<br><strong>macOS:</strong> Abra o <code>.dmg</code>, arraste o CoinCalc para <em>Aplicativos</em> e na primeira abertura use <strong>Botão Direito → Abrir</strong> (ou rode <code>xattr -cr /Applications/coincalc.app</code>).</p>
+              <h4>📱 iOS (.ipa Sideload)</h4>
+              <p data-i18n="inst_ios_p">1. Baixe o pacote CoinCalc-iOS-unsigned.ipa e abra com AltStore, SideStore ou Sideloadly (usando seu Apple ID gratuito).</p>
+              <p data-i18n="inst_ios_trust">2. Se o iOS exibir aviso de desenvolvedor não confiável ao abrir, acesse Ajustes → Geral → VPN e Gerenciamento de Dispositivos → Confiar. Contas gratuitas exigem renovação a cada 7 dias.</p>
+            </div>
+            <div class="install-item">
+              <h4>💻 macOS (.dmg)</h4>
+              <p data-i18n="inst_macos_p">1. Baixe e abra CoinCalc-macOS.dmg, depois arraste o CoinCalc para a pasta Aplicativos.</p>
+              <p data-i18n="inst_macos_gate">2. Se o Gatekeeper bloquear a 1ª abertura, clique com o Botão Direito → Abrir (ou execute no Terminal):</p>
+              <pre><code>xattr -cr /Applications/coincalc.app</code></pre>
             </div>
           </div>
         </details>

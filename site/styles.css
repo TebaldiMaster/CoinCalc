@@ -312,6 +312,91 @@ a {
   margin-top: 14px;
 }
 
+.compat-section {
+  margin-top: 26px;
+}
+
+.compat-header h3 {
+  margin: 0 0 4px;
+  font-size: 1.15rem;
+}
+
+.compat-sub {
+  margin-bottom: 14px;
+  font-size: 0.92rem;
+}
+
+.compat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.compat-card {
+  padding: 0;
+  overflow: hidden;
+  transition: border-color 0.2s ease, transform 0.2s ease;
+}
+
+.compat-card[open] {
+  border-color: var(--accent);
+}
+
+.compat-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 18px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.compat-summary::-webkit-details-marker {
+  display: none;
+}
+
+.compat-head-main {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.compat-os-name {
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.compat-pill {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--accent);
+  background: rgba(53, 132, 228, 0.14);
+  padding: 5px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.compat-list {
+  margin: 0;
+  padding: 12px 18px 16px 34px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.89rem;
+  line-height: 1.55;
+}
+
+.compat-list li + li {
+  margin-top: 4px;
+}
+
+@media (max-width: 760px) {
+  .compat-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .retractable-box {
   margin-top: 22px;
   background: var(--card);

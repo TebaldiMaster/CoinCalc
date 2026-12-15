@@ -41,7 +41,43 @@
       dl_win_desc: 'Escolha entre instalador (.exe) ou portátil (.zip) com visual inspirado no Layout Zorin OS (GTK 4) ou Layout Material You (Flutter).',
       dl_android_desc: 'Aplicativo nativo em Jetpack Compose com tema Glassmorphism padrão, gráficos Canvas e APK assinado.',
       dl_apple_desc: 'Pacotes gratuitos compilados para iPhone/iPad (sideload) e Mac.',
+      dl_macos_btn: 'Baixar macOS (.dmg)',
+      dl_ios_btn: 'Baixar iOS Sideload (.ipa)',
+      compat_title: 'Compatibilidade & Requisitos por Sistema',
+      compat_sub: 'Clique em qualquer sistema para expandir requisitos mínimos, arquitetura e dependências.',
+      compat_details_btn: 'Ver requisitos ▾',
+      compat_linux_short: 'Zorin 18+ · Ubuntu · Fedora · Arch',
+      compat_linux_1: 'Arquitetura: x86_64 / arm64 (X11 ou Wayland com DRI/Cairo)',
+      compat_linux_2: 'Flatpak: Runtime org.gnome.Platform 47 (dependências incluídas automaticamente)',
+      compat_linux_3: 'Pacote .deb / fonte: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject e pycairo',
+      compat_linux_4: 'Espaço: ~25 MB · Funciona offline via cache JSON local',
+      compat_win_short: 'Windows 10 / 11 (64 bits)',
+      compat_win_1: 'Arquitetura: x86_64 (64 bits) · Windows 10 ou 11',
+      compat_win_2: 'Sem dependências externas: GTK 4 / Cairo ou motor Flutter já vão embutidos no .exe e .zip',
+      compat_win_3: 'Instalação simples por usuário (não exige privilégios de administrador)',
+      compat_win_4: 'Edições: Layout Zorin OS (GTK 4) e Layout Material You (Flutter)',
+      compat_android_short: 'Android 7.0+ (API 24–35)',
+      compat_android_1: 'Sistema mínimo: Android 7.0 Nougat (API 24) até Android 15 (API 35)',
+      compat_android_2: 'Dependências: Nenhuma (APK assinado e compilado nativamente em Kotlin + Jetpack Compose)',
+      compat_android_3: 'Permissões mínimas: Internet (cotações) e Instalar pacotes (apenas ao atualizar pelo app)',
+      compat_android_4: 'Zero telemetria e sem exigência de Google Play Services',
+      compat_apple_short: 'iPhone/iPad (Sideload) · Mac arm64/x64',
+      compat_apple_1: 'iOS (iPhone/iPad): Arquitetura 64 bits (iOS 12+) · Requer AltStore, SideStore ou Sideloadly',
+      compat_apple_2: 'Criptografia iOS: Nenhuma proprietária (ITSAppUsesNonExemptEncryption = false)',
+      compat_apple_3: 'macOS: Apple Silicon (M1–M4) e Intel Mac via .dmg (assinado ad-hoc)',
+      compat_apple_4: 'Dependências externas: Nenhuma (motor Flutter e bibliotecas incluídos no pacote)',
       install_toggle_title: 'Instruções completas de instalação (Linux, Windows, Android, iOS e macOS)',
+      inst_linux_p: 'No Debian, Ubuntu ou Zorin OS, dê duplo clique no .deb ou instale pelo terminal:',
+      inst_linux_flatpak: 'Para instalar o pacote universal Flatpak:',
+      inst_linux_tar: 'Ou execute direto pelo arquivo portátil (.tar.gz):',
+      inst_win_p: '1. Baixe o instalador (-setup.exe) e execute o arquivo. A instalação é automática e não pede senha de administrador.',
+      inst_win_smartscreen: '2. Caso o Windows Defender SmartScreen exiba uma trava de segurança ("O Windows protegeu o computador"), clique em "Mais informações" → "Executar assim mesmo". Na versão portátil (.zip), basta extrair e abrir CoinCalc.exe.',
+      inst_android_p: '1. Baixe CoinCalc-android-kotlin.apk no celular e toque no arquivo para abrir.',
+      inst_android_perm: '2. Se o Android exibir o bloqueio de segurança na 1ª vez, toque em Configurações → Permitir fontes desconhecidas para o navegador/gerenciador e confirme em Instalar. Nas próximas versões, o próprio CoinCalc guia a atualização.',
+      inst_ios_p: '1. Baixe o pacote CoinCalc-iOS-unsigned.ipa e abra com AltStore, SideStore ou Sideloadly (usando seu Apple ID gratuito).',
+      inst_ios_trust: '2. Se o iOS exibir aviso de desenvolvedor não confiável ao abrir, acesse Ajustes → Geral → VPN e Gerenciamento de Dispositivos → Confiar. Contas gratuitas exigem renovação a cada 7 dias.',
+      inst_macos_p: '1. Baixe e abra CoinCalc-macOS.dmg, depois arraste o CoinCalc para a pasta Aplicativos.',
+      inst_macos_gate: '2. Se o Gatekeeper bloquear a 1ª abertura, clique com o Botão Direito → Abrir (ou execute no Terminal):',
       shots_title: 'Interface em Ação',
       shots_sub: 'Capturas reais do CoinCalc em GTK 4 + Libadwaita.',
       shot_1: 'Modo Simples · Wise com IOF/tarifa detalhada',
@@ -98,7 +134,43 @@
       dl_win_desc: 'Choose between the installer (.exe) or portable package (.zip) styled with Zorin OS Layout (GTK 4) or Material You Layout (Flutter).',
       dl_android_desc: 'Native Jetpack Compose app featuring a default Glassmorphism theme, Canvas charts, and signed APK.',
       dl_apple_desc: 'Free packages built for iPhone/iPad (sideload) and Mac.',
+      dl_macos_btn: 'Download macOS (.dmg)',
+      dl_ios_btn: 'Download iOS Sideload (.ipa)',
+      compat_title: 'Platform Compatibility & Requirements',
+      compat_sub: 'Click any platform to expand minimum OS versions, architecture, and dependencies.',
+      compat_details_btn: 'Requirements ▾',
+      compat_linux_short: 'Zorin 18+ · Ubuntu · Fedora · Arch',
+      compat_linux_1: 'Architecture: x86_64 / arm64 (X11 or Wayland with DRI/Cairo)',
+      compat_linux_2: 'Flatpak: org.gnome.Platform 47 runtime (all dependencies bundled automatically)',
+      compat_linux_3: '.deb / source: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, and pycairo',
+      compat_linux_4: 'Disk space: ~25 MB · Works offline using local JSON cache',
+      compat_win_short: 'Windows 10 / 11 (64-bit)',
+      compat_win_1: 'Architecture: x86_64 (64-bit) · Windows 10 or Windows 11',
+      compat_win_2: 'Zero external dependencies: GTK 4 / Cairo or Flutter engine bundled inside .exe and .zip',
+      compat_win_3: 'Per-user installation (no administrator password required)',
+      compat_win_4: 'Editions: Zorin OS Layout (GTK 4) and Material You Layout (Flutter)',
+      compat_android_short: 'Android 7.0+ (API 24–35)',
+      compat_android_1: 'Minimum OS: Android 7.0 Nougat (API 24) through Android 15 (API 35)',
+      compat_android_2: 'Dependencies: None (signed APK compiled natively with Kotlin + Jetpack Compose)',
+      compat_android_3: 'Minimal permissions: Internet (live rates) and Install Packages (only when updating in-app)',
+      compat_android_4: 'Zero telemetry and no Google Play Services required',
+      compat_apple_short: 'iPhone/iPad (Sideload) · Mac arm64/x64',
+      compat_apple_1: 'iOS (iPhone/iPad): 64-bit iOS 12+ · Requires AltStore, SideStore, or Sideloadly',
+      compat_apple_2: 'iOS Cryptography: Non-exempt encryption disabled (ITSAppUsesNonExemptEncryption = false)',
+      compat_apple_3: 'macOS: Apple Silicon (M1–M4) & Intel Mac via ad-hoc signed .dmg',
+      compat_apple_4: 'External dependencies: None (Flutter engine and libraries bundled inside)',
       install_toggle_title: 'Complete installation instructions (Linux, Windows, Android, iOS & macOS)',
+      inst_linux_p: 'On Debian, Ubuntu, or Zorin OS, double-click the .deb package or install via terminal:',
+      inst_linux_flatpak: 'To install the universal Flatpak bundle:',
+      inst_linux_tar: 'Or run directly from the portable archive (.tar.gz):',
+      inst_win_p: '1. Download the installer (-setup.exe) and open it. Installation runs automatically with no admin prompt.',
+      inst_win_smartscreen: '2. If Windows Defender SmartScreen displays a security warning ("Windows protected your PC"), click "More info" → "Run anyway". For the portable .zip, extract and launch CoinCalc.exe.',
+      inst_android_p: '1. Download CoinCalc-android-kotlin.apk on your phone and tap the file to open.',
+      inst_android_perm: '2. On first install, if Android shows a security block, tap Settings → Allow from this source (for your browser/file manager) and confirm Install. Future updates can be guided inside CoinCalc.',
+      inst_ios_p: '1. Download CoinCalc-iOS-unsigned.ipa and open it with AltStore, SideStore, or Sideloadly using your free Apple ID.',
+      inst_ios_trust: '2. If iOS shows an Untrusted Developer prompt, open Settings → General → VPN & Device Management → Trust. Free Apple accounts require re-signing every 7 days.',
+      inst_macos_p: '1. Download and open CoinCalc-macOS.dmg, then drag CoinCalc into Applications.',
+      inst_macos_gate: '2. If Gatekeeper blocks first launch, Right-click → Open (or run in Terminal):',
       shots_title: 'Interface in Action',
       shots_sub: 'Real screenshots of CoinCalc running on GTK 4 + Libadwaita.',
       shot_1: 'Simple Mode · Wise with fee & tax deduction details',
@@ -248,7 +320,7 @@
   let currentLang = 'pt_BR';
 
   function t(key) {
-    return (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || I18N.pt_BR[key] || key;
+    return (I18N[currentLang] && I18N[currentLang][key]) || I18N.en[key] || I18N.pt_BR[key] || '';
   }
 
   function applyLanguage(lang) {
@@ -256,7 +328,8 @@
     document.documentElement.lang = currentLang.replace('_', '-');
     document.querySelectorAll('[data-i18n]').forEach((el) => {
       const key = el.getAttribute('data-i18n');
-      el.textContent = t(key);
+      const val = t(key);
+      if (val) el.textContent = val;
     });
     updateDetectedOsHint();
   }
