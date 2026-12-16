@@ -312,6 +312,49 @@ a {
   margin-top: 14px;
 }
 
+.dl-subcards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.dl-subcard {
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: rgba(148, 163, 184, 0.05);
+}
+
+.dl-subcard.stable {
+  border-color: var(--accent);
+  background: rgba(53, 132, 228, 0.08);
+}
+
+.dl-subcard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.dl-subcard .dl-buttons {
+  margin-top: 6px;
+}
+
+.badge-stable {
+  background: rgba(46, 194, 126, 0.18);
+  color: var(--emerald);
+  border: 1px solid rgba(46, 194, 126, 0.45);
+}
+
+.badge-exp {
+  background: rgba(245, 158, 11, 0.14);
+  color: #f59e0b;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+}
+
 .dl-buttons .btn {
   flex-wrap: wrap;
   text-align: left;

@@ -176,6 +176,10 @@
       fb_reply_ph: 'voce@exemplo.com',
       fb_subj_ph: 'Resumo da sua mensagem',
       fb_msg_ph: 'Escreva aqui sua sugestão, dúvida ou detalhes do erro...',
+      ch_stable: 'Estável (Recomendada)',
+      ch_experimental: 'Experimental',
+      dl_android_stable_btn: 'Baixar APK Estável (.apk) · v0.4.4.1',
+      dl_android_exp_btn: 'Experimental (.apk) · v0.5.2',
     },
     en: {
       nav_features: 'Features',
@@ -287,6 +291,10 @@
       fb_reply_ph: 'you@example.com',
       fb_subj_ph: 'Summary of your message',
       fb_msg_ph: 'Write your suggestion, question, or bug details here...',
+      ch_stable: 'Stable (Recommended)',
+      ch_experimental: 'Experimental',
+      dl_android_stable_btn: 'Download Stable APK (.apk) · v0.4.4.1',
+      dl_android_exp_btn: 'Experimental (.apk) · v0.5.2',
     },
     es: {
       nav_features: 'Funciones',
@@ -398,6 +406,10 @@
       fb_reply_ph: 'tu@ejemplo.com',
       fb_subj_ph: 'Resumen de tu mensaje',
       fb_msg_ph: 'Escribe aquí tu sugerencia, duda o detalles del error...',
+      ch_stable: 'Estable (Recomendada)',
+      ch_experimental: 'Experimental',
+      dl_android_stable_btn: 'Descargar APK Estable (.apk) · v0.4.4.1',
+      dl_android_exp_btn: 'Experimental (.apk) · v0.5.2',
     },
     de: {
       nav_features: 'Funktionen',
@@ -509,6 +521,10 @@
       fb_reply_ph: 'du@beispiel.de',
       fb_subj_ph: 'Kurze Zusammenfassung Ihrer Nachricht',
       fb_msg_ph: 'Schreiben Sie hier Ihren Vorschlag, Ihre Frage oder Fehlerdetails...',
+      ch_stable: 'Stabil (Empfohlen)',
+      ch_experimental: 'Experimentell',
+      dl_android_stable_btn: 'Stabile APK laden (.apk) · v0.4.4.1',
+      dl_android_exp_btn: 'Experimentell (.apk) · v0.5.2',
     },
     fr: {
       nav_features: 'Fonctionnalités',
@@ -620,6 +636,10 @@
       fb_reply_ph: 'vous@exemple.com',
       fb_subj_ph: 'Résumé de votre message',
       fb_msg_ph: 'Écrivez ici votre suggestion, question ou détails du bogue...',
+      ch_stable: 'Stable (Recommandée)',
+      ch_experimental: 'Expérimentale',
+      dl_android_stable_btn: 'Télécharger APK Stable (.apk) · v0.4.4.1',
+      dl_android_exp_btn: 'Expérimentale (.apk) · v0.5.2',
     },
     ja: {
       nav_features: '機能',
@@ -731,6 +751,10 @@
       fb_reply_ph: 'あなた@例.jp',
       fb_subj_ph: 'メッセージの件名',
       fb_msg_ph: 'ご提案・ご質問・不具合の詳細をご記入ください...',
+      ch_stable: '安定版（推奨）',
+      ch_experimental: '実験版 (Experimental)',
+      dl_android_stable_btn: '安定版 APK をダウンロード · v0.4.4.1',
+      dl_android_exp_btn: '実験版 (.apk) · v0.5.2',
     },
   };
 
@@ -784,7 +808,9 @@
     });
     const smartCta = document.getElementById('smart-os-cta');
     if (smartCta) {
-      const matched = document.querySelector(`[data-asset="${os.asset}"]`);
+      const matched =
+        document.querySelector(`[data-asset="${os.asset}"][data-channel="stable"]`) ||
+        document.querySelector(`[data-asset="${os.asset}"]`);
       if (matched && matched.getAttribute('href')) {
         smartCta.setAttribute('href', matched.getAttribute('href'));
         smartCta.setAttribute('target', '_blank');
@@ -805,79 +831,75 @@
 
   async function hydrateLatestRelease() {
     try {
-      const resp = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=15`, {
+      const resp = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, {
         headers: { Accept: 'application/vnd.github+json' },
       });
       if (!resp.ok) return;
       const list = await resp.json();
       if (!Array.isArray(list) || list.length === 0) return;
 
-      const baseRelease =
-        list.find((r) => r && !r.draft && !r.prerelease && typeof r.tag_name === 'string' && /^v?[0-9]+\.[0-9]+/.test(r.tag_name.trim())) ||
-        list.find((r) => r && !r.draft);
-      if (!baseRelease) return;
+      const published = list.filter((r) => r && !r.draft);
+      const stableReleases = published
+        .filter((r) => !r.prerelease)
+        .sort((a, b) => (Date.parse(a.published_at || a.created_at || '') || 0) - (Date.parse(b.published_at || b.created_at || '') || 0));
+      const expReleases = published
+        .filter((r) => Boolean(r.prerelease))
+        .sort((a, b) => (Date.parse(a.published_at || a.created_at || '') || 0) - (Date.parse(b.published_at || b.created_at || '') || 0));
 
-      const tag = typeof baseRelease.tag_name === 'string' ? baseRelease.tag_name.trim() : '';
-      if (tag && /^v?[0-9]+\.[0-9]+\.[0-9]+/.test(tag)) {
+      const topStable =
+        [...stableReleases].reverse().find((r) => typeof r.tag_name === 'string' && /^(?:v|[a-z]+-v)[0-9]+\.[0-9]+/i.test(r.tag_name.trim())) ||
+        stableReleases[stableReleases.length - 1];
+      if (topStable) {
+        const rawTag = (topStable.tag_name || '').replace(/^(android|linux|ios|windows|macos)-/i, '').trim();
         const navVer = document.getElementById('nav-version');
-        if (navVer) navVer.textContent = tag;
-      }
-      if (typeof baseRelease.html_url === 'string' && baseRelease.html_url.startsWith(`https://github.com/${REPO}/releases/`)) {
-        const tagLink = document.getElementById('release-tag-link');
-        if (tagLink) tagLink.setAttribute('href', baseRelease.html_url);
+        if (navVer && rawTag) navVer.textContent = `${rawTag} Stable`;
+        if (typeof topStable.html_url === 'string' && topStable.html_url.startsWith(`https://github.com/${REPO}/releases/`)) {
+          const tagLink = document.getElementById('release-tag-link');
+          if (tagLink) tagLink.setAttribute('href', topStable.html_url);
+        }
       }
 
-      const urlByName = new Map();
-      const sizeByName = new Map();
-      const collectAssets = (rel) => {
-        const assets = Array.isArray(rel.assets) ? rel.assets : [];
-        for (const a of assets) {
-          if (
-            a &&
-            typeof a.name === 'string' &&
-            typeof a.browser_download_url === 'string' &&
-            a.browser_download_url.startsWith(RELEASE_DOWNLOAD_PREFIX)
-          ) {
-            urlByName.set(a.name, a.browser_download_url);
-            const formattedSize = formatApproxSize(a.size);
-            if (formattedSize) {
-              sizeByName.set(a.name, formattedSize);
+      const collectMap = (releases) => {
+        const urlMap = new Map();
+        const sizeMap = new Map();
+        for (const rel of releases) {
+          const assets = Array.isArray(rel.assets) ? rel.assets : [];
+          for (const a of assets) {
+            if (
+              a &&
+              typeof a.name === 'string' &&
+              typeof a.browser_download_url === 'string' &&
+              a.browser_download_url.startsWith(RELEASE_DOWNLOAD_PREFIX)
+            ) {
+              urlMap.set(a.name, a.browser_download_url);
+              const formattedSize = formatApproxSize(a.size);
+              if (formattedSize) sizeMap.set(a.name, formattedSize);
             }
           }
         }
+        return { urlMap, sizeMap };
       };
 
-      collectAssets(baseRelease);
+      const stable = collectMap(stableReleases);
+      const exp = collectMap(expReleases);
 
-      // Apply newer isolated platform pre-release overrides (e.g., android-v0.4.3.x) without touching other OSes
-      const baseTime = Date.parse(baseRelease.published_at || baseRelease.created_at || '') || 0;
-      const newerPlatformReleases = list
-        .filter((r) => {
-          if (!r || r.draft || r === baseRelease) return false;
-          const t = typeof r.tag_name === 'string' ? r.tag_name.trim() : '';
-          if (!/^(?:android|windows|linux|macos|ios)-v[0-9]+\.[0-9]+/i.test(t)) return false;
-          const rTime = Date.parse(r.published_at || r.created_at || '') || 0;
-          return rTime > baseTime;
-        })
-        .reverse();
-      newerPlatformReleases.forEach(collectAssets);
       document.querySelectorAll('[data-asset]').forEach((el) => {
         const assetName = el.getAttribute('data-asset');
-        const safeUrl = assetName ? urlByName.get(assetName) : null;
-        if (safeUrl) {
-          el.setAttribute('href', safeUrl);
-        }
+        const ch = el.getAttribute('data-channel') || 'stable';
+        const src = ch === 'experimental' ? exp : stable;
+        const safeUrl = assetName ? src.urlMap.get(assetName) : null;
+        if (safeUrl) el.setAttribute('href', safeUrl);
       });
       document.querySelectorAll('[data-size-asset]').forEach((el) => {
         const assetName = el.getAttribute('data-size-asset');
-        const sizeLabel = assetName ? sizeByName.get(assetName) : null;
-        if (sizeLabel) {
-          el.textContent = sizeLabel;
-        }
+        const ch = el.getAttribute('data-channel') || 'stable';
+        const src = ch === 'experimental' ? exp : stable;
+        const sizeLabel = assetName ? src.sizeMap.get(assetName) : null;
+        if (sizeLabel) el.textContent = sizeLabel;
       });
       updateDetectedOsHint();
     } catch (_) {
-      // Keep static fallback URLs to /releases/latest/download/
+      // Keep static fallback URLs to /releases/download/
     }
   }
 
