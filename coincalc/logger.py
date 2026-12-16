@@ -8,6 +8,7 @@ import sys
 import threading
 import traceback
 
+from .formatting import format_datetime_str, format_time
 from .settings import DATA_DIR
 
 _CACHE_HOME = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "coincalc"
@@ -16,6 +17,14 @@ PERSIST_LOG_FILE = DATA_DIR / "coincalc.log"
 _BUFFER: deque[str] = deque(maxlen=80)
 _LOCK = threading.Lock()
 _PERSIST = False
+_FORMAT_CFG: tuple[str, str, str] = ("pt_BR", "auto", "auto")
+
+
+def set_log_format(lang: str, date_format: str = "auto", time_format: str = "auto") -> None:
+    """Update active date/time formatting used for session log entries."""
+    global _FORMAT_CFG
+    with _LOCK:
+        _FORMAT_CFG = (lang, date_format, time_format)
 
 
 def _ensure_private_dir(path: Path) -> None:
@@ -62,9 +71,11 @@ def init_session_log(persist: bool = False) -> None:
             pass
         if persist:
             try:
+                with _LOCK:
+                    lang, dfmt, tfmt = _FORMAT_CFG
                 _append_private_line(
                     PERSIST_LOG_FILE,
-                    f"\n=== Session {datetime.now().strftime('%Y-%m-%d %H:%M:%S')} ===\n",
+                    f"\n=== Session {format_datetime_str(datetime.now(), lang, dfmt, tfmt)} ===\n",
                 )
             except Exception:
                 pass
@@ -85,8 +96,12 @@ def init_session_log(persist: bool = False) -> None:
 
 
 def log_event(category: str, message: str) -> None:
-    ts = datetime.now().strftime("%H:%M:%S")
-    line = f"[{ts}] [{category}] {message}"
+    with _LOCK:
+        lang, dfmt, tfmt = _FORMAT_CFG
+    now = datetime.now()
+    ts = format_time(now, lang, tfmt, with_seconds=True)
+    dstr = format_datetime_str(now, lang, dfmt, tfmt, with_seconds=True)
+    line = f"[{dstr if category == 'CRASH' else ts}] [{category}] {message}"
     with _LOCK:
         _BUFFER.append(line)
         try:

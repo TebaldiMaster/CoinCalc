@@ -8,8 +8,7 @@
 
 **A native GTK 4 & Libadwaita currency calculator and exchange rate tracker for Linux.**
 
-[![Version](https://img.shields.io/badge/version-0.4.4-blue.svg)](CHANGELOG.md)
-[![Android](https://img.shields.io/badge/Android-0.4.4.1-3DDC84.svg)](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.4.4.1)
+[![Version](https://img.shields.io/badge/version-0.5.0-blue.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)

@@ -12,9 +12,20 @@ from .. import APP_NAME, __version__
 from ..calculator import evaluate_expression, format_amount
 from ..currencies import CURRENCIES, get_currency, get_scale_factor, is_crypto
 from ..errors import AppErrorReport, ERROR_CODES, format_error_email_body, open_mailto
+from ..formatting import default_custom_dates, format_datetime_str, validate_custom_date_range
 from ..i18n import tr
-from ..logger import log_event
-from ..providers import CRYPTO_PROVIDERS, PROVIDERS, PROVIDER_MAP, HistoryPoint, QuoteResult, fetch_combined_rates, fetch_history
+from ..logger import log_event, set_log_format
+from ..providers import (
+    CRYPTO_PROVIDERS,
+    PROVIDERS,
+    PROVIDER_MAP,
+    HistoryPoint,
+    QuoteResult,
+    effective_chart_source,
+    fetch_combined_rates,
+    fetch_history,
+    probe_available_chart_sources,
+)
 from ..settings import AppSettings, RateCache
 from ..updater import UpdateCheckResult, attempt_auto_update, check_for_updates
 from .chart import HistoryChartWidget
@@ -32,6 +43,11 @@ class CoinCalcWindow(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application) -> None:
         super().__init__(application=app, title="CoinCalc")
         self.settings = AppSettings.load()
+        if not self.settings.chart_custom_start or not self.settings.chart_custom_end:
+            ds, de = default_custom_dates()
+            self.settings.chart_custom_start = self.settings.chart_custom_start or ds
+            self.settings.chart_custom_end = self.settings.chart_custom_end or de
+        set_log_format(self.settings.language, self.settings.date_format, self.settings.time_format)
         self.cache = RateCache()
         self._rates: dict[str, float] = {}
         self._base_currency = self.settings.currencies[self.settings.active_column]
@@ -40,6 +56,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._updated_at = ""
         self._fetch_seq = 0
         self._hist_seq = 0
+        self._chart_source_override: str | None = None
         self._wise_debounce_id: int | None = None
         self._columns: list[CurrencyColumn] = []
         self._simple_size: tuple[int, int] = (760, 380)
@@ -209,6 +226,12 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             accent_color=self.settings.accent_color,
             decimals=self.settings.decimals,
             on_period_changed=self._on_chart_period_changed,
+            custom_start=self.settings.chart_custom_start,
+            custom_end=self.settings.chart_custom_end,
+            date_format=self.settings.date_format,
+            time_format=self.settings.time_format,
+            on_custom_dates_changed=self._on_custom_dates_changed,
+            on_switch_chart_source=self._on_chart_source_switched,
         )
         main_box.append(self.chart)
 
@@ -298,13 +321,19 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self.mode_btn.set_tooltip_text(f"{tr(lang, 'settings_mode')} (Ctrl+M)")
         for col in self._columns:
             col.update_translations(lang)
-        self.chart.update_translations(lang)
+        self.chart.update_translations(lang, self.settings.date_format, self.settings.time_format)
         self._update_status_label()
 
     def _update_status_label(self) -> None:
         lang = self.settings.language
         if self._updated_at:
-            self.status_label.set_text(f"{tr(lang, 'last_update')} {self._updated_at}")
+            formatted_ts = format_datetime_str(
+                self._updated_at,
+                lang,
+                self.settings.date_format,
+                self.settings.time_format,
+            )
+            self.status_label.set_text(f"{tr(lang, 'last_update')} {formatted_ts}")
         else:
             self.status_label.set_text("")
         self.offline_pill.set_visible(self._is_offline)
@@ -321,7 +350,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             base_h = max(base_h, 416)
         elif has_tax_row:
             base_h = max(base_h, 404)
-        extra_h = (255 if self.settings.keypad_visible else 0) + (285 if self.settings.mode == "advanced" else 0)
+        custom_h = 56 if (self.settings.mode == "advanced" and self.settings.chart_period == "custom") else 0
+        extra_h = (255 if self.settings.keypad_visible else 0) + (285 if self.settings.mode == "advanced" else 0) + custom_h
         target_w = max(760, base_w)
         target_h = max(340, base_h + extra_h)
         self._programmatic_resize = True
@@ -369,6 +399,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         idx = dropdown.get_selected()
         if 0 <= idx < len(PROVIDERS):
             self.settings.source = PROVIDERS[idx].id
+            self._chart_source_override = None
             log_event("SOURCE", f"Changed fiat source to {self.settings.source}")
             self.settings.save()
             self._update_tax_visibility()
@@ -380,6 +411,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         idx = dropdown.get_selected()
         if 0 <= idx < len(CRYPTO_PROVIDERS):
             self.settings.crypto_source = CRYPTO_PROVIDERS[idx].id
+            self._chart_source_override = None
             log_event("SOURCE", f"Changed crypto source to {self.settings.crypto_source}")
             self.settings.save()
             self.refresh_rates()
@@ -506,6 +538,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
     def _on_col_currency_changed(self, idx: int, code: str) -> None:
         self.settings.currencies[idx] = code
         self.settings.column_scales.pop(str(idx), None)
+        self._chart_source_override = None
         if is_crypto(code):
             self.settings.source_view = "crypto"
             self.src_crypto_btn.set_active(True)
@@ -603,7 +636,20 @@ class CoinCalcWindow(Adw.ApplicationWindow):
     def _on_chart_period_changed(self, period: str) -> None:
         self.settings.chart_period = period
         self.settings.save()
+        self._update_window_geometry()
         self._refresh_chart()
+
+    def _on_custom_dates_changed(self, start_iso: str, end_iso: str) -> None:
+        self.settings.chart_custom_start = start_iso
+        self.settings.chart_custom_end = end_iso
+        self.settings.save()
+        self._refresh_chart()
+
+    def _on_chart_source_switched(self, source_id: str, pts: list[HistoryPoint]) -> None:
+        self._chart_source_override = source_id
+        if len(self.settings.currencies) >= 2:
+            base, target = self.settings.currencies[0], self.settings.currencies[1]
+            self.chart.set_data(base, target, pts, source_id, support_source_id=source_id)
 
     # --- Rate calculation & fetching ---
 
@@ -861,11 +907,10 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
     def _effective_chart_support_source(self, base: str, target: str) -> str:
         has_crypto = is_crypto(base) or is_crypto(target)
+        if self._chart_source_override:
+            return self._chart_source_override
         source = self.settings.crypto_source if has_crypto else self.settings.source
-        info = PROVIDER_MAP.get(source)
-        if self.settings.auto_fallback_source and (not info or not info.supported_periods):
-            return "coingecko" if has_crypto else "yahoo"
-        return source
+        return effective_chart_source(source, has_crypto)
 
     def _refresh_chart(self) -> None:
         if self.settings.mode != "advanced":
@@ -881,35 +926,67 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._sync_mode_ui()
             return
 
-        has_crypto = is_crypto(base) or is_crypto(target)
-        source = self.settings.crypto_source if has_crypto else self.settings.source
-        support_source = self._effective_chart_support_source(base, target)
-        self.chart.update_source_support(support_source)
         period = self.settings.chart_period
-        auto_fallback = self.settings.auto_fallback_source
+        c_start = self.settings.chart_custom_start
+        c_end = self.settings.chart_custom_end
+        if period == "custom":
+            ok, _sd, _ed, _err = validate_custom_date_range(c_start, c_end)
+            if not ok:
+                return
 
-        info = PROVIDER_MAP.get(source)
-        if not auto_fallback and (not info or period not in info.supported_periods):
-            self.chart.set_data(base, target, [], source, support_source_id=support_source)
-            return
+        has_crypto = is_crypto(base) or is_crypto(target)
+        raw_source = self.settings.crypto_source if has_crypto else self.settings.source
+        source = self._chart_source_override or effective_chart_source(raw_source, has_crypto)
+        support_source = source
+        self.chart.update_source_support(support_source)
+        manual_mode = self.settings.chart_fallback_mode != "auto"
 
         self._hist_seq += 1
         seq = self._hist_seq
+        info = PROVIDER_MAP.get(source)
+
+        if manual_mode and (not info or period not in info.supported_periods):
+            self.chart.set_probing_state(base, target, source, support_source_id=support_source)
+
+            def _probe_unsupported() -> None:
+                opts = probe_available_chart_sources(
+                    base, target, period, custom_start=c_start, custom_end=c_end, exclude_source=source
+                )
+                GLib.idle_add(self._on_chart_probe_finished, seq, opts)
+
+            threading.Thread(target=_probe_unsupported, daemon=True).start()
+            return
 
         def _worker() -> None:
             pts: list[HistoryPoint] = []
             used_src = source
             hist_err: str | None = None
-            candidates = [source]
-            if auto_fallback:
-                pool = ("coingecko", "yahoo_crypto", "binance", "kraken") if has_crypto else ("yahoo", "frankfurter", "awesome", "bcb", "boc")
-                candidates.extend(s for s in pool if s != source)
+            if manual_mode:
+                try:
+                    pts = fetch_history(source, base, target, period, custom_start=c_start, custom_end=c_end)
+                except Exception as exc:
+                    hist_err = str(exc)
+                if len(pts) >= 2:
+                    GLib.idle_add(self._on_history_fetched, seq, base, target, pts, used_src, support_source, None)
+                    return
+                GLib.idle_add(self.chart.set_probing_state, base, target, source, support_source)
+                opts = probe_available_chart_sources(
+                    base, target, period, custom_start=c_start, custom_end=c_end, exclude_source=source
+                )
+                GLib.idle_add(self._on_chart_probe_finished, seq, opts)
+                if not opts and hist_err:
+                    log_event("HIST_ERR", f"source={source} pair={base}->{target} err={hist_err}")
+                return
+
+            # Automatic fallback mode
+            pool = ("coingecko", "yahoo_crypto", "binance", "kraken") if has_crypto else ("yahoo", "frankfurter", "awesome", "bcb", "boc")
+            candidates = [source] + [s for s in pool if s != source]
             for cand in candidates:
                 c_info = PROVIDER_MAP.get(cand)
                 if not c_info or period not in c_info.supported_periods:
                     continue
                 try:
-                    attempt = fetch_history(cand, base, target, period)
+                    attempt = fetch_history(cand, base, target, period, custom_start=c_start, custom_end=c_end)
                     if len(attempt) >= 2:
                         pts = attempt
                         used_src = cand
@@ -922,6 +999,12 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             GLib.idle_add(self._on_history_fetched, seq, base, target, pts, used_src, support_source, hist_err)
 
         threading.Thread(target=_worker, daemon=True).start()
+
+    def _on_chart_probe_finished(self, seq: int, options: list[tuple[str, list[HistoryPoint]]]) -> bool:
+        if seq != self._hist_seq:
+            return False
+        self.chart.set_probe_results(options)
+        return False
 
     def _on_history_fetched(
         self,
@@ -1054,6 +1137,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         dlg.present()
 
     def _on_settings_changed(self) -> None:
+        set_log_format(self.settings.language, self.settings.date_format, self.settings.time_format)
         self._apply_current_theme()
         self.chart.set_style(self.settings.accent_color, self.settings.decimals)
         for col in self._columns:

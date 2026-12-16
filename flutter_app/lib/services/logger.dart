@@ -1,12 +1,20 @@
 import 'dart:io';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'date_time_format.dart';
 
 const String kFeedbackEmail = '36236888+TebaldiMaster@users.noreply.github.com';
 
 class SessionLogger {
   static final List<String> _buffer = [];
   static bool persistLogs = false;
+  static String _lang = 'pt_BR';
+  static String _timeFormat = 'auto';
+
+  static void setFormat(String lang, String timeFormat) {
+    _lang = lang;
+    _timeFormat = timeFormat;
+  }
 
   static Future<void> init(bool persist) async {
     persistLogs = persist;
@@ -20,9 +28,7 @@ class SessionLogger {
   }
 
   static Future<void> log(String category, String message) async {
-    final now = DateTime.now();
-    final ts =
-        '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
+    final ts = formatAppTime(DateTime.now(), _lang, _timeFormat, withSeconds: true);
     final line = '[$ts] [$category] $message';
     _buffer.add(line);
     if (_buffer.length > 80) _buffer.removeAt(0);
@@ -67,7 +73,7 @@ String buildErrorEmailBody(ErrorReport err, {String replyEmail = ''}) {
   final cleanReply = replyEmail.replaceAll(RegExp(r'[\r\n]'), '').trim();
   final safeReply = cleanReply.length > 120 ? cleanReply.substring(0, 120) : cleanReply;
   final replyLine = safeReply.isNotEmpty ? 'E-mail para resposta: $safeReply\n' : '';
-  return 'App: CoinCalc v0.4.3.2 (Flutter)\n'
+  return 'App: CoinCalc v0.5.0 (Flutter)\n'
       'OS: ${Platform.operatingSystem} ${Platform.operatingSystemVersion}\n'
       '$replyLine'
       'Código do erro: ${err.code}\n'

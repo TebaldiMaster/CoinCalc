@@ -138,7 +138,7 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._persist_logs_row.connect("notify::active", self._on_persist_logs_changed)
         gen_group.add(self._persist_logs_row)
 
-        # Auto-fallback source switch
+        # Auto-fallback source switch (quotes)
         self._auto_fallback_row = Adw.SwitchRow(
             title=tr(lang, "settings_auto_fallback"),
             subtitle=tr(lang, "settings_auto_fallback_sub"),
@@ -146,6 +146,18 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._auto_fallback_row.set_active(self.settings.auto_fallback_source)
         self._auto_fallback_row.connect("notify::active", self._on_auto_fallback_changed)
         gen_group.add(self._auto_fallback_row)
+
+        # Chart source fallback behavior (Manual default / Auto)
+        self._chart_fallback_row = Adw.ComboRow(
+            title=tr(lang, "settings_chart_fallback"),
+            subtitle=tr(lang, "settings_chart_fallback_sub"),
+        )
+        self._chart_fallback_row.set_model(
+            Gtk.StringList.new([tr(lang, "chart_fallback_manual"), tr(lang, "chart_fallback_auto")])
+        )
+        self._chart_fallback_row.set_selected(0 if self.settings.chart_fallback_mode != "auto" else 1)
+        self._chart_fallback_row.connect("notify::selected", self._on_chart_fallback_changed)
+        gen_group.add(self._chart_fallback_row)
 
         # Page 2: Appearance
         self._app_page = Adw.PreferencesPage(
@@ -156,6 +168,20 @@ class SettingsDialog(Adw.PreferencesWindow):
 
         app_group = Adw.PreferencesGroup()
         self._app_page.add(app_group)
+
+        # 1st option: Currency display format (Code only / Code & name [default] / Name only)
+        self._display_row = Adw.ComboRow(title=tr(lang, "settings_currency_display"))
+        self._display_row.set_model(
+            Gtk.StringList.new([
+                tr(lang, "display_code_only"),
+                tr(lang, "display_code_name"),
+                tr(lang, "display_name_only"),
+            ])
+        )
+        disp_idx = {"code": 0, "code_name": 1, "name": 2}.get(self.settings.currency_display_mode, 1)
+        self._display_row.set_selected(disp_idx)
+        self._display_row.connect("notify::selected", self._on_display_mode_changed)
+        app_group.add(self._display_row)
 
         # Theme (System / Light / Dark)
         self._theme_row = Adw.ComboRow(title=tr(lang, "settings_theme"))
@@ -233,19 +259,33 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._auto_contrast_row.connect("notify::active", self._on_auto_contrast_changed)
         app_group.add(self._auto_contrast_row)
 
-        # Currency display format (Code only / Code & name [default] / Name only)
-        self._display_row = Adw.ComboRow(title=tr(lang, "settings_currency_display"))
-        self._display_row.set_model(
+        # Date format (Auto / European / American)
+        self._date_format_row = Adw.ComboRow(title=tr(lang, "settings_date_format"))
+        self._date_format_row.set_model(
             Gtk.StringList.new([
-                tr(lang, "display_code_only"),
-                tr(lang, "display_code_name"),
-                tr(lang, "display_name_only"),
+                tr(lang, "date_format_auto"),
+                tr(lang, "date_format_eu"),
+                tr(lang, "date_format_us"),
             ])
         )
-        disp_idx = {"code": 0, "code_name": 1, "name": 2}.get(self.settings.currency_display_mode, 1)
-        self._display_row.set_selected(disp_idx)
-        self._display_row.connect("notify::selected", self._on_display_mode_changed)
-        app_group.add(self._display_row)
+        df_idx = {"auto": 0, "eu": 1, "us": 2}.get(self.settings.date_format, 0)
+        self._date_format_row.set_selected(df_idx)
+        self._date_format_row.connect("notify::selected", self._on_date_format_changed)
+        app_group.add(self._date_format_row)
+
+        # Time format (Auto / 24h / 12h AM-PM)
+        self._time_format_row = Adw.ComboRow(title=tr(lang, "settings_time_format"))
+        self._time_format_row.set_model(
+            Gtk.StringList.new([
+                tr(lang, "time_format_auto"),
+                tr(lang, "time_format_24h"),
+                tr(lang, "time_format_12h"),
+            ])
+        )
+        tf_idx = {"auto": 0, "24h": 1, "12h": 2}.get(self.settings.time_format, 0)
+        self._time_format_row.set_selected(tf_idx)
+        self._time_format_row.connect("notify::selected", self._on_time_format_changed)
+        app_group.add(self._time_format_row)
 
         # Zoom (%)
         zoom_adj = Gtk.Adjustment(value=self.settings.zoom_percent, lower=75, upper=150, step_increment=5, page_increment=15)
@@ -483,6 +523,18 @@ class SettingsDialog(Adw.PreferencesWindow):
 
     def _on_auto_fallback_changed(self, row: Adw.SwitchRow, _pspec) -> None:
         self.settings.auto_fallback_source = row.get_active()
+        self._emit()
+
+    def _on_chart_fallback_changed(self, row: Adw.ComboRow, _pspec) -> None:
+        self.settings.chart_fallback_mode = "auto" if row.get_selected() == 1 else "manual"
+        self._emit()
+
+    def _on_date_format_changed(self, row: Adw.ComboRow, _pspec) -> None:
+        self.settings.date_format = ["auto", "eu", "us"][row.get_selected()]
+        self._emit()
+
+    def _on_time_format_changed(self, row: Adw.ComboRow, _pspec) -> None:
+        self.settings.time_format = ["auto", "24h", "12h"][row.get_selected()]
         self._emit()
 
     def _on_send_feedback(self, _btn: Gtk.Button) -> None:

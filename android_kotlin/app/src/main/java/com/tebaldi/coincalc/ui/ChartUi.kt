@@ -1,11 +1,16 @@
 package com.tebaldi.coincalc.ui
 
+import android.app.DatePickerDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -18,17 +23,17 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.tebaldi.coincalc.service.HistoryPoint
-import com.tebaldi.coincalc.service.MathEvaluator
-import com.tebaldi.coincalc.service.ProviderInfo
-import com.tebaldi.coincalc.service.tr
+import com.tebaldi.coincalc.service.*
+import java.util.Calendar
+import java.util.Date
 import kotlin.math.roundToInt
 
-private val CHART_PERIODS = listOf("hour", "day", "week", "month", "year", "decade")
+private val CHART_PERIODS = listOf("hour", "day", "week", "month", "year", "decade", "15y", "20y", "30y", "custom")
 
 @Composable
 fun HistoryChartCard(
@@ -37,7 +42,14 @@ fun HistoryChartCard(
     currencyCount: Int,
     providerInfo: ProviderInfo,
     period: String,
+    customStart: String,
+    customEnd: String,
+    dateFormat: String,
+    timeFormat: String,
     history: List<HistoryPoint>,
+    probingChart: Boolean,
+    probeOptions: List<Pair<String, List<HistoryPoint>>>,
+    chartFallbackMode: String,
     decimals: Int,
     lang: String,
     accentColor: Color,
@@ -45,8 +57,42 @@ fun HistoryChartCard(
     cardBg: Color,
     cardBorder: Color,
     onPeriodSelected: (String) -> Unit,
+    onCustomDatesApplied: (String, String) -> Unit,
+    onApplyProbedSource: (String, List<HistoryPoint>) -> Unit,
 ) {
+    val ctx = LocalContext.current
     var selectedIdx by remember(history) { mutableStateOf<Int?>(null) }
+    var startIso by remember(customStart) { mutableStateOf(customStart) }
+    var endIso by remember(customEnd) { mutableStateOf(customEnd) }
+    val dateErrKey = if (period == "custom") validateCustomDateRange(startIso, endIso) else null
+
+    val bgLum = MaterialTheme.colorScheme.background.luminance()
+    val isDarkBg = bgLum < 0.45f
+    val opaqueMenuBg = if (isDarkBg) Color(0xFF1B1F27) else Color(0xFFFFFFFF)
+    val errColor = if (isDarkBg) Color(0xFFF87171) else Color(0xFFDC2626)
+    val errBorder = if (isDarkBg) Color(0xFFF87171).copy(alpha = 0.65f) else Color(0xFFDC2626).copy(alpha = 0.55f)
+    val errBg = if (isDarkBg) Color(0xFFF87171).copy(alpha = 0.10f) else Color(0xFFDC2626).copy(alpha = 0.07f)
+
+    fun openSystemDatePicker(isStart: Boolean) {
+        val current = if (isStart) startIso else endIso
+        val parsed = parseIsoDateOnly(current) ?: Date()
+        val cal = Calendar.getInstance().apply { time = parsed }
+        DatePickerDialog(
+            ctx,
+            { _, y, m, d ->
+                val chosen = String.format("%04d-%02d-%02d", y, m + 1, d)
+                if (isStart) startIso = chosen else endIso = chosen
+                if (validateCustomDateRange(startIso, endIso) == null) {
+                    onCustomDatesApplied(startIso, endIso)
+                }
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH),
+        ).apply {
+            datePicker.maxDate = System.currentTimeMillis()
+        }.show()
+    }
 
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -76,11 +122,6 @@ fun HistoryChartCard(
                     ) {
                         Text(tr(lang, "period_$period"), fontSize = 12.sp)
                     }
-                    val opaqueMenuBg = if (MaterialTheme.colorScheme.background.luminance() < 0.45f) {
-                        Color(0xFF1B1F27)
-                    } else {
-                        Color(0xFFFFFFFF)
-                    }
                     DropdownMenu(
                         expanded = periodMenuOpen,
                         onDismissRequest = { periodMenuOpen = false },
@@ -108,6 +149,57 @@ fun HistoryChartCard(
                 }
             }
 
+            if (period == "custom" && currencyCount <= 2) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        val sDisp = parseIsoDateOnly(startIso)?.let { formatAppDate(it, lang, dateFormat) } ?: "--/--/----"
+                        val eDisp = parseIsoDateOnly(endIso)?.let { formatAppDate(it, lang, dateFormat) } ?: "--/--/----"
+                        OutlinedButton(
+                            onClick = { openSystemDatePicker(true) },
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, if (dateErrKey != null) errBorder else cardBorder),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Default.CalendarToday, null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("${tr(lang, "custom_start_date")}: $sDisp", fontSize = 11.sp, maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = { openSystemDatePicker(false) },
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, if (dateErrKey != null) errBorder else cardBorder),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f),
+                        ) {
+                            Icon(Icons.Default.CalendarToday, null, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("${tr(lang, "custom_end_date")}: $eDisp", fontSize = 11.sp, maxLines = 1)
+                        }
+                    }
+                    if (dateErrKey != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(errBg, RoundedCornerShape(8.dp))
+                                .border(1.dp, errBorder, RoundedCornerShape(8.dp))
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = tr(lang, dateErrKey),
+                                color = errColor,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
+                    }
+                }
+            }
+
             when {
                 currencyCount > 2 -> {
                     Text(
@@ -117,21 +209,80 @@ fun HistoryChartCard(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                     )
                 }
-                !providerInfo.supportedPeriods.contains(period) -> {
-                    Text(
-                        tr(lang, "chart_no_support"),
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                    )
-                }
-                history.size < 2 -> {
-                    Text(
-                        tr(lang, "chart_unavailable"),
-                        textAlign = TextAlign.Center,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                    )
+                !providerInfo.supportedPeriods.contains(period) || history.size < 2 -> {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                    ) {
+                        Text(
+                            tr(lang, if (!providerInfo.supportedPeriods.contains(period)) "chart_no_support" else "chart_unavailable"),
+                            textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (probingChart) {
+                            Text(
+                                tr(lang, "chart_probing_sources"),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        } else if (probeOptions.isNotEmpty()) {
+                            var selectedProbe by remember(probeOptions) { mutableStateOf(probeOptions.first().first) }
+                            var probeMenuOpen by remember { mutableStateOf(false) }
+                            Text(
+                                tr(lang, "chart_prompt_switch"),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                            )
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Box {
+                                    OutlinedButton(
+                                        onClick = { probeMenuOpen = true },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, cardBorder),
+                                    ) {
+                                        Text(getProviderInfo(selectedProbe).name, fontSize = 12.sp)
+                                    }
+                                    DropdownMenu(
+                                        expanded = probeMenuOpen,
+                                        onDismissRequest = { probeMenuOpen = false },
+                                        containerColor = opaqueMenuBg,
+                                        tonalElevation = 0.dp,
+                                    ) {
+                                        probeOptions.forEach { (cid, _) ->
+                                            DropdownMenuItem(
+                                                text = { Text(getProviderInfo(cid).name) },
+                                                onClick = {
+                                                    selectedProbe = cid
+                                                    probeMenuOpen = false
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                                Button(
+                                    onClick = {
+                                        val chosen = probeOptions.firstOrNull { it.first == selectedProbe } ?: probeOptions.first()
+                                        onApplyProbedSource(chosen.first, chosen.second)
+                                    },
+                                ) {
+                                    Text(tr(lang, "chart_apply_source"), fontSize = 12.sp)
+                                }
+                            }
+                        } else if (chartFallbackMode != "auto") {
+                            Text(
+                                tr(lang, "chart_no_other_sources"),
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+                    }
                 }
                 else -> {
                     val values = history.map { it.value }
@@ -140,6 +291,7 @@ fun HistoryChartCard(
                     val firstV = values.first()
                     val pct = if (firstV > 0) ((values.last() - firstV) / firstV) * 100.0 else 0.0
                     val pos = pct >= 0.0
+                    val spanDays = ((history.last().timestamp - history.first().timestamp) / 86400L).coerceAtLeast(1L)
 
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${tr(lang, "min_label")}: ${MathEvaluator.formatAmount(minV, decimals)}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -154,13 +306,14 @@ fun HistoryChartCard(
 
                     selectedIdx?.takeIf { it in history.indices }?.let { idx ->
                         val pt = history[idx]
+                        val lbl = formatHistoryPointLabel(pt.timestamp, period, lang, dateFormat, timeFormat, spanDays)
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = if (isGlass) Color.White.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surfaceContainerHighest,
                             border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
                         ) {
                             Text(
-                                "${pt.label}  ·  ${MathEvaluator.formatAmount(pt.value, decimals)} $targetCode",
+                                "$lbl  ·  ${MathEvaluator.formatAmount(pt.value, decimals)} $targetCode",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -232,10 +385,10 @@ fun HistoryChartCard(
                                 color = accentColor.copy(alpha = 0.45f),
                                 start = Offset(sel.x, 0f),
                                 end = Offset(sel.x, size.height),
-                                strokeWidth = 2.5f,
+                                strokeWidth = 2f,
                             )
-                            drawCircle(color = Color.White, radius = 9f, center = sel)
-                            drawCircle(color = accentColor, radius = 6f, center = sel)
+                            drawCircle(color = accentColor, radius = 9f, center = sel)
+                            drawCircle(color = Color.White, radius = 4.5f, center = sel)
                         }
                     }
                 }

@@ -2,6 +2,15 @@
 
 # Changelog (Deutsch)
 
+## [0.5.0] - 2026-12-16
+
+### Hinzugefügt & Verbessert (Alle Plattformen: Linux GTK 4, Flutter & Android Kotlin)
+- **Langfristige Zeiträume (`15`, `20`, `30 Jahre`) & Benutzerdefinierter Zeitraum:** Unterstützung über Yahoo Finance, Yahoo Crypto, Frankfurter (ab 1999), BCB PTAX, Bank of Canada und Binance bei Beibehaltung der Wise-Diagramme; nicht unterstützte Zeiträume bleiben abgeblendet und deaktiviert (Option B).
+- **Plattformspezifische Datumsauswahl & Strikte Prüfung:** Desktop bietet maskierte Felder mit gezeichneten `/`-Schrägstrichen plus Kalender-Popover; Mobilgeräte öffnen den nativen System-Datumsdialog. Bei `Startdatum >= Enddatum` erscheint ein roter Hinweis mit dünnem Rahmen passend zum Theme.
+- **Manueller/Automatischer Diagramm-Quellenwechsel:** Neue Einstellung unter **Allgemein** (Standard: **Manuell**) mit Prüfung kostenloser Quellen und blickdichtem Dropdown verfügbarer Diagramm-Anbieter.
+- **Globales Datums- & Zeitformat:** Alle Zeitstempel, Tooltip-Daten, Achsen und Logs richten sich nach Sprache sowie **Datumsformat** (`Auto`, `Europäisch`, `Amerikanisch`) und **Zeitformat** (`Auto`, `24 Std.`, `12 Std. AM/PM`) unter **Darstellung**.
+- **Reihenfolge unter Darstellung:** **Währungsanzeige** auf alle Plattformen an die **1. Stelle** verschoben.
+
 ## [0.4.4.1] - 2026-12-15 (Android)
 
 ### Behoben & Verbessert (Nur Android Kotlin)

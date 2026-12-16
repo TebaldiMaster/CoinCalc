@@ -4,6 +4,15 @@
 
 Todas as alterações relevantes do **CoinCalc** serão documentadas neste arquivo.
 
+## [0.5.0] - 2026-12-16
+
+### Adicionado & Melhorado (Todas as Plataformas: Linux GTK 4, Flutter e Android Kotlin)
+- **Períodos Longos (`15 anos`, `20 anos`, `30 anos`) e Tempo Customizado:** Adicionados os prazos de longo alcance e intervalo personalizado no Yahoo Finance, Yahoo Cripto, Frankfurter (desde 1999), BCB PTAX (`$top=15000`), Bank of Canada e Binance, mantendo gráficos na Wise e exibindo períodos indisponíveis esmaecidos e desabilitados no menu (Opção B).
+- **Seletores de Data por Plataforma & Validação Estrita:** No Desktop (Linux, Windows, macOS), campos digitáveis com barras `/` desenhadas na tela (`DD/MM/AAAA` / `MM/DD/AAAA`) sincronizados a um calendário embutido em popover; no Mobile (Android, iOS), seletores nativos de data do sistema sem digitação manual. Inverter `Data Início < Data Término` exibe aviso vermelho com borda fina adaptado ao tema.
+- **Troca Manual/Automática de Fonte nos Gráficos & Dropdown Inteligente:** Adicionada em **Configurações → Geral** a opção **Troca automática de fonte nos gráficos** (**Manual** por padrão), restringindo a troca automática anterior às cotações numéricas. Sem histórico disponível no modo Manual, o gráfico sonda fontes gratuitas e exibe dropdown opaco apenas com fontes que têm gráfico disponível (preservando a Wise na conversão).
+- **Formatação Global de Data e Hora:** Última atualização, eixo X, tooltips do gráfico, seletores e logs agora seguem automaticamente o idioma selecionado e as novas opções em **Aparência** (**Formato de data**: `Automático`, `Europeu`, `Americano`; **Formato de hora**: `Automático`, `24h`, `12h AM/PM`).
+- **Ordem em Aparência:** **Exibição das moedas** movida para a **1ª opção** em **Configurações → Aparência** em todas as plataformas.
+
 ## [0.4.4.1] - 2026-12-15 (Android)
 
 ### Corrigido & Melhorado (Apenas Android Kotlin)

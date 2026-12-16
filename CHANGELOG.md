@@ -5,6 +5,15 @@ All notable changes to **CoinCalc** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-16
+
+### Added & Improved (All Platforms: Linux GTK 4, Flutter & Android Kotlin)
+- **Long-Term Chart Periods (`15y`, `20y`, `30y`) & Custom Date Range:** Added **15 years**, **20 years**, **30 years**, and **Custom range** across Yahoo Finance, Yahoo Crypto, Frankfurter (since 1999), BCB PTAX (`$top=15000`), Bank of Canada, and Binance while preserving Wise bridge charts and keeping unsupported periods dimmed & disabled in the menu (Option B).
+- **Platform-Native Custom Date Pickers & Strict Validation:** Desktop builds (Linux, Windows, macOS) provide masked text boxes with drawn `/` slashes (`DD/MM/YYYY` / `MM/DD/YYYY`) synchronized with a built-in calendar popover, whereas mobile apps (Android, iOS) open native system date-picker dialogs. Inverting `Start Date < End Date` displays a theme-aware red inline notice with a thin border.
+- **Manual/Auto Chart Source Fallback & Smart Dropdown:** Added **Chart auto-fallback source** in **Settings → General** (defaulting to **Manual**), restricting `auto_fallback_source` to quote conversion only. When a chart lacks data in Manual mode, CoinCalc probes free compatible providers and shows an opaque dropdown listing only sources with available history (keeping Wise quote/fee settings intact).
+- **Global Locale-Aware Date & Time Formatting:** Status timestamps, chart X-axis/tooltips, date pickers, and session logs adapt dynamically to the selected language and new **Appearance** selectors (**Date format**: `Auto`, `European DD/MM/YYYY`, `American MM/DD/YYYY`; **Time format**: `Auto`, `24-hour`, `12-hour AM/PM`).
+- **Appearance Order:** Moved **Currency display** to the **1st option** in **Settings → Appearance** across GTK 4, Flutter, and Android Kotlin.
+
 ## [0.4.4.1] - 2026-12-15 (Android)
 
 ### Fixed & Improved (Android Kotlin Only)

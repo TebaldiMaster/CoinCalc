@@ -1,5 +1,6 @@
 """Currency exchange rate and historical data providers."""
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 import json
@@ -10,8 +11,9 @@ import urllib.parse
 import urllib.request
 
 from .currencies import CURRENCIES, get_currency, is_crypto
+from .formatting import validate_custom_date_range
 
-USER_AGENT = "CoinCalc/0.4.3 (Zorin OS; +https://github.com/TebaldiMaster)"
+USER_AGENT = "CoinCalc/0.5.0 (Zorin OS; +https://github.com/TebaldiMaster)"
 TIMEOUT = 10
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
@@ -26,19 +28,19 @@ class ProviderInfo:
 
 PROVIDERS: list[ProviderInfo] = [
     ProviderInfo("wise", "Wise", frozenset(), supports_tax_option=True),
-    ProviderInfo("yahoo", "Yahoo Finance", frozenset({"hour", "day", "week", "month", "year", "decade"})),
+    ProviderInfo("yahoo", "Yahoo Finance", frozenset({"hour", "day", "week", "month", "year", "decade", "15y", "20y", "30y", "custom"})),
     ProviderInfo("awesome", "AwesomeAPI", frozenset({"week", "month", "year"})),
-    ProviderInfo("frankfurter", "Frankfurter (BCE)", frozenset({"week", "month", "year", "decade"})),
-    ProviderInfo("bcb", "Banco Central do Brasil (PTAX)", frozenset({"week", "month", "year", "decade"})),
-    ProviderInfo("boc", "Bank of Canada", frozenset({"week", "month", "year", "decade"})),
+    ProviderInfo("frankfurter", "Frankfurter (BCE)", frozenset({"week", "month", "year", "decade", "15y", "20y", "custom"})),
+    ProviderInfo("bcb", "Banco Central do Brasil (PTAX)", frozenset({"week", "month", "year", "decade", "15y", "20y", "30y", "custom"})),
+    ProviderInfo("boc", "Bank of Canada", frozenset({"week", "month", "year", "decade", "custom"})),
     ProviderInfo("erapi", "ExchangeRate-API", frozenset()),
 ]
 
 CRYPTO_PROVIDERS: list[ProviderInfo] = [
     ProviderInfo("coingecko", "CoinGecko", frozenset({"hour", "day", "week", "month", "year"})),
-    ProviderInfo("binance", "Binance", frozenset({"hour", "day", "week", "month", "year", "decade"})),
+    ProviderInfo("binance", "Binance", frozenset({"hour", "day", "week", "month", "year", "decade", "custom"})),
     ProviderInfo("kraken", "Kraken", frozenset({"hour", "day", "week", "month", "year"})),
-    ProviderInfo("yahoo_crypto", "Yahoo Finance (Crypto)", frozenset({"hour", "day", "week", "month", "year", "decade"})),
+    ProviderInfo("yahoo_crypto", "Yahoo Finance (Crypto)", frozenset({"hour", "day", "week", "month", "year", "decade", "15y", "20y", "30y", "custom"})),
 ]
 
 PROVIDER_MAP: dict[str, ProviderInfo] = {p.id: p for p in (*PROVIDERS, *CRYPTO_PROVIDERS)}
@@ -50,7 +52,18 @@ PERIOD_DAYS = {
     "month": 30,
     "year": 365,
     "decade": 3650,
+    "15y": 5475,
+    "20y": 7300,
+    "30y": 10950,
 }
+
+
+def effective_chart_source(source: str, has_crypto: bool) -> str:
+    """Resolve effective chart provider while preserving Wise default chart bridge."""
+    info = PROVIDER_MAP.get(source)
+    if not info or not info.supported_periods:
+        return "coingecko" if has_crypto else "yahoo"
+    return source
 
 
 @dataclass
@@ -143,7 +156,7 @@ def fetch_wise_rates(base: str, targets: list[str], send_amount: float, with_tax
     return QuoteResult(
         base=base,
         rates=rates,
-        updated_at=datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+        updated_at=datetime.now().isoformat(timespec="seconds"),
         wise_fees=wise_fees,
     )
 
@@ -158,7 +171,7 @@ def fetch_erapi_rates(base: str) -> QuoteResult:
     return QuoteResult(
         base=base,
         rates=rates,
-        updated_at=datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+        updated_at=datetime.now().isoformat(timespec="seconds"),
     )
 
 
@@ -170,7 +183,7 @@ def fetch_frankfurter_rates(base: str) -> QuoteResult:
     return QuoteResult(
         base=base,
         rates=rates,
-        updated_at=datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+        updated_at=datetime.now().isoformat(timespec="seconds"),
     )
 
 
@@ -200,7 +213,7 @@ def fetch_yahoo_rates(base: str, targets: list[str]) -> QuoteResult:
     return QuoteResult(
         base=base,
         rates=rates,
-        updated_at=datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+        updated_at=datetime.now().isoformat(timespec="seconds"),
     )
 
 
@@ -209,7 +222,7 @@ def fetch_awesome_rates(base: str, targets: list[str]) -> QuoteResult:
     rates: dict[str, float] = {base: 1.0}
     needed = [t for t in targets if t != base]
     if not needed:
-        return QuoteResult(base=base, rates=rates, updated_at=datetime.now().strftime("%d/%m/%Y %H:%M:%S"))
+        return QuoteResult(base=base, rates=rates, updated_at=datetime.now().isoformat(timespec="seconds"))
 
     pairs = [f"{base}-{t}" for t in needed]
     url = f"https://economia.awesomeapi.com.br/json/last/{','.join(pairs)}"
@@ -245,7 +258,7 @@ def fetch_awesome_rates(base: str, targets: list[str]) -> QuoteResult:
     return QuoteResult(
         base=base,
         rates=rates,
-        updated_at=datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+        updated_at=datetime.now().isoformat(timespec="seconds"),
     )
 
 
@@ -293,7 +306,7 @@ def fetch_bcb_rates(base: str, targets: list[str]) -> QuoteResult:
     return QuoteResult(
         base=base,
         rates=rates,
-        updated_at=datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+        updated_at=datetime.now().isoformat(timespec="seconds"),
     )
 
 
@@ -319,7 +332,7 @@ def fetch_boc_rates(base: str, targets: list[str]) -> QuoteResult:
     return QuoteResult(
         base=base,
         rates=rates,
-        updated_at=datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+        updated_at=datetime.now().isoformat(timespec="seconds"),
     )
 
 
@@ -508,24 +521,61 @@ def fetch_combined_rates(
     )
 
 
-def fetch_history(source: str, base: str, target: str, period: str) -> list[HistoryPoint]:
+def _resolve_history_window(
+    period: str,
+    custom_start: str = "",
+    custom_end: str = "",
+) -> tuple[datetime, datetime, int]:
+    """Compute (start_dt, end_dt, span_days) with strict custom range validation."""
+    if period == "custom":
+        ok, s_d, e_d, err_key = validate_custom_date_range(custom_start, custom_end)
+        if not ok or s_d is None or e_d is None:
+            raise ValueError(err_key or "Invalid custom date range")
+        start_dt = datetime(s_d.year, s_d.month, s_d.day, 0, 0, 0)
+        end_dt = datetime(e_d.year, e_d.month, e_d.day, 23, 59, 59)
+        return start_dt, end_dt, max(1, (e_d - s_d).days)
+    end_dt = datetime.now()
+    days = PERIOD_DAYS.get(period, 7)
+    return end_dt - timedelta(days=days), end_dt, days
+
+
+def _yahoo_chart_url(sym: str, period: str, start_dt: datetime, end_dt: datetime, span_days: int) -> str:
+    fixed = {
+        "hour": ("2d", "1m"),
+        "day": ("2d", "15m"),
+        "week": ("5d", "1h"),
+        "month": ("1mo", "1d"),
+        "year": ("1y", "1d"),
+        "decade": ("10y", "1wk"),
+    }
+    if period in fixed:
+        rng, iv = fixed[period]
+        return f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range={rng}&interval={iv}"
+    iv = "15m" if span_days <= 2 else ("1h" if span_days <= 14 else ("1d" if span_days <= 365 else ("1wk" if span_days <= 3650 else "1mo")))
+    p1 = int(start_dt.timestamp())
+    p2 = int(end_dt.timestamp())
+    return f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?period1={p1}&period2={p2}&interval={iv}"
+
+
+def fetch_history(
+    source: str,
+    base: str,
+    target: str,
+    period: str,
+    custom_start: str = "",
+    custom_end: str = "",
+) -> list[HistoryPoint]:
     info = PROVIDER_MAP.get(source)
     if not info or period not in info.supported_periods:
         return []
     if base == target:
         return []
 
+    start_dt, end_dt, span_days = _resolve_history_window(period, custom_start, custom_end)
+
     if source == "yahoo":
-        params = {
-            "hour": ("2d", "1m", "%H:%M"),
-            "day": ("2d", "15m", "%d/%m %H:%M"),
-            "week": ("5d", "1h", "%d/%m %H:%M"),
-            "month": ("1mo", "1d", "%d/%m/%Y"),
-            "year": ("1y", "1d", "%d/%m/%Y"),
-            "decade": ("10y", "1wk", "%m/%Y"),
-        }[period]
         symbol = f"{base}{target}=X"
-        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?range={params[0]}&interval={params[1]}"
+        url = _yahoo_chart_url(symbol, period, start_dt, end_dt, span_days)
         data = _http_get_json(url)
         res = (data.get("chart") or {}).get("result") or []
         if not res:
@@ -545,7 +595,7 @@ def fetch_history(source: str, base: str, target: str, period: str) -> list[Hist
         if len(filtered) < 2 and len(valid) >= 2:
             filtered = valid[-min(len(valid), 12):]
         return [
-            HistoryPoint(ts, datetime.fromtimestamp(ts).strftime(params[2]), val)
+            HistoryPoint(ts, datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M"), val)
             for ts, val in filtered
         ]
 
@@ -558,13 +608,11 @@ def fetch_history(source: str, base: str, target: str, period: str) -> list[Hist
         points = []
         for item in reversed(data):
             ts = int(item["timestamp"])
-            lbl = datetime.fromtimestamp(ts).strftime("%d/%m/%Y")
+            lbl = datetime.fromtimestamp(ts).strftime("%Y-%m-%d %H:%M")
             points.append(HistoryPoint(ts, lbl, float(item["bid"])))
         return points
 
     if source == "frankfurter":
-        end_dt = datetime.now()
-        start_dt = end_dt - timedelta(days=PERIOD_DAYS[period])
         url = (
             f"https://api.frankfurter.app/{start_dt.strftime('%Y-%m-%d')}..{end_dt.strftime('%Y-%m-%d')}"
             f"?from={urllib.parse.quote(base)}&to={urllib.parse.quote(target)}"
@@ -576,17 +624,14 @@ def fetch_history(source: str, base: str, target: str, period: str) -> list[Hist
             val = rates_map[d_str].get(target)
             if val is not None:
                 dt = datetime.strptime(d_str, "%Y-%m-%d")
-                points.append(HistoryPoint(int(dt.timestamp()), dt.strftime("%d/%m/%Y"), float(val)))
+                points.append(HistoryPoint(int(dt.timestamp()), dt.strftime("%Y-%m-%d %H:%M"), float(val)))
         return points
 
     if source == "bcb":
-        end_dt = datetime.now()
-        start_dt = end_dt - timedelta(days=PERIOD_DAYS[period])
-
         def _bcb_series(code: str) -> dict[str, float]:
             if code == "BRL":
                 return {}
-            res = _http_get_json(_bcb_url(code, start_dt, end_dt, top=5000)).get("value") or []
+            res = _http_get_json(_bcb_url(code, start_dt, end_dt, top=15000)).get("value") or []
             by_day: dict[str, float] = {}
             for row in res:
                 day = row["dataHoraCotacao"][:10]
@@ -596,13 +641,13 @@ def fetch_history(source: str, base: str, target: str, period: str) -> list[Hist
         if target == "BRL":
             s_base = _bcb_series(base)
             return [
-                HistoryPoint(int(datetime.strptime(d, "%Y-%m-%d").timestamp()), datetime.strptime(d, "%Y-%m-%d").strftime("%d/%m/%Y"), v)
+                HistoryPoint(int(datetime.strptime(d, "%Y-%m-%d").timestamp()), f"{d} 00:00", v)
                 for d, v in sorted(s_base.items())
             ]
         if base == "BRL":
             s_tgt = _bcb_series(target)
             return [
-                HistoryPoint(int(datetime.strptime(d, "%Y-%m-%d").timestamp()), datetime.strptime(d, "%Y-%m-%d").strftime("%d/%m/%Y"), 1.0 / v)
+                HistoryPoint(int(datetime.strptime(d, "%Y-%m-%d").timestamp()), f"{d} 00:00", 1.0 / v)
                 for d, v in sorted(s_tgt.items()) if v > 0
             ]
         s_base = _bcb_series(base)
@@ -611,16 +656,19 @@ def fetch_history(source: str, base: str, target: str, period: str) -> list[Hist
         for d in sorted(set(s_base.keys()) & set(s_tgt.keys())):
             if s_tgt[d] > 0:
                 dt = datetime.strptime(d, "%Y-%m-%d")
-                points.append(HistoryPoint(int(dt.timestamp()), dt.strftime("%d/%m/%Y"), s_base[d] / s_tgt[d]))
+                points.append(HistoryPoint(int(dt.timestamp()), f"{d} 00:00", s_base[d] / s_tgt[d]))
         return points
 
     if source == "boc":
-        param = {
-            "week": "recent_weeks=2",
-            "month": "recent_months=1",
-            "year": "recent_years=1",
-            "decade": "recent_years=10",
-        }[period]
+        if period == "custom":
+            param = f"start_date={start_dt.strftime('%Y-%m-%d')}&end_date={end_dt.strftime('%Y-%m-%d')}"
+        else:
+            param = {
+                "week": "recent_weeks=2",
+                "month": "recent_months=1",
+                "year": "recent_years=1",
+                "decade": "recent_years=10",
+            }[period]
 
         def _boc_series(code: str) -> dict[str, float]:
             if code == "CAD":
@@ -713,30 +761,36 @@ def fetch_history(source: str, base: str, target: str, period: str) -> list[Hist
         return []
 
     if source == "binance":
-        interval_map = {
-            "hour": ("1m", 60),
-            "day": ("15m", 96),
-            "week": ("1h", 168),
-            "month": ("1d", 30),
-            "year": ("1d", 365),
-            "decade": ("1w", 520),
-        }
-        interval, limit = interval_map[period]
-        fmt = "%H:%M" if period == "hour" else ("%d/%m %H:%M" if period in ("day", "week") else "%d/%m/%Y")
         invert = False
         if not is_crypto(base) and is_crypto(target):
             b_sym, t_sym = target, ("USDT" if base in ("USD", "USDT") else base)
             invert = True
         else:
             b_sym, t_sym = base, ("USDT" if target in ("USD", "USDT") else target)
-        url = f"https://api.binance.com/api/v3/klines?symbol={b_sym}{t_sym}&interval={interval}&limit={limit}"
+        if period == "custom":
+            interval = "15m" if span_days <= 2 else ("1h" if span_days <= 30 else ("1d" if span_days <= 900 else "1w"))
+            url = (
+                f"https://api.binance.com/api/v3/klines?symbol={b_sym}{t_sym}"
+                f"&interval={interval}&startTime={int(start_dt.timestamp() * 1000)}&endTime={int(end_dt.timestamp() * 1000)}&limit=1000"
+            )
+        else:
+            interval_map = {
+                "hour": ("1m", 60),
+                "day": ("15m", 96),
+                "week": ("1h", 168),
+                "month": ("1d", 30),
+                "year": ("1d", 365),
+                "decade": ("1w", 520),
+            }
+            interval, limit = interval_map[period]
+            url = f"https://api.binance.com/api/v3/klines?symbol={b_sym}{t_sym}&interval={interval}&limit={limit}"
         rows = _http_get_json(url)
         if not isinstance(rows, list):
             return []
         return [
             HistoryPoint(
                 int(r[0] // 1000),
-                datetime.fromtimestamp(r[0] / 1000).strftime(fmt),
+                datetime.fromtimestamp(r[0] / 1000).strftime("%Y-%m-%d %H:%M"),
                 (1.0 / float(r[4])) if invert else float(r[4]),
             )
             for r in rows if isinstance(r, list) and len(r) > 4 and math.isfinite(float(r[4])) and float(r[4]) > 0
@@ -774,17 +828,8 @@ def fetch_history(source: str, base: str, target: str, period: str) -> list[Hist
         return []
 
     if source == "yahoo_crypto":
-        params = {
-            "hour": ("2d", "1m", "%H:%M"),
-            "day": ("2d", "15m", "%d/%m %H:%M"),
-            "week": ("5d", "1h", "%d/%m %H:%M"),
-            "month": ("1mo", "1d", "%d/%m/%Y"),
-            "year": ("1y", "1d", "%d/%m/%Y"),
-            "decade": ("10y", "1wk", "%m/%Y"),
-        }[period]
-
         def _yf_series(sym: str) -> list[tuple[int, float]]:
-            u = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range={params[0]}&interval={params[1]}"
+            u = _yahoo_chart_url(sym, period, start_dt, end_dt, span_days)
             d = _http_get_json(u)
             r = (d.get("chart") or {}).get("result") or []
             if not r:
@@ -807,12 +852,12 @@ def fetch_history(source: str, base: str, target: str, period: str) -> list[Hist
 
         if is_crypto(base) and target in ("USD", "USDT"):
             return [
-                HistoryPoint(t, datetime.fromtimestamp(t).strftime(params[2]), v)
+                HistoryPoint(t, datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M"), v)
                 for t, v in _yf_series(f"{base}-USD")
             ]
         if base in ("USD", "USDT") and is_crypto(target):
             return [
-                HistoryPoint(t, datetime.fromtimestamp(t).strftime(params[2]), 1.0 / v)
+                HistoryPoint(t, datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M"), 1.0 / v)
                 for t, v in _yf_series(f"{target}-USD") if v > 0
             ]
         if is_crypto(base) and is_crypto(target):
@@ -825,7 +870,7 @@ def fetch_history(source: str, base: str, target: str, period: str) -> list[Hist
                     while j + 1 < len(s2) and abs(s2[j + 1][0] - t) <= abs(s2[j][0] - t):
                         j += 1
                     if s2[j][1] > 0:
-                        pts_cc.append(HistoryPoint(t, datetime.fromtimestamp(t).strftime(params[2]), v1 / s2[j][1]))
+                        pts_cc.append(HistoryPoint(t, datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M"), v1 / s2[j][1]))
                 return pts_cc
             return []
         if is_crypto(base) and not is_crypto(target):
@@ -834,7 +879,7 @@ def fetch_history(source: str, base: str, target: str, period: str) -> list[Hist
             if s_c and s_f:
                 ratio = s_f[-1][1]
                 return [
-                    HistoryPoint(t, datetime.fromtimestamp(t).strftime(params[2]), v * (s_f[min(i, len(s_f) - 1)][1] if len(s_f) == len(s_c) else ratio))
+                    HistoryPoint(t, datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M"), v * (s_f[min(i, len(s_f) - 1)][1] if len(s_f) == len(s_c) else ratio))
                     for i, (t, v) in enumerate(s_c)
                 ]
         if not is_crypto(base) and is_crypto(target):
@@ -843,7 +888,43 @@ def fetch_history(source: str, base: str, target: str, period: str) -> list[Hist
             if s_c and s_f:
                 ratio = s_f[-1][1]
                 return [
-                    HistoryPoint(t, datetime.fromtimestamp(t).strftime(params[2]), (s_f[min(i, len(s_f) - 1)][1] if len(s_f) == len(s_c) else ratio) / v)
+                    HistoryPoint(t, datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M"), (s_f[min(i, len(s_f) - 1)][1] if len(s_f) == len(s_c) else ratio) / v)
                     for i, (t, v) in enumerate(s_c) if v > 0
                 ]
         return []
+
+
+def probe_available_chart_sources(
+    base: str,
+    target: str,
+    period: str,
+    custom_start: str = "",
+    custom_end: str = "",
+    exclude_source: str = "",
+) -> list[tuple[str, list[HistoryPoint]]]:
+    """Probe free providers concurrently and return those with >= 2 chart points."""
+    if base == target:
+        return []
+    has_crypto = is_crypto(base) or is_crypto(target)
+    pool = ("coingecko", "yahoo_crypto", "binance", "kraken") if has_crypto else ("yahoo", "frankfurter", "awesome", "bcb", "boc")
+    candidates = [
+        cid for cid in pool
+        if cid != exclude_source and (info := PROVIDER_MAP.get(cid)) and period in info.supported_periods
+    ]
+    if not candidates:
+        return []
+
+    found: dict[str, list[HistoryPoint]] = {}
+
+    def _try(cid: str) -> tuple[str, list[HistoryPoint]]:
+        try:
+            pts = fetch_history(cid, base, target, period, custom_start=custom_start, custom_end=custom_end)
+            return cid, pts if len(pts) >= 2 else []
+        except Exception:
+            return cid, []
+
+    with ThreadPoolExecutor(max_workers=min(4, len(candidates))) as ex:
+        for cid, pts in ex.map(_try, candidates):
+            if pts:
+                found[cid] = pts
+    return [(cid, found[cid]) for cid in candidates if cid in found]

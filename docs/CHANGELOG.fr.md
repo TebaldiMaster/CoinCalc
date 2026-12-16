@@ -2,6 +2,15 @@
 
 # Changelog (Français)
 
+## [0.5.0] - 2026-12-16
+
+### Ajouté & Amélioré (Toutes Plateformes : Linux GTK 4, Flutter & Android Kotlin)
+- **Périodes à Long Terme (`15`, `20`, `30 ans`) & Plage Personnalisée :** Prise en charge sur Yahoo Finance, Yahoo Crypto, Frankfurter (depuis 1999), BCB PTAX, Bank of Canada et Binance tout en préservant l'affichage graphique avec Wise (périodes non prises en charge grisées et désactivées, Option B).
+- **Saisie de Dates Adaptée & Validation Stricte :** Champs avec barres `/` dessinées et calendrier intégré sur ordinateur ; sélecteur natif du système sans saisie manuelle sur Android/iOS. Un message rouge à bordure fine signale immédiatement si `Date de début >= Date de fin`.
+- **Changement de Source Graphique Manuel/Auto :** Nouvelle option dans **Général** (**Manuel** par défaut) sondant les sources gratuites et proposant une liste déroulante opaque des sources disponibles.
+- **Format Global Date & Heure :** Toutes les dates et heures s'adaptent à la langue ainsi qu'aux options d'**Apparence** (**Format de date** : `Automatique`, `Européen`, `Américain` ; **Format de l'heure** : `Automatique`, `24h`, `12h AM/PM`).
+- **Ordre dans Apparence :** **Affichage des devises** déplacé en **1re position** sur toutes les plateformes.
+
 ## [0.4.4.1] - 2026-12-15 (Android)
 
 ### Corrigé & Amélioré (Android Kotlin Uniquement)

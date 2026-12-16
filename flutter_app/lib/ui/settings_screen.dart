@@ -61,7 +61,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
 
   Future<void> _checkGitHubUpdates() async {
     final lang = widget.settings.language;
-    final appVer = (!kIsWeb && Platform.isIOS) ? '0.4.4' : '0.4.3.2';
+    final appVer = '0.5.0';
     setState(() => _updateStatus = '...');
     final res = await checkLatestGitHubRelease(appVer);
     if (!mounted) return;
@@ -89,6 +89,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
   }
 
   Future<void> _save() async {
+    SessionLogger.setFormat(widget.settings.language, widget.settings.timeFormat);
     await widget.settings.save();
     widget.onChanged();
     setState(() {});
@@ -201,6 +202,22 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                   _save();
                 },
               ),
+              ListTile(
+                title: Text(tr(lang, 'chart_fallback_mode')),
+                trailing: DropdownButton<String>(
+                  value: s.chartFallbackMode,
+                  items: [
+                    DropdownMenuItem(value: 'manual', child: Text(tr(lang, 'chart_fallback_manual'))),
+                    DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'chart_fallback_auto'))),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      s.chartFallbackMode = v;
+                      _save();
+                    }
+                  },
+                ),
+              ),
             ],
           ),
 
@@ -208,6 +225,23 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
           ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              ListTile(
+                title: Text(tr(lang, 'currency_display')),
+                trailing: DropdownButton<String>(
+                  value: s.currencyDisplayMode,
+                  items: [
+                    DropdownMenuItem(value: 'code', child: Text(tr(lang, 'display_code_only'))),
+                    DropdownMenuItem(value: 'code_name', child: Text(tr(lang, 'display_code_name'))),
+                    DropdownMenuItem(value: 'name', child: Text(tr(lang, 'display_name_only'))),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      s.currencyDisplayMode = v;
+                      _save();
+                    }
+                  },
+                ),
+              ),
               ListTile(
                 title: Text(tr(lang, 'theme')),
                 trailing: DropdownButton<String>(
@@ -309,17 +343,34 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                   ),
                 ),
               ListTile(
-                title: Text(tr(lang, 'currency_display')),
+                title: Text(tr(lang, 'date_format')),
                 trailing: DropdownButton<String>(
-                  value: s.currencyDisplayMode,
+                  value: s.dateFormat,
                   items: [
-                    DropdownMenuItem(value: 'code', child: Text(tr(lang, 'display_code_only'))),
-                    DropdownMenuItem(value: 'code_name', child: Text(tr(lang, 'display_code_name'))),
-                    DropdownMenuItem(value: 'name', child: Text(tr(lang, 'display_name_only'))),
+                    DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'date_format_auto'))),
+                    DropdownMenuItem(value: 'eu', child: Text(tr(lang, 'date_format_eu'))),
+                    DropdownMenuItem(value: 'us', child: Text(tr(lang, 'date_format_us'))),
                   ],
                   onChanged: (v) {
                     if (v != null) {
-                      s.currencyDisplayMode = v;
+                      s.dateFormat = v;
+                      _save();
+                    }
+                  },
+                ),
+              ),
+              ListTile(
+                title: Text(tr(lang, 'time_format')),
+                trailing: DropdownButton<String>(
+                  value: s.timeFormat,
+                  items: [
+                    DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'time_format_auto'))),
+                    DropdownMenuItem(value: '24h', child: Text(tr(lang, 'time_format_24h'))),
+                    DropdownMenuItem(value: '12h', child: Text(tr(lang, 'time_format_12h'))),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) {
+                      s.timeFormat = v;
                       _save();
                     }
                   },
@@ -512,7 +563,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                                 onPressed: () {
                                   final msg = _feedbackCtrl.text.trim();
                                   if (msg.isNotEmpty) {
-                                    openMailto(subject: '[CoinCalc v0.4.3.2] Feedback', body: msg);
+                                    openMailto(subject: '[CoinCalc v0.5.0] Feedback', body: msg);
                                   }
                                 },
                               ),
@@ -536,7 +587,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         leading: const Icon(Icons.upgrade),
                         title: Text(tr(lang, 'update_invite_title')),
                         subtitle: Text(
-                          'v0.4.3.2 → ${_pendingUpdate!.latestVersion}'
+                          'v0.5.0 → ${_pendingUpdate!.latestVersion}'
                           '${widget.autoUpdateError.isNotEmpty ? ' · ${tr(lang, 'update_auto_failed_title')}' : ''}',
                         ),
                         trailing: FilledButton(

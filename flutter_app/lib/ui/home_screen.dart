@@ -7,10 +7,12 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/currency.dart';
 import '../services/calculator.dart';
+import '../services/date_time_format.dart';
 import '../services/i18n.dart';
 import '../services/logger.dart';
 import '../services/providers.dart';
 import '../services/settings_service.dart';
+import 'custom_date_row.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -33,6 +35,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _offline = false;
   ErrorReport? _lastError;
   List<HistoryPoint> _history = [];
+  String? _chartSourceOverride;
+  bool _probingChart = false;
+  List<(String, List<HistoryPoint>)> _probeOptions = [];
+  String? _selectedProbeId;
   String? _lastAddedFiat;
   ReleaseUpdateInfo? _pendingUpdate;
   String _autoUpdateError = '';
@@ -42,6 +48,13 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    final s = widget.settings;
+    if (s.chartCustomStart.isEmpty || s.chartCustomEnd.isEmpty) {
+      final (ds, de) = defaultCustomDatesIso();
+      if (s.chartCustomStart.isEmpty) s.chartCustomStart = ds;
+      if (s.chartCustomEnd.isEmpty) s.chartCustomEnd = de;
+    }
+    SessionLogger.setFormat(s.language, s.timeFormat);
     _syncControllers();
     _loadCacheAndRefresh();
     if (widget.settings.autoCheckUpdates) {
@@ -201,19 +214,120 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) setState(() => _history = []);
       return;
     }
+    if (s.chartPeriod == 'custom' && validateCustomDateRange(s.chartCustomStart, s.chartCustomEnd) != null) {
+      if (mounted) setState(() => _history = []);
+      return;
+    }
     final hasCrypto = isCrypto(base) || isCrypto(target);
-    final src = hasCrypto ? s.cryptoSource : s.source;
-    final candidates = [
-      src,
-      if (s.autoFallbackSource)
-        ...(hasCrypto ? ['coingecko', 'binance', 'kraken', 'yahoo_crypto'] : ['yahoo', 'frankfurter', 'awesome', 'bcb', 'boc']).where((x) => x != src),
-    ];
+    final rawSrc = hasCrypto ? s.cryptoSource : s.source;
+    final src = _chartSourceOverride ?? effectiveChartSource(rawSrc, hasCrypto);
+    final manualMode = s.chartFallbackMode != 'auto';
+    final info = getProvider(src);
+
+    if (manualMode) {
+      if (!info.supportedPeriods.contains(s.chartPeriod)) {
+        if (mounted) {
+          setState(() {
+            _history = [];
+            _probingChart = true;
+            _probeOptions = [];
+            _selectedProbeId = null;
+          });
+        }
+        final opts = await probeAvailableChartSources(
+          base: base,
+          target: target,
+          period: s.chartPeriod,
+          customStart: s.chartCustomStart,
+          customEnd: s.chartCustomEnd,
+          excludeSource: src,
+        );
+        if (mounted) {
+          setState(() {
+            _probingChart = false;
+            _probeOptions = opts;
+            _selectedProbeId = opts.isNotEmpty ? opts.first.$1 : null;
+          });
+        }
+        return;
+      }
+
+      String? lastErr;
+      try {
+        final pts = await fetchHistory(
+          source: src,
+          base: base,
+          target: target,
+          period: s.chartPeriod,
+          customStart: s.chartCustomStart,
+          customEnd: s.chartCustomEnd,
+        );
+        if (pts.length >= 2) {
+          if (mounted) {
+            setState(() {
+              _history = pts;
+              _probingChart = false;
+              _probeOptions = [];
+            });
+          }
+          return;
+        }
+      } catch (e) {
+        lastErr = e.toString();
+      }
+
+      if (mounted) {
+        setState(() {
+          _history = [];
+          _probingChart = true;
+          _probeOptions = [];
+          _selectedProbeId = null;
+        });
+      }
+      final opts = await probeAvailableChartSources(
+        base: base,
+        target: target,
+        period: s.chartPeriod,
+        customStart: s.chartCustomStart,
+        customEnd: s.chartCustomEnd,
+        excludeSource: src,
+      );
+      if (mounted) {
+        setState(() {
+          _probingChart = false;
+          _probeOptions = opts;
+          _selectedProbeId = opts.isNotEmpty ? opts.first.$1 : null;
+        });
+      }
+      if (opts.isEmpty && lastErr != null) {
+        await SessionLogger.log('HIST_ERR', '$src $base->$target: $lastErr');
+      }
+      return;
+    }
+
+    // Automatic fallback mode
+    final pool = hasCrypto ? ['coingecko', 'binance', 'kraken', 'yahoo_crypto'] : ['yahoo', 'frankfurter', 'awesome', 'bcb', 'boc'];
+    final candidates = [src, ...pool.where((x) => x != src)];
     String? lastErr;
     for (final cand in candidates) {
+      if (!getProvider(cand).supportedPeriods.contains(s.chartPeriod)) continue;
       try {
-        final pts = await fetchHistory(source: cand, base: base, target: target, period: s.chartPeriod);
+        final pts = await fetchHistory(
+          source: cand,
+          base: base,
+          target: target,
+          period: s.chartPeriod,
+          customStart: s.chartCustomStart,
+          customEnd: s.chartCustomEnd,
+        );
         if (pts.length >= 2) {
-          if (mounted) setState(() => _history = pts);
+          if (mounted) {
+            setState(() {
+              _history = pts;
+              _probingChart = false;
+              _probeOptions = [];
+            });
+          }
           return;
         }
       } catch (e) {
@@ -320,7 +434,7 @@ class _HomeScreenState extends State<HomeScreen> {
           FilledButton(
             onPressed: () {
               openMailto(
-                subject: '[CoinCalc v0.4.3.2] ${err.code}: ${err.summary}',
+                subject: '[CoinCalc v0.5.0] ${err.code}: ${err.summary}',
                 body: buildErrorEmailBody(err, replyEmail: replyCtrl.text),
               );
               Navigator.pop(ctx);
@@ -333,7 +447,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _checkUpdatesStartup() async {
-    final res = await checkLatestGitHubRelease((!kIsWeb && Platform.isIOS) ? '0.4.4' : '0.4.3.2');
+    final res = await checkLatestGitHubRelease('0.5.0');
     if (!mounted || res.status != 'update_available') return;
     setState(() => _pendingUpdate = res);
     if (widget.settings.autoUpdate) {
@@ -355,7 +469,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr(lang, 'update_popup_title')),
-        content: Text('${tr(lang, 'update_popup_body')} v0.4.3.2 → ${res.latestVersion}\n\n$summary'),
+        content: Text('${tr(lang, 'update_popup_body')} v0.5.0 → ${res.latestVersion}\n\n$summary'),
         actions: [
           TextButton(
             onPressed: () {
@@ -543,6 +657,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               .toList(),
                           onChanged: (v) {
                             if (v != null) {
+                              _chartSourceOverride = null;
                               s.cryptoSource = v;
                               s.save();
                               _refreshRates();
@@ -556,6 +671,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               .toList(),
                           onChanged: (v) {
                             if (v != null) {
+                              _chartSourceOverride = null;
                               s.source = v;
                               s.save();
                               _loadCacheAndRefresh();
@@ -662,7 +778,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             child: Text(
                               _loading
                                   ? tr(lang, 'updating')
-                                  : (_updatedAt.isNotEmpty ? '${tr(lang, 'last_update')} $_updatedAt' : ''),
+                                  : (_updatedAt.isNotEmpty
+                                      ? '${tr(lang, 'last_update')} ${formatAppDateTime(_updatedAt, lang, s.dateFormat, s.timeFormat)}'
+                                      : ''),
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ),
@@ -680,11 +798,15 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       if (s.mode == 'advanced')
                         _buildChartCard(
-                          (s.currencies.length >= 2 && (isCrypto(s.currencies[0]) || isCrypto(s.currencies[1])))
-                              ? getProvider(s.cryptoSource)
-                              : ((s.autoFallbackSource && providerInfo.supportedPeriods.isEmpty)
-                                  ? getProvider('yahoo')
-                                  : providerInfo),
+                          getProvider(
+                            _chartSourceOverride ??
+                                effectiveChartSource(
+                                  (s.currencies.length >= 2 && (isCrypto(s.currencies[0]) || isCrypto(s.currencies[1])))
+                                      ? s.cryptoSource
+                                      : s.source,
+                                  s.currencies.length >= 2 && (isCrypto(s.currencies[0]) || isCrypto(s.currencies[1])),
+                                ),
+                          ),
                         ),
                     ],
                   ),
@@ -1093,7 +1215,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const Spacer(),
                 DropdownButton<String>(
                   value: s.chartPeriod,
-                  items: ['hour', 'day', 'week', 'month', 'year', 'decade'].map((p) {
+                  items: const ['hour', 'day', 'week', 'month', 'year', 'decade', '15y', '20y', '30y', 'custom'].map((p) {
                     final ok = info.supportedPeriods.contains(p);
                     return DropdownMenuItem(
                       value: p,
@@ -1110,27 +1232,81 @@ class _HomeScreenState extends State<HomeScreen> {
                           if (v != null && info.supportedPeriods.contains(v)) {
                             s.chartPeriod = v;
                             s.save();
+                            setState(() {});
                             _refreshHistory();
                           }
                         },
                 ),
               ],
             ),
+            if (s.chartPeriod == 'custom' && s.currencies.length <= 2)
+              CustomDateRangeControls(
+                lang: lang,
+                dateFormat: s.dateFormat,
+                startIso: s.chartCustomStart,
+                endIso: s.chartCustomEnd,
+                onApply: (sIso, eIso) {
+                  s.chartCustomStart = sIso;
+                  s.chartCustomEnd = eIso;
+                  s.save();
+                  _refreshHistory();
+                },
+              ),
             const SizedBox(height: 12),
             if (s.currencies.length > 2)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 28),
                 child: Text(tr(lang, 'chart_disabled_multi'), textAlign: TextAlign.center),
               )
-            else if (!info.supportedPeriods.contains(s.chartPeriod))
+            else if (!info.supportedPeriods.contains(s.chartPeriod) || _history.length < 2)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 28),
-                child: Text(tr(lang, 'chart_no_support'), textAlign: TextAlign.center),
-              )
-            else if (_history.length < 2)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 28),
-                child: Text(tr(lang, 'chart_unavailable'), textAlign: TextAlign.center),
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Column(
+                  children: [
+                    Text(
+                      tr(lang, !info.supportedPeriods.contains(s.chartPeriod) ? 'chart_no_support' : 'chart_unavailable'),
+                      textAlign: TextAlign.center,
+                    ),
+                    if (_probingChart) ...[
+                      const SizedBox(height: 12),
+                      Text(tr(lang, 'chart_probing_sources'), style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
+                    ] else if (_probeOptions.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Text(tr(lang, 'chart_prompt_switch'), textAlign: TextAlign.center),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          DropdownButton<String>(
+                            value: _selectedProbeId ?? _probeOptions.first.$1,
+                            items: _probeOptions
+                                .map((opt) => DropdownMenuItem(value: opt.$1, child: Text(getProvider(opt.$1).name)))
+                                .toList(),
+                            onChanged: (v) => setState(() => _selectedProbeId = v),
+                          ),
+                          FilledButton(
+                            onPressed: () {
+                              final chosenId = _selectedProbeId ?? _probeOptions.first.$1;
+                              final match = _probeOptions.firstWhere((e) => e.$1 == chosenId, orElse: () => _probeOptions.first);
+                              setState(() {
+                                _chartSourceOverride = match.$1;
+                                _history = match.$2;
+                                _probeOptions = [];
+                              });
+                            },
+                            child: Text(tr(lang, 'chart_apply_source')),
+                          ),
+                        ],
+                      ),
+                    ] else if (s.chartFallbackMode != 'auto') ...[
+                      const SizedBox(height: 10),
+                      Text(tr(lang, 'chart_no_other_sources'), style: Theme.of(context).textTheme.bodySmall, textAlign: TextAlign.center),
+                    ],
+                  ],
+                ),
               )
             else
               Column(
@@ -1173,8 +1349,19 @@ class _HomeScreenState extends State<HomeScreen> {
                             getTooltipItems: (spots) => spots.map((sp) {
                               final idx = sp.x.toInt().clamp(0, _history.length - 1);
                               final pt = _history[idx];
+                              final spanDays = _history.length >= 2
+                                  ? ((_history.last.timestamp - _history.first.timestamp) ~/ 86400).clamp(1, 36500)
+                                  : null;
+                              final lbl = formatHistoryPointLabel(
+                                pt.timestamp,
+                                s.chartPeriod,
+                                lang,
+                                s.dateFormat,
+                                s.timeFormat,
+                                spanDays: spanDays,
+                              );
                               return LineTooltipItem(
-                                '${pt.label}\n${pt.value.toStringAsFixed(s.decimals)}',
+                                '$lbl\n${pt.value.toStringAsFixed(s.decimals)}',
                                 const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
                               );
                             }).toList(),

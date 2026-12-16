@@ -56,7 +56,7 @@ class TestProviders(unittest.TestCase):
         self.assertTrue(PROVIDER_MAP["wise"].supports_tax_option)
         self.assertEqual(
             PROVIDER_MAP["yahoo"].supported_periods,
-            frozenset({"hour", "day", "week", "month", "year", "decade"}),
+            frozenset({"hour", "day", "week", "month", "year", "decade", "15y", "20y", "30y", "custom"}),
         )
         self.assertEqual(
             PROVIDER_MAP["awesome"].supported_periods,
@@ -64,15 +64,23 @@ class TestProviders(unittest.TestCase):
         )
         self.assertEqual(
             PROVIDER_MAP["frankfurter"].supported_periods,
-            frozenset({"week", "month", "year", "decade"}),
+            frozenset({"week", "month", "year", "decade", "15y", "20y", "custom"}),
         )
         self.assertEqual(
             PROVIDER_MAP["bcb"].supported_periods,
-            frozenset({"week", "month", "year", "decade"}),
+            frozenset({"week", "month", "year", "decade", "15y", "20y", "30y", "custom"}),
         )
         self.assertEqual(
             PROVIDER_MAP["boc"].supported_periods,
-            frozenset({"week", "month", "year", "decade"}),
+            frozenset({"week", "month", "year", "decade", "custom"}),
+        )
+        self.assertEqual(
+            PROVIDER_MAP["binance"].supported_periods,
+            frozenset({"hour", "day", "week", "month", "year", "decade", "custom"}),
+        )
+        self.assertEqual(
+            PROVIDER_MAP["yahoo_crypto"].supported_periods,
+            frozenset({"hour", "day", "week", "month", "year", "decade", "15y", "20y", "30y", "custom"}),
         )
         self.assertIn("coingecko", PROVIDER_MAP)
         self.assertIn("binance", PROVIDER_MAP)
@@ -124,10 +132,39 @@ class TestErrorsAndUpdater(unittest.TestCase):
         )
         self.assertNotIn("\nBcc:", body)
 
-        # Default display mode & background customization
+        # Default display mode, chart fallback, & date/time settings
         defaults = AppSettings()
         self.assertEqual(defaults.currency_display_mode, "code_name")
         self.assertEqual(defaults.bg_color_mode, "auto")
+        self.assertEqual(defaults.chart_fallback_mode, "manual")
+        self.assertEqual(defaults.date_format, "auto")
+        self.assertEqual(defaults.time_format, "auto")
+
+        # Locale-aware date/time formatting and strict Start < End validation
+        from coincalc.formatting import (
+            format_date,
+            format_time,
+            parts_to_iso,
+            split_iso_to_parts,
+            validate_custom_date_range,
+        )
+
+        self.assertEqual(format_date("2026-09-16T15:30:00", "pt_BR", "auto"), "16/09/2026")
+        self.assertEqual(format_date("2026-09-16T15:30:00", "en", "auto"), "09/16/2026")
+        self.assertEqual(format_date("2026-09-16T15:30:00", "ja", "auto"), "2026/09/16")
+        self.assertEqual(format_date("2026-09-16T15:30:00", "pt_BR", "us"), "09/16/2026")
+        self.assertEqual(format_date("2026-09-16T15:30:00", "en", "eu"), "16/09/2026")
+        self.assertEqual(format_time("2026-09-16T15:30:05", "pt_BR", "auto"), "15:30:05")
+        self.assertEqual(format_time("2026-09-16T15:30:05", "en", "auto"), "03:30:05 PM")
+        self.assertEqual(format_time("2026-09-16T15:30:05", "en", "24h"), "15:30:05")
+        self.assertEqual(split_iso_to_parts("2026-09-16", "en", "auto"), ("09", "16", "2026"))
+        self.assertEqual(parts_to_iso("16", "09", "2026", "pt_BR", "eu"), "2026-09-16")
+        ok, _s, _e, key = validate_custom_date_range("2026-09-16", "2026-09-10")
+        self.assertFalse(ok)
+        self.assertEqual(key, "custom_date_inverted")
+        ok_eq, _s2, _e2, key_eq = validate_custom_date_range("2026-09-16", "2026-09-16")
+        self.assertFalse(ok_eq)
+        self.assertEqual(key_eq, "custom_date_inverted")
 
         # Release summary extraction
         self.assertEqual(

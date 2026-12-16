@@ -2,6 +2,15 @@
 
 # Changelog (Español)
 
+## [0.5.0] - 2026-12-16
+
+### Añadido y Mejorado (Todas las Plataformas: Linux GTK 4, Flutter y Android Kotlin)
+- **Plazos Largos (`15`, `20`, `30 años`) y Rango Personalizado:** Soporte ampliado en Yahoo Finance, Yahoo Cripto, Frankfurter (desde 1999), BCB PTAX, Bank of Canada y Binance manteniendo los gráficos con Wise y dejando deshabilitados y atenuados los períodos no soportados (Opción B).
+- **Selectores de Fecha Nativos y Validación Estricta:** Campos con barras `/` dibujadas (`DD/MM/AAAA` / `MM/DD/AAAA`) más calendario desplegable en Escritorio; selector nativo del sistema en Android e iOS sin texto libre. Invertir `Fecha de inicio < Fecha de fin` muestra un aviso en rojo con borde fino adaptado al tema.
+- **Cambio Manual/Automático de Fuente en Gráficos:** Nueva opción en **Configuración → General** (**Manual** por defecto) con sondeo de fuentes gratuitas y lista desplegable opaca solo con proveedores disponibles.
+- **Formato Global de Fecha y Hora:** Toda la app adapta fechas y horas al idioma y a las nuevas opciones en **Apariencia** (**Formato de fecha**: `Automático`, `Europeo`, `Americano`; **Formato de hora**: `Automático`, `24h`, `12h AM/PM`).
+- **Orden en Apariencia:** **Visualización de monedas** movida al **1.er lugar** en **Configuración → Apariencia** en todas las plataformas.
+
 ## [0.4.4.1] - 2026-12-15 (Android)
 
 ### Corregido y Mejorado (Solo Android Kotlin)

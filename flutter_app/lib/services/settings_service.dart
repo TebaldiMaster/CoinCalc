@@ -19,6 +19,8 @@ class AppSettings {
   bool wiseWithTax = false;
   bool keypadVisible = false;
   String chartPeriod = 'week';
+  String chartCustomStart = '';
+  String chartCustomEnd = '';
   List<String> currencies = ['USD', 'BRL'];
   Map<String, String> columnScales = {};
   String lastAmount = '100';
@@ -28,6 +30,9 @@ class AppSettings {
   String dismissedUpdateVersion = '';
   bool persistLogs = false;
   bool autoFallbackSource = true;
+  String chartFallbackMode = 'manual'; // manual | auto
+  String dateFormat = 'auto'; // auto | eu | us
+  String timeFormat = 'auto'; // auto | 24h | 12h
   int zoomPercent = 100;
 
   Future<void> load() async {
@@ -51,6 +56,8 @@ class AppSettings {
     wiseWithTax = prefs.getBool('wiseWithTax') ?? false;
     keypadVisible = prefs.getBool('keypadVisible') ?? false;
     chartPeriod = prefs.getString('chartPeriod') ?? 'week';
+    chartCustomStart = prefs.getString('chartCustomStart') ?? '';
+    chartCustomEnd = prefs.getString('chartCustomEnd') ?? '';
     currencies = prefs.getStringList('currencies') ?? ['USD', 'BRL'];
     if (currencies.length < 2) currencies = ['USD', 'BRL'];
     if (currencies.length > 4) currencies = currencies.sublist(0, 4);
@@ -67,6 +74,12 @@ class AppSettings {
     dismissedUpdateVersion = prefs.getString('dismissedUpdateVersion') ?? '';
     persistLogs = prefs.getBool('persistLogs') ?? false;
     autoFallbackSource = prefs.getBool('autoFallbackSource') ?? true;
+    final cfm = prefs.getString('chartFallbackMode') ?? 'manual';
+    chartFallbackMode = (cfm == 'auto' || cfm == 'manual') ? cfm : 'manual';
+    final dfmt = prefs.getString('dateFormat') ?? 'auto';
+    dateFormat = (dfmt == 'auto' || dfmt == 'eu' || dfmt == 'us') ? dfmt : 'auto';
+    final tfmt = prefs.getString('timeFormat') ?? 'auto';
+    timeFormat = (tfmt == 'auto' || tfmt == '24h' || tfmt == '12h') ? tfmt : 'auto';
     zoomPercent = (prefs.getInt('zoomPercent') ?? 100).clamp(75, 150);
   }
 
@@ -89,6 +102,8 @@ class AppSettings {
     await prefs.setBool('wiseWithTax', wiseWithTax);
     await prefs.setBool('keypadVisible', keypadVisible);
     await prefs.setString('chartPeriod', chartPeriod);
+    await prefs.setString('chartCustomStart', chartCustomStart);
+    await prefs.setString('chartCustomEnd', chartCustomEnd);
     await prefs.setStringList('currencies', currencies);
     await prefs.setString('columnScales', jsonEncode(columnScales));
     await prefs.setString('lastAmount', lastAmount);
@@ -98,6 +113,9 @@ class AppSettings {
     await prefs.setString('dismissedUpdateVersion', dismissedUpdateVersion);
     await prefs.setBool('persistLogs', persistLogs);
     await prefs.setBool('autoFallbackSource', autoFallbackSource);
+    await prefs.setString('chartFallbackMode', chartFallbackMode);
+    await prefs.setString('dateFormat', dateFormat);
+    await prefs.setString('timeFormat', timeFormat);
     await prefs.setInt('zoomPercent', zoomPercent);
   }
 

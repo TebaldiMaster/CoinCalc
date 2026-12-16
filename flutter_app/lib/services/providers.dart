@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io' show Platform;
 import 'package:http/http.dart' as http;
 import '../models/currency.dart';
+import 'date_time_format.dart';
 
 class ProviderInfo {
   final String id;
@@ -19,23 +20,31 @@ class ProviderInfo {
 
 const List<ProviderInfo> kProviders = [
   ProviderInfo(id: 'wise', name: 'Wise', supportedPeriods: {}, supportsTaxOption: true),
-  ProviderInfo(id: 'yahoo', name: 'Yahoo Finance', supportedPeriods: {'hour', 'day', 'week', 'month', 'year', 'decade'}),
+  ProviderInfo(id: 'yahoo', name: 'Yahoo Finance', supportedPeriods: {'hour', 'day', 'week', 'month', 'year', 'decade', '15y', '20y', '30y', 'custom'}),
   ProviderInfo(id: 'awesome', name: 'AwesomeAPI', supportedPeriods: {'week', 'month', 'year'}),
-  ProviderInfo(id: 'frankfurter', name: 'Frankfurter (BCE)', supportedPeriods: {'week', 'month', 'year', 'decade'}),
-  ProviderInfo(id: 'bcb', name: 'Banco Central do Brasil (PTAX)', supportedPeriods: {'week', 'month', 'year', 'decade'}),
-  ProviderInfo(id: 'boc', name: 'Bank of Canada', supportedPeriods: {'week', 'month', 'year', 'decade'}),
+  ProviderInfo(id: 'frankfurter', name: 'Frankfurter (BCE)', supportedPeriods: {'week', 'month', 'year', 'decade', '15y', '20y', 'custom'}),
+  ProviderInfo(id: 'bcb', name: 'Banco Central do Brasil (PTAX)', supportedPeriods: {'week', 'month', 'year', 'decade', '15y', '20y', '30y', 'custom'}),
+  ProviderInfo(id: 'boc', name: 'Bank of Canada', supportedPeriods: {'week', 'month', 'year', 'decade', 'custom'}),
   ProviderInfo(id: 'erapi', name: 'ExchangeRate-API', supportedPeriods: {}),
 ];
 
 const List<ProviderInfo> kCryptoProviders = [
   ProviderInfo(id: 'coingecko', name: 'CoinGecko', supportedPeriods: {'hour', 'day', 'week', 'month', 'year'}),
-  ProviderInfo(id: 'binance', name: 'Binance', supportedPeriods: {'hour', 'day', 'week', 'month', 'year', 'decade'}),
+  ProviderInfo(id: 'binance', name: 'Binance', supportedPeriods: {'hour', 'day', 'week', 'month', 'year', 'decade', 'custom'}),
   ProviderInfo(id: 'kraken', name: 'Kraken', supportedPeriods: {'hour', 'day', 'week', 'month', 'year'}),
-  ProviderInfo(id: 'yahoo_crypto', name: 'Yahoo Finance (Crypto)', supportedPeriods: {'hour', 'day', 'week', 'month', 'year', 'decade'}),
+  ProviderInfo(id: 'yahoo_crypto', name: 'Yahoo Finance (Crypto)', supportedPeriods: {'hour', 'day', 'week', 'month', 'year', 'decade', '15y', '20y', '30y', 'custom'}),
 ];
 
 ProviderInfo getProvider(String id) =>
     [...kProviders, ...kCryptoProviders].firstWhere((p) => p.id == id, orElse: () => kProviders.first);
+
+String effectiveChartSource(String source, bool hasCrypto) {
+  final info = getProvider(source);
+  if (info.supportedPeriods.isEmpty) {
+    return hasCrypto ? 'coingecko' : 'yahoo';
+  }
+  return source;
+}
 
 class WiseFeeInfo {
   final double fee;
@@ -84,13 +93,12 @@ const Map<String, int> _kPeriodDays = {
   'month': 30,
   'year': 365,
   'decade': 3650,
+  '15y': 5475,
+  '20y': 7300,
+  '30y': 10950,
 };
 
-String _nowFormatted() {
-  final n = DateTime.now();
-  String two(int v) => v.toString().padLeft(2, '0');
-  return '${two(n.day)}/${two(n.month)}/${n.year} ${two(n.hour)}:${two(n.minute)}:${two(n.second)}';
-}
+String _nowFormatted() => DateTime.now().toIso8601String();
 
 dynamic _mapGet(dynamic obj, String key) => obj is Map ? obj[key] : null;
 dynamic _listGet(dynamic obj, int idx) => (obj is List && idx >= 0 && idx < obj.length) ? obj[idx] : null;
@@ -103,7 +111,7 @@ Future<dynamic> _getJson(String url) async {
     throw Exception('Only HTTPS URLs are allowed');
   }
   final res = await http
-      .get(uri, headers: const {'User-Agent': 'CoinCalc/0.4.3.2', 'Accept': 'application/json'})
+      .get(uri, headers: const {'User-Agent': 'CoinCalc/0.5.0', 'Accept': 'application/json'})
       .timeout(const Duration(seconds: 10));
   if (res.statusCode < 200 || res.statusCode >= 300) {
     throw Exception('HTTP ${res.statusCode}');
@@ -399,27 +407,57 @@ Future<QuoteResult> fetchCombinedRates({
   );
 }
 
+(DateTime, DateTime, int) _resolveHistoryWindow(String period, String customStart, String customEnd) {
+  if (period == 'custom') {
+    final err = validateCustomDateRange(customStart, customEnd);
+    if (err != null) throw Exception(err);
+    final s = DateTime.parse(customStart.trim());
+    final e = DateTime.parse(customEnd.trim());
+    final startDt = DateTime(s.year, s.month, s.day, 0, 0, 0);
+    final endDt = DateTime(e.year, e.month, e.day, 23, 59, 59);
+    final span = endDt.difference(startDt).inDays.clamp(1, 36500);
+    return (startDt, endDt, span);
+  }
+  final endDt = DateTime.now();
+  final days = _kPeriodDays[period] ?? 7;
+  return (endDt.subtract(Duration(days: days)), endDt, days);
+}
+
+String _yahooChartUrl(String sym, String period, DateTime startDt, DateTime endDt, int spanDays) {
+  final fixed = {
+    'hour': ['2d', '1m'],
+    'day': ['2d', '15m'],
+    'week': ['5d', '1h'],
+    'month': ['1mo', '1d'],
+    'year': ['1y', '1d'],
+    'decade': ['10y', '1wk'],
+  };
+  if (fixed.containsKey(period)) {
+    final m = fixed[period]!;
+    return 'https://query1.finance.yahoo.com/v8/finance/chart/${Uri.encodeComponent(sym)}?range=${m[0]}&interval=${m[1]}';
+  }
+  final iv = spanDays <= 2
+      ? '15m'
+      : (spanDays <= 14 ? '1h' : (spanDays <= 365 ? '1d' : (spanDays <= 3650 ? '1wk' : '1mo')));
+  final p1 = startDt.millisecondsSinceEpoch ~/ 1000;
+  final p2 = endDt.millisecondsSinceEpoch ~/ 1000;
+  return 'https://query1.finance.yahoo.com/v8/finance/chart/${Uri.encodeComponent(sym)}?period1=$p1&period2=$p2&interval=$iv';
+}
+
 Future<List<HistoryPoint>> fetchHistory({
   required String source,
   required String base,
   required String target,
   required String period,
+  String customStart = '',
+  String customEnd = '',
 }) async {
   final info = getProvider(source);
   if (!info.supportedPeriods.contains(period) || base == target) return [];
+  final (startDt, endDt, spanDays) = _resolveHistoryWindow(period, customStart, customEnd);
 
   if (source == 'yahoo') {
-    final map = {
-      'hour': ['2d', '1m'],
-      'day': ['2d', '15m'],
-      'week': ['5d', '1h'],
-      'month': ['1mo', '1d'],
-      'year': ['1y', '1d'],
-      'decade': ['10y', '1wk'],
-    }[period]!;
-    final data = await _getJson(
-      'https://query1.finance.yahoo.com/v8/finance/chart/$base$target=X?range=${map[0]}&interval=${map[1]}',
-    );
+    final data = await _getJson(_yahooChartUrl('$base$target=X', period, startDt, endDt, spanDays));
     final res = (_mapGet(_mapGet(data, 'chart'), 'result') as List?) ?? [];
     if (res.isEmpty) return [];
     final ts = (_mapGet(res.first, 'timestamp') as List?) ?? [];
@@ -461,10 +499,8 @@ Future<List<HistoryPoint>> fetchHistory({
   }
 
   if (source == 'frankfurter') {
-    final end = DateTime.now();
-    final start = end.subtract(Duration(days: _kPeriodDays[period] ?? 7));
     String iso(DateTime d) => d.toIso8601String().substring(0, 10);
-    final data = await _getJson('https://api.frankfurter.app/${iso(start)}..${iso(end)}?from=$base&to=$target');
+    final data = await _getJson('https://api.frankfurter.app/${iso(startDt)}..${iso(endDt)}?from=$base&to=$target');
     final ratesMap = (data['rates'] as Map<String, dynamic>?) ?? {};
     final keys = ratesMap.keys.toList()..sort();
     return keys.where((k) => ratesMap[k][target] != null).map((k) {
@@ -478,8 +514,6 @@ Future<List<HistoryPoint>> fetchHistory({
   }
 
   if (source == 'bcb') {
-    final end = DateTime.now();
-    final start = end.subtract(Duration(days: _kPeriodDays[period] ?? 7));
     String fmt(DateTime d) => '${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}-${d.year}';
     String labelOf(String iso) {
       final dt = DateTime.tryParse(iso);
@@ -491,7 +525,7 @@ Future<List<HistoryPoint>> fetchHistory({
       final url =
           "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/"
           "CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)"
-          "?@moeda='$code'&@dataInicial='${fmt(start)}'&@dataFinalCotacao='${fmt(end)}'&%24top=5000&%24format=json";
+          "?@moeda='$code'&@dataInicial='${fmt(startDt)}'&@dataFinalCotacao='${fmt(endDt)}'&%24top=15000&%24format=json";
       final data = await _getJson(url);
       final vals = (_mapGet(data, 'value') as List?) ?? [];
       final byDay = <String, double>{};
@@ -522,12 +556,15 @@ Future<List<HistoryPoint>> fetchHistory({
   }
 
   if (source == 'boc') {
-    final param = {
-      'week': 'recent_weeks=2',
-      'month': 'recent_months=1',
-      'year': 'recent_years=1',
-      'decade': 'recent_years=10',
-    }[period];
+    String iso(DateTime d) => d.toIso8601String().substring(0, 10);
+    final param = period == 'custom'
+        ? 'start_date=${iso(startDt)}&end_date=${iso(endDt)}'
+        : {
+            'week': 'recent_weeks=2',
+            'month': 'recent_months=1',
+            'year': 'recent_years=1',
+            'decade': 'recent_years=10',
+          }[period];
     if (param == null) return [];
     String labelOf(String iso) {
       final dt = DateTime.tryParse(iso);
@@ -601,12 +638,20 @@ Future<List<HistoryPoint>> fetchHistory({
   }
 
   if (source == 'binance') {
-    final map = {'hour': ['1m', '60'], 'day': ['15m', '96'], 'week': ['1h', '168'], 'month': ['1d', '30'], 'year': ['1d', '365'], 'decade': ['1w', '520']}[period]!;
     final invert = !isCrypto(base) && isCrypto(target);
     final bSym = invert ? target : base;
     final tSym = (invert ? base : target);
     final quoteSym = (tSym == 'USD' || tSym == 'USDT') ? 'USDT' : tSym;
-    final rows = await _getJson('https://api.binance.com/api/v3/klines?symbol=$bSym$quoteSym&interval=${map[0]}&limit=${map[1]}') as List;
+    late final String url;
+    if (period == 'custom') {
+      final iv = spanDays <= 2 ? '15m' : (spanDays <= 30 ? '1h' : (spanDays <= 900 ? '1d' : '1w'));
+      url =
+          'https://api.binance.com/api/v3/klines?symbol=$bSym$quoteSym&interval=$iv&startTime=${startDt.millisecondsSinceEpoch}&endTime=${endDt.millisecondsSinceEpoch}&limit=1000';
+    } else {
+      final map = {'hour': ['1m', '60'], 'day': ['15m', '96'], 'week': ['1h', '168'], 'month': ['1d', '30'], 'year': ['1d', '365'], 'decade': ['1w', '520']}[period]!;
+      url = 'https://api.binance.com/api/v3/klines?symbol=$bSym$quoteSym&interval=${map[0]}&limit=${map[1]}';
+    }
+    final rows = await _getJson(url) as List;
     return rows.map((r) {
       final ts = ((r[0] as num).toInt() ~/ 1000);
       final dt = DateTime.fromMillisecondsSinceEpoch(ts * 1000);
@@ -663,16 +708,8 @@ Future<List<HistoryPoint>> fetchHistory({
   }
 
   if (source == 'yahoo_crypto') {
-    final map = {
-      'hour': ['2d', '1m'],
-      'day': ['2d', '15m'],
-      'week': ['5d', '1h'],
-      'month': ['1mo', '1d'],
-      'year': ['1y', '1d'],
-      'decade': ['10y', '1wk'],
-    }[period]!;
     Future<List<HistoryPoint>> yfCrypto(String sym, bool invert) async {
-      final data = await _getJson('https://query1.finance.yahoo.com/v8/finance/chart/${Uri.encodeComponent(sym)}?range=${map[0]}&interval=${map[1]}');
+      final data = await _getJson(_yahooChartUrl(sym, period, startDt, endDt, spanDays));
       final res = (_mapGet(_mapGet(data, 'chart'), 'result') as List?) ?? [];
       if (res.isEmpty) return [];
       final ts = (_mapGet(res.first, 'timestamp') as List?) ?? [];
@@ -709,6 +746,44 @@ Future<List<HistoryPoint>> fetchHistory({
   }
 
   return [];
+}
+
+Future<List<(String, List<HistoryPoint>)>> probeAvailableChartSources({
+  required String base,
+  required String target,
+  required String period,
+  String customStart = '',
+  String customEnd = '',
+  String excludeSource = '',
+}) async {
+  if (base == target) return [];
+  final hasCrypto = isCrypto(base) || isCrypto(target);
+  final pool = hasCrypto
+      ? const ['coingecko', 'yahoo_crypto', 'binance', 'kraken']
+      : const ['yahoo', 'frankfurter', 'awesome', 'bcb', 'boc'];
+  final candidates = pool
+      .where((cid) => cid != excludeSource && getProvider(cid).supportedPeriods.contains(period))
+      .toList();
+  if (candidates.isEmpty) return [];
+
+  final attempts = await Future.wait(
+    candidates.map((cid) async {
+      try {
+        final pts = await fetchHistory(
+          source: cid,
+          base: base,
+          target: target,
+          period: period,
+          customStart: customStart,
+          customEnd: customEnd,
+        );
+        return (cid, pts);
+      } catch (_) {
+        return (cid, const <HistoryPoint>[]);
+      }
+    }),
+  );
+  return attempts.where((e) => e.$2.length >= 2).toList();
 }
 
 class ReleaseUpdateInfo {
@@ -815,7 +890,7 @@ Future<ReleaseUpdateInfo> checkLatestGitHubRelease(String currentVersion) async 
       try {
         final req = http.Request('GET', Uri.parse('https://github.com/TebaldiMaster/CoinCalc/releases/latest'))
           ..followRedirects = false
-          ..headers['User-Agent'] = 'CoinCalc/0.4.3.2';
+          ..headers['User-Agent'] = 'CoinCalc/0.5.0';
         final streamed = await client.send(req).timeout(const Duration(seconds: 10));
         final loc = streamed.headers['location'] ?? '';
         final locUri = Uri.tryParse(loc);

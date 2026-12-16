@@ -58,10 +58,22 @@ fun CoinCalcScreen() {
     val scope = rememberCoroutineScope()
     val keyboardCtrl = LocalSoftwareKeyboardController.current
 
-    var settings by remember { mutableStateOf(store.load()) }
+    var settings by remember {
+        val loaded = store.load()
+        val withDates = if (loaded.chartCustomStart.isEmpty() || loaded.chartCustomEnd.isEmpty()) {
+            val (ds, de) = defaultCustomDatesIso()
+            loaded.copy(
+                chartCustomStart = loaded.chartCustomStart.ifEmpty { ds },
+                chartCustomEnd = loaded.chartCustomEnd.ifEmpty { de },
+            )
+        } else loaded
+        SessionLogger.setFormat(withDates.language, withDates.timeFormat)
+        mutableStateOf(withDates)
+    }
     LaunchedEffect(Unit) { SessionLogger.init(ctx, settings.persistLogs) }
 
     fun persist(next: AndroidAppSettings) {
+        SessionLogger.setFormat(next.language, next.timeFormat)
         settings = next
         store.save(next)
     }
@@ -155,6 +167,9 @@ fun CoinCalcScreen() {
             var isOffline by remember { mutableStateOf(false) }
             var loading by remember { mutableStateOf(false) }
             var history by remember { mutableStateOf<List<HistoryPoint>>(emptyList()) }
+            var chartSourceOverride by remember { mutableStateOf<String?>(null) }
+            var probingChart by remember { mutableStateOf(false) }
+            var probeOptions by remember { mutableStateOf<List<Pair<String, List<HistoryPoint>>>>(emptyList()) }
             var showKeypad by remember { mutableStateOf(false) }
             var showSettings by remember { mutableStateOf(false) }
             var pickerColumnIdx by remember { mutableStateOf<Int?>(null) }
@@ -217,24 +232,78 @@ fun CoinCalcScreen() {
                     history = emptyList()
                     return
                 }
+                if (curSettings.chartPeriod == "custom" &&
+                    validateCustomDateRange(curSettings.chartCustomStart, curSettings.chartCustomEnd) != null
+                ) {
+                    history = emptyList()
+                    return
+                }
                 val hasCrypto = isCrypto(base) || isCrypto(target)
-                val src = if (hasCrypto) curSettings.cryptoSource else curSettings.fiatSource
+                val rawSrc = if (hasCrypto) curSettings.cryptoSource else curSettings.fiatSource
+                val src = chartSourceOverride ?: effectiveChartSource(rawSrc, hasCrypto)
+                val manualMode = curSettings.chartFallbackMode != "auto"
+                val info = getProviderInfo(src)
+
                 scope.launch {
-                    val candidates = buildList {
-                        add(src)
-                        if (curSettings.autoFallbackSource) {
-                            val pool = if (hasCrypto) listOf("coingecko", "binance", "kraken", "yahoo_crypto")
-                            else listOf("yahoo", "frankfurter", "awesome", "bcb", "boc")
-                            addAll(pool.filter { it != src })
+                    if (manualMode) {
+                        if (!info.supportedPeriods.contains(curSettings.chartPeriod)) {
+                            history = emptyList()
+                            probingChart = true
+                            probeOptions = emptyList()
+                            val opts = probeAvailableChartSources(
+                                base = base,
+                                target = target,
+                                period = curSettings.chartPeriod,
+                                customStart = curSettings.chartCustomStart,
+                                customEnd = curSettings.chartCustomEnd,
+                                excludeSource = src,
+                            )
+                            probingChart = false
+                            probeOptions = opts
+                            return@launch
                         }
-                    }
-                    var lastErr: String? = null
-                    for (cand in candidates) {
-                        val pts = runCatching { fetchHistory(cand, base, target, curSettings.chartPeriod) }
-                            .onFailure { lastErr = it.message }
-                            .getOrNull()
+                        var lastErr: String? = null
+                        val pts = runCatching {
+                            fetchHistory(src, base, target, curSettings.chartPeriod, curSettings.chartCustomStart, curSettings.chartCustomEnd)
+                        }.onFailure { lastErr = it.message }.getOrNull()
                         if (pts != null && pts.size >= 2) {
                             history = pts
+                            probingChart = false
+                            probeOptions = emptyList()
+                            return@launch
+                        }
+                        history = emptyList()
+                        probingChart = true
+                        probeOptions = emptyList()
+                        val opts = probeAvailableChartSources(
+                            base = base,
+                            target = target,
+                            period = curSettings.chartPeriod,
+                            customStart = curSettings.chartCustomStart,
+                            customEnd = curSettings.chartCustomEnd,
+                            excludeSource = src,
+                        )
+                        probingChart = false
+                        probeOptions = opts
+                        if (opts.isEmpty() && lastErr != null) {
+                            SessionLogger.log("HIST_ERR", "source=$src pair=$base->$target err=$lastErr")
+                        }
+                        return@launch
+                    }
+
+                    val pool = if (hasCrypto) listOf("coingecko", "binance", "kraken", "yahoo_crypto")
+                    else listOf("yahoo", "frankfurter", "awesome", "bcb", "boc")
+                    val candidates = listOf(src) + pool.filter { it != src }
+                    var lastErr: String? = null
+                    for (cand in candidates) {
+                        if (!getProviderInfo(cand).supportedPeriods.contains(curSettings.chartPeriod)) continue
+                        val pts = runCatching {
+                            fetchHistory(cand, base, target, curSettings.chartPeriod, curSettings.chartCustomStart, curSettings.chartCustomEnd)
+                        }.onFailure { lastErr = it.message }.getOrNull()
+                        if (pts != null && pts.size >= 2) {
+                            history = pts
+                            probingChart = false
+                            probeOptions = emptyList()
                             return@launch
                         }
                     }
@@ -354,7 +423,7 @@ fun CoinCalcScreen() {
                 }
                 refresh(settings)
                 if (settings.autoCheckUpdates) {
-                    val upd = checkLatestGitHubRelease("0.4.4.1")
+                    val upd = checkLatestGitHubRelease("0.5.0")
                     if (upd.status == "update_available") {
                         pendingUpdate = upd
                         if (settings.autoUpdate) {
@@ -501,6 +570,7 @@ fun CoinCalcScreen() {
                                                                 settings.copy(cryptoSource = p.id)
                                                             }
                                                             expanded = false
+                                                            chartSourceOverride = null
                                                             persist(next)
                                                             refresh(next)
                                                         },
@@ -864,7 +934,9 @@ fun CoinCalcScreen() {
                         // Status bar
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Text(
-                                text = if (updatedAt.isNotEmpty()) "${tr(lang, "last_update")} $updatedAt" else "",
+                                text = if (updatedAt.isNotEmpty()) {
+                                    "${tr(lang, "last_update")} ${formatAppDateTime(updatedAt, lang, settings.dateFormat, settings.timeFormat)}"
+                                } else "",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
@@ -886,10 +958,8 @@ fun CoinCalcScreen() {
                             val b = settings.currencies[0]
                             val t = settings.currencies[1]
                             val hasCrypto = isCrypto(b) || isCrypto(t)
-                            val rawInfo = getProviderInfo(if (hasCrypto) settings.cryptoSource else settings.fiatSource)
-                            val effInfo = if (settings.autoFallbackSource && rawInfo.supportedPeriods.isEmpty()) {
-                                getProviderInfo(if (hasCrypto) "coingecko" else "yahoo")
-                            } else rawInfo
+                            val rawSrc = if (hasCrypto) settings.cryptoSource else settings.fiatSource
+                            val effInfo = getProviderInfo(chartSourceOverride ?: effectiveChartSource(rawSrc, hasCrypto))
 
                             HistoryChartCard(
                                 baseCode = b,
@@ -897,7 +967,14 @@ fun CoinCalcScreen() {
                                 currencyCount = settings.currencies.size,
                                 providerInfo = effInfo,
                                 period = settings.chartPeriod,
+                                customStart = settings.chartCustomStart,
+                                customEnd = settings.chartCustomEnd,
+                                dateFormat = settings.dateFormat,
+                                timeFormat = settings.timeFormat,
                                 history = history,
+                                probingChart = probingChart,
+                                probeOptions = probeOptions,
+                                chartFallbackMode = settings.chartFallbackMode,
                                 decimals = settings.decimals,
                                 lang = lang,
                                 accentColor = accent,
@@ -908,6 +985,16 @@ fun CoinCalcScreen() {
                                     val next = settings.copy(chartPeriod = p)
                                     persist(next)
                                     refreshHistory(next)
+                                },
+                                onCustomDatesApplied = { sIso, eIso ->
+                                    val next = settings.copy(chartCustomStart = sIso, chartCustomEnd = eIso)
+                                    persist(next)
+                                    refreshHistory(next)
+                                },
+                                onApplyProbedSource = { chosenId, pts ->
+                                    chartSourceOverride = chosenId
+                                    history = pts
+                                    probeOptions = emptyList()
                                 },
                             )
                         }
@@ -985,11 +1072,11 @@ fun CoinCalcScreen() {
                             Button(
                                 onClick = {
                                     val cleanReply = replyEmail.replace(Regex("[\r\n]"), "").trim().take(120)
-                                    val body = "App: CoinCalc v0.4.4.1 (Android Kotlin)\n" +
+                                    val body = "App: CoinCalc v0.5.0 (Android Kotlin)\n" +
                                         (if (cleanReply.isNotEmpty()) "Resposta: $cleanReply\n" else "") +
                                         "Código: ${errorCode ?: "-"}\nErro: $msg\n\nLog:\n${SessionLogger.recent()}"
                                     val uri = Uri.parse(
-                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.4.1] ${errorCode ?: "ERR"}")}&body=${Uri.encode(body)}",
+                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.5.0] ${errorCode ?: "ERR"}")}&body=${Uri.encode(body)}",
                                     )
                                     ctx.startActivity(Intent(Intent.ACTION_SENDTO, uri))
                                     errorMsg = null
@@ -1006,7 +1093,7 @@ fun CoinCalcScreen() {
                     AlertDialog(
                         onDismissRequest = { showUpdatePopup = null },
                         title = { Text(tr(lang, "update_popup_title")) },
-                        text = { Text("${tr(lang, "update_popup_body")} v0.4.4.1 → ${upd.latestVersion}\n\n$summary") },
+                        text = { Text("${tr(lang, "update_popup_body")} v0.5.0 → ${upd.latestVersion}\n\n$summary") },
                         confirmButton = {
                             Button(
                                 onClick = {
@@ -1105,7 +1192,9 @@ fun CoinCalcScreen() {
                             val needRefresh = next.fiatSource != settings.fiatSource ||
                                 next.cryptoSource != settings.cryptoSource ||
                                 next.autoFallbackSource != settings.autoFallbackSource
-                            val needHistory = next.mode != settings.mode || next.chartPeriod != settings.chartPeriod
+                            val needHistory = next.mode != settings.mode ||
+                                next.chartPeriod != settings.chartPeriod ||
+                                next.chartFallbackMode != settings.chartFallbackMode
                             persist(next)
                             recalculate(next)
                             if (needRefresh) refresh(next)

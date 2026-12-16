@@ -27,6 +27,8 @@ data class AndroidAppSettings(
     val sourceView: String = "fiat",
     val wiseWithTax: Boolean = false,
     val chartPeriod: String = "week",
+    val chartCustomStart: String = "",
+    val chartCustomEnd: String = "",
     val currencies: List<String> = listOf("USD", "BRL"),
     val columnScales: Map<Int, String> = emptyMap(),
     val lastAmount: String = "100",
@@ -36,6 +38,9 @@ data class AndroidAppSettings(
     val dismissedUpdateVersion: String = "",
     val persistLogs: Boolean = false,
     val autoFallbackSource: Boolean = true,
+    val chartFallbackMode: String = "manual", // manual | auto
+    val dateFormat: String = "auto", // auto | eu | us
+    val timeFormat: String = "auto", // auto | 24h | 12h
     val zoomPercent: Int = 100,
 )
 
@@ -49,6 +54,13 @@ object SessionLogger {
     private val buffer = ArrayDeque<String>(85)
     private var persist = false
     private var logFile: File? = null
+    private var logLang = "pt_BR"
+    private var logTimeFormat = "auto"
+
+    fun setFormat(lang: String, timeFormat: String) {
+        logLang = lang
+        logTimeFormat = timeFormat
+    }
 
     fun init(context: Context, persistLogs: Boolean) {
         persist = persistLogs
@@ -70,7 +82,7 @@ object SessionLogger {
 
     @Synchronized
     fun log(category: String, message: String) {
-        val ts = SimpleDateFormat("HH:mm:ss", Locale.US).format(Date())
+        val ts = formatAppTime(Date(), logLang, logTimeFormat, withSeconds = true)
         val line = "[$ts] [$category] $message"
         if (buffer.size >= 80) buffer.removeFirst()
         buffer.addLast(line)
@@ -125,6 +137,8 @@ class SettingsStore(context: Context) {
             sourceView = prefs.getString("sourceView", "fiat") ?: "fiat",
             wiseWithTax = prefs.getBoolean("wiseWithTax", false),
             chartPeriod = prefs.getString("chartPeriod", "week") ?: "week",
+            chartCustomStart = prefs.getString("chartCustomStart", "") ?: "",
+            chartCustomEnd = prefs.getString("chartCustomEnd", "") ?: "",
             currencies = curs,
             columnScales = scales,
             lastAmount = prefs.getString("lastAmount", "100") ?: "100",
@@ -134,6 +148,9 @@ class SettingsStore(context: Context) {
             dismissedUpdateVersion = prefs.getString("dismissedUpdateVersion", "") ?: "",
             persistLogs = prefs.getBoolean("persistLogs", false),
             autoFallbackSource = prefs.getBoolean("autoFallbackSource", true),
+            chartFallbackMode = (prefs.getString("chartFallbackMode", "manual") ?: "manual").let { if (it in listOf("manual", "auto")) it else "manual" },
+            dateFormat = (prefs.getString("dateFormat", "auto") ?: "auto").let { if (it in listOf("auto", "eu", "us")) it else "auto" },
+            timeFormat = (prefs.getString("timeFormat", "auto") ?: "auto").let { if (it in listOf("auto", "24h", "12h")) it else "auto" },
             zoomPercent = prefs.getInt("zoomPercent", 100).coerceIn(75, 150),
         )
     }
@@ -160,6 +177,8 @@ class SettingsStore(context: Context) {
             .putString("sourceView", s.sourceView)
             .putBoolean("wiseWithTax", s.wiseWithTax)
             .putString("chartPeriod", s.chartPeriod)
+            .putString("chartCustomStart", s.chartCustomStart)
+            .putString("chartCustomEnd", s.chartCustomEnd)
             .putString("currencies", cursJson)
             .putString("columnScales", scalesObj.toString())
             .putString("lastAmount", s.lastAmount)
@@ -169,6 +188,9 @@ class SettingsStore(context: Context) {
             .putString("dismissedUpdateVersion", s.dismissedUpdateVersion)
             .putBoolean("persistLogs", s.persistLogs)
             .putBoolean("autoFallbackSource", s.autoFallbackSource)
+            .putString("chartFallbackMode", s.chartFallbackMode)
+            .putString("dateFormat", s.dateFormat)
+            .putString("timeFormat", s.timeFormat)
             .putInt("zoomPercent", s.zoomPercent)
             .apply()
     }

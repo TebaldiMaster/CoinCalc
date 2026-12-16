@@ -266,6 +266,31 @@ def apply_theme(
         color: #e01b24;
         font-weight: 600;
     }}
+    .coincalc-date-box {{
+        border: 1px solid alpha(@window_fg_color, 0.24);
+        border-radius: 8px;
+        padding: 2px 6px;
+        background-color: alpha(@window_fg_color, 0.04);
+    }}
+    .coincalc-date-box-invalid {{
+        border-color: {"#f87171" if dark_ctx else "#dc2626"};
+    }}
+    .coincalc-date-seg {{
+        min-height: 24px;
+        padding: 2px 4px;
+        background: transparent;
+        border: none;
+        box-shadow: none;
+    }}
+    .coincalc-date-error {{
+        color: {"#f87171" if dark_ctx else "#dc2626"};
+        border: 1px solid {"alpha(#f87171, 0.65)" if dark_ctx else "alpha(#dc2626, 0.55)"};
+        background-color: {"alpha(#f87171, 0.10)" if dark_ctx else "alpha(#dc2626, 0.07)"};
+        border-radius: 8px;
+        padding: 6px 10px;
+        font-size: 0.88em;
+        font-weight: 500;
+    }}
     .coincalc-swatch {{
         min-width: 28px;
         min-height: 28px;

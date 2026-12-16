@@ -47,7 +47,9 @@ class AppSettings:
     source_view: str = "fiat"      # fiat | crypto (UI toggle only; both run simultaneously)
     wise_with_tax: bool = False
     keypad_visible: bool = False
-    chart_period: str = "week"     # day | week | month | year | decade
+    chart_period: str = "week"     # hour | day | week | month | year | decade | 15y | 20y | 30y | custom
+    chart_custom_start: str = ""   # YYYY-MM-DD
+    chart_custom_end: str = ""     # YYYY-MM-DD
     currencies: list[str] = field(default_factory=lambda: ["USD", "BRL"])
     column_scales: dict[str, str] = field(default_factory=dict)
     last_amount: str = "100"
@@ -57,6 +59,9 @@ class AppSettings:
     dismissed_update_version: str = ""
     persist_logs: bool = False
     auto_fallback_source: bool = True
+    chart_fallback_mode: str = "manual"  # manual | auto
+    date_format: str = "auto"            # auto | eu | us
+    time_format: str = "auto"            # auto | 24h | 12h
     zoom_percent: int = 100
 
     @classmethod
@@ -81,6 +86,12 @@ class AppSettings:
                 obj.bg_color_mode = "auto"
             if obj.font_color_mode not in ("auto", "custom"):
                 obj.font_color_mode = "auto"
+            if obj.chart_fallback_mode not in ("manual", "auto"):
+                obj.chart_fallback_mode = "manual"
+            if obj.date_format not in ("auto", "eu", "us"):
+                obj.date_format = "auto"
+            if obj.time_format not in ("auto", "24h", "12h"):
+                obj.time_format = "auto"
             if obj.active_column >= len(obj.currencies):
                 obj.active_column = 0
             return obj

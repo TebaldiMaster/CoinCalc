@@ -120,7 +120,7 @@ fun SettingsScreenDialog(
                             titleContentColor = safeOnBg,
                             navigationIconContentColor = safeOnBg,
                         ),
-                        title = { Text("${tr(lang, "settings")} · v0.4.4.1") },
+                        title = { Text("${tr(lang, "settings")} · v0.5.0") },
                         navigationIcon = {
                             IconButton(onClick = onClose) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -207,6 +207,32 @@ fun SettingsScreenDialog(
                                 checked = settings.autoFallbackSource,
                                 onCheckedChange = { onUpdateSettings(settings.copy(autoFallbackSource = it)) },
                             )
+                            var cfmOpen by remember { mutableStateOf(false) }
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text(tr(lang, "chart_fallback_mode"), modifier = Modifier.weight(1f))
+                                Box {
+                                    val cfmKey = if (settings.chartFallbackMode == "auto") "chart_fallback_auto" else "chart_fallback_manual"
+                                    OutlinedButton(onClick = { cfmOpen = true }) {
+                                        Text(tr(lang, cfmKey), maxLines = 1)
+                                    }
+                                    DropdownMenu(
+                                        expanded = cfmOpen,
+                                        onDismissRequest = { cfmOpen = false },
+                                        containerColor = opaqueCard,
+                                        tonalElevation = 0.dp,
+                                    ) {
+                                        listOf("manual" to "chart_fallback_manual", "auto" to "chart_fallback_auto").forEach { (id, k) ->
+                                            DropdownMenuItem(
+                                                text = { Text(tr(lang, k)) },
+                                                onClick = {
+                                                    cfmOpen = false
+                                                    onUpdateSettings(settings.copy(chartFallbackMode = id))
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                             SwitchRow(
                                 label = tr(lang, "auto_check_updates"),
                                 checked = settings.autoCheckUpdates,
@@ -229,6 +255,41 @@ fun SettingsScreenDialog(
                         }
 
                         1 -> {
+                            var dispOpen by remember { mutableStateOf(false) }
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text(tr(lang, "currency_display"), modifier = Modifier.weight(1f))
+                                Box {
+                                    val lblKey = when (settings.currencyDisplayMode) {
+                                        "code" -> "display_code_only"
+                                        "name" -> "display_name_only"
+                                        else -> "display_code_name"
+                                    }
+                                    OutlinedButton(onClick = { dispOpen = true }) {
+                                        Text(tr(lang, lblKey), maxLines = 1)
+                                    }
+                                    DropdownMenu(
+                                        expanded = dispOpen,
+                                        onDismissRequest = { dispOpen = false },
+                                        containerColor = opaqueCard,
+                                        tonalElevation = 0.dp,
+                                    ) {
+                                        listOf(
+                                            "code" to "display_code_only",
+                                            "code_name" to "display_code_name",
+                                            "name" to "display_name_only",
+                                        ).forEach { (id, k) ->
+                                            DropdownMenuItem(
+                                                text = { Text(tr(lang, k)) },
+                                                onClick = {
+                                                    dispOpen = false
+                                                    onUpdateSettings(settings.copy(currencyDisplayMode = id))
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
                             var themeOpen by remember { mutableStateOf(false) }
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                 Text(tr(lang, "theme"), modifier = Modifier.weight(1f))
@@ -346,34 +407,69 @@ fun SettingsScreenDialog(
                                 onCheckedChange = { onUpdateSettings(settings.copy(autoContrast = it)) },
                             )
 
-                            var dispOpen by remember { mutableStateOf(false) }
+                            var dfmtOpen by remember { mutableStateOf(false) }
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Text(tr(lang, "currency_display"), modifier = Modifier.weight(1f))
+                                Text(tr(lang, "date_format"), modifier = Modifier.weight(1f))
                                 Box {
-                                    val lblKey = when (settings.currencyDisplayMode) {
-                                        "code" -> "display_code_only"
-                                        "name" -> "display_name_only"
-                                        else -> "display_code_name"
+                                    val dfKey = when (settings.dateFormat) {
+                                        "eu" -> "date_format_eu"
+                                        "us" -> "date_format_us"
+                                        else -> "date_format_auto"
                                     }
-                                    OutlinedButton(onClick = { dispOpen = true }) {
-                                        Text(tr(lang, lblKey), maxLines = 1)
+                                    OutlinedButton(onClick = { dfmtOpen = true }) {
+                                        Text(tr(lang, dfKey), maxLines = 1)
                                     }
                                     DropdownMenu(
-                                        expanded = dispOpen,
-                                        onDismissRequest = { dispOpen = false },
+                                        expanded = dfmtOpen,
+                                        onDismissRequest = { dfmtOpen = false },
                                         containerColor = opaqueCard,
                                         tonalElevation = 0.dp,
                                     ) {
                                         listOf(
-                                            "code" to "display_code_only",
-                                            "code_name" to "display_code_name",
-                                            "name" to "display_name_only",
+                                            "auto" to "date_format_auto",
+                                            "eu" to "date_format_eu",
+                                            "us" to "date_format_us",
                                         ).forEach { (id, k) ->
                                             DropdownMenuItem(
                                                 text = { Text(tr(lang, k)) },
                                                 onClick = {
-                                                    dispOpen = false
-                                                    onUpdateSettings(settings.copy(currencyDisplayMode = id))
+                                                    dfmtOpen = false
+                                                    onUpdateSettings(settings.copy(dateFormat = id))
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            var tfmtOpen by remember { mutableStateOf(false) }
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                Text(tr(lang, "time_format"), modifier = Modifier.weight(1f))
+                                Box {
+                                    val tfKey = when (settings.timeFormat) {
+                                        "24h" -> "time_format_24h"
+                                        "12h" -> "time_format_12h"
+                                        else -> "time_format_auto"
+                                    }
+                                    OutlinedButton(onClick = { tfmtOpen = true }) {
+                                        Text(tr(lang, tfKey), maxLines = 1)
+                                    }
+                                    DropdownMenu(
+                                        expanded = tfmtOpen,
+                                        onDismissRequest = { tfmtOpen = false },
+                                        containerColor = opaqueCard,
+                                        tonalElevation = 0.dp,
+                                    ) {
+                                        listOf(
+                                            "auto" to "time_format_auto",
+                                            "24h" to "time_format_24h",
+                                            "12h" to "time_format_12h",
+                                        ).forEach { (id, k) ->
+                                            DropdownMenuItem(
+                                                text = { Text(tr(lang, k)) },
+                                                onClick = {
+                                                    tfmtOpen = false
+                                                    onUpdateSettings(settings.copy(timeFormat = id))
                                                 },
                                             )
                                         }
@@ -445,7 +541,7 @@ fun SettingsScreenDialog(
                                                 val msg = feedbackText.trim()
                                                 if (msg.isNotEmpty()) {
                                                     val uri = Uri.parse(
-                                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.4.4.1] Feedback")}&body=${Uri.encode(msg)}",
+                                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.5.0] Feedback")}&body=${Uri.encode(msg)}",
                                                     )
                                                     ctx.startActivity(Intent(Intent.ACTION_SENDTO, uri))
                                                 }
@@ -461,13 +557,13 @@ fun SettingsScreenDialog(
                                                 onClick = {
                                                     scope.launch {
                                                         checkStatus = "..."
-                                                        val res = checkLatestGitHubRelease("0.4.4.1")
+                                                        val res = checkLatestGitHubRelease("0.5.0")
                                                         if (res.status == "update_available") {
                                                             localPending = res
                                                             checkStatus = "${tr(lang, "updates_available")} ${res.latestVersion}"
                                                         } else if (res.status == "up_to_date") {
                                                             localPending = null
-                                                            val upMsg = "${tr(lang, "updates_up_to_date")} (v0.4.4.1)"
+                                                            val upMsg = "${tr(lang, "updates_up_to_date")} (v0.5.0)"
                                                             checkStatus = upMsg
                                                             snackbarHostState.showSnackbar(upMsg)
                                                         } else {
@@ -484,7 +580,7 @@ fun SettingsScreenDialog(
                                             headlineContent = { Text(tr(lang, "update_invite_title")) },
                                             supportingContent = {
                                                 Text(
-                                                    "v0.4.4.1 → ${upd.latestVersion}" +
+                                                    "v0.5.0 → ${upd.latestVersion}" +
                                                         if (autoUpdateError.isNotEmpty()) " · ${tr(lang, "update_auto_failed_title")}" else "",
                                                 )
                                             },
@@ -655,7 +751,8 @@ fun SettingsScreenDialog(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text(
-                        "• v0.4.4.1 (Android): Todos os menus dropdown (gráfico, fonte e configurações) agora são 100% opacos e os botões do Sobre ganharam visual arredondado e clean em caixinhas agrupadas.\n\n" +
+                        "• v0.5.0: Novos prazos de longo prazo (15, 20 e 30 anos) e Tempo customizado com validação estrita Data Início < Data Término, troca manual/automática de fonte de gráficos em Geral com dropdown das fontes disponíveis (preservando Wise), formatação global de data/hora sincronizada ao idioma (Auto/Europeu/Americano e 24h/12h), e Exibição das moedas em 1º na Aparência.\n\n" +
+                            "• v0.4.4.1 (Android): Todos os menus dropdown (gráfico, fonte e configurações) agora são 100% opacos e os botões do Sobre ganharam visual arredondado e clean em caixinhas agrupadas.\n\n" +
                             "• v0.4.4: Contraste automático adaptativo ao customizar cor de fundo/fonte no Android e Linux, seta 'Recolher' apontando para cima, correção do pop-up Sobre no Android (zero crash) e renderização Markdown no Changelog + Licença sem pré-seleção no Linux.\n\n" +
                             "• v0.4.3.2: Cores dinâmicas em ícones/setinha/Com imposto, teclado retrátil com botão Recolher e toque no fundo, Configurações 100% opaca, Swap recalculando a moeda inferior, verificação de atualização com fallback e aviso de última versão, e clareza na tradução PT/ES de fonte de cotação.\n\n" +
                             "• v0.4.3.1: Link do Site Oficial acima do GitHub no Sobre, menu retrátil dinâmico 'Outras plataformas' exibindo apenas sistemas distintos da build atual, e ajuste de espaçamento dinâmico no Sobre.\n\n" +
