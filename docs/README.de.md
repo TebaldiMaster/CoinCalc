@@ -8,7 +8,7 @@
 
 **Nativer GTK 4 & Libadwaita Währungsrechner und Wechselkurs-Tracker für Linux.**
 
-[![Version](https://img.shields.io/badge/Version-0.5.0-blue.svg)](CHANGELOG.de.md)
+[![Version](https://img.shields.io/badge/Version-0.5.1-blue.svg)](CHANGELOG.de.md)
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -28,8 +28,8 @@
 - **Simultane Kursquellen (Fiat + Krypto):** **Wise** (inkl. Gebühr/Steuer), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (EZB)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada**, **Open ExchangeRate-API** + **CoinGecko**, **Binance**, **Kraken** und **Yahoo Finance (Crypto)** für 12 Kryptos/Stablecoins + **Pearl (`PEARL`)**, mit Untereinheiten-Skalen (`sat`, `Gwei`, `lamport`, `litoshi`) und automatischem Quellenwechsel.
 - **Zoom & Dynamische Skalierung:** `Ctrl + Scroll`, `Ctrl+0`, Prozentwert unter Erscheinungsbild und automatische Fensterskalierung.
 - **Multiplattform:** Linux GTK 4, **Flutter** (`flutter_app/`) und **Natives Android Kotlin / Jetpack Compose** (`android_kotlin/`).
-- **Integrierter Rechner:** Mathematische Ausdrücke (`150 + 45`, `200 * 1.15`, `%`) und ausklappbares Tastenfeld (`Ctrl+T`).
-- **Einfacher & Erweiterter Modus (`Ctrl+M`):** Interaktive **Cairo**-Verlaufsdiagramme (Tag, Woche, Monat, Jahr, Jahrzehnt) mit Min, Max, Änderung (`%`) und Hover-Tooltip.
+- **Integrierter Rechner:** Mathematische Ausdrücke (`150 + 45`, `200 * 1.15`, `%`), Rechnersymbol direkt im fokussierten Desktop-Feld (**Manuell** / **Automatisch**) und **`Einklappen ↑`**-Schaltfläche (`Ctrl+T`).
+- **Einfach- & Diagramme-Modus (`Ctrl+G`) & Hilfe (`?` / `Ctrl+H`):** Interaktive **Cairo**-Verlaufsdiagramme (**1h**, **24h**, **Woche**, **15 Tage**, **Monat**, **Quartal**, **Halbjahr**, **Jahr** [Standard], **Jahrzehnt**, **15J**, **20J**, **30J** [1996–2026 über BCB PTAX], **Benutzerdefiniert**) mit Min, Max, Änderung (`%`) und Hover-Tooltip.
 - **Einstellungen (`Ctrl+,` / `Ctrl+S`):** 2–10 Nachkommastellen, **Glass**-Standarddesign (Android)/System/Hell/Dunkel, Akzent-, Schrift- & Hintergrundfarbe, Standardanzeige **`Kürzel — Name`**, mobile Eingabe (**interner Rechner vs. Zifferntastatur**), sichtbare Rahmen, 6 Sprachen & geführte Updates.
 - **Diagnose & Feedback:** Fehlercodes (`CC-NET-001`), optionales Sitzungsprotokoll und 1-Klick-E-Mail-Bericht.
 
@@ -63,7 +63,8 @@
 | Kürzel | Aktion |
 | :--- | :--- |
 | `Ctrl+R` | Kurse aktualisieren |
-| `Ctrl+M` | Einfach / Erweitert wechseln |
+| `Ctrl+G` | Einfach / Diagramme wechseln |
+| `Ctrl+H` | Hilfe / Tastenkürzel ein-/ausblenden |
 | `Ctrl+T` | Rechner ein-/ausblenden |
 | `Ctrl + Scroll` / `Ctrl+0` | Zoom (+ / - / 100%) |
 | `Ctrl+,` / `Ctrl+S` | Einstellungen öffnen |
@@ -83,7 +84,7 @@ Die **einzigen** erfassten Daten dienen ausschließlich **Fehler-/Absturzbericht
 - **Natives Android (`android_kotlin/`):**
   - Stille Selbstaktualisierung ohne System-Installationsdialog ist außerhalb von Google Play durch Android eingeschränkt (CoinCalc führt zur Berechtigung und startet den `.apk`-Installer direkt).
   - Freies RGBA-Farbrad (`ColorWheel`): nutzt kuratierte Kontrast-Paletten.
-  - Physische Tastenkürzel (`Ctrl+R`, `Ctrl+M`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): mobil durch App-Leiste und Zoom-Regler ersetzt.
+  - Physische Tastenkürzel (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): mobil durch App-Leiste und Zoom-Regler ersetzt.
 - **Flutter (`flutter_app/` — iOS, macOS, Windows):**
   - **iOS:** Apples Sandbox verbietet direkte `.ipa`-Installation; CoinCalc zeigt ein Schritt-für-Schritt-Tutorial (`SideStore`/`AltStore`/`Sideloadly`).
   - **macOS / Portables Windows:** Öffnet die GitHub-Release-Seite für `.dmg` bzw. `.exe`/`.zip`.
@@ -93,6 +94,6 @@ Die **einzigen** erfassten Daten dienen ausschließlich **Fehler-/Absturzbericht
 ## Geplante Funktionen (Roadmap)
 
 > Die folgenden Punkte sind **geplante Updates** (noch nicht implementiert):
-- **v0.5:** Neue Diagramm-Zeiträume (**15 Jahre**, **20 Jahre**, **30 Jahre** und **Benutzerdefinierter Zeitraum** mit Start < Ende) sowie interaktive Quellen-Abfrage im Diagramm (*„Möchten Sie zu Quelle X wechseln?“*).
 - **v0.6:** Zuerst das Limit auf bis zu **6 gleichzeitige Währungen** erweitern; danach ein **3-Modi-Umschalter oben links im Diagramm** zwischen **Multi-Quellen-Modus** (auf 2 Währungen begrenzt, schließt Zusatzspalten automatisch, Farbwahl bei gleichem/verschiedenem Zeitraum), **Multi-Währungs-Modus** (gibt 2–6 Währungen bezogen auf die 1. Währung frei, anpassbare Flaggenfarben) und **Dochte- / Candlestick-Modus (OHLC)** (ebenfalls auf 2 Währungen begrenzt) sowie **Windows-Design-Stile** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**).
 - **v0.7:** Zentrierter **Wechselkurs ↔ Ultra-Rechner**-Umschalter unterhalb der Hauptleiste mit anfangs 3 Währungs-/Betragsfeldern samt Rechenoperatoren bis zum Gesamtergebnis sowie einem kleinen **„Freie Eingabe“**-Schalter für Gleichungen mit Währungsfunktionen wie `BTC(1) + USD(20)`.
+- **v0.8:** **Interaktive Tutorials** im einklappbaren **`?`-Hilfe**-Bereich für Umrechnung, Diagramme, Quellen, Rechner und Designs.

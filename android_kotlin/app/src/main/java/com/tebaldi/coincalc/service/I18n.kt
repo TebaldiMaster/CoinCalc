@@ -15,7 +15,11 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "cat_crypto" to "Cripto",
         "with_tax" to "Com imposto (Wise)",
         "simple" to "Simples",
-        "advanced" to "Avançado",
+        "advanced" to "Gráficos",
+        "show_charts" to "Exibir gráficos",
+        "help_tooltip" to "Ajuda",
+        "shortcuts" to "Atalhos",
+        "shortcuts_mobile_note" to "Toque no ícone de gráfico para alternar Simples / Gráficos, ou toque no campo de valor para abrir a calculadora.",
         "add_currency" to "Adicionar moeda (até 4)",
         "search_currency" to "Buscar moeda ou país...",
         "last_update" to "Atualizado em",
@@ -32,7 +36,10 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "period_hour" to "Hora (1h)",
         "period_day" to "Dia (24h)",
         "period_week" to "Semana",
+        "period_15d" to "15 dias",
         "period_month" to "Mês",
+        "period_3m" to "Trimestre",
+        "period_6m" to "Semestre",
         "period_year" to "Ano",
         "period_decade" to "Década",
         "settings" to "Configurações",
@@ -40,7 +47,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "appearance" to "Aparência",
         "help" to "Ajuda",
         "decimals" to "Casas decimais",
-        "mode" to "Modo de exibição",
+        "mode" to "Modo de exibição padrão",
         "language" to "Idioma",
         "auto_fallback" to "Trocar fonte de cotação automaticamente",
         "auto_check_updates" to "Verificar atualizações automaticamente",
@@ -61,12 +68,12 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "display_code_only" to "Apenas sigla",
         "display_code_name" to "Sigla e nome (padrão)",
         "display_name_only" to "Apenas nome",
-        "mobile_input_mode" to "Entrada de valores (Mobile)",
+        "mobile_input_mode" to "Comportamento da calculadora",
         "mobile_input_calculator" to "Calculadora interna (padrão)",
         "mobile_input_keyboard" to "Teclado numérico c/ símbolos",
         "zoom" to "Zoom da interface (%)",
         "about" to "Sobre",
-        "about_version" to "Versão 0.5.0",
+        "about_version" to "Versão 0.5.1",
         "about_dev" to "Desenvolvedor:",
         "about_assist" to "Com o auxílio de Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Enviar feedback",
@@ -126,13 +133,22 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "time_format_auto" to "Automático (idioma)",
         "time_format_24h" to "24 horas",
         "time_format_12h" to "12 horas (AM/PM)",
+        "group_app_behavior" to "Comportamento do App",
+        "group_sources_charts" to "Fontes de cotação e gráficos",
+        "group_updates_diag" to "Atualizações e diagnóstico",
+        "group_display_behavior" to "Comportamento de Exibição",
+        "group_colors_themes" to "Cores e temas",
     ),
     "en" to mapOf(
         "cat_fiat" to "Fiat",
         "cat_crypto" to "Crypto",
         "with_tax" to "With tax (Wise)",
         "simple" to "Simple",
-        "advanced" to "Advanced",
+        "advanced" to "Charts",
+        "show_charts" to "Show charts",
+        "help_tooltip" to "Help",
+        "shortcuts" to "Shortcuts",
+        "shortcuts_mobile_note" to "Tap the chart icon to switch Simple / Charts, or tap any currency field to open the calculator.",
         "add_currency" to "Add currency (up to 4)",
         "search_currency" to "Search currency or country...",
         "last_update" to "Updated at",
@@ -149,7 +165,10 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "period_hour" to "Hour (1h)",
         "period_day" to "Day (24h)",
         "period_week" to "Week",
+        "period_15d" to "15 days",
         "period_month" to "Month",
+        "period_3m" to "Quarter",
+        "period_6m" to "Semester",
         "period_year" to "Year",
         "period_decade" to "Decade",
         "settings" to "Settings",
@@ -157,7 +176,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "appearance" to "Appearance",
         "help" to "Help",
         "decimals" to "Decimal places",
-        "mode" to "Display mode",
+        "mode" to "Default display mode",
         "language" to "Language",
         "auto_fallback" to "Auto-switch source",
         "auto_check_updates" to "Check for updates automatically",
@@ -178,12 +197,12 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "display_code_only" to "Code only",
         "display_code_name" to "Code & name (default)",
         "display_name_only" to "Name only",
-        "mobile_input_mode" to "Value input (Mobile)",
+        "mobile_input_mode" to "Calculator behavior",
         "mobile_input_calculator" to "Internal calculator (default)",
         "mobile_input_keyboard" to "Numeric keyboard w/ symbols",
         "zoom" to "Interface zoom (%)",
         "about" to "About",
-        "about_version" to "Version 0.5.0",
+        "about_version" to "Version 0.5.1",
         "about_dev" to "Developer:",
         "about_assist" to "Built with Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Send feedback",
@@ -243,13 +262,22 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "time_format_auto" to "Automatic (language)",
         "time_format_24h" to "24-hour",
         "time_format_12h" to "12-hour (AM/PM)",
+        "group_app_behavior" to "App behavior",
+        "group_sources_charts" to "Sources and Charts",
+        "group_updates_diag" to "Updates and diagnostics",
+        "group_display_behavior" to "Display behavior",
+        "group_colors_themes" to "Colors and themes",
     ),
     "es" to mapOf(
         "cat_fiat" to "Fiduciaria",
         "cat_crypto" to "Cripto",
         "with_tax" to "Con impuesto (Wise)",
         "simple" to "Simple",
-        "advanced" to "Avanzado",
+        "advanced" to "Gráficos",
+        "show_charts" to "Mostrar gráficos",
+        "help_tooltip" to "Ayuda",
+        "shortcuts" to "Atajos",
+        "shortcuts_mobile_note" to "Toca el icono de gráfico para alternar Simple / Gráficos, o toca el campo de divisa para abrir la calculadora.",
         "add_currency" to "Agregar moneda (hasta 4)",
         "search_currency" to "Buscar moneda o país...",
         "last_update" to "Actualizado el",
@@ -266,7 +294,10 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "period_hour" to "Hora (1h)",
         "period_day" to "Día (24h)",
         "period_week" to "Semana",
+        "period_15d" to "15 días",
         "period_month" to "Mes",
+        "period_3m" to "Trimestre",
+        "period_6m" to "Semestre",
         "period_year" to "Año",
         "period_decade" to "Década",
         "settings" to "Configuración",
@@ -274,7 +305,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "appearance" to "Apariencia",
         "help" to "Ayuda",
         "decimals" to "Decimales",
-        "mode" to "Modo de visualización",
+        "mode" to "Modo de visualización predeterminado",
         "language" to "Idioma",
         "auto_fallback" to "Cambiar fuente de cotización automáticamente",
         "auto_check_updates" to "Buscar actualizaciones automáticamente",
@@ -295,12 +326,12 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "display_code_only" to "Solo código",
         "display_code_name" to "Código y nombre (predeterminado)",
         "display_name_only" to "Solo nombre",
-        "mobile_input_mode" to "Entrada de valores (Móvil)",
+        "mobile_input_mode" to "Comportamiento de la calculadora",
         "mobile_input_calculator" to "Calculadora interna (predeterminado)",
         "mobile_input_keyboard" to "Teclado numérico con símbolos",
         "zoom" to "Zoom de la interfaz (%)",
         "about" to "Acerca de",
-        "about_version" to "Versión 0.5.0",
+        "about_version" to "Versión 0.5.1",
         "about_dev" to "Desarrollador:",
         "about_assist" to "Con ayuda de Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Enviar comentarios",
@@ -360,13 +391,22 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "time_format_auto" to "Automático (idioma)",
         "time_format_24h" to "24 horas",
         "time_format_12h" to "12 horas (AM/PM)",
+        "group_app_behavior" to "Comportamiento de la app",
+        "group_sources_charts" to "Fuentes de cotización y gráficos",
+        "group_updates_diag" to "Actualizaciones y diagnóstico",
+        "group_display_behavior" to "Comportamiento de visualización",
+        "group_colors_themes" to "Colores y temas",
     ),
     "de" to mapOf(
         "cat_fiat" to "Fiat",
         "cat_crypto" to "Krypto",
         "with_tax" to "Mit Gebühr (Wise)",
         "simple" to "Einfach",
-        "advanced" to "Erweitert",
+        "advanced" to "Diagramme",
+        "show_charts" to "Diagramme anzeigen",
+        "help_tooltip" to "Hilfe",
+        "shortcuts" to "Tastenkürzel",
+        "shortcuts_mobile_note" to "Tippen Sie auf das Diagrammsymbol für Einfach / Diagramme oder auf ein Währungsfeld für den Rechner.",
         "add_currency" to "Währung hinzufügen (bis zu 4)",
         "search_currency" to "Währung oder Land suchen...",
         "last_update" to "Aktualisiert am",
@@ -383,7 +423,10 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "period_hour" to "Stunde (1h)",
         "period_day" to "Tag (24h)",
         "period_week" to "Woche",
+        "period_15d" to "15 Tage",
         "period_month" to "Monat",
+        "period_3m" to "Quartal",
+        "period_6m" to "Halbjahr",
         "period_year" to "Jahr",
         "period_decade" to "Jahrzehnt",
         "settings" to "Einstellungen",
@@ -391,7 +434,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "appearance" to "Erscheinungsbild",
         "help" to "Hilfe",
         "decimals" to "Dezimalstellen",
-        "mode" to "Anzeigemodus",
+        "mode" to "Standard-Anzeigemodus",
         "language" to "Sprache",
         "auto_fallback" to "Quelle automatisch wechseln",
         "auto_check_updates" to "Automatisch nach Updates suchen",
@@ -412,12 +455,12 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "display_code_only" to "Nur Kürzel",
         "display_code_name" to "Kürzel & Name (Standard)",
         "display_name_only" to "Nur Name",
-        "mobile_input_mode" to "Werteeingabe (Mobil)",
+        "mobile_input_mode" to "Rechner-Verhalten",
         "mobile_input_calculator" to "Interner Rechner (Standard)",
         "mobile_input_keyboard" to "Zifferntastatur m. Symbolen",
         "zoom" to "Oberflächen-Zoom (%)",
         "about" to "Über",
-        "about_version" to "Version 0.5.0",
+        "about_version" to "Version 0.5.1",
         "about_dev" to "Entwickler:",
         "about_assist" to "Mit Hilfe von Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Feedback senden",
@@ -477,13 +520,22 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "time_format_auto" to "Automatisch (Sprache)",
         "time_format_24h" to "24 Stunden",
         "time_format_12h" to "12 Stunden (AM/PM)",
+        "group_app_behavior" to "App-Verhalten",
+        "group_sources_charts" to "Quellen und Diagramme",
+        "group_updates_diag" to "Updates und Diagnose",
+        "group_display_behavior" to "Anzeigeverhalten",
+        "group_colors_themes" to "Farben und Designs",
     ),
     "fr" to mapOf(
         "cat_fiat" to "Fiduciaire",
         "cat_crypto" to "Crypto",
         "with_tax" to "Avec taxe (Wise)",
         "simple" to "Simple",
-        "advanced" to "Avancé",
+        "advanced" to "Graphiques",
+        "show_charts" to "Afficher les graphiques",
+        "help_tooltip" to "Aide",
+        "shortcuts" to "Raccourcis",
+        "shortcuts_mobile_note" to "Touchez l'icône graphique pour basculer Simple / Graphiques, ou un champ devise pour ouvrir la calculatrice.",
         "add_currency" to "Ajouter une devise (jusqu'à 4)",
         "search_currency" to "Rechercher une devise ou un pays...",
         "last_update" to "Mis à jour le",
@@ -500,7 +552,10 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "period_hour" to "Heure (1h)",
         "period_day" to "Jour (24h)",
         "period_week" to "Semaine",
+        "period_15d" to "15 jours",
         "period_month" to "Mois",
+        "period_3m" to "Trimestre",
+        "period_6m" to "Semestre",
         "period_year" to "Année",
         "period_decade" to "Décennie",
         "settings" to "Paramètres",
@@ -508,7 +563,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "appearance" to "Apparence",
         "help" to "Aide",
         "decimals" to "Décimales",
-        "mode" to "Mode d'affichage",
+        "mode" to "Mode d'affichage par défaut",
         "language" to "Langue",
         "auto_fallback" to "Changer de source automatiquement",
         "auto_check_updates" to "Vérifier les mises à jour automatiquement",
@@ -529,12 +584,12 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "display_code_only" to "Code uniquement",
         "display_code_name" to "Code et nom (par défaut)",
         "display_name_only" to "Nom uniquement",
-        "mobile_input_mode" to "Saisie des valeurs (Mobile)",
+        "mobile_input_mode" to "Comportement de la calculatrice",
         "mobile_input_calculator" to "Calculatrice interne (par défaut)",
         "mobile_input_keyboard" to "Clavier numérique av. symboles",
         "zoom" to "Zoom de l'interface (%)",
         "about" to "À propos",
-        "about_version" to "Version 0.5.0",
+        "about_version" to "Version 0.5.1",
         "about_dev" to "Développeur :",
         "about_assist" to "Avec l'aide d'Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Envoyer des commentaires",
@@ -594,13 +649,22 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "time_format_auto" to "Automatique (langue)",
         "time_format_24h" to "24 heures",
         "time_format_12h" to "12 heures (AM/PM)",
+        "group_app_behavior" to "Comportement de l'app",
+        "group_sources_charts" to "Sources et Graphiques",
+        "group_updates_diag" to "Mises à jour et diagnostics",
+        "group_display_behavior" to "Comportement d'affichage",
+        "group_colors_themes" to "Couleurs et thèmes",
     ),
     "ja" to mapOf(
         "cat_fiat" to "法定通貨",
         "cat_crypto" to "暗号資産",
         "with_tax" to "手数料・税込み (Wise)",
         "simple" to "シンプル",
-        "advanced" to "高度",
+        "advanced" to "チャート",
+        "show_charts" to "チャートを表示",
+        "help_tooltip" to "ヘルプ",
+        "shortcuts" to "ショートカット",
+        "shortcuts_mobile_note" to "グラフアイコンでシンプル/チャート切替、金額欄をタップで電卓を開きます。",
         "add_currency" to "通貨を追加（最大4つ）",
         "search_currency" to "通貨名・国名で検索...",
         "last_update" to "更新日時",
@@ -617,7 +681,10 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "period_hour" to "1時間",
         "period_day" to "24時間",
         "period_week" to "週間",
+        "period_15d" to "15日",
         "period_month" to "月間",
+        "period_3m" to "四半期",
+        "period_6m" to "半期",
         "period_year" to "年間",
         "period_decade" to "10年",
         "settings" to "設定",
@@ -625,7 +692,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "appearance" to "外観",
         "help" to "ヘルプ",
         "decimals" to "小数点以下の桁数",
-        "mode" to "表示モード",
+        "mode" to "既定の表示モード",
         "language" to "言語",
         "auto_fallback" to "ソースを自動切替",
         "auto_check_updates" to "起動時に更新を確認",
@@ -646,12 +713,12 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "display_code_only" to "通貨コードのみ",
         "display_code_name" to "コードと名称（既定）",
         "display_name_only" to "通貨名称のみ",
-        "mobile_input_mode" to "数値入力方式 (モバイル)",
+        "mobile_input_mode" to "電卓の動作",
         "mobile_input_calculator" to "内蔵電卓（既定）",
         "mobile_input_keyboard" to "記号付きテンキー",
         "zoom" to "画面ズーム (%)",
         "about" to "アプリについて",
-        "about_version" to "バージョン 0.5.0",
+        "about_version" to "バージョン 0.5.1",
         "about_dev" to "開発者:",
         "about_assist" to "Antigravity (Gemini 4 Hydrogen) の支援で構築",
         "send_feedback" to "フィードバック送信",
@@ -711,8 +778,72 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "time_format_auto" to "自動（言語に連動）",
         "time_format_24h" to "24時間制",
         "time_format_12h" to "12時間制 (AM/PM)",
+        "group_app_behavior" to "アプリの動作",
+        "group_sources_charts" to "取得元とチャート",
+        "group_updates_diag" to "アップデートと診断",
+        "group_display_behavior" to "表示動作",
+        "group_colors_themes" to "色とテーマ",
     ),
 )
 
 fun tr(lang: String, key: String): String =
     kTranslations[lang]?.get(key) ?: kTranslations["pt_BR"]?.get(key) ?: kTranslations["en"]?.get(key) ?: key
+
+fun trChangelogText(lang: String): String = when (lang) {
+    "pt_BR" -> """
+• v0.5.1: Correção real do prazo de 30 anos (BCB PTAX 1996–2026 em fatias < 2 MB; 30 anos esmaecido no Yahoo/Wise), novos prazos (15 dias, Trimestre, Semestre), Ano como padrão inicial, botão Gráficos unificado (Ctrl+G), botão Ajuda (?) retrátil com Atalhos (Ctrl+H), Comportamento da calculadora unificado e reorganização completa de Geral e Aparência, além de Changelogs alinhados ao padrão do inglês.
+
+• v0.5.0: Períodos longos (15, 20 e 30 anos), Tempo customizado com validação estrita Data Início < Data Término, troca manual/automática de fontes nos gráficos e formatação global de data e hora sincronizada ao idioma.
+
+• v0.4.4.1 (Android): Menus dropdown 100% opacos em todo o app e botões do Sobre arredondados e agrupados.
+
+• v0.4.4: Contraste automático adaptativo ao personalizar cores, seta Recolher ↑ e correção do pop-up Sobre.
+
+• v0.4.3.2: Cores dinâmicas, teclado retrátil, Configurações 100% opacas e Swap com recálculo imediato.
+
+• v0.4.3: Ícone unificado, tema Glass, bordas nos botões de moeda, calculadora interna por campo, gráficos Canvas e fluxo de atualização.
+
+• v0.4.2: Múltiplas moedas e cripto, subunidades (sat/Gwei/lamport/litoshi), Wise com IOF e relatório de erros.
+""".trimIndent()
+    "es" -> """
+• v0.5.1: Corrección real del período de 30 años (BCB PTAX 1996–2026 en bloques < 2 MB; 30 años atenuado en Yahoo/Wise), nuevos plazos (15 días, Trimestre, Semestre), Año como valor inicial, icono Gráficos unificado, botón Ayuda (?) retráctil con Atajos, Comportamiento de la calculadora y reorganización de General/Apariencia, junto con Changelogs alineados al estándar en inglés.
+
+• v0.5.0: Períodos largos (15, 20 y 30 años), Rango personalizado estricto, cambio manual/automático de fuente en gráficos y formato global de fecha y hora.
+
+• v0.4.4.1 (Android): Menús desplegables 100% opacos y botones redondeados en Acerca de.
+
+• v0.4.4: Contraste automático adaptativo, flecha Contraer ↑ y pop-up Acerca de estable.
+
+• v0.4.3.2 – v0.4.2: Colores dinámicos, tema Glass, calculadora interna por campo, gráficos Canvas y soporte cripto completo.
+""".trimIndent()
+    "de" -> """
+• v0.5.1: Echte 30-Jahre-Korrektur (BCB PTAX 1996–2026 in Blöcken < 2 MB; 30 Jahre bei Yahoo/Wise abgeblendet), neue Zeiträume (15 Tage, Quartal, Halbjahr), Jahr als Startstandard, einheitliches Diagrammsymbol, einklappbares Hilfe-Menü (?) mit Kurzhilfen, einheitliche Rechner-Einstellung sowie neu strukturierte Allgemein- & Erscheinungsbild-Bereiche und angeglichenes Changelog.
+
+• v0.5.0: Langfristige Zeiträume (15, 20, 30 Jahre), benutzerdefinierter Bereich mit strenger Prüfung, manueller/automatischer Quellenwechsel und globales Datums-/Zeitformat.
+
+• v0.4.4.1 – v0.4.2: Blickdichte Menüs, Glass-Design, adaptiver Kontrast, interaktive Canvas-Diagramme und vollständige Krypto-Unterstützung.
+""".trimIndent()
+    "fr" -> """
+• v0.5.1 : Correction réelle des 30 ans (BCB PTAX 1996–2026 par tranches < 2 Mo ; 30 ans grisé sur Yahoo/Wise), nouvelles périodes (15 jours, Trimestre, Semestre), Année par défaut, bouton Graphiques unifié, menu Aide (?) rétractable avec Raccourcis, Comportement de la calculatrice unifié, réorganisation de Général/Apparence et journaux alignés sur le modèle anglais.
+
+• v0.5.0 : Périodes longues (15, 20, 30 ans), plage personnalisée stricte, bascule manuelle/auto des sources graphiques et format global date/heure.
+
+• v0.4.4.1 – v0.4.2 : Menus 100 % opaques, thème Glass, contraste automatique, graphiques Canvas et prise en charge crypto complète.
+""".trimIndent()
+    "ja" -> """
+• v0.5.1: 30年期間の実データ修正（BCB PTAX 1996〜2026を2MB未満で分割取得、Yahoo/Wiseでは30年を非対応無効化）、新期間追加（15日・四半期・半期）、初期期間を「年間」に変更、統合されたチャートアイコン、折りたたみ可能な「ヘルプ (?)」ショートカットパネル、電卓の動作と一般／外観タブの整理、英語基準に沿った変更履歴の整備。
+
+• v0.5.0: 長期期間（15・20・30年）、厳密な日付検証付きカスタム範囲、チャート取得元の手動/自動切替、言語連動の日時形式。
+
+• v0.4.4.1 – v0.4.2: 不透明メニュー、Glassテーマ、自動コントラスト、Canvasチャート、暗号資産およびWise手数料対応。
+""".trimIndent()
+    else -> """
+• v0.5.1: Genuine 30-year chart fix (BCB PTAX 1996–2026 in < 2 MB slices; unsupported 30y dimmed on Yahoo/Wise), new timeframes (15 days, Quarter, Semester), Year as first-run default, unified Charts header icon, retractable Help (?) Shortcuts drawer, unified Calculator behavior option, reorganized General & Appearance tabs, and English-aligned Changelogs across languages.
+
+• v0.5.0: Long-term periods (15y, 20y, 30y), custom range with strict Start < End validation, Manual/Auto chart source switching, and global locale-aware Date & Time formatting.
+
+• v0.4.4.1 (Android): 100% opaque dropdowns everywhere and Zorin/Libadwaita-style rounded About boxes.
+
+• v0.4.4 – v0.4.2: Adaptive auto-contrast, Glass theme, Canvas interactive charts, multi-currency/crypto units, and Wise tax estimates.
+""".trimIndent()
+}

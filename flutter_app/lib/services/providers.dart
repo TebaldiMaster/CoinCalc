@@ -20,19 +20,19 @@ class ProviderInfo {
 
 const List<ProviderInfo> kProviders = [
   ProviderInfo(id: 'wise', name: 'Wise', supportedPeriods: {}, supportsTaxOption: true),
-  ProviderInfo(id: 'yahoo', name: 'Yahoo Finance', supportedPeriods: {'hour', 'day', 'week', 'month', 'year', 'decade', '15y', '20y', '30y', 'custom'}),
-  ProviderInfo(id: 'awesome', name: 'AwesomeAPI', supportedPeriods: {'week', 'month', 'year'}),
-  ProviderInfo(id: 'frankfurter', name: 'Frankfurter (BCE)', supportedPeriods: {'week', 'month', 'year', 'decade', '15y', '20y', 'custom'}),
-  ProviderInfo(id: 'bcb', name: 'Banco Central do Brasil (PTAX)', supportedPeriods: {'week', 'month', 'year', 'decade', '15y', '20y', '30y', 'custom'}),
-  ProviderInfo(id: 'boc', name: 'Bank of Canada', supportedPeriods: {'week', 'month', 'year', 'decade', 'custom'}),
+  ProviderInfo(id: 'yahoo', name: 'Yahoo Finance', supportedPeriods: {'hour', 'day', 'week', '15d', 'month', '3m', '6m', 'year', 'decade', '15y', '20y', 'custom'}),
+  ProviderInfo(id: 'awesome', name: 'AwesomeAPI', supportedPeriods: {'week', '15d', 'month', '3m', '6m', 'year'}),
+  ProviderInfo(id: 'frankfurter', name: 'Frankfurter (BCE)', supportedPeriods: {'week', '15d', 'month', '3m', '6m', 'year', 'decade', '15y', '20y', 'custom'}),
+  ProviderInfo(id: 'bcb', name: 'Banco Central do Brasil (PTAX)', supportedPeriods: {'week', '15d', 'month', '3m', '6m', 'year', 'decade', '15y', '20y', '30y', 'custom'}),
+  ProviderInfo(id: 'boc', name: 'Bank of Canada', supportedPeriods: {'week', '15d', 'month', '3m', '6m', 'year', 'decade', 'custom'}),
   ProviderInfo(id: 'erapi', name: 'ExchangeRate-API', supportedPeriods: {}),
 ];
 
 const List<ProviderInfo> kCryptoProviders = [
-  ProviderInfo(id: 'coingecko', name: 'CoinGecko', supportedPeriods: {'hour', 'day', 'week', 'month', 'year'}),
-  ProviderInfo(id: 'binance', name: 'Binance', supportedPeriods: {'hour', 'day', 'week', 'month', 'year', 'decade', 'custom'}),
-  ProviderInfo(id: 'kraken', name: 'Kraken', supportedPeriods: {'hour', 'day', 'week', 'month', 'year'}),
-  ProviderInfo(id: 'yahoo_crypto', name: 'Yahoo Finance (Crypto)', supportedPeriods: {'hour', 'day', 'week', 'month', 'year', 'decade', '15y', '20y', '30y', 'custom'}),
+  ProviderInfo(id: 'coingecko', name: 'CoinGecko', supportedPeriods: {'hour', 'day', 'week', '15d', 'month', '3m', '6m', 'year'}),
+  ProviderInfo(id: 'binance', name: 'Binance', supportedPeriods: {'hour', 'day', 'week', '15d', 'month', '3m', '6m', 'year', 'decade', 'custom'}),
+  ProviderInfo(id: 'kraken', name: 'Kraken', supportedPeriods: {'hour', 'day', 'week', '15d', 'month', '3m', '6m', 'year'}),
+  ProviderInfo(id: 'yahoo_crypto', name: 'Yahoo Finance (Crypto)', supportedPeriods: {'hour', 'day', 'week', '15d', 'month', '3m', '6m', 'year', 'decade', '15y', '20y', 'custom'}),
 ];
 
 ProviderInfo getProvider(String id) =>
@@ -90,7 +90,10 @@ const Map<String, int> _kPeriodDays = {
   'hour': 1,
   'day': 1,
   'week': 7,
+  '15d': 15,
   'month': 30,
+  '3m': 90,
+  '6m': 180,
   'year': 365,
   'decade': 3650,
   '15y': 5475,
@@ -111,7 +114,7 @@ Future<dynamic> _getJson(String url) async {
     throw Exception('Only HTTPS URLs are allowed');
   }
   final res = await http
-      .get(uri, headers: const {'User-Agent': 'CoinCalc/0.5.0', 'Accept': 'application/json'})
+      .get(uri, headers: const {'User-Agent': 'CoinCalc/0.5.1', 'Accept': 'application/json'})
       .timeout(const Duration(seconds: 10));
   if (res.statusCode < 200 || res.statusCode >= 300) {
     throw Exception('HTTP ${res.statusCode}');
@@ -429,6 +432,8 @@ String _yahooChartUrl(String sym, String period, DateTime startDt, DateTime endD
     'day': ['2d', '15m'],
     'week': ['5d', '1h'],
     'month': ['1mo', '1d'],
+    '3m': ['3mo', '1d'],
+    '6m': ['6mo', '1d'],
     'year': ['1y', '1d'],
     'decade': ['10y', '1wk'],
   };
@@ -438,7 +443,7 @@ String _yahooChartUrl(String sym, String period, DateTime startDt, DateTime endD
   }
   final iv = spanDays <= 2
       ? '15m'
-      : (spanDays <= 14 ? '1h' : (spanDays <= 365 ? '1d' : (spanDays <= 3650 ? '1wk' : '1mo')));
+      : (spanDays <= 21 ? '1h' : (spanDays <= 365 ? '1d' : (spanDays <= 3650 ? '1wk' : '1mo')));
   final p1 = startDt.millisecondsSinceEpoch ~/ 1000;
   final p2 = endDt.millisecondsSinceEpoch ~/ 1000;
   return 'https://query1.finance.yahoo.com/v8/finance/chart/${Uri.encodeComponent(sym)}?period1=$p1&period2=$p2&interval=$iv';
@@ -522,19 +527,26 @@ Future<List<HistoryPoint>> fetchHistory({
 
     Future<Map<String, double>> bcbSeries(String code) async {
       if (code == 'BRL') return {};
-      final url =
-          "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/"
-          "CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)"
-          "?@moeda='$code'&@dataInicial='${fmt(startDt)}'&@dataFinalCotacao='${fmt(endDt)}'&%24top=15000&%24format=json";
-      final data = await _getJson(url);
-      final vals = (_mapGet(data, 'value') as List?) ?? [];
       final byDay = <String, double>{};
-      for (final row in vals) {
-        final rawDate = (row['dataHoraCotacao'] ?? '').toString();
-        final v = double.tryParse((row['cotacaoVenda'] ?? '').toString());
-        if (rawDate.length >= 10 && v != null && v > 0) {
-          byDay[rawDate.substring(0, 10)] = v;
+      var chunkEnd = endDt;
+      while (!chunkEnd.isBefore(startDt)) {
+        final cand = chunkEnd.subtract(const Duration(days: 3650));
+        final chunkStart = cand.isBefore(startDt) ? startDt : cand;
+        final url =
+            "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/"
+            "CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)"
+            "?@moeda='$code'&@dataInicial='${fmt(chunkStart)}'&@dataFinalCotacao='${fmt(chunkEnd)}'&%24top=15000&%24select=cotacaoVenda,dataHoraCotacao&%24format=json";
+        final data = await _getJson(url);
+        final vals = (_mapGet(data, 'value') as List?) ?? [];
+        for (final row in vals) {
+          final rawDate = (row['dataHoraCotacao'] ?? '').toString();
+          final v = double.tryParse((row['cotacaoVenda'] ?? '').toString());
+          if (rawDate.length >= 10 && v != null && v > 0) {
+            byDay[rawDate.substring(0, 10)] = v;
+          }
         }
+        if (!chunkStart.isAfter(startDt)) break;
+        chunkEnd = chunkStart.subtract(const Duration(days: 1));
       }
       return byDay;
     }
@@ -557,7 +569,7 @@ Future<List<HistoryPoint>> fetchHistory({
 
   if (source == 'boc') {
     String iso(DateTime d) => d.toIso8601String().substring(0, 10);
-    final param = period == 'custom'
+    final param = (period == 'custom' || period == '15d' || period == '3m' || period == '6m')
         ? 'start_date=${iso(startDt)}&end_date=${iso(endDt)}'
         : {
             'week': 'recent_weeks=2',
@@ -602,7 +614,7 @@ Future<List<HistoryPoint>> fetchHistory({
   }
 
   if (source == 'coingecko') {
-    final days = {'hour': 1, 'day': 1, 'week': 7, 'month': 30, 'year': 365}[period] ?? 7;
+    final days = {'hour': 1, 'day': 1, 'week': 7, '15d': 15, 'month': 30, '3m': 90, '6m': 180, 'year': 365}[period] ?? 7;
     final cgBase = getCurrency(base).coingeckoId;
     final cgTgt = getCurrency(target).coingeckoId;
     List<HistoryPoint> cgFilter(List<HistoryPoint> raw) {
@@ -648,7 +660,7 @@ Future<List<HistoryPoint>> fetchHistory({
       url =
           'https://api.binance.com/api/v3/klines?symbol=$bSym$quoteSym&interval=$iv&startTime=${startDt.millisecondsSinceEpoch}&endTime=${endDt.millisecondsSinceEpoch}&limit=1000';
     } else {
-      final map = {'hour': ['1m', '60'], 'day': ['15m', '96'], 'week': ['1h', '168'], 'month': ['1d', '30'], 'year': ['1d', '365'], 'decade': ['1w', '520']}[period]!;
+      final map = {'hour': ['1m', '60'], 'day': ['15m', '96'], 'week': ['1h', '168'], '15d': ['4h', '90'], 'month': ['1d', '30'], '3m': ['1d', '90'], '6m': ['1d', '180'], 'year': ['1d', '365'], 'decade': ['1w', '520']}[period]!;
       url = 'https://api.binance.com/api/v3/klines?symbol=$bSym$quoteSym&interval=${map[0]}&limit=${map[1]}';
     }
     final rows = await _getJson(url) as List;
@@ -676,8 +688,8 @@ Future<List<HistoryPoint>> fetchHistory({
       'USDC': 'USDCUSD',
       'DAI': 'DAIUSD',
     };
-    final intervalMap = {'hour': 1, 'day': 15, 'week': 60, 'month': 1440, 'year': 1440};
-    final sinceSecs = {'hour': 3600, 'day': 86400, 'week': 7 * 86400, 'month': 30 * 86400, 'year': 365 * 86400}[period] ?? 604800;
+    final intervalMap = {'hour': 1, 'day': 15, 'week': 60, '15d': 60, 'month': 1440, '3m': 1440, '6m': 1440, 'year': 1440};
+    final sinceSecs = {'hour': 3600, 'day': 86400, 'week': 7 * 86400, '15d': 15 * 86400, 'month': 30 * 86400, '3m': 90 * 86400, '6m': 180 * 86400, 'year': 365 * 86400}[period] ?? 604800;
     final interval = intervalMap[period];
     if (interval == null) return [];
     final sinceTs = (DateTime.now().millisecondsSinceEpoch ~/ 1000) - sinceSecs;
@@ -890,7 +902,7 @@ Future<ReleaseUpdateInfo> checkLatestGitHubRelease(String currentVersion) async 
       try {
         final req = http.Request('GET', Uri.parse('https://github.com/TebaldiMaster/CoinCalc/releases/latest'))
           ..followRedirects = false
-          ..headers['User-Agent'] = 'CoinCalc/0.5.0';
+          ..headers['User-Agent'] = 'CoinCalc/0.5.1';
         final streamed = await client.send(req).timeout(const Duration(seconds: 10));
         final loc = streamed.headers['location'] ?? '';
         final locUri = Uri.tryParse(loc);

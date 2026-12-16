@@ -137,21 +137,22 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self.tax_check.connect("toggled", self._on_tax_toggled)
         header.pack_start(self.tax_check)
 
-        # Right header controls
+        # Right header controls (packed right-to-left: Settings at corner, then Help, Chart, Refresh)
         self.settings_btn = Gtk.Button.new_from_icon_name("emblem-system-symbolic")
         self.settings_btn.connect("clicked", lambda _b: self.open_settings())
         header.pack_end(self.settings_btn)
 
+        self.help_btn = Gtk.ToggleButton()
+        self.help_btn.set_icon_name("dialog-question-symbolic")
+        self.help_btn.set_active(False)
+        self.help_btn.connect("toggled", self._on_help_toggled)
+        header.pack_end(self.help_btn)
+
         self.mode_btn = Gtk.ToggleButton()
+        self.mode_btn.set_icon_name("utilities-system-monitor-symbolic")
         self.mode_btn.set_active(self.settings.mode == "advanced")
         self.mode_btn.connect("toggled", self._on_mode_btn_toggled)
         header.pack_end(self.mode_btn)
-
-        self.keypad_btn = Gtk.ToggleButton()
-        self.keypad_btn.set_icon_name("accessories-calculator-symbolic")
-        self.keypad_btn.set_active(self.settings.keypad_visible)
-        self.keypad_btn.connect("toggled", self._on_keypad_toggled)
-        header.pack_end(self.keypad_btn)
 
         self.refresh_btn = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
         self.refresh_btn.connect("clicked", lambda _b: self.refresh_rates())
@@ -169,6 +170,53 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         main_box.set_margin_start(16)
         main_box.set_margin_end(16)
         scroll.set_child(main_box)
+
+        # Outside click listener for automatic calculator collapse mode
+        outside_click = Gtk.GestureClick()
+        outside_click.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+        outside_click.connect("pressed", self._on_window_click_capture)
+        self.add_controller(outside_click)
+
+        # Retractable Help -> Shortcuts drawer (toggled from '?' header button / Ctrl+H)
+        self.help_revealer = Gtk.Revealer(
+            transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN,
+            transition_duration=200,
+            reveal_child=False,
+        )
+        self.help_revealer.set_visible(False)
+        help_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        help_card.add_css_class("card")
+        help_card.set_margin_bottom(4)
+        help_card_inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        help_card_inner.set_margin_top(10)
+        help_card_inner.set_margin_bottom(10)
+        help_card_inner.set_margin_start(14)
+        help_card_inner.set_margin_end(14)
+        self._help_title_lbl = Gtk.Label(xalign=0.0)
+        self._help_title_lbl.add_css_class("heading")
+        help_card_inner.append(self._help_title_lbl)
+        self._help_shortcut_labels: list[tuple[str, Gtk.Label]] = []
+        for s_key, accel in [
+            ("shortcut_refresh", "Ctrl+R"),
+            ("shortcut_mode", "Ctrl+G"),
+            ("shortcut_help", "Ctrl+H"),
+            ("shortcut_keypad", "Ctrl+T"),
+            ("shortcut_zoom", "Ctrl + Scroll / Ctrl+0"),
+            ("shortcut_settings", "Ctrl+, / Ctrl+S"),
+        ]:
+            srow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            slbl = Gtk.Label(xalign=0.0)
+            slbl.set_hexpand(True)
+            k_lbl = Gtk.Label(label=accel, xalign=1.0)
+            k_lbl.add_css_class("dim-label")
+            k_lbl.add_css_class("monospace")
+            srow.append(slbl)
+            srow.append(k_lbl)
+            help_card_inner.append(srow)
+            self._help_shortcut_labels.append((s_key, slbl))
+        help_card.append(help_card_inner)
+        self.help_revealer.set_child(help_card)
+        main_box.append(self.help_revealer)
 
         # Columns container + Add button
         cols_outer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -188,7 +236,11 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         main_box.append(cols_outer)
 
         # Expandable calculator keypad
-        self.keypad = CalculatorKeypad(on_key=self._on_keypad_key)
+        self.keypad = CalculatorKeypad(
+            on_key=self._on_keypad_key,
+            on_collapse=self._collapse_keypad,
+            collapse_label=tr(self.settings.language, "collapse_keypad"),
+        )
         self.keypad.set_visible(self.settings.keypad_visible)
         self.keypad.set_reveal_child(self.settings.keypad_visible)
         main_box.append(self.keypad)
@@ -261,6 +313,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 on_copy_formatted=self._format_column_summary,
                 on_scale_changed=self._on_col_scale_changed,
                 display_mode=self.settings.currency_display_mode,
+                on_toggle_keypad=self.toggle_keypad,
             )
             col.set_removable(n > 2)
             col.set_active(idx == self.settings.active_column)
@@ -310,15 +363,16 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self.tax_check.set_label(tr(lang, "with_tax"))
         self.tax_check.set_tooltip_text(tr(lang, "with_tax_tooltip"))
         self.refresh_btn.set_tooltip_text(f"{tr(lang, 'refresh')} (Ctrl+R)")
-        self.keypad_btn.set_tooltip_text(f"{tr(lang, 'keypad_toggle')} (Ctrl+T)")
         self.settings_btn.set_tooltip_text(f"{tr(lang, 'settings')} (Ctrl+, / Ctrl+S)")
+        self.help_btn.set_tooltip_text(f"{tr(lang, 'help_tooltip')} (Ctrl+H)")
         self.add_col_btn.set_tooltip_text(tr(lang, "add_currency"))
         self.offline_pill.set_text(tr(lang, "offline_cache"))
         self.report_err_btn.set_label(tr(lang, "report_error_btn"))
-        self.mode_btn.set_label(
-            tr(lang, "advanced_mode") if self.settings.mode == "advanced" else tr(lang, "simple_mode")
-        )
-        self.mode_btn.set_tooltip_text(f"{tr(lang, 'settings_mode')} (Ctrl+M)")
+        self.mode_btn.set_tooltip_text(f"{tr(lang, 'show_charts')} (Ctrl+G)")
+        self._help_title_lbl.set_text(tr(lang, "help_shortcuts"))
+        for s_key, slbl in self._help_shortcut_labels:
+            slbl.set_text(tr(lang, s_key))
+        self.keypad.update_translations(tr(lang, "collapse_keypad"))
         for col in self._columns:
             col.update_translations(lang)
         self.chart.update_translations(lang, self.settings.date_format, self.settings.time_format)
@@ -351,7 +405,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         elif has_tax_row:
             base_h = max(base_h, 404)
         custom_h = 56 if (self.settings.mode == "advanced" and self.settings.chart_period == "custom") else 0
-        extra_h = (255 if self.settings.keypad_visible else 0) + (285 if self.settings.mode == "advanced" else 0) + custom_h
+        help_h = 195 if self.help_revealer.get_reveal_child() else 0
+        extra_h = (285 if self.settings.keypad_visible else 0) + (285 if self.settings.mode == "advanced" else 0) + custom_h + help_h
         target_w = max(760, base_w)
         target_h = max(340, base_h + extra_h)
         self._programmatic_resize = True
@@ -365,9 +420,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
     def _sync_mode_ui(self) -> None:
         is_adv = self.settings.mode == "advanced"
         self.mode_btn.set_active(is_adv)
-        self.mode_btn.set_label(
-            tr(self.settings.language, "advanced_mode") if is_adv else tr(self.settings.language, "simple_mode")
-        )
+        self.mode_btn.set_tooltip_text(f"{tr(self.settings.language, 'show_charts')} (Ctrl+G)")
         if self._collapse_chart_id is not None:
             GLib.source_remove(self._collapse_chart_id)
             self._collapse_chart_id = None
@@ -499,13 +552,30 @@ class CoinCalcWindow(Adw.ApplicationWindow):
     def toggle_mode(self) -> None:
         self.mode_btn.set_active(not self.mode_btn.get_active())
 
-    def _on_keypad_toggled(self, btn: Gtk.ToggleButton) -> None:
-        self.settings.keypad_visible = btn.get_active()
-        self.settings.save()
+    def _on_help_toggled(self, btn: Gtk.ToggleButton) -> None:
+        expanded = btn.get_active()
+        if expanded:
+            self.help_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+            self.help_revealer.set_visible(True)
+            self.help_revealer.set_reveal_child(True)
+        else:
+            self.help_revealer.set_transition_type(Gtk.RevealerTransitionType.NONE)
+            self.help_revealer.set_reveal_child(False)
+            self.help_revealer.set_visible(False)
+        self._update_window_geometry()
+
+    def toggle_help(self) -> None:
+        self.help_btn.set_active(not self.help_btn.get_active())
+
+    def _set_keypad_visible(self, visible: bool) -> None:
         if self._collapse_keypad_id is not None:
             GLib.source_remove(self._collapse_keypad_id)
             self._collapse_keypad_id = None
-        if self.settings.keypad_visible:
+        if self.settings.keypad_visible == visible and self.keypad.get_visible() == visible:
+            return
+        self.settings.keypad_visible = visible
+        self.settings.save()
+        if visible:
             self.keypad.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
             self.keypad.set_visible(True)
             self.keypad.set_reveal_child(True)
@@ -516,8 +586,23 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self.keypad.set_visible(False)
             self._update_window_geometry()
 
+    def _collapse_keypad(self) -> None:
+        self._set_keypad_visible(False)
+
     def toggle_keypad(self) -> None:
-        self.keypad_btn.set_active(not self.keypad_btn.get_active())
+        self._set_keypad_visible(not self.settings.keypad_visible)
+
+    def _on_window_click_capture(self, _gesture: Gtk.GestureClick, _n_press: int, x: float, y: float) -> None:
+        if self.settings.desktop_calc_behavior != "auto" or not self.settings.keypad_visible:
+            return
+        picked = self.pick(x, y, Gtk.PickFlags.DEFAULT)
+        if picked is not None:
+            if picked == self.keypad or picked.is_ancestor(self.keypad):
+                return
+            for col in self._columns:
+                if picked == col.entry or picked.is_ancestor(col.entry):
+                    return
+        self._set_keypad_visible(False)
 
     def _on_keypad_key(self, token: str) -> None:
         idx = self.settings.active_column
@@ -525,6 +610,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._columns[idx].apply_keypad_token(token, self.settings.decimals)
 
     def _on_col_focus(self, idx: int) -> None:
+        if self.settings.desktop_calc_behavior == "auto":
+            self._set_keypad_visible(True)
         if idx == self.settings.active_column:
             return
         self.settings.active_column = idx

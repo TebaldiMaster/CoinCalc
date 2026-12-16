@@ -56,31 +56,31 @@ class TestProviders(unittest.TestCase):
         self.assertTrue(PROVIDER_MAP["wise"].supports_tax_option)
         self.assertEqual(
             PROVIDER_MAP["yahoo"].supported_periods,
-            frozenset({"hour", "day", "week", "month", "year", "decade", "15y", "20y", "30y", "custom"}),
+            frozenset({"hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "custom"}),
         )
         self.assertEqual(
             PROVIDER_MAP["awesome"].supported_periods,
-            frozenset({"week", "month", "year"}),
+            frozenset({"week", "15d", "month", "3m", "6m", "year"}),
         )
         self.assertEqual(
             PROVIDER_MAP["frankfurter"].supported_periods,
-            frozenset({"week", "month", "year", "decade", "15y", "20y", "custom"}),
+            frozenset({"week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "custom"}),
         )
         self.assertEqual(
             PROVIDER_MAP["bcb"].supported_periods,
-            frozenset({"week", "month", "year", "decade", "15y", "20y", "30y", "custom"}),
+            frozenset({"week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "30y", "custom"}),
         )
         self.assertEqual(
             PROVIDER_MAP["boc"].supported_periods,
-            frozenset({"week", "month", "year", "decade", "custom"}),
+            frozenset({"week", "15d", "month", "3m", "6m", "year", "decade", "custom"}),
         )
         self.assertEqual(
             PROVIDER_MAP["binance"].supported_periods,
-            frozenset({"hour", "day", "week", "month", "year", "decade", "custom"}),
+            frozenset({"hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "custom"}),
         )
         self.assertEqual(
             PROVIDER_MAP["yahoo_crypto"].supported_periods,
-            frozenset({"hour", "day", "week", "month", "year", "decade", "15y", "20y", "30y", "custom"}),
+            frozenset({"hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "custom"}),
         )
         self.assertIn("coingecko", PROVIDER_MAP)
         self.assertIn("binance", PROVIDER_MAP)
@@ -132,13 +132,20 @@ class TestErrorsAndUpdater(unittest.TestCase):
         )
         self.assertNotIn("\nBcc:", body)
 
-        # Default display mode, chart fallback, & date/time settings
+        # Default display mode, chart defaults, calc behavior, & date/time settings
         defaults = AppSettings()
         self.assertEqual(defaults.currency_display_mode, "code_name")
         self.assertEqual(defaults.bg_color_mode, "auto")
         self.assertEqual(defaults.chart_fallback_mode, "manual")
+        self.assertEqual(defaults.chart_period, "year")
+        self.assertEqual(defaults.desktop_calc_behavior, "manual")
         self.assertEqual(defaults.date_format, "auto")
         self.assertEqual(defaults.time_format, "auto")
+        for code, _name in LANGUAGES:
+            self.assertNotEqual(
+                TRANSLATIONS[code]["settings_custom_accent"],
+                TRANSLATIONS[code]["settings_custom_font"],
+            )
 
         # Locale-aware date/time formatting and strict Start < End validation
         from coincalc.formatting import (

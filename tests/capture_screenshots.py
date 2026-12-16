@@ -106,16 +106,16 @@ class ScreenshotApp(Adw.Application):
         if _snapshot_widget(win, p2):
             self.results.append(p2)
 
-        # 3. Keypad expanded
-        win.keypad_btn.set_active(True)
+        # 3. Keypad expanded (focus entry icon / Ctrl+T / Bottom Collapse ↑)
+        win._set_keypad_visible(True)
         _pump(400)
         p3 = os.path.join(self.out_dir, "03_keypad_open.png")
         if _snapshot_widget(win, p3):
             self.results.append(p3)
-        win.keypad_btn.set_active(False)
+        win._collapse_keypad()
         _pump(300)
 
-        # 4. Advanced Mode with 24h chart data + period sensitivity check
+        # 4. Charts Mode with 24h chart data + 30y/decade support checks
         win.mode_btn.set_active(True)
         _pump(300)
         pts = [
@@ -125,6 +125,12 @@ class ScreenshotApp(Adw.Application):
         win.chart.set_data("BTC", "USD", pts, "yahoo_crypto", support_source_id="coingecko")
         assert win.chart._period_buttons["decade"].get_sensitive() is False, "CoinGecko decade must stay dimmed"
         assert win.chart._period_buttons["day"].get_sensitive() is True, "CoinGecko day must be enabled"
+        assert win.chart._period_buttons["15d"].get_sensitive() is True, "CoinGecko 15d must be enabled"
+        win.chart.update_source_support("yahoo")
+        assert win.chart._period_buttons["30y"].get_sensitive() is False, "Yahoo 30y must stay dimmed"
+        win.chart.update_source_support("bcb")
+        assert win.chart._period_buttons["30y"].get_sensitive() is True, "BCB 30y must be enabled"
+        win.chart.update_source_support("coingecko")
         _pump(400)
         p4 = os.path.join(self.out_dir, "04_advanced_chart.png")
         if _snapshot_widget(win, p4):

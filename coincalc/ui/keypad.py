@@ -11,13 +11,19 @@ from gi.repository import Gtk
 class CalculatorKeypad(Gtk.Revealer):
     """Collapsible on-screen calculator keypad for math expressions."""
 
-    def __init__(self, on_key: Callable[[str], None]) -> None:
+    def __init__(
+        self,
+        on_key: Callable[[str], None],
+        on_collapse: Callable[[], None] | None = None,
+        collapse_label: str = "Recolher",
+    ) -> None:
         super().__init__(
             transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN,
             transition_duration=220,
             reveal_child=False,
         )
         self._on_key = on_key
+        self._on_collapse = on_collapse
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         outer.add_css_class("card")
@@ -29,7 +35,7 @@ class CalculatorKeypad(Gtk.Revealer):
 
         grid = Gtk.Grid(row_spacing=6, column_spacing=6, column_homogeneous=True)
         grid.set_margin_top(10)
-        grid.set_margin_bottom(10)
+        grid.set_margin_bottom(4)
         grid.set_margin_start(10)
         grid.set_margin_end(10)
 
@@ -56,4 +62,25 @@ class CalculatorKeypad(Gtk.Revealer):
                 grid.attach(btn, col, r_idx, width, 1)
 
         outer.append(grid)
+
+        # Collapse bar below keypad (matches mobile UX)
+        collapse_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        collapse_box.set_halign(Gtk.Align.CENTER)
+        collapse_icon = Gtk.Image.new_from_icon_name("pan-up-symbolic")
+        self._collapse_lbl = Gtk.Label(label=collapse_label)
+        collapse_box.append(collapse_icon)
+        collapse_box.append(self._collapse_lbl)
+
+        self._collapse_btn = Gtk.Button()
+        self._collapse_btn.set_child(collapse_box)
+        self._collapse_btn.add_css_class("flat")
+        self._collapse_btn.add_css_class("dim-label")
+        self._collapse_btn.set_can_focus(False)
+        self._collapse_btn.set_margin_bottom(6)
+        self._collapse_btn.connect("clicked", lambda _b: self._on_collapse and self._on_collapse())
+        outer.append(self._collapse_btn)
+
         self.set_child(outer)
+
+    def update_translations(self, collapse_label: str) -> None:
+        self._collapse_lbl.set_text(collapse_label)

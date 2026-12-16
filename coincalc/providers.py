@@ -13,7 +13,7 @@ import urllib.request
 from .currencies import CURRENCIES, get_currency, is_crypto
 from .formatting import validate_custom_date_range
 
-USER_AGENT = "CoinCalc/0.5.0 (Zorin OS; +https://github.com/TebaldiMaster)"
+USER_AGENT = "CoinCalc/0.5.1 (Zorin OS; +https://github.com/TebaldiMaster)"
 TIMEOUT = 10
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
@@ -28,19 +28,19 @@ class ProviderInfo:
 
 PROVIDERS: list[ProviderInfo] = [
     ProviderInfo("wise", "Wise", frozenset(), supports_tax_option=True),
-    ProviderInfo("yahoo", "Yahoo Finance", frozenset({"hour", "day", "week", "month", "year", "decade", "15y", "20y", "30y", "custom"})),
-    ProviderInfo("awesome", "AwesomeAPI", frozenset({"week", "month", "year"})),
-    ProviderInfo("frankfurter", "Frankfurter (BCE)", frozenset({"week", "month", "year", "decade", "15y", "20y", "custom"})),
-    ProviderInfo("bcb", "Banco Central do Brasil (PTAX)", frozenset({"week", "month", "year", "decade", "15y", "20y", "30y", "custom"})),
-    ProviderInfo("boc", "Bank of Canada", frozenset({"week", "month", "year", "decade", "custom"})),
+    ProviderInfo("yahoo", "Yahoo Finance", frozenset({"hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "custom"})),
+    ProviderInfo("awesome", "AwesomeAPI", frozenset({"week", "15d", "month", "3m", "6m", "year"})),
+    ProviderInfo("frankfurter", "Frankfurter (BCE)", frozenset({"week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "custom"})),
+    ProviderInfo("bcb", "Banco Central do Brasil (PTAX)", frozenset({"week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "30y", "custom"})),
+    ProviderInfo("boc", "Bank of Canada", frozenset({"week", "15d", "month", "3m", "6m", "year", "decade", "custom"})),
     ProviderInfo("erapi", "ExchangeRate-API", frozenset()),
 ]
 
 CRYPTO_PROVIDERS: list[ProviderInfo] = [
-    ProviderInfo("coingecko", "CoinGecko", frozenset({"hour", "day", "week", "month", "year"})),
-    ProviderInfo("binance", "Binance", frozenset({"hour", "day", "week", "month", "year", "decade", "custom"})),
-    ProviderInfo("kraken", "Kraken", frozenset({"hour", "day", "week", "month", "year"})),
-    ProviderInfo("yahoo_crypto", "Yahoo Finance (Crypto)", frozenset({"hour", "day", "week", "month", "year", "decade", "15y", "20y", "30y", "custom"})),
+    ProviderInfo("coingecko", "CoinGecko", frozenset({"hour", "day", "week", "15d", "month", "3m", "6m", "year"})),
+    ProviderInfo("binance", "Binance", frozenset({"hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "custom"})),
+    ProviderInfo("kraken", "Kraken", frozenset({"hour", "day", "week", "15d", "month", "3m", "6m", "year"})),
+    ProviderInfo("yahoo_crypto", "Yahoo Finance (Crypto)", frozenset({"hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "custom"})),
 ]
 
 PROVIDER_MAP: dict[str, ProviderInfo] = {p.id: p for p in (*PROVIDERS, *CRYPTO_PROVIDERS)}
@@ -49,7 +49,10 @@ PERIOD_DAYS = {
     "hour": 1,
     "day": 1,
     "week": 7,
+    "15d": 15,
     "month": 30,
+    "3m": 90,
+    "6m": 180,
     "year": 365,
     "decade": 3650,
     "15y": 5475,
@@ -262,14 +265,15 @@ def fetch_awesome_rates(base: str, targets: list[str]) -> QuoteResult:
     )
 
 
-def _bcb_url(currency: str, start_dt: datetime, end_dt: datetime, top: int = 50) -> str:
+def _bcb_url(currency: str, start_dt: datetime, end_dt: datetime, top: int = 50, select_fields: str = "") -> str:
     di = start_dt.strftime("%m-%d-%Y")
     df = end_dt.strftime("%m-%d-%Y")
+    sel = f"&%24select={urllib.parse.quote(select_fields, safe=',')}" if select_fields else ""
     return (
         "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/"
         "CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)"
         f"?@moeda='{urllib.parse.quote(currency)}'&@dataInicial='{di}'&@dataFinalCotacao='{df}'"
-        f"&%24top={top}&%24format=json"
+        f"&%24top={top}{sel}&%24format=json"
     )
 
 
@@ -545,13 +549,15 @@ def _yahoo_chart_url(sym: str, period: str, start_dt: datetime, end_dt: datetime
         "day": ("2d", "15m"),
         "week": ("5d", "1h"),
         "month": ("1mo", "1d"),
+        "3m": ("3mo", "1d"),
+        "6m": ("6mo", "1d"),
         "year": ("1y", "1d"),
         "decade": ("10y", "1wk"),
     }
     if period in fixed:
         rng, iv = fixed[period]
         return f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range={rng}&interval={iv}"
-    iv = "15m" if span_days <= 2 else ("1h" if span_days <= 14 else ("1d" if span_days <= 365 else ("1wk" if span_days <= 3650 else "1mo")))
+    iv = "15m" if span_days <= 2 else ("1h" if span_days <= 21 else ("1d" if span_days <= 365 else ("1wk" if span_days <= 3650 else "1mo")))
     p1 = int(start_dt.timestamp())
     p2 = int(end_dt.timestamp())
     return f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?period1={p1}&period2={p2}&interval={iv}"
@@ -631,11 +637,20 @@ def fetch_history(
         def _bcb_series(code: str) -> dict[str, float]:
             if code == "BRL":
                 return {}
-            res = _http_get_json(_bcb_url(code, start_dt, end_dt, top=15000)).get("value") or []
+            # Slice multi-decade windows into <= 10-year requests with $select so every chunk stays < 2 MB
             by_day: dict[str, float] = {}
-            for row in res:
-                day = row["dataHoraCotacao"][:10]
-                by_day[day] = float(row["cotacaoVenda"])
+            chunk_end = end_dt
+            while chunk_end >= start_dt:
+                chunk_start = max(start_dt, chunk_end - timedelta(days=3650))
+                res = _http_get_json(
+                    _bcb_url(code, chunk_start, chunk_end, top=15000, select_fields="cotacaoVenda,dataHoraCotacao")
+                ).get("value") or []
+                for row in res:
+                    day = row["dataHoraCotacao"][:10]
+                    by_day[day] = float(row["cotacaoVenda"])
+                if chunk_start <= start_dt:
+                    break
+                chunk_end = chunk_start - timedelta(days=1)
             return by_day
 
         if target == "BRL":
@@ -660,7 +675,7 @@ def fetch_history(
         return points
 
     if source == "boc":
-        if period == "custom":
+        if period in ("custom", "15d", "3m", "6m"):
             param = f"start_date={start_dt.strftime('%Y-%m-%d')}&end_date={end_dt.strftime('%Y-%m-%d')}"
         else:
             param = {
@@ -706,10 +721,10 @@ def fetch_history(
         return points
 
     if source == "coingecko":
-        days = {"hour": 1, "day": 1, "week": 7, "month": 30, "year": 365}[period]
+        days = {"hour": 1, "day": 1, "week": 7, "15d": 15, "month": 30, "3m": 90, "6m": 180, "year": 365}[period]
         cg_base = get_currency(base).coingecko_id
         cg_tgt = get_currency(target).coingecko_id
-        fmt = "%H:%M" if period == "hour" else ("%d/%m %H:%M" if period in ("day", "week") else "%d/%m/%Y")
+        fmt = "%H:%M" if period == "hour" else ("%d/%m %H:%M" if period in ("day", "week", "15d") else "%d/%m/%Y")
 
         def _cg_filter(raw_pts: list[tuple[int, float]]) -> list[HistoryPoint]:
             if not raw_pts:
@@ -778,7 +793,10 @@ def fetch_history(
                 "hour": ("1m", 60),
                 "day": ("15m", 96),
                 "week": ("1h", 168),
+                "15d": ("4h", 90),
                 "month": ("1d", 30),
+                "3m": ("1d", 90),
+                "6m": ("1d", 180),
                 "year": ("1d", 365),
                 "decade": ("1w", 520),
             }
@@ -802,10 +820,10 @@ def fetch_history(
             "ADA": "ADAUSD", "LTC": "LTCUSD", "LINK": "LINKUSD", "USDT": "USDTZUSD",
             "USDC": "USDCUSD", "DAI": "DAIUSD",
         }
-        interval_map = {"hour": 1, "day": 15, "week": 60, "month": 1440, "year": 1440}
-        since_secs = {"hour": 3600, "day": 86400, "week": 7 * 86400, "month": 30 * 86400, "year": 365 * 86400}[period]
+        interval_map = {"hour": 1, "day": 15, "week": 60, "15d": 60, "month": 1440, "3m": 1440, "6m": 1440, "year": 1440}
+        since_secs = {"hour": 3600, "day": 86400, "week": 7 * 86400, "15d": 15 * 86400, "month": 30 * 86400, "3m": 90 * 86400, "6m": 180 * 86400, "year": 365 * 86400}[period]
         since_ts = int(datetime.now().timestamp()) - since_secs
-        fmt = "%H:%M" if period == "hour" else ("%d/%m %H:%M" if period in ("day", "week") else "%d/%m/%Y")
+        fmt = "%H:%M" if period == "hour" else ("%d/%m %H:%M" if period in ("day", "week", "15d") else "%d/%m/%Y")
         invert = False
         crypto_code = base if is_crypto(base) else target
         fiat_code = target if is_crypto(base) else base

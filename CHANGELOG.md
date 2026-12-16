@@ -5,6 +5,16 @@ All notable changes to **CoinCalc** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-16
+
+### Fixed & Added (All Platforms: Linux GTK 4, Flutter & Android Kotlin)
+- **Genuine 30-Year History Fix (`30y`):** Sliced **BCB PTAX** historical requests into `<= 10`-year windows using `$select=cotacaoVenda,dataHoraCotacao` so every response stays under `2 MB` and renders a true **30-year span (1996–2026)**; removed unsupported `30y` from **Yahoo Finance** and **Yahoo Crypto** (whose `=X` series only starts in Nov/2003), cleanly dimming and disabling `30y` on Yahoo/Wise under Option B.
+- **New Chart Periods (`15d`, `3m`, `6m`) & `Year` Default:** Added **15 days**, **Quarter (`3m`)**, and **Semester (`6m`)** across all compatible providers and languages (`1h → 24h → Week → 15 days → Month → Quarter → Semester → Year → Decade → 15y → 20y → 30y → Custom`), and changed the first-run default timeframe from `Week` to **`Year` (`year`)**.
+- **Unified Charts Icon (`Ctrl+G`) & Retractable Help (`?` / `Ctrl+H`):** Replaced the top-bar *"Simple / Advanced"* text button with Android's **chart icon** and *"Show charts"* hover tooltip (`Ctrl+G` on Desktop; *"Advanced"* mode renamed to **Charts** across all 6 languages); added a **`?` Help** toggle button between Charts and Settings (`"Help"` tooltip, `Ctrl+H` on Desktop) expanding a retractable **Shortcuts** panel directly below. *(Interactive Help tutorials scheduled for `v0.8.0`.)*
+- **Unified Calculator Behavior & Desktop In-Field Trigger:** Unified *"Calculator behavior"* under **Settings → General → App behavior** across Desktop and Mobile; on Desktop (GTK 4 & Flutter Desktop), removed the top-bar calculator button, shows the calculator icon **inside** the focused currency input (`Manual` default opens on icon click or `Ctrl+T`; `Automatic` opens on field focus and collapses when clicking outside), and added a bottom **`Collapse ↑`** button below the keypad.
+- **Reorganized Settings Tabs & Clear Labels:** Split **General** into **App behavior**, **Sources and Charts** (*Fontes de cotação e gráficos* / *Fuentes de cotización y gráficos*), and **Updates and diagnostics**, and split **Appearance** into **Display behavior** (*Language → Date format → Time format → Default display mode → Currency display → Decimal places → Interface zoom %*) and **Colors and themes** (fixing duplicate *"Custom color"* labels into **Custom accent color** and **Custom font color**).
+- **Linux Changelog Display Standard Across All 6 Languages:** Established English `CHANGELOG.md` as the 1:1 structural reference (`coincalc-linux-changelog-standard` skill), stripped the web navigation bar (`🌐 [...]`) and raw relative Markdown links in the Linux GTK 4 viewer (and Flutter), aligned all 5 translated Changelogs to match English 1:1, and localized Android Kotlin's in-app Changelog viewer across all 6 languages.
+
 ## [0.5.0] - 2026-12-16
 
 ### Added & Improved (All Platforms: Linux GTK 4, Flutter & Android Kotlin)

@@ -8,7 +8,7 @@
 
 **Calculatrice de devises et suivi des taux de change natif en GTK 4 & Libadwaita pour Linux.**
 
-[![Version](https://img.shields.io/badge/version-0.5.0-blue.svg)](CHANGELOG.fr.md)
+[![Version](https://img.shields.io/badge/version-0.5.1-blue.svg)](CHANGELOG.fr.md)
 [![Licence : MIT](https://img.shields.io/badge/Licence-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -28,8 +28,8 @@
 - **Sources Simultanées (Fiduciaire + Crypto) :** **Wise** (avec frais/taxes), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (BCE)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada**, **Open ExchangeRate-API** + **CoinGecko**, **Binance**, **Kraken** et **Yahoo Finance (Crypto)** pour 12 cryptos/stablecoins + **Pearl (`PEARL`)**, avec échelles (`sat`, `Gwei`, `lamport`, `litoshi`) et basculement automatique de source.
 - **Zoom & Mise à l'échelle Dynamique :** `Ctrl + Scroll`, `Ctrl+0`, pourcentage dans Apparence et adaptation à la fenêtre.
 - **Multiplateforme :** Linux GTK 4, **Flutter** (`flutter_app/`) et **Android Natif Kotlin / Jetpack Compose** (`android_kotlin/`).
-- **Calculatrice Intégrée :** Expressions mathématiques (`150 + 45`, `200 * 1.15`, `%`) et clavier dépliable (`Ctrl+T`).
-- **Modes Simple & Avancé (`Ctrl+M`) :** Graphique **Cairo** (Jour, Semaine, Mois, Année, Décennie) avec Min, Max, Variation (`%`) et infobulle au survol.
+- **Calculatrice Intégrée :** Expressions mathématiques (`150 + 45`, `200 * 1.15`, `%`), icône intégrée au champ actif sur ordinateur (**Manuel** / **Automatique**) et bouton **`Réduire ↑`** (`Ctrl+T`).
+- **Modes Simple & Graphiques (`Ctrl+G`) & Aide (`?` / `Ctrl+H`) :** Graphique **Cairo** (**1h**, **24h**, **Semaine**, **15 jours**, **Mois**, **Trimestre**, **Semestre**, **Année** [par défaut], **Décennie**, **15a**, **20a**, **30a** [1996–2026 via BCB PTAX], **Personnalisé**) avec Min, Max, Variation (`%`) et infobulle au survol.
 - **Personnalisation (`Ctrl+,` / `Ctrl+S`) :** 2 à 10 décimales, thème **Glass** (Android)/Système/Clair/Sombre, couleurs d'accent, police et arrière-plan, format par défaut **`Code — Nom`**, saisie mobile (**calculatrice interne vs clavier numérique**), bordures visibles, 6 langues et flux de mise à jour guidé.
 - **Diagnostic & Avis :** Codes d'erreur (`CC-NET-001`), journaux de session optionnels et envoi par e-mail.
 
@@ -63,7 +63,8 @@
 | Raccourci | Action |
 | :--- | :--- |
 | `Ctrl+R` | Actualiser les taux |
-| `Ctrl+M` | Basculer Simple / Avancé |
+| `Ctrl+G` | Basculer Simple / Graphiques |
+| `Ctrl+H` | Afficher / masquer l'Aide (Raccourcis) |
 | `Ctrl+T` | Afficher / masquer la calculatrice |
 | `Ctrl + Scroll` / `Ctrl+0` | Zoom (+ / - / 100%) |
 | `Ctrl+,` / `Ctrl+S` | Ouvrir les Paramètres |
@@ -83,7 +84,7 @@ Les **seules** données recueillies concernent exclusivement les **rapports d'er
 - **Android Natif (`android_kotlin/`) :**
   - Mise à jour silencieuse sans validation finale de l'installateur système restreinte par Android hors Google Play (CoinCalc guide l'autorisation et lance directement l'`.apk`).
   - Sélecteur libre RVBA (`ColorWheel`) : utilise des palettes prédéfinies à fort contraste.
-  - Raccourcis clavier physiques (`Ctrl+R`, `Ctrl+M`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`) : remplacés sur mobile par les contrôles tactiles et le curseur de zoom.
+  - Raccourcis clavier physiques (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`) : remplacés sur mobile par les contrôles tactiles et le curseur de zoom.
 - **Flutter (`flutter_app/` — iOS, macOS, Windows) :**
   - **iOS :** Le sandbox iOS interdit l'installation directe d'`.ipa` ; CoinCalc affiche un tutoriel guidé (`SideStore`/`AltStore`/`Sideloadly`).
   - **macOS / Windows portable :** Ouvre GitHub Releases pour télécharger le `.dmg` ou `.exe`/`.zip`.
@@ -93,6 +94,6 @@ Les **seules** données recueillies concernent exclusivement les **rapports d'er
 ## Fonctionnalités Prévues (Roadmap)
 
 > Les éléments ci-dessous sont des **mises à jour prévues** (non encore implémentées) :
-- **v0.5 :** Nouvelles périodes graphiques (**15 ans**, **20 ans**, **30 ans** et **Période personnalisée** avec Début < Fin) et proposition interactive de source compatible pour le graphique (*« Voulez-vous passer à la source X ? »*).
 - **v0.6 :** Étendre d'abord la limite jusqu'à **6 devises simultanées**, puis ajouter un **sélecteur 3 modes en haut à gauche du graphique** basculant entre le **mode multi-sources** (verrouillé à 2 devises avec fermeture des colonnes supplémentaires, choix des couleurs sur la même plage ou des plages différentes), le **mode multi-devises** (débloque 2 à 6 devises indexées sur la 1re devise avec couleurs personnalisables issues des drapeaux) et le **mode Mèches / Candlestick (OHLC)** (également verrouillé à 2 devises), ainsi que les **styles visuels Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**).
 - **v0.7 :** Interrupteur centré **Change ↔ Ultra Calculatrice** sous la barre principale, avec 3 blocs initiaux devise/montant reliés par des opérateurs mathématiques jusqu'au résultat final, et un sous-interrupteur **« Saisie libre »** acceptant les équations avec fonctions de devises comme `BTC(1) + USD(20)`.
+- **v0.8 :** **Tutoriels interactifs** dans le panneau rétractable **`?` Aide** pour guider à travers conversions, graphiques, sources, calculatrice et personnalisation.

@@ -47,9 +47,10 @@ class AppSettings:
     source_view: str = "fiat"      # fiat | crypto (UI toggle only; both run simultaneously)
     wise_with_tax: bool = False
     keypad_visible: bool = False
-    chart_period: str = "week"     # hour | day | week | month | year | decade | 15y | 20y | 30y | custom
+    chart_period: str = "year"     # hour | day | week | 15d | month | 3m | 6m | year | decade | 15y | 20y | 30y | custom
     chart_custom_start: str = ""   # YYYY-MM-DD
     chart_custom_end: str = ""     # YYYY-MM-DD
+    desktop_calc_behavior: str = "manual"  # manual | auto
     currencies: list[str] = field(default_factory=lambda: ["USD", "BRL"])
     column_scales: dict[str, str] = field(default_factory=dict)
     last_amount: str = "100"
@@ -83,6 +84,9 @@ class AppSettings:
             if obj.currency_display_mode not in ("code", "code_name", "name"):
                 obj.currency_display_mode = "code_name"
             if obj.bg_color_mode not in ("auto", "custom"):
+                obj.bg_color_mode = "auto"
+            if obj.desktop_calc_behavior not in ("manual", "auto"):
+                obj.desktop_calc_behavior = "manual"
                 obj.bg_color_mode = "auto"
             if obj.font_color_mode not in ("auto", "custom"):
                 obj.font_color_mode = "auto"

@@ -27,6 +27,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final List<TextEditingController> _controllers = [];
+  final List<FocusNode> _focusNodes = [];
+  bool _showHelpDrawer = false;
   Map<String, double> _rates = {};
   Map<String, WiseFeeInfo> _wiseFees = {};
   String _baseCurrency = 'USD';
@@ -44,6 +46,18 @@ class _HomeScreenState extends State<HomeScreen> {
   String _autoUpdateError = '';
 
   bool get _isMobilePlatform => !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+  bool get _isDesktopPlatform => !kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS);
+
+  @override
+  void dispose() {
+    for (final fn in _focusNodes) {
+      fn.dispose();
+    }
+    for (final c in _controllers) {
+      c.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -68,6 +82,25 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     while (_controllers.length > widget.settings.currencies.length) {
       _controllers.removeLast().dispose();
+    }
+    while (_focusNodes.length < widget.settings.currencies.length) {
+      final idx = _focusNodes.length;
+      final fn = FocusNode();
+      fn.addListener(() {
+        if (!mounted) return;
+        if (fn.hasFocus) {
+          widget.settings.activeColumn = idx;
+          if (_isDesktopPlatform && widget.settings.desktopCalcBehavior == 'auto') {
+            widget.settings.keypadVisible = true;
+            widget.settings.save();
+          }
+        }
+        setState(() {});
+      });
+      _focusNodes.add(fn);
+    }
+    while (_focusNodes.length > widget.settings.currencies.length) {
+      _focusNodes.removeLast().dispose();
     }
     final active = widget.settings.activeColumn;
     if (active < _controllers.length) {
@@ -434,7 +467,7 @@ class _HomeScreenState extends State<HomeScreen> {
           FilledButton(
             onPressed: () {
               openMailto(
-                subject: '[CoinCalc v0.5.0] ${err.code}: ${err.summary}',
+                subject: '[CoinCalc v0.5.1] ${err.code}: ${err.summary}',
                 body: buildErrorEmailBody(err, replyEmail: replyCtrl.text),
               );
               Navigator.pop(ctx);
@@ -447,7 +480,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _checkUpdatesStartup() async {
-    final res = await checkLatestGitHubRelease('0.5.0');
+    final res = await checkLatestGitHubRelease('0.5.1');
     if (!mounted || res.status != 'update_available') return;
     setState(() => _pendingUpdate = res);
     if (widget.settings.autoUpdate) {
@@ -469,7 +502,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr(lang, 'update_popup_title')),
-        content: Text('${tr(lang, 'update_popup_body')} v0.5.0 → ${res.latestVersion}\n\n$summary'),
+        content: Text('${tr(lang, 'update_popup_body')} v0.5.1 → ${res.latestVersion}\n\n$summary'),
         actions: [
           TextButton(
             onPressed: () {
@@ -588,11 +621,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyR, control: true): _refreshRates,
-        const SingleActivator(LogicalKeyboardKey.keyM, control: true): () {
+        const SingleActivator(LogicalKeyboardKey.keyG, control: true): () {
           s.mode = s.mode == 'simple' ? 'advanced' : 'simple';
           s.save();
           setState(() {});
           _refreshHistory();
+        },
+        const SingleActivator(LogicalKeyboardKey.keyH, control: true): () {
+          setState(() => _showHelpDrawer = !_showHelpDrawer);
         },
         const SingleActivator(LogicalKeyboardKey.keyT, control: true): () {
           s.keypadVisible = !s.keypadVisible;
@@ -703,19 +739,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     Text(tr(lang, 'with_tax'), style: Theme.of(context).textTheme.bodySmall),
                   ],
                 ),
-              IconButton(icon: const Icon(Icons.refresh), tooltip: tr(lang, 'refresh'), onPressed: _refreshRates),
-              IconButton(
-                icon: Icon(s.keypadVisible ? Icons.calculate : Icons.calculate_outlined),
-                tooltip: tr(lang, 'keypad'),
-                onPressed: () {
-                  s.keypadVisible = !s.keypadVisible;
-                  s.save();
-                  setState(() {});
-                },
-              ),
+              IconButton(icon: const Icon(Icons.refresh), tooltip: _isDesktopPlatform ? '${tr(lang, 'refresh')} (Ctrl+R)' : tr(lang, 'refresh'), onPressed: _refreshRates),
+              if (!_isDesktopPlatform)
+                IconButton(
+                  icon: Icon(s.keypadVisible ? Icons.calculate : Icons.calculate_outlined),
+                  tooltip: tr(lang, 'keypad'),
+                  onPressed: () {
+                    s.keypadVisible = !s.keypadVisible;
+                    s.save();
+                    setState(() {});
+                  },
+                ),
               IconButton(
                 icon: Icon(s.mode == 'advanced' ? Icons.show_chart : Icons.ssid_chart),
-                tooltip: tr(lang, s.mode == 'advanced' ? 'advanced' : 'simple'),
+                tooltip: _isDesktopPlatform ? '${tr(lang, 'show_charts')} (Ctrl+G)' : tr(lang, 'show_charts'),
                 onPressed: () {
                   s.mode = s.mode == 'simple' ? 'advanced' : 'simple';
                   s.save();
@@ -724,8 +761,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
               IconButton(
+                icon: Icon(_showHelpDrawer ? Icons.help : Icons.help_outline),
+                tooltip: _isDesktopPlatform ? '${tr(lang, 'help_tooltip')} (Ctrl+H)' : tr(lang, 'help_tooltip'),
+                onPressed: () => setState(() => _showHelpDrawer = !_showHelpDrawer),
+              ),
+              IconButton(
                 icon: const Icon(Icons.settings),
-                tooltip: tr(lang, 'settings'),
+                tooltip: _isDesktopPlatform ? '${tr(lang, 'settings')} (Ctrl+, / Ctrl+S)' : tr(lang, 'settings'),
                 onPressed: () async {
                   await Navigator.push(
                     context,
@@ -764,8 +806,46 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      if (_showHelpDrawer)
+                        Card(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(tr(lang, 'shortcuts'), style: Theme.of(context).textTheme.titleMedium),
+                                const SizedBox(height: 8),
+                                for (final row in [
+                                  (tr(lang, 'shortcut_refresh'), 'Ctrl+R'),
+                                  (tr(lang, 'shortcut_mode'), 'Ctrl+G'),
+                                  (tr(lang, 'shortcut_help'), 'Ctrl+H'),
+                                  (tr(lang, 'shortcut_keypad'), 'Ctrl+T'),
+                                  (tr(lang, 'shortcut_zoom'), 'Ctrl + Scroll / Ctrl+0'),
+                                  (tr(lang, 'shortcut_settings'), 'Ctrl+, / Ctrl+S'),
+                                ])
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 3),
+                                    child: Row(
+                                      children: [
+                                        Expanded(child: Text(row.$1)),
+                                        Text(
+                                          row.$2,
+                                          style: TextStyle(
+                                            fontFamily: 'monospace',
+                                            color: Theme.of(context).colorScheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
                       isWide ? _buildWideColumns() : _buildMobileColumns(inlineKeypad: _isMobilePlatform && s.mobileInputMode == 'calculator'),
-                      if (s.keypadVisible && !(!isWide && _isMobilePlatform && s.mobileInputMode == 'calculator')) _buildKeypad(),
+                      if (s.keypadVisible && !(!isWide && _isMobilePlatform && s.mobileInputMode == 'calculator'))
+                        GestureDetector(onTap: () {}, child: _buildKeypad()),
                       const SizedBox(height: 8),
                       Row(
                         children: [
@@ -1042,16 +1122,34 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             TextField(
               controller: _controllers[idx],
+              focusNode: idx < _focusNodes.length ? _focusNodes[idx] : null,
               readOnly: _isMobilePlatform && s.mobileInputMode == 'calculator',
               showCursor: true,
               keyboardType: (_isMobilePlatform && s.mobileInputMode == 'keyboard')
                   ? TextInputType.visiblePassword
                   : const TextInputType.numberWithOptions(decimal: true),
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-              decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
+              decoration: InputDecoration(
+                border: const OutlineInputBorder(),
+                isDense: true,
+                suffixIcon: (_isDesktopPlatform && idx < _focusNodes.length && _focusNodes[idx].hasFocus)
+                    ? IconButton(
+                        icon: Icon(s.keypadVisible ? Icons.calculate : Icons.calculate_outlined),
+                        tooltip: tr(s.language, 'calculator_icon_tooltip'),
+                        onPressed: () {
+                          s.keypadVisible = !s.keypadVisible;
+                          s.save();
+                          setState(() {});
+                        },
+                      )
+                    : null,
+              ),
               onTap: () {
                 s.activeColumn = idx;
                 if (_isMobilePlatform && s.mobileInputMode == 'calculator') {
+                  s.keypadVisible = true;
+                  s.save();
+                } else if (_isDesktopPlatform && s.desktopCalcBehavior == 'auto') {
                   s.keypadVisible = true;
                   s.save();
                 }
@@ -1215,7 +1313,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const Spacer(),
                 DropdownButton<String>(
                   value: s.chartPeriod,
-                  items: const ['hour', 'day', 'week', 'month', 'year', 'decade', '15y', '20y', '30y', 'custom'].map((p) {
+                  items: const ['hour', 'day', 'week', '15d', 'month', '3m', '6m', 'year', 'decade', '15y', '20y', '30y', 'custom'].map((p) {
                     final ok = info.supportedPeriods.contains(p);
                     return DropdownMenuItem(
                       value: p,

@@ -4,6 +4,19 @@
 
 Todas as alterações relevantes do **CoinCalc** serão documentadas neste arquivo.
 
+O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+e este projeto adere ao [Versionamento Semântico (SemVer)](https://semver.org/spec/v2.0.0.html).
+
+## [0.5.1] - 2026-12-16
+
+### Corrigido & Adicionado (Todas as Plataformas: Linux GTK 4, Flutter e Android Kotlin)
+- **Correção Real do Período de 30 Anos (`30y`):** Fatiamento das consultas históricas da **BCB PTAX** em janelas de até `10` anos com `$select=cotacaoVenda,dataHoraCotacao` mantendo cada resposta abaixo de `2 MB` e entregando os **30 anos reais (1996–2026)**; removido `30y` sem suporte de **Yahoo Finance** e **Yahoo Cripto** (cujos dados iniciam apenas em nov/2003), deixando `30 anos` corretamente esmaecido e desabilitado no Yahoo/Wise (Opção B).
+- **Novos Prazos (`15d`, `3m`, `6m`) e Padrão Inicial `Ano`:** Adicionados **15 dias**, **Trimestre (`3m`)** e **Semestre (`6m`)** em todas as fontes compatíveis e 6 idiomas (`1h → 24h → Semana → 15 dias → Mês → Trimestre → Semestre → Ano → Década → 15a → 20a → 30a → Customizado`), alterando o padrão da primeira execução de `Semana` para **`Ano` (`year`)**.
+- **Ícone Unificado de Gráficos (`Ctrl+G`) e Ajuda Retrátil (`?` / `Ctrl+H`):** Substituído o botão de texto *"Simples / Avançado"* no cabeçalho pelo **ícone de gráfico** com tooltip *"Exibir gráficos"* (`Ctrl+G` no Desktop; modo *"Avançado"* renomeado para **Gráficos** nos 6 idiomas); adicionado botão **`?` Ajuda** entre Gráficos e Configurações (`"Ajuda"` no hover, `Ctrl+H` no Desktop) abrindo painel retrátil com **Atalhos** logo abaixo. *(Tutoriais interativos na Ajuda previstos para a `v0.8.0`.)*
+- **Comportamento da Calculadora Unificado e Ícone no Campo (Desktop):** Unificada a opção **Comportamento da calculadora** em **Configurações → Geral → Comportamento do App** no Desktop e Mobile; no Desktop (GTK 4 e Flutter Desktop), removido o botão da calculadora do cabeçalho superior, exibindo o ícone da calculadora **dentro do campo focado** (`Manual` por padrão abre ao clicar no ícone interno ou `Ctrl+T`; `Automático` abre ao focar e retrai ao clicar fora) e adicionado o botão **`Recolher ↑`** abaixo da calculadora.
+- **Reorganização de Geral & Aparência e Rótulos Claros:** Dividida a aba **Geral** em **Comportamento do App**, **Fontes de cotação e gráficos** (*Fuentes de cotización y gráficos* em ES / *Sources and Charts* em EN) e **Atualizações e diagnóstico**; dividida a aba **Aparência** em **Comportamento de Exibição** (*Idioma → Formato de Data → Formato de Hora → Modo de Exibição Padrão → Exibição de Moedas → Casas Decimais → Zoom da Interface %*) e **Cores e temas** (corrigindo os rótulos duplicados *"Cor personalizada"* para **Cor de destaque personalizada** e **Cor da fonte personalizada**).
+- **Padrão de Exibição do Changelog no Linux nos 6 Idiomas:** Definido o arquivo em inglês (`CHANGELOG.md`) como referência estrutural 1:1 (`coincalc-linux-changelog-standard`), removida a barra web `🌐 [...]` e links relativos crus no visualizador Linux GTK 4 (e Flutter), alinhados todos os 5 Changelogs traduzidos ao padrão do inglês e localizado o Changelog no aplicativo Android Kotlin nos 6 idiomas.
+
 ## [0.5.0] - 2026-12-16
 
 ### Adicionado & Melhorado (Todas as Plataformas: Linux GTK 4, Flutter e Android Kotlin)

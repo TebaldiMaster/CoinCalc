@@ -11,6 +11,7 @@ class AppSettings {
   int bgColor = 0xFF10131A;
   String currencyDisplayMode = 'code_name'; // code | code_name | name
   String mobileInputMode = 'calculator'; // calculator | keyboard
+  String desktopCalcBehavior = 'manual'; // manual | auto
   int decimals = 2;
   String mode = 'simple'; // simple | advanced
   String source = 'wise';
@@ -18,7 +19,7 @@ class AppSettings {
   String sourceView = 'fiat';
   bool wiseWithTax = false;
   bool keypadVisible = false;
-  String chartPeriod = 'week';
+  String chartPeriod = 'year';
   String chartCustomStart = '';
   String chartCustomEnd = '';
   List<String> currencies = ['USD', 'BRL'];
@@ -48,6 +49,8 @@ class AppSettings {
     currencyDisplayMode = (disp == 'code' || disp == 'code_name' || disp == 'name') ? disp : 'code_name';
     final minp = prefs.getString('mobileInputMode') ?? 'calculator';
     mobileInputMode = (minp == 'calculator' || minp == 'keyboard') ? minp : 'calculator';
+    final dcb = prefs.getString('desktopCalcBehavior') ?? 'manual';
+    desktopCalcBehavior = (dcb == 'manual' || dcb == 'auto') ? dcb : 'manual';
     decimals = (prefs.getInt('decimals') ?? 2).clamp(2, 10);
     mode = prefs.getString('mode') ?? 'simple';
     source = prefs.getString('source') ?? 'wise';
@@ -55,7 +58,7 @@ class AppSettings {
     sourceView = prefs.getString('sourceView') ?? 'fiat';
     wiseWithTax = prefs.getBool('wiseWithTax') ?? false;
     keypadVisible = prefs.getBool('keypadVisible') ?? false;
-    chartPeriod = prefs.getString('chartPeriod') ?? 'week';
+    chartPeriod = prefs.getString('chartPeriod') ?? 'year';
     chartCustomStart = prefs.getString('chartCustomStart') ?? '';
     chartCustomEnd = prefs.getString('chartCustomEnd') ?? '';
     currencies = prefs.getStringList('currencies') ?? ['USD', 'BRL'];
@@ -94,6 +97,7 @@ class AppSettings {
     await prefs.setInt('bgColor', bgColor);
     await prefs.setString('currencyDisplayMode', currencyDisplayMode);
     await prefs.setString('mobileInputMode', mobileInputMode);
+    await prefs.setString('desktopCalcBehavior', desktopCalcBehavior);
     await prefs.setInt('decimals', decimals);
     await prefs.setString('mode', mode);
     await prefs.setString('source', source);

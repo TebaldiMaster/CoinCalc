@@ -28,6 +28,7 @@ class CurrencyColumn(Gtk.Box):
         on_copy_formatted: Callable[[int], str],
         on_scale_changed: Callable[[int, str], None],
         display_mode: str = "code_name",
+        on_toggle_keypad: Callable[[], None] | None = None,
     ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.index = index
@@ -42,8 +43,10 @@ class CurrencyColumn(Gtk.Box):
         self._on_remove = on_remove
         self._on_copy_formatted = on_copy_formatted
         self._on_scale_changed = on_scale_changed
+        self._on_toggle_keypad = on_toggle_keypad
         self._updating_text = False
         self._syncing_cat = False
+        self._has_focus = False
 
         self.add_css_class("card")
         self.add_css_class("coincalc-card")
@@ -103,9 +106,11 @@ class CurrencyColumn(Gtk.Box):
         self.entry.set_hexpand(True)
         self._changed_id = self.entry.connect("changed", self._handle_entry_changed)
         self.entry.connect("activate", lambda _e: self.commit_expression())
+        self.entry.connect("icon-release", self._on_entry_icon_release)
 
         focus_ctrl = Gtk.EventControllerFocus()
-        focus_ctrl.connect("enter", lambda _c: self._on_focus(self.index))
+        focus_ctrl.connect("enter", self._on_entry_focus_enter)
+        focus_ctrl.connect("leave", self._on_entry_focus_leave)
         self.entry.add_controller(focus_ctrl)
         self.append(self.entry)
 
@@ -320,6 +325,28 @@ class CurrencyColumn(Gtk.Box):
         self.copied_label.set_text(tr(lang, "copied"))
         self._selector_label.set_text(self._format_selector_label(get_currency(self.code)))
         self._populate_list(search_currencies(self._search_entry.get_text(), self.category))
+        self._sync_entry_calc_icon()
+
+    def _sync_entry_calc_icon(self) -> None:
+        if self._has_focus:
+            self.entry.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, "accessories-calculator-symbolic")
+            self.entry.set_icon_activatable(Gtk.EntryIconPosition.SECONDARY, True)
+            self.entry.set_icon_tooltip_text(Gtk.EntryIconPosition.SECONDARY, tr(self.lang, "calculator_icon_tooltip"))
+        else:
+            self.entry.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, None)
+
+    def _on_entry_focus_enter(self, _ctrl: Gtk.EventControllerFocus) -> None:
+        self._has_focus = True
+        self._sync_entry_calc_icon()
+        self._on_focus(self.index)
+
+    def _on_entry_focus_leave(self, _ctrl: Gtk.EventControllerFocus) -> None:
+        self._has_focus = False
+        self._sync_entry_calc_icon()
+
+    def _on_entry_icon_release(self, _entry: Gtk.Entry, pos: Gtk.EntryIconPosition) -> None:
+        if pos == Gtk.EntryIconPosition.SECONDARY and self._on_toggle_keypad:
+            self._on_toggle_keypad()
 
     def _handle_entry_changed(self, entry: Gtk.Entry) -> None:
         if self._updating_text:

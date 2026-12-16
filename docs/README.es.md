@@ -8,7 +8,7 @@
 
 **Calculadora de divisas y gráficos de tipo de cambio nativa en GTK 4 & Libadwaita para Linux.**
 
-[![Versión](https://img.shields.io/badge/versión-0.5.0-blue.svg)](CHANGELOG.es.md)
+[![Versión](https://img.shields.io/badge/versión-0.5.1-blue.svg)](CHANGELOG.es.md)
 [![Licencia: MIT](https://img.shields.io/badge/Licencia-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -28,8 +28,8 @@
 - **Múltiples Fuentes Simultáneas:** **Wise** (con impuesto), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (BCE)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada**, **Open ExchangeRate-API** + **CoinGecko**, **Binance**, **Kraken** y **Yahoo Finance (Crypto)** para 12 criptos/stablecoins + **Pearl (`PEARL`)**, con escalas (`sat`, `Gwei`, `lamport`, `litoshi`) y cambio automático de fuente.
 - **Zoom y Escala Dinámica:** `Ctrl + Scroll`, `Ctrl+0`, porcentaje en Apariencia y escala automática de ventana.
 - **Multiplataforma:** Linux GTK 4, **Flutter** (`flutter_app/`) y **Android Nativo Kotlin / Jetpack Compose** (`android_kotlin/`).
-- **Calculadora Integrada:** Admite expresiones (`150 + 45`, `200 * 1.15`, `%`) y teclado desplegable (`Ctrl+T`).
-- **Modo Simple y Avanzado (`Ctrl+M`):** Restaura el tamaño original de la ventana en Modo Simple; en Modo Avanzado muestra gráficos **Cairo** (Día, Semana, Mes, Año, Década) con Mín, Máx, Variación (`%`) y tooltip interactivo.
+- **Calculadora Integrada:** Admite expresiones (`150 + 45`, `200 * 1.15`, `%`), icono de calculadora dentro del campo enfocado en Escritorio (modos **Manual** / **Automático**) y botón **`Contraer ↑`** (`Ctrl+T`).
+- **Modo Simple y Gráficos (`Ctrl+G`) y Ayuda (`?` / `Ctrl+H`):** Restaura el tamaño original en Simple; en Gráficos muestra curvas **Cairo** (**1h**, **24h**, **Semana**, **15 días**, **Mes**, **Trimestre**, **Semestre**, **Año** [predeterminado], **Década**, **15a**, **20a**, **30a** [1996–2026 en BCB PTAX], **Personalizado**) con Mín, Máx, Variación (`%`) y tooltip interactivo.
 - **Caché Sin Conexión y Personalización (`Ctrl+,` / `Ctrl+S`):** 2 a 10 decimales, tema **Glass** (predeterminado en Android)/Sistema/Claro/Oscuro, color de énfasis, fuente y fondo personalizables, etiquetas **`Código — Nombre`**, entrada móvil (**calculadora interna vs teclado numérico**) con borde visible, 6 idiomas y flujo guiado de actualización.
 - **Diagnóstico y Comentarios:** Códigos de error (`CC-NET-001`), registro de sesión opcional y envío directo por correo.
 
@@ -63,7 +63,8 @@
 | Atajo | Acción |
 | :--- | :--- |
 | `Ctrl+R` | Actualizar tasas |
-| `Ctrl+M` | Alternar Simple / Avanzado |
+| `Ctrl+G` | Alternar Simple / Gráficos |
+| `Ctrl+H` | Mostrar / ocultar Ayuda (Atajos) |
 | `Ctrl+T` | Mostrar / ocultar teclado |
 | `Ctrl + Scroll` / `Ctrl+0` | Zoom (+ / - / 100%) |
 | `Ctrl+,` / `Ctrl+S` | Abrir Configuración |
@@ -83,7 +84,7 @@ Los **únicos** datos que se recopilan son exclusivamente para **reportes de err
 - **Android Nativo (`android_kotlin/`):**
   - La actualización silenciosa sin confirmación del instalador del sistema está restringida por Android fuera de Google Play (CoinCalc guía el permiso de orígenes desconocidos y abre el instalador `.apk`).
   - Selector libre de color RGBA (`ColorWheel`): usa paletas predefinidas de alto contraste.
-  - Atajos físicos (`Ctrl+R`, `Ctrl+M`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): sustituidos por controles táctiles y control deslizante de zoom.
+  - Atajos físicos (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): sustituidos por controles táctiles y control deslizante de zoom.
 - **Flutter (`flutter_app/` — iOS, macOS, Windows):**
   - **iOS:** El sandbox de Apple impide instalar `.ipa` dentro de la app; CoinCalc muestra un tutorial guiado (`SideStore`/`AltStore`/`Sideloadly`).
   - **macOS / Windows portátil:** Abre GitHub Releases para descargar `.dmg` o `.exe`/`.zip`.
@@ -93,6 +94,6 @@ Los **únicos** datos que se recopilan son exclusivamente para **reportes de err
 ## Funciones Planificadas (Roadmap)
 
 > Los siguientes elementos son **actualizaciones planificadas** (aún no implementadas):
-- **v0.5:** Nuevos períodos de gráfico (**15 años**, **20 años**, **30 años** y **Rango personalizado** con Fecha Inicio < Fecha Fin) y pregunta interactiva al detectar otra fuente de gráfico disponible (*"¿Desea cambiar a la fuente X?"*).
 - **v0.6:** Primero ampliar el límite hasta **6 monedas simultáneas**; después, **selector de 3 modos arriba a la izquierda del gráfico** para alternar entre **modo multi-fuente** (bloqueado en 2 monedas cerrando columnas extra, colores seleccionables en mismo o distinto rango temporal), **modo multi-moneda** (habilita 2 a 6 monedas tomando la 1.ª como referencia, colores personalizables según el color predominante de cada bandera) y **modo Mechas / Candlestick (OHLC)** (también bloqueado en 2 monedas), más **estilos visuales de Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**).
 - **v0.7:** Interruptor centrado **Cambio ↔ Ultra Calculadora** debajo de la barra principal, con 3 cajas iniciales de moneda/cripto + valor conectadas por operadores matemáticos y un sub-interruptor **"Escritura libre"** para ecuaciones con funciones por código oficial como `BTC(1) + USD(20)`.
+- **v0.8:** **Tutoriales interactivos** dentro del panel retráctil **`?` Ayuda** guiando por conversor, gráficos, fuentes, calculadora y personalización.

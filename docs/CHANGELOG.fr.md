@@ -2,108 +2,92 @@
 
 # Changelog (Français)
 
+Toutes les modifications notables de **CoinCalc** sont documentées dans ce fichier.
+
+Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+et ce projet respecte [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.5.1] - 2026-12-16
+
+### Corrigé & Ajouté (Toutes Plateformes : Linux GTK 4, Flutter & Android Kotlin)
+- **Correction Réelle des 30 Ans (`30y`) :** Découpage des requêtes historiques **BCB PTAX** en fenêtres de `10` ans avec `$select=cotacaoVenda,dataHoraCotacao` sous `2 Mo` afin d'afficher de vrais **30 ans (1996–2026)** ; suppression de `30y` non pris en charge sur **Yahoo Finance** et **Yahoo Crypto** (séries démarrant en nov. 2003), grisant et désactivant proprement `30 ans` selon l'Option B.
+- **Nouvelles Périodes (`15d`, `3m`, `6m`) & Valeur Initiale `Année` :** Ajout de **15 jours**, **Trimestre (`3m`)** et **Semestre (`6m`)** sur toutes les sources compatibles et dans les 6 langues (`1h → 24h → Semaine → 15 jours → Mois → Trimestre → Semestre → Année → Décennie → 15 ans → 20 ans → 30 ans → Personnalisé`), et passage de la période par défaut initiale de `Semaine` à **`Année` (`year`)**.
+- **Icône Graphiques Unifiée (`Ctrl+G`) & Aide Rétractable (`?` / `Ctrl+H`) :** Remplacement du bouton texte *« Simple / Avancé »* par l'**icône graphique** avec infobulle *« Afficher les graphiques »* (`Ctrl+G` sur ordinateur ; mode *Avancé* renommé **Graphiques** dans les 6 langues) ; ajout du bouton **`?` Aide** entre Graphiques et Paramètres (infobulle `Aide`, `Ctrl+H` sur ordinateur) ouvrant juste en dessous le panneau rétractable **Raccourcis**. *(Tutoriels interactifs prévus pour `v0.8.0`.)*
+- **Comportement Unifié de la Calculatrice & Icône Interne :** Option **Comportement de la calculatrice** unifiée sous **Paramètres → Général → Comportement de l'app** ; sur ordinateur (GTK 4 & Flutter Desktop), suppression du bouton supérieur, affichage de l'icône **dans** le champ actif (`Manuel` par défaut au clic sur l'icône ou `Ctrl+T` ; `Automatique` ouvre au focus et se réduit hors champ) et ajout du bouton **`Réduire ↑`** sous le pavé.
+- **Paramètres Réorganisés & Libellés Clairs :** Onglet **Général** structuré en **Comportement de l'app**, **Sources et Graphiques** et **Mises à jour et diagnostics** ; onglet **Apparence** structuré en **Comportement d'affichage** (*Langue → Format de date → Format de l'heure → Mode d'affichage par défaut → Affichage des devises → Décimales → Zoom %*) et **Couleurs et thèmes** (distinction des libellés en **Couleur d'accentuation personnalisée** et **Couleur de police personnalisée**).
+- **Standard Linux du Changelog dans les 6 Langues :** Définition de `CHANGELOG.md` (anglais) comme modèle structurel 1:1 (`coincalc-linux-changelog-standard`), suppression de la barre web `🌐 [...]` et des liens relatifs bruts dans le lecteur Linux GTK 4 (et Flutter), alignement 1:1 des 5 Changelogs traduits et localisation complète du Changelog Android Kotlin dans les 6 langues.
+
 ## [0.5.0] - 2026-12-16
 
 ### Ajouté & Amélioré (Toutes Plateformes : Linux GTK 4, Flutter & Android Kotlin)
-- **Périodes à Long Terme (`15`, `20`, `30 ans`) & Plage Personnalisée :** Prise en charge sur Yahoo Finance, Yahoo Crypto, Frankfurter (depuis 1999), BCB PTAX, Bank of Canada et Binance tout en préservant l'affichage graphique avec Wise (périodes non prises en charge grisées et désactivées, Option B).
-- **Saisie de Dates Adaptée & Validation Stricte :** Champs avec barres `/` dessinées et calendrier intégré sur ordinateur ; sélecteur natif du système sans saisie manuelle sur Android/iOS. Un message rouge à bordure fine signale immédiatement si `Date de début >= Date de fin`.
-- **Changement de Source Graphique Manuel/Auto :** Nouvelle option dans **Général** (**Manuel** par défaut) sondant les sources gratuites et proposant une liste déroulante opaque des sources disponibles.
-- **Format Global Date & Heure :** Toutes les dates et heures s'adaptent à la langue ainsi qu'aux options d'**Apparence** (**Format de date** : `Automatique`, `Européen`, `Américain` ; **Format de l'heure** : `Automatique`, `24h`, `12h AM/PM`).
+- **Périodes à Long Terme (`15y`, `20y`, `30y`) & Plage Personnalisée :** Prise en charge de **15 ans**, **20 ans**, **30 ans** et **Plage personnalisée** sur Yahoo Finance, Yahoo Crypto, Frankfurter (depuis 1999), BCB PTAX (`$top=15000`), Bank of Canada et Binance tout en préservant l'affichage graphique avec Wise et en désactivant les périodes non supportées (Option B).
+- **Saisie de Dates Adaptée & Validation Stricte :** Champs avec barres `/` dessinées (`JJ/MM/AAAA` / `MM/JJ/AAAA`) et calendrier intégré sur ordinateur ; sélecteur natif système sur Android/iOS. Un message rouge à bordure fine s'affiche si `Date de début >= Date de fin`.
+- **Changement de Source Graphique Manuel/Auto & Menu Intelligent :** Option **Changement de source des graphiques** (**Manuel** par défaut) dans **Général**, limitant le basculement automatique aux cotations et sondant les sources gratuites via une liste déroulante opaque.
+- **Format Global Date & Heure :** Horodatages, axe X/infobulles, sélecteurs et journaux suivent dynamiquement la langue et les réglages d'**Apparence** (**Format de date** / **Format de l'heure**).
 - **Ordre dans Apparence :** **Affichage des devises** déplacé en **1re position** sur toutes les plateformes.
 
 ## [0.4.4.1] - 2026-12-15 (Android)
 
 ### Corrigé & Amélioré (Android Kotlin Uniquement)
-- **Menus Déroulants 100 % Opaques Partout :** Définition de `opaqueSurface` pour `surfaceContainer*` dans le thème Glass et `containerColor` opaque explicite (`tonalElevation = 0.dp`) sur les 9 `DropdownMenu` Android (période du graphique, source et paramètres), tout en préservant la transparence des cartes.
-- **Boutons « À propos » Arrondis Style Zorin / Libadwaita :** Refonte des liens de la fenêtre **À propos** (*Site officiel*, *GitHub*, *Flathub*, *Autres plateformes*) en cartes groupées plus légères et arrondies (`16.dp` / `6.dp`) avec un fond distinct du dialogue. *(Linux et iOS restent en `0.4.4` ; Windows et macOS en `0.4.3.2`.)*
+- **Menus Déroulants 100 % Opaques Partout :** `opaqueSurface` pour `surfaceContainer*` et `containerColor` opaque explicite (`tonalElevation = 0.dp`) sur les 9 `DropdownMenu` Android tout en gardant les cartes givrées.
+- **Boutons « À propos » Arrondis Style Zorin / Libadwaita :** Refonte des liens de la fenêtre **À propos** en cartes groupées légères et arrondies (`16.dp` / `6.dp`). *(Linux & iOS restent en `0.4.4` ; Windows & macOS en `0.4.3.2`.)*
 
 ## [0.4.4] - 2026-12-15
 
 ### Ajouté & Corrigé (Linux GTK 4, Android Kotlin & iOS)
-- **Contraste Automatique Adaptatif (Linux GTK 4 & Android) :** Option **Maintenir le contraste automatique** ajoutée dans **Apparence** (activée par défaut) ajustant automatiquement cartes, bordures et lisibilité du texte selon le fond personnalisé.
-- **Journal Markdown, Licence non présélectionnée & Menu À propos neutre (Linux GTK 4) :** Le Changelog met en forme titres, listes, **gras**, `code` et liens ; la Licence s'ouvre sans sélectionner le texte et **Autres plateformes** conserve la même palette neutre que les autres options.
-- **Pop-up À propos sans plantage (Android) & flèche ↑ Réduire (Android & iOS) :** Fenêtre `AlertDialog` rétablie sur Android via le PNG `R.drawable.ic_launcher_fg` ; icône **Réduire** orientée vers le haut (`↑`) sur Android et iOS *(Windows et macOS restent en `v0.4.3.2`)*.
+- **Contraste Automatique Adaptatif (Linux GTK 4 & Android) :** Option **Maintenir le contraste automatique** (`WCAG >= 4.2:1`) activée par défaut sous **Apparence**.
+- **Journal Markdown, Licence non présélectionnée & Menu neutre (Linux GTK 4) :** Mise en forme Pango complète, `Gtk.TextView` sans sélection initiale et palette uniforme sur **Autres plateformes**.
+- **Pop-up À propos sans plantage (Android) & flèche ↑ Réduire (Android & iOS).**
 
 ## [0.4.3.2] - 2026-12-15
 
 ### Corrigé & Amélioré (Toutes Plateformes)
-- **Libellés plus explicites en PT-BR & ES (GTK 4, Flutter & Android) :** Distinction claire entre source de cotation et couleur de police (libellé français conservé).
-- **Couleurs dynamiques texte/icônes & Paramètres 100 % opaques :** `LocalContentColor` corrigé sur Android pour que la flèche d'inversion (`⇄`), *« Avec taxe (Wise) »* et les icônes respectent la couleur du thème/police (ainsi que `iconTheme`/`onSurface` sous Flutter) ; opacité à **100 %** sur les Paramètres Android.
-- **Recalcul fiable au clic sur Inversion (`⇄`) :** Correction de `getPairRate()` et du swap sur Android et Flutter (valeur du haut conservée, valeur inférieure et frais Wise recalculés aussitôt ; GTK 4 rafraîchit aussi le graphique en Mode Avancé).
-- **Clavier calculatrice rétractable (Android & Flutter) :** Bouton **Réduire** ajouté sous le pavé et fermeture en touchant l'arrière-plan.
-- **Page À propos dédiée dans l'application (Android & Flutter) :** Remplacement de la fenêtre modale par une page interne avec flèche retour (`←`).
-- **Vérification de mises à jour résiliente :** Secours par redirection web GitHub contre les limites d'API et notification claire affichant le numéro de version lorsque l'app est déjà à jour.
+- **Libellés explicites PT-BR & ES**, **couleurs dynamiques texte/icônes & Paramètres 100 % opaques**, **recalcul fiable au clic sur Inversion (`⇄`)**, **clavier rétractable avec toucher extérieur**, **page À propos dédiée** et **vérification de mises à jour résiliente**.
 
 ## [0.4.3.1] - 2026-12-15
 
 ### Ajouté & Amélioré
-- **Site Officiel & Menu Déroulant « Autres plateformes » dans À propos (GTK 4, Flutter & Android Kotlin) :** Lien vers le **Site officiel** ajouté au-dessus de GitHub et remplacement de `Mobile` par un menu rétractable listant dynamiquement uniquement les plateformes autres que celle exécutée (`Linux`, `Android`, `iOS`, `macOS`, `Windows`).
-- **Marge & Redimensionnement Dynamique GTK 4 :** Marge inférieure élargie et ajustement automatique de la hauteur à l'ouverture/fermeture du menu **Autres plateformes**.
+- **Site Officiel & Menu Déroulant « Autres plateformes » dans À propos (GTK 4, Flutter & Android Kotlin)** et redimensionnement dynamique GTK 4.
 
 ## [0.4.3] - 2026-12-15
 
 ### Ajouté
-- **Icône Unifiée sur Toutes les Plateformes :** L'icône du bureau ([`assets/coincalc.svg`](../assets/coincalc.svg)) équipe désormais **Android Kotlin**, **Flutter** (iOS, macOS, Windows) et **Windows GTK 4**.
-- **Parité Android Kotlin & Thème Glassmorphism :** Nouveau thème **Glass** par défaut (inspiré de Semifusa Android Player), paramètres par onglets (**Général**, **Apparence**, **Aide**), **Mode Avancé avec graphiques `Canvas` interactifs**, 28 devises fiduciaires, 13 cryptos, recherche, cache hors ligne et toutes les sources.
-- **Saisie Mobile & Bordures Visibles :** Option mobile dans **Apparence** (**Calculatrice interne par défaut** bloquant le clavier système sous le champ actif vs **Clavier numérique avec symboles**) ; boutons de devise avec bordure visible.
-- **Format `Code — Nom`, Couleur d'Arrière-Plan & Flux de Mise à Jour :** Format par défaut **Code — Nom**, **Couleur d'arrière-plan** personnalisable, pop-up de mise à jour, résumé en 1 phrase dans Paramètres, récupération d'échec, guide d'autorisation APK Android et tutoriel iOS.
+- **Icône Unifiée (`assets/coincalc.svg`)**, **Parité Android Kotlin & thème Glassmorphism + graphiques Canvas**, **Saisie Mobile & bordures visibles**, **Format `Code — Nom` & arrière-plan personnalisable**, **Flux de mise à jour complet & guide iOS**.
 
 ### Modifié & Sécurité
-- **Bouton `+` Fiduciaire Uniquement :** N'ajoute jamais de crypto automatiquement et remplace les devises non calculables.
-- **Durcissement OWASP & CI :** Journaux privés `0o600`, validation stricte `#RRGGBB`, limites AST, HTTPS + plafond 2 Mo, nettoyage CRLF, Android R8/`allowBackup=false`/`usesCleartextTraffic=false`, historiques complets Flutter et tentatives de téléversement CI.
+- **Bouton `+` Fiduciaire Uniquement**, **Durcissement OWASP** (journaux `0o600`, validation `#RRGGBB`, limites AST/2 Mo, HTTPS strict, R8/`allowBackup=false`), **Parité graphique Flutter & CI**.
 
 ## [0.4.2] - 2026-12-14
 
 ### Corrigé
-- **Graphiques Historiques Crypto (CoinGecko, Binance, Kraken, Yahoo Crypto) :** Correction des paires Fiduciaire → Crypto par inversion automatique, ajout de l'historique OHLC **Kraken**, support des paires hors USD sur **Yahoo Crypto** et basculement automatique d'historique.
-- **Cohérence des Périodes & Retour Automatique au Mode Simple (`chart.py`, `window.py`, Flutter) :** Le menu des périodes reflète de façon cohérente la disponibilité réelle de la source active ; passer de Crypto → Fiduciaire en créant une paire identique (`USD/USD`) en mode Avancé replie automatiquement vers le mode Simple sans erreur.
-- **Erreurs Différenciées (`CC-HIST-002`), Fenêtre/Mémoire, Wise & Périodes `1h`/`24h` :** Boucle de mise en page GTK 4 éliminée lors du retour au mode Simple avec des cryptos ; correction du basculement automatique depuis **Wise** sur les petits montants et restauration de la ligne dédiée frais/taxe (**montant déduit + pourcentage**) ; ajout de **Heure (1h)**, correction de **Jour (24h)** sur 24 heures réelles et vérification visuelle Xvfb (`coincalc-verify` + liste de contrôle interne).
+- **Graphiques historiques crypto (CoinGecko, Binance, Kraken OHLC, Yahoo Crypto)**, **erreurs distinctes (`CC-HIST-002`)**, **stabilité RAM/redimensionnement GTK 4**, **cohérence des périodes & repli auto `USD/USD`**, **Wise petits montants (`1000.0`) & ligne de frais**, **périodes `1h` / `24h` & `coincalc-verify`**.
 
 ## [0.4.1] - 2026-12-14
 
-### Ajouté
-- **Application Android Native (Kotlin + Jetpack Compose / Material You) (`android_kotlin/`) :** Material 3 avec couleurs dynamiques, pilule de source groupée, 2–4 devises, échelles, calculatrice et signalement d'erreurs.
-- **Basculement Automatique de Source (`auto_fallback_source`) :** Activé par défaut ; bascule vers une source compatible si une devise n'est pas prise en charge (désactivable dans **Général**).
-- **Lecteur de Changelog & Menu Aide Unifié (`Paramètres → Aide`) :** **Changelog** dans les 6 langues, **À propos** cliquable ouvrant une fenêtre dédiée et toutes les options regroupées (Linux GTK 4, Flutter et Android Kotlin).
-- **Options de Mise à Jour Séparées :** **Vérifier les mises à jour automatiquement** séparé de **Mettre à jour automatiquement** (grisé si la vérification auto est désactivée).
-- **Pilule de Source Intuitive :** Sélecteur `[Fiduciaire | Crypto]` regroupé avec le menu de la source active.
-
-### Corrigé
-- **Changement de Devise (Fiduciaire ↔ Crypto) :** Réinitialise les anciennes échelles, synchronise l'affichage, recalcule aussitôt et ouvre une fenêtre d'erreur (`CC-SRC-003` / `CC-NET-001`) en cas d'impossibilité.
+### Ajouté & Corrigé
+- **Portage Android Kotlin (`android_kotlin/`)**, **Changelog intégré 6 langues & Aide unifiée**, **Préférences de mise à jour séparées**, **Bascule auto de source** et **Pilule `[Fiduciaire | Crypto]`**.
 
 ## [0.4.0] - 2026-12-14
 
 ### Ajouté
-- **13 Cryptomonnaies & Stablecoins :** `BTC`, `ETH`, `SOL`, `BNB`, `XRP`, `ADA`, `LTC`, `LINK`, `USDT`, `USDC`, `DAI`, `EURC` + **Pearl (`PEARL`)**, avec **CoinGecko**, **Binance**, **Kraken** et **Yahoo Finance (Crypto)** exécutés simultanément avec les sources fiduciaires.
-- **Échelles de Sous-unités :** `BTC / mBTC / sat`, `ETH / mETH / Gwei`, `SOL / mSOL / lamport`, `LTC / mLTC / litoshi`.
-- **Zoom & Mise à l'échelle Dynamique :** `Ctrl + Scroll`, `Ctrl+0`, pourcentage dans **Apparence**, adaptation à la taille de fenêtre et résultat mathématique ~4–5 pt plus grand.
+- **13 Cryptomonnaies & Stablecoins + `PEARL`**, **Échelles (`sat`, `Gwei`, `lamport`, `litoshi`)**, **Zoom (`Ctrl + Scroll` / `Ctrl+0`)** et mise à l'échelle dynamique.
 
 ## [0.3.1] - 2026-12-14
 
-### Ajouté
-- **Banco Central do Brasil (PTAX)** et **Bank of Canada** ; lien discret sur **Tebaldi** vers GitHub et section de liens (*bientôt disponible*).
-
-### Corrigé
-- **Wise « Avec frais/taxes » :** Conserve toujours le 1er bloc comme référence fixe.
+### Ajouté & Corrigé
+- **Banco Central do Brasil (PTAX)** & **Bank of Canada**, liens **À propos** et référence fixe sur **Wise Avec taxe**.
 
 ## [0.3.0] - 2026-12-14
 
 ### Ajouté
-- **Application Multiplateforme Flutter (`flutter_app/`) :** Material 3 pour **Android**, **iOS** et **Windows** (2–4 devises, 6 sources, calculatrice, graphiques `fl_chart`, 6 langues, signalement d'erreurs).
-- **Licence MIT, Confidentialité & Documentation :** Affichage de `LICENSE` dans **Aide → Licence** sur toutes les versions, README/Changelogs en 6 langues et note de confidentialité.
-- **GitHub Actions :** Workflows `build-windows.yml` et `build-flutter.yml` (Android APK, Windows, iOS).
+- **Application Flutter (`flutter_app/` — Android, iOS, Windows)**, Licence MIT, docs 6 langues, confidentialité et workflows CI/CD.
 
 ## [0.2.0] - 2026-12-14
 
 ### Ajouté
-- **Signalement d'erreurs & Diagnostic :** Codes d'erreur (`CC-NET-001`, etc.), bouton **Signaler l'erreur** avec champ e-mail de réponse optionnel et génération `mailto:36236888+TebaldiMaster@users.noreply.github.com` incluant le journal de session.
-- **Journaux de session & persistants :** Journal temporaire (`/tmp/coincalc-session.log`) et option **Enregistrer les journaux après fermeture** (`persist_logs`, désactivée par défaut) dans **Paramètres → Général**.
-- **Avis & Mises à jour dans Aide :** Formulaire **Envoyer un avis**, bouton **Vérifier les mises à jour** (`updater.py` prêt pour GitHub/APT/Flathub) et option **Mettre à jour automatiquement** dans **Général**.
-- **Traductions & Tests :** Traductions dans les 6 langues et tests unitaires.
+- **Diagnostic (`CC-NET-001`..`CC-UI-004`, `mailto:`)**, **Journaux persistants (`persist_logs`)**, **Avis, `updater.py`, Traductions (6 langues) & Tests unitaires**.
 
 ## [0.1.0] - 2026-12-14
 
 ### Ajouté
-- Interface native **GTK 4 + Libadwaita**, cache hors ligne, 2 à 4 devises simultanées (`+`, `×`, `⇄`), édition bidirectionnelle et recherche de devises.
-- Sources : **Wise** (avec option **Avec frais/taxes**), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (BCE)**, **Banco Central (PTAX)** et **Open ExchangeRate-API**.
-- Calculatrice intégrée (`Ctrl+T`), modes Simple/Avancé (`Ctrl+M`) avec graphiques **Cairo**, 2–10 décimales, thèmes/couleurs personnalisables, 6 langues et raccourcis `.desktop`.
+- **Interface Native GTK 4 + Libadwaita (Zorin OS / GNOME)** : 2–4 devises, cache hors ligne, 6 sources dont Wise, calculatrice (`Ctrl+T`), graphiques **Cairo** (`Ctrl+M`), thèmes, 6 langues et lanceurs `.desktop`.

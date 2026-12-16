@@ -171,6 +171,7 @@ fun CoinCalcScreen() {
             var probingChart by remember { mutableStateOf(false) }
             var probeOptions by remember { mutableStateOf<List<Pair<String, List<HistoryPoint>>>>(emptyList()) }
             var showKeypad by remember { mutableStateOf(false) }
+            var showHelpDrawer by remember { mutableStateOf(false) }
             var showSettings by remember { mutableStateOf(false) }
             var pickerColumnIdx by remember { mutableStateOf<Int?>(null) }
             var errorCode by remember { mutableStateOf<String?>(null) }
@@ -423,7 +424,7 @@ fun CoinCalcScreen() {
                 }
                 refresh(settings)
                 if (settings.autoCheckUpdates) {
-                    val upd = checkLatestGitHubRelease("0.5.0")
+                    val upd = checkLatestGitHubRelease("0.5.1")
                     if (upd.status == "update_available") {
                         pendingUpdate = upd
                         if (settings.autoUpdate) {
@@ -598,7 +599,13 @@ fun CoinCalcScreen() {
                                 ) {
                                     Icon(
                                         if (settings.mode == "advanced") Icons.Default.ShowChart else Icons.Default.Timeline,
-                                        tr(lang, settings.mode),
+                                        tr(lang, "show_charts"),
+                                    )
+                                }
+                                IconButton(onClick = { showHelpDrawer = !showHelpDrawer }) {
+                                    Icon(
+                                        if (showHelpDrawer) Icons.Default.Help else Icons.Default.HelpOutline,
+                                        tr(lang, "help_tooltip"),
                                     )
                                 }
                                 IconButton(onClick = { showSettings = true }) {
@@ -615,6 +622,28 @@ fun CoinCalcScreen() {
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
+                        AnimatedVisibility(visible = showHelpDrawer) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = cardBg,
+                                contentColor = fgColor,
+                                border = BorderStroke(1.dp, cardBorder),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(tr(lang, "shortcuts"), fontWeight = FontWeight.Bold, color = accent)
+                                    Text(
+                                        tr(lang, "shortcuts_mobile_note"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = fgColor.copy(alpha = 0.85f),
+                                    )
+                                }
+                            }
+                        }
+
                         if (settings.sourceView == "fiat" && settings.fiatSource == "wise") {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(
@@ -1072,11 +1101,11 @@ fun CoinCalcScreen() {
                             Button(
                                 onClick = {
                                     val cleanReply = replyEmail.replace(Regex("[\r\n]"), "").trim().take(120)
-                                    val body = "App: CoinCalc v0.5.0 (Android Kotlin)\n" +
+                                    val body = "App: CoinCalc v0.5.1 (Android Kotlin)\n" +
                                         (if (cleanReply.isNotEmpty()) "Resposta: $cleanReply\n" else "") +
                                         "Código: ${errorCode ?: "-"}\nErro: $msg\n\nLog:\n${SessionLogger.recent()}"
                                     val uri = Uri.parse(
-                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.5.0] ${errorCode ?: "ERR"}")}&body=${Uri.encode(body)}",
+                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.5.1] ${errorCode ?: "ERR"}")}&body=${Uri.encode(body)}",
                                     )
                                     ctx.startActivity(Intent(Intent.ACTION_SENDTO, uri))
                                     errorMsg = null
@@ -1093,7 +1122,7 @@ fun CoinCalcScreen() {
                     AlertDialog(
                         onDismissRequest = { showUpdatePopup = null },
                         title = { Text(tr(lang, "update_popup_title")) },
-                        text = { Text("${tr(lang, "update_popup_body")} v0.5.0 → ${upd.latestVersion}\n\n$summary") },
+                        text = { Text("${tr(lang, "update_popup_body")} v0.5.1 → ${upd.latestVersion}\n\n$summary") },
                         confirmButton = {
                             Button(
                                 onClick = {

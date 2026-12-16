@@ -24,6 +24,11 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.5.1" date="2026-12-16">
+      <description>
+        <p>Genuine 30-year chart history fix (10-year sliced BCB PTAX requests with $select under 2 MB for 1996-2026; unsupported 30y dimmed on Yahoo/Wise), new 15-day/Quarter/Semester chart periods with Year as first-run default, unified Charts header icon (Ctrl+G) and retractable Help '?' Shortcuts drawer (Ctrl+H), unified Calculator behavior in Settings with in-field calculator icon and Collapse button on desktop, reorganized General and Appearance sections fixing duplicate custom-color labels, and English-aligned Changelog structure across all 6 languages.</p>
+      </description>
+    </release>
     <release version="0.5.0" date="2026-12-16">
       <description>
         <p>Long-term historical chart periods (15, 20, 30 years) and Custom range across Linux GTK 4, Flutter, and Android Kotlin (masked DD/MM/YYYY + built-in Calendar popover on desktop; native OS date pickers on mobile) with strict Start &lt; End validation, Manual/Auto chart fallback mode under General with smart available-source dropdown preserving Wise charts, global locale-aware Date &amp; Time formatting (Auto/EU/US and 24h/12h AM/PM), and Currency Display moved first in Appearance.</p>

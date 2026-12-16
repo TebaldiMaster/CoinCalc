@@ -33,7 +33,7 @@ import java.util.Calendar
 import java.util.Date
 import kotlin.math.roundToInt
 
-private val CHART_PERIODS = listOf("hour", "day", "week", "month", "year", "decade", "15y", "20y", "30y", "custom")
+private val CHART_PERIODS = listOf("hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "30y", "custom")
 
 @Composable
 fun HistoryChartCard(

@@ -8,7 +8,7 @@
 
 **A native GTK 4 & Libadwaita currency calculator and exchange rate tracker for Linux.**
 
-[![Version](https://img.shields.io/badge/version-0.5.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.5.1-blue.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -30,10 +30,11 @@
   - **Crypto & Stablecoins:** **CoinGecko**, **Binance**, **Kraken**, and **Yahoo Finance (Crypto)** supporting 12 established coins/stablecoins (`BTC`, `ETH`, `SOL`, `BNB`, `XRP`, `ADA`, `LTC`, `LINK`, `USDT`, `USDC`, `DAI`, `EURC`) plus **Pearl (`PEARL`)**.
   - **Simultaneous Execution & Auto-Fallback:** Both fiat and crypto sources run together so you can mix any currencies on screen, with automatic source fallback (optional toggle in Settings).
 - **Sub-Unit Scale Selector:** Switch units directly below fractional crypto columns (`BTC / mBTC / sat`, `ETH / mETH / Gwei`, `SOL / mSOL / lamport`, `LTC / mLTC / litoshi`).
-- **Built-in Math Calculator:** Type arithmetic expressions (`150 + 45`, `200 * 1.15`, `500 / 2`, `%`) directly into any currency field, or expand the on-screen calculator keypad (`Ctrl+T`).
-- **Simple & Advanced Modes (`Ctrl+M`):**
-  - **Simple Mode:** Clean, compact converter. Automatically restores your original window size when switching back from Advanced Mode.
-  - **Advanced Mode:** Interactive **Cairo** historical chart (default 1 week; dropdown for **Day**, **Week**, **Month**, **Year**, **Decade**; unsupported timeframes are automatically disabled per source) with Min, Max, Variation (`%`), and hover tooltips.
+- **Built-in Math Calculator:** Type arithmetic expressions (`150 + 45`, `200 * 1.15`, `500 / 2`, `%`) directly into any currency field, open via the in-field calculator icon on Desktop (or **Automatic** open-on-focus mode in Settings) with a bottom **Collapse ↑** button, or press `Ctrl+T`.
+- **Simple & Charts Modes (`Ctrl+G`):**
+  - **Simple Mode:** Clean, compact converter. Automatically restores your original window size when switching back from Charts Mode.
+  - **Charts Mode:** Interactive **Cairo** historical chart (default **Year**; dropdown for **1h**, **24h**, **Week**, **15 days**, **Month**, **Quarter**, **Semester**, **Year**, **Decade**, **15y**, **20y**, **30y** [true 1996–2026 on BCB PTAX], and **Custom range**; unsupported timeframes are dimmed/disabled per source) with Min, Max, Variation (`%`), and hover tooltips.
+- **Retractable Help (`?` / `Ctrl+H`):** Quick header shortcut between Charts and Settings expanding an inline **Shortcuts** drawer.
 - **Auto-Refresh & Offline Cache:** Fetches live rates on startup, supports manual refresh (`Ctrl+R`), and saves an offline cache with last-updated timestamp and an offline indicator.
 - **Deep Customization, Zoom & Updates (`Ctrl+,` / `Ctrl+S`):**
   - **2 to 10 decimal places**, **Auto-switch source**, and split **Auto-check** / **Auto-update** toggles.
@@ -101,7 +102,8 @@ When available on **GitHub Releases**, **APT**, or **Flathub**:
 | Shortcut | Action |
 | :--- | :--- |
 | `Ctrl+R` | Refresh exchange rates |
-| `Ctrl+M` | Toggle Simple / Advanced mode |
+| `Ctrl+G` | Toggle Simple / Charts mode |
+| `Ctrl+H` | Toggle Help (?) Shortcuts drawer |
 | `Ctrl+T` | Show / hide calculator keypad |
 | `Ctrl + Scroll` / `Ctrl+0` | Zoom in / out / reset (100%) |
 | `Ctrl+,` or `Ctrl+S` | Open Settings |
@@ -124,17 +126,17 @@ The **only** data ever gathered is for **error/crash reports and user feedback**
 - **Android Native (`android_kotlin/`):**
   - Silent background auto-update without the OS package-installer confirmation tap is restricted by Android OS outside Google Play (CoinCalc guides unknown-sources permission and launches the `.apk` installer directly).
   - Free-form RGBA color wheel (`Gtk.ColorDialog`): accent, font, and background colors use curated high-contrast preset swatches.
-  - Physical keyboard shortcuts (`Ctrl+R`, `Ctrl+M`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): mobile relies on toolbar controls and zoom slider.
+  - Physical keyboard shortcuts (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): mobile relies on toolbar controls and zoom slider.
 - **Flutter (`flutter_app/` — iOS, macOS, Windows):**
   - **iOS:** Apple sandbox restricts in-app `.ipa` installation outside the App Store; CoinCalc shows a guided tutorial (`SideStore`/`AltStore`/`Sideloadly`) pointing to GitHub Releases.
   - **macOS / Portable Windows:** Opens the GitHub Release page for `.dmg` or `.exe`/`.zip` download instead of silent in-place binary replacement (`flatpak update`).
   - Free-form RGBA color wheel: uses curated color presets.
-  - Desktop-specific `Ctrl+Scroll` / GTK Revealer zoom gestures (standard shortcuts work on desktop Flutter).
+  - Desktop-specific `Ctrl+Scroll` / GTK Revealer zoom gestures (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+T`, `Ctrl+0`, `Ctrl+, / Ctrl+S` work on desktop Flutter).
 - **Linux Native (`coincalc/` — GTK 4):** No missing features (`flatpak update` runs automatically on Flatpak; `.deb`/tarball open the Release page).
 
 ## Planned Features (Roadmap)
 
 > The items below are **planned updates** (not yet implemented):
-- **v0.5:** Four new chart timeframes (**15 years**, **20 years**, **30 years**, and **Custom date range** enforcing Start Date < End Date), plus interactive chart-source probing (*"Do you want to switch to source X?"*; auto-switch applies only to currency calculation failures, not charts).
 - **v0.6:** First expand the simultaneous currency limit up to **6 currencies**, followed by a **top-left 3-mode chart switch** toggling **Multi-source mode** (locked to 2 currencies, auto-closing extra columns, selectable line colors across same/different time windows), **Multi-currency mode** (unlocks 2–6 currencies anchored to the 1st currency with customizable colors defaulting to distinct predominant flag colors), and **Wicks / Candlestick (OHLC) mode** (also locked to 2 currencies), plus **Windows visual design presets** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**, and classic themes).
 - **v0.7:** Centered **Exchange ↔ Ultra Calculator** mode switch below the main header bar, featuring 3 initial currency+amount operand boxes joined by math operator fields to compute cross-currency expressions, plus an inner **"Free Type"** flip switch supporting currency-function syntax like `BTC(1) + USD(20)` using official currency codes.
+- **v0.8:** Interactive **in-app tutorials** inside the top-bar **`?` Help** drawer guiding users through converter workflows, charts, providers, calculator modes, and customization.

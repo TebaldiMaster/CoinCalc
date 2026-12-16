@@ -23,7 +23,8 @@ class CoinCalcApp(Adw.Application):
 
         actions = [
             ("refresh", lambda _a, _p: self._win and self._win.refresh_rates(), ["<Control>r"]),
-            ("toggle_mode", lambda _a, _p: self._win and self._win.toggle_mode(), ["<Control>m"]),
+            ("toggle_mode", lambda _a, _p: self._win and self._win.toggle_mode(), ["<Control>g"]),
+            ("toggle_help", lambda _a, _p: self._win and self._win.toggle_help(), ["<Control>h"]),
             ("toggle_keypad", lambda _a, _p: self._win and self._win.toggle_keypad(), ["<Control>t"]),
             ("zoom_reset", lambda _a, _p: self._win and self._win.reset_zoom(), ["<Control>0"]),
             ("open_settings", lambda _a, _p: self._win and self._win.open_settings(), ["<Control>comma", "<Control>s"]),

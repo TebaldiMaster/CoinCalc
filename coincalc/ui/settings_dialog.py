@@ -82,61 +82,24 @@ class SettingsDialog(Adw.PreferencesWindow):
         )
         self.add(self._general_page)
 
-        gen_group = Adw.PreferencesGroup()
-        self._general_page.add(gen_group)
+        # Group 1: App behavior
+        app_behavior_group = Adw.PreferencesGroup(title=tr(lang, "settings_group_app_behavior"))
+        self._general_page.add(app_behavior_group)
 
-        # Decimals (2-10)
-        adj = Gtk.Adjustment(value=self.settings.decimals, lower=2, upper=10, step_increment=1, page_increment=1)
-        self._decimals_row = Adw.SpinRow(
-            title=tr(lang, "settings_decimals"),
-            subtitle=tr(lang, "settings_decimals_sub"),
-            adjustment=adj,
+        self._calc_behavior_row = Adw.ComboRow(
+            title=tr(lang, "settings_calc_behavior"),
+            subtitle=tr(lang, "settings_calc_behavior_sub"),
         )
-        self._decimals_row.connect("notify::value", self._on_decimals_changed)
-        gen_group.add(self._decimals_row)
-
-        # Mode (Simple / Advanced)
-        self._mode_row = Adw.ComboRow(title=tr(lang, "settings_mode"))
-        self._mode_row.set_model(Gtk.StringList.new([tr(lang, "simple_mode"), tr(lang, "advanced_mode")]))
-        self._mode_row.set_selected(0 if self.settings.mode == "simple" else 1)
-        self._mode_row.connect("notify::selected", self._on_mode_changed)
-        gen_group.add(self._mode_row)
-
-        # Language (6 languages)
-        self._lang_row = Adw.ComboRow(title=tr(lang, "settings_language"))
-        self._lang_row.set_model(Gtk.StringList.new([name for _code, name in LANGUAGES]))
-        lang_idx = next((i for i, (c, _n) in enumerate(LANGUAGES) if c == lang), 0)
-        self._lang_row.set_selected(lang_idx)
-        self._lang_row.connect("notify::selected", self._on_lang_changed)
-        gen_group.add(self._lang_row)
-
-        # Auto-check updates switch
-        self._auto_check_row = Adw.SwitchRow(
-            title=tr(lang, "settings_auto_check"),
-            subtitle=tr(lang, "settings_auto_check_sub"),
+        self._calc_behavior_row.set_model(
+            Gtk.StringList.new([tr(lang, "calc_behavior_manual"), tr(lang, "calc_behavior_auto")])
         )
-        self._auto_check_row.set_active(self.settings.auto_check_updates)
-        self._auto_check_row.connect("notify::active", self._on_auto_check_changed)
-        gen_group.add(self._auto_check_row)
+        self._calc_behavior_row.set_selected(1 if self.settings.desktop_calc_behavior == "auto" else 0)
+        self._calc_behavior_row.connect("notify::selected", self._on_calc_behavior_changed)
+        app_behavior_group.add(self._calc_behavior_row)
 
-        # Auto-update switch (only enabled when auto_check_updates is active)
-        self._auto_update_row = Adw.SwitchRow(
-            title=tr(lang, "settings_auto_update"),
-            subtitle=tr(lang, "settings_auto_update_sub"),
-        )
-        self._auto_update_row.set_active(self.settings.auto_update)
-        self._auto_update_row.set_sensitive(self.settings.auto_check_updates)
-        self._auto_update_row.connect("notify::active", self._on_auto_update_changed)
-        gen_group.add(self._auto_update_row)
-
-        # Persist logs switch
-        self._persist_logs_row = Adw.SwitchRow(
-            title=tr(lang, "settings_persist_logs"),
-            subtitle=tr(lang, "settings_persist_logs_sub"),
-        )
-        self._persist_logs_row.set_active(self.settings.persist_logs)
-        self._persist_logs_row.connect("notify::active", self._on_persist_logs_changed)
-        gen_group.add(self._persist_logs_row)
+        # Group 2: Sources and Charts
+        sources_group = Adw.PreferencesGroup(title=tr(lang, "settings_group_sources_charts"))
+        self._general_page.add(sources_group)
 
         # Auto-fallback source switch (quotes)
         self._auto_fallback_row = Adw.SwitchRow(
@@ -145,7 +108,7 @@ class SettingsDialog(Adw.PreferencesWindow):
         )
         self._auto_fallback_row.set_active(self.settings.auto_fallback_source)
         self._auto_fallback_row.connect("notify::active", self._on_auto_fallback_changed)
-        gen_group.add(self._auto_fallback_row)
+        sources_group.add(self._auto_fallback_row)
 
         # Chart source fallback behavior (Manual default / Auto)
         self._chart_fallback_row = Adw.ComboRow(
@@ -157,7 +120,39 @@ class SettingsDialog(Adw.PreferencesWindow):
         )
         self._chart_fallback_row.set_selected(0 if self.settings.chart_fallback_mode != "auto" else 1)
         self._chart_fallback_row.connect("notify::selected", self._on_chart_fallback_changed)
-        gen_group.add(self._chart_fallback_row)
+        sources_group.add(self._chart_fallback_row)
+
+        # Group 3: Updates and diagnostics
+        updates_group = Adw.PreferencesGroup(title=tr(lang, "settings_group_updates_diag"))
+        self._general_page.add(updates_group)
+
+        # Auto-check updates switch
+        self._auto_check_row = Adw.SwitchRow(
+            title=tr(lang, "settings_auto_check"),
+            subtitle=tr(lang, "settings_auto_check_sub"),
+        )
+        self._auto_check_row.set_active(self.settings.auto_check_updates)
+        self._auto_check_row.connect("notify::active", self._on_auto_check_changed)
+        updates_group.add(self._auto_check_row)
+
+        # Auto-update switch (only enabled when auto_check_updates is active)
+        self._auto_update_row = Adw.SwitchRow(
+            title=tr(lang, "settings_auto_update"),
+            subtitle=tr(lang, "settings_auto_update_sub"),
+        )
+        self._auto_update_row.set_active(self.settings.auto_update)
+        self._auto_update_row.set_sensitive(self.settings.auto_check_updates)
+        self._auto_update_row.connect("notify::active", self._on_auto_update_changed)
+        updates_group.add(self._auto_update_row)
+
+        # Persist logs switch
+        self._persist_logs_row = Adw.SwitchRow(
+            title=tr(lang, "settings_persist_logs"),
+            subtitle=tr(lang, "settings_persist_logs_sub"),
+        )
+        self._persist_logs_row.set_active(self.settings.persist_logs)
+        self._persist_logs_row.connect("notify::active", self._on_persist_logs_changed)
+        updates_group.add(self._persist_logs_row)
 
         # Page 2: Appearance
         self._app_page = Adw.PreferencesPage(
@@ -166,10 +161,54 @@ class SettingsDialog(Adw.PreferencesWindow):
         )
         self.add(self._app_page)
 
-        app_group = Adw.PreferencesGroup()
-        self._app_page.add(app_group)
+        # Group 1: Display behavior (exact order: Language -> Date format -> Time format -> Default mode -> Currency display -> Decimals -> Zoom)
+        display_group = Adw.PreferencesGroup(title=tr(lang, "settings_group_display_behavior"))
+        self._app_page.add(display_group)
 
-        # 1st option: Currency display format (Code only / Code & name [default] / Name only)
+        # 1. Language (6 languages)
+        self._lang_row = Adw.ComboRow(title=tr(lang, "settings_language"))
+        self._lang_row.set_model(Gtk.StringList.new([name for _code, name in LANGUAGES]))
+        lang_idx = next((i for i, (c, _n) in enumerate(LANGUAGES) if c == lang), 0)
+        self._lang_row.set_selected(lang_idx)
+        self._lang_row.connect("notify::selected", self._on_lang_changed)
+        display_group.add(self._lang_row)
+
+        # 2. Date format (Auto / European / American)
+        self._date_format_row = Adw.ComboRow(title=tr(lang, "settings_date_format"))
+        self._date_format_row.set_model(
+            Gtk.StringList.new([
+                tr(lang, "date_format_auto"),
+                tr(lang, "date_format_eu"),
+                tr(lang, "date_format_us"),
+            ])
+        )
+        df_idx = {"auto": 0, "eu": 1, "us": 2}.get(self.settings.date_format, 0)
+        self._date_format_row.set_selected(df_idx)
+        self._date_format_row.connect("notify::selected", self._on_date_format_changed)
+        display_group.add(self._date_format_row)
+
+        # 3. Time format (Auto / 24h / 12h AM-PM)
+        self._time_format_row = Adw.ComboRow(title=tr(lang, "settings_time_format"))
+        self._time_format_row.set_model(
+            Gtk.StringList.new([
+                tr(lang, "time_format_auto"),
+                tr(lang, "time_format_24h"),
+                tr(lang, "time_format_12h"),
+            ])
+        )
+        tf_idx = {"auto": 0, "24h": 1, "12h": 2}.get(self.settings.time_format, 0)
+        self._time_format_row.set_selected(tf_idx)
+        self._time_format_row.connect("notify::selected", self._on_time_format_changed)
+        display_group.add(self._time_format_row)
+
+        # 4. Default display mode (Simple / Charts)
+        self._mode_row = Adw.ComboRow(title=tr(lang, "settings_mode"))
+        self._mode_row.set_model(Gtk.StringList.new([tr(lang, "simple_mode"), tr(lang, "advanced_mode")]))
+        self._mode_row.set_selected(0 if self.settings.mode == "simple" else 1)
+        self._mode_row.connect("notify::selected", self._on_mode_changed)
+        display_group.add(self._mode_row)
+
+        # 5. Currency display format (Code only / Code & name [default] / Name only)
         self._display_row = Adw.ComboRow(title=tr(lang, "settings_currency_display"))
         self._display_row.set_model(
             Gtk.StringList.new([
@@ -181,7 +220,31 @@ class SettingsDialog(Adw.PreferencesWindow):
         disp_idx = {"code": 0, "code_name": 1, "name": 2}.get(self.settings.currency_display_mode, 1)
         self._display_row.set_selected(disp_idx)
         self._display_row.connect("notify::selected", self._on_display_mode_changed)
-        app_group.add(self._display_row)
+        display_group.add(self._display_row)
+
+        # 6. Decimals (2-10)
+        adj = Gtk.Adjustment(value=self.settings.decimals, lower=2, upper=10, step_increment=1, page_increment=1)
+        self._decimals_row = Adw.SpinRow(
+            title=tr(lang, "settings_decimals"),
+            subtitle=tr(lang, "settings_decimals_sub"),
+            adjustment=adj,
+        )
+        self._decimals_row.connect("notify::value", self._on_decimals_changed)
+        display_group.add(self._decimals_row)
+
+        # 7. Zoom (%)
+        zoom_adj = Gtk.Adjustment(value=self.settings.zoom_percent, lower=75, upper=150, step_increment=5, page_increment=15)
+        self._zoom_row = Adw.SpinRow(
+            title=tr(lang, "settings_zoom"),
+            subtitle=tr(lang, "settings_zoom_sub"),
+            adjustment=zoom_adj,
+        )
+        self._zoom_row.connect("notify::value", self._on_zoom_changed)
+        display_group.add(self._zoom_row)
+
+        # Group 2: Colors and themes
+        colors_group = Adw.PreferencesGroup(title=tr(lang, "settings_group_colors_themes"))
+        self._app_page.add(colors_group)
 
         # Theme (System / Light / Dark)
         self._theme_row = Adw.ComboRow(title=tr(lang, "settings_theme"))
@@ -191,7 +254,7 @@ class SettingsDialog(Adw.PreferencesWindow):
         theme_idx = {"system": 0, "light": 1, "dark": 2}.get(self.settings.theme, 0)
         self._theme_row.set_selected(theme_idx)
         self._theme_row.connect("notify::selected", self._on_theme_changed)
-        app_group.add(self._theme_row)
+        colors_group.add(self._theme_row)
 
         # Accent color presets
         accent_row = Adw.ActionRow(title=tr(lang, "settings_accent"))
@@ -207,7 +270,7 @@ class SettingsDialog(Adw.PreferencesWindow):
             btn.connect("clicked", lambda _b, c=hex_val: self._set_accent(c))
             swatch_box.append(btn)
         accent_row.add_suffix(swatch_box)
-        app_group.add(accent_row)
+        colors_group.add(accent_row)
 
         # Custom accent color picker
         custom_accent_row = Adw.ActionRow(title=tr(lang, "settings_custom_accent"))
@@ -216,30 +279,30 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._accent_picker.set_valign(Gtk.Align.CENTER)
         self._accent_picker.connect("notify::rgba", self._on_accent_picker)
         custom_accent_row.add_suffix(self._accent_picker)
-        app_group.add(custom_accent_row)
+        colors_group.add(custom_accent_row)
 
         # Font color (Auto / Custom)
         self._font_mode_row = Adw.ComboRow(title=tr(lang, "settings_font_color"))
         self._font_mode_row.set_model(Gtk.StringList.new([tr(lang, "font_auto"), tr(lang, "font_custom")]))
         self._font_mode_row.set_selected(0 if self.settings.font_color_mode == "auto" else 1)
         self._font_mode_row.connect("notify::selected", self._on_font_mode_changed)
-        app_group.add(self._font_mode_row)
+        colors_group.add(self._font_mode_row)
 
-        self._font_color_row = Adw.ActionRow(title=tr(lang, "settings_custom_accent"))
+        self._font_color_row = Adw.ActionRow(title=tr(lang, "settings_custom_font"))
         self._font_picker = Gtk.ColorDialogButton(dialog=Gtk.ColorDialog())
         self._font_picker.set_rgba(_hex_to_rgba(self.settings.font_color))
         self._font_picker.set_valign(Gtk.Align.CENTER)
         self._font_picker.connect("notify::rgba", self._on_font_picker)
         self._font_color_row.add_suffix(self._font_picker)
         self._font_color_row.set_sensitive(self.settings.font_color_mode == "custom")
-        app_group.add(self._font_color_row)
+        colors_group.add(self._font_color_row)
 
         # Background color (Auto / Custom)
         self._bg_mode_row = Adw.ComboRow(title=tr(lang, "settings_bg_color"))
         self._bg_mode_row.set_model(Gtk.StringList.new([tr(lang, "font_auto"), tr(lang, "font_custom")]))
         self._bg_mode_row.set_selected(0 if self.settings.bg_color_mode == "auto" else 1)
         self._bg_mode_row.connect("notify::selected", self._on_bg_mode_changed)
-        app_group.add(self._bg_mode_row)
+        colors_group.add(self._bg_mode_row)
 
         self._bg_color_row = Adw.ActionRow(title=tr(lang, "settings_custom_bg"))
         self._bg_picker = Gtk.ColorDialogButton(dialog=Gtk.ColorDialog())
@@ -248,7 +311,7 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._bg_picker.connect("notify::rgba", self._on_bg_picker)
         self._bg_color_row.add_suffix(self._bg_picker)
         self._bg_color_row.set_sensitive(self.settings.bg_color_mode == "custom")
-        app_group.add(self._bg_color_row)
+        colors_group.add(self._bg_color_row)
 
         # Auto-contrast toggle for custom colors
         self._auto_contrast_row = Adw.SwitchRow(
@@ -257,45 +320,7 @@ class SettingsDialog(Adw.PreferencesWindow):
         )
         self._auto_contrast_row.set_active(self.settings.auto_contrast)
         self._auto_contrast_row.connect("notify::active", self._on_auto_contrast_changed)
-        app_group.add(self._auto_contrast_row)
-
-        # Date format (Auto / European / American)
-        self._date_format_row = Adw.ComboRow(title=tr(lang, "settings_date_format"))
-        self._date_format_row.set_model(
-            Gtk.StringList.new([
-                tr(lang, "date_format_auto"),
-                tr(lang, "date_format_eu"),
-                tr(lang, "date_format_us"),
-            ])
-        )
-        df_idx = {"auto": 0, "eu": 1, "us": 2}.get(self.settings.date_format, 0)
-        self._date_format_row.set_selected(df_idx)
-        self._date_format_row.connect("notify::selected", self._on_date_format_changed)
-        app_group.add(self._date_format_row)
-
-        # Time format (Auto / 24h / 12h AM-PM)
-        self._time_format_row = Adw.ComboRow(title=tr(lang, "settings_time_format"))
-        self._time_format_row.set_model(
-            Gtk.StringList.new([
-                tr(lang, "time_format_auto"),
-                tr(lang, "time_format_24h"),
-                tr(lang, "time_format_12h"),
-            ])
-        )
-        tf_idx = {"auto": 0, "24h": 1, "12h": 2}.get(self.settings.time_format, 0)
-        self._time_format_row.set_selected(tf_idx)
-        self._time_format_row.connect("notify::selected", self._on_time_format_changed)
-        app_group.add(self._time_format_row)
-
-        # Zoom (%)
-        zoom_adj = Gtk.Adjustment(value=self.settings.zoom_percent, lower=75, upper=150, step_increment=5, page_increment=15)
-        self._zoom_row = Adw.SpinRow(
-            title=tr(lang, "settings_zoom"),
-            subtitle=tr(lang, "settings_zoom_sub"),
-            adjustment=zoom_adj,
-        )
-        self._zoom_row.connect("notify::value", self._on_zoom_changed)
-        app_group.add(self._zoom_row)
+        colors_group.add(self._auto_contrast_row)
 
         # Page 3: Help (all options grouped together; About is clickable)
         self._help_page = Adw.PreferencesPage(
@@ -326,7 +351,8 @@ class SettingsDialog(Adw.PreferencesWindow):
         )
         for key, accel in [
             ("shortcut_refresh", "Ctrl+R"),
-            ("shortcut_mode", "Ctrl+M"),
+            ("shortcut_mode", "Ctrl+G"),
+            ("shortcut_help", "Ctrl+H"),
             ("shortcut_keypad", "Ctrl+T"),
             ("shortcut_zoom", "Ctrl + Scroll / Ctrl+0"),
             ("shortcut_settings", "Ctrl+, / Ctrl+S"),
@@ -527,6 +553,10 @@ class SettingsDialog(Adw.PreferencesWindow):
 
     def _on_chart_fallback_changed(self, row: Adw.ComboRow, _pspec) -> None:
         self.settings.chart_fallback_mode = "auto" if row.get_selected() == 1 else "manual"
+        self._emit()
+
+    def _on_calc_behavior_changed(self, row: Adw.ComboRow, _pspec) -> None:
+        self.settings.desktop_calc_behavior = "auto" if row.get_selected() == 1 else "manual"
         self._emit()
 
     def _on_date_format_changed(self, row: Adw.ComboRow, _pspec) -> None:
@@ -793,7 +823,7 @@ class SettingsDialog(Adw.PreferencesWindow):
     @staticmethod
     def _md_inline_to_pango(text: str) -> str:
         tokens: list[tuple[str, str]] = []
-        pattern = re.compile(r"(\[[^\]]+\]\(https?://[^)\s]+\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)")
+        pattern = re.compile(r"(\[[^\]]+\]\([^)\s]+\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)")
         pos = 0
         for m in pattern.finditer(text):
             if m.start() > pos:
@@ -801,7 +831,11 @@ class SettingsDialog(Adw.PreferencesWindow):
             tok = m.group(0)
             if tok.startswith("["):
                 inner = tok[1:].split("](", 1)
-                tokens.append(("link", f"{inner[0]}\x00{inner[1][:-1]}"))
+                raw_url = inner[1][:-1]
+                if not raw_url.startswith(("http://", "https://")):
+                    clean_rel = raw_url.lstrip("./")
+                    raw_url = f"https://github.com/TebaldiMaster/CoinCalc/blob/main/{clean_rel}"
+                tokens.append(("link", f"{inner[0]}\x00{raw_url}"))
             elif tok.startswith("`"):
                 tokens.append(("code", tok[1:-1]))
             elif tok.startswith("**"):
@@ -820,7 +854,12 @@ class SettingsDialog(Adw.PreferencesWindow):
             elif kind == "code":
                 out.append(f"<tt>{GLib.markup_escape_text(val)}</tt>")
             elif kind == "bold":
-                out.append(f"<b>{GLib.markup_escape_text(val)}</b>")
+                inner_bold = re.sub(
+                    r"`([^`]+)`",
+                    lambda mm: f"<tt>{GLib.markup_escape_text(mm.group(1))}</tt>",
+                    GLib.markup_escape_text(val),
+                )
+                out.append(f"<b>{inner_bold}</b>")
             elif kind == "italic":
                 out.append(f"<i>{GLib.markup_escape_text(val)}</i>")
             else:
@@ -846,7 +885,12 @@ class SettingsDialog(Adw.PreferencesWindow):
         content.set_margin_start(20)
         content.set_margin_end(20)
 
-        for raw_line in md_text.splitlines():
+        lines = md_text.splitlines()
+        # Strip GitHub web language-navigation bar (🌐 [English]... | ...) inside the offline Linux app viewer
+        while lines and (not lines[0].strip() or lines[0].lstrip().startswith("🌐")):
+            lines.pop(0)
+
+        for raw_line in lines:
             stripped = raw_line.strip()
             if not stripped:
                 spacer = Gtk.Box()

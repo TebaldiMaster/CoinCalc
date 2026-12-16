@@ -8,7 +8,7 @@
 
 **Calculadora de moedas e gráficos de câmbio nativa em GTK 4 & Libadwaita para Linux.**
 
-[![Versão](https://img.shields.io/badge/versão-0.5.0-blue.svg)](CHANGELOG.pt-BR.md)
+[![Versão](https://img.shields.io/badge/versão-0.5.1-blue.svg)](CHANGELOG.pt-BR.md)
 [![Licença: MIT](https://img.shields.io/badge/Licença-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -30,10 +30,11 @@ O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / 
   - **Criptomoedas e Stablecoins:** **CoinGecko**, **Binance**, **Kraken** e **Yahoo Finance (Crypto)** com 12 moedas consolidadas (`BTC`, `ETH`, `SOL`, `BNB`, `XRP`, `ADA`, `LTC`, `LINK`, `USDT`, `USDC`, `DAI`, `EURC`) + **Pearl (`PEARL`)**.
   - **Execução Simultânea e Troca Automática:** Ambas as fontes rodam juntas para misturar fiduciárias e criptos na mesma tela, com fallback automático configurável.
 - **Switch de Escala (Subunidades):** Seletor de escala abaixo das criptos fracionadas (`BTC / mBTC / sat`, `ETH / mETH / Gwei`, `SOL / mSOL / lamport`, `LTC / mLTC / litoshi`).
-- **Calculadora Integrada:** Aceita expressões matemáticas (`150 + 45`, `200 * 1.15`, `500 / 2`, `%`) diretamente nos campos de valor ou pelo teclado expansível na tela (`Ctrl+T`).
-- **Modos Simples e Avançado (`Ctrl+M`):**
-  - **Modo Simples:** Foco total na conversão rápida. Ao voltar do Modo Avançado, a janela retorna ao tamanho original.
-  - **Modo Avançado:** Gráfico histórico em **Cairo** (padrão de 1 semana; dropdown com **Dia**, **Semana**, **Mês**, **Ano**, **Década**; períodos não suportados pela fonte ficam desativados) com Mínima, Máxima, Variação (`%`) e tooltip ao passar o mouse.
+- **Calculadora Integrada:** Aceita expressões matemáticas (`150 + 45`, `200 * 1.15`, `500 / 2`, `%`) diretamente nos campos de valor, com ícone da calculadora dentro do campo focado no Desktop (modos **Manual** e **Automático** em Configurações) e botão **`Recolher ↑`** abaixo do teclado (`Ctrl+T`).
+- **Modos Simples e Gráficos (`Ctrl+G`):**
+  - **Modo Simples:** Foco total na conversão rápida. Ao voltar do Modo Gráficos, a janela retorna ao tamanho original.
+  - **Modo Gráficos:** Gráfico histórico em **Cairo** (padrão **Ano**; menu com **1h**, **24h**, **Semana**, **15 dias**, **Mês**, **Trimestre**, **Semestre**, **Ano**, **Década**, **15a**, **20a**, **30a** [1996–2026 no BCB PTAX] e **Tempo customizado**; períodos não suportados ficam esmaecidos) com Mínima, Máxima, Variação (`%`) e tooltip interativo.
+- **Botão Retrátil Ajuda (`?` / `Ctrl+H`):** Acesso rápido aos **Atalhos** no topo entre Gráficos e Configurações.
 - **Atualização Automática e Cache Offline:** Atualiza ao abrir, possui botão manual (`Ctrl+R`) e exibe a data/hora da última atualização com aviso visual quando offline.
 - **Personalização, Zoom e Atualizações (`Ctrl+,` / `Ctrl+S`):**
   - **2 a 10 casas decimais**, **Trocar fonte automaticamente**, e opções separadas de **Verificar atualizações automaticamente** / **Atualizar automaticamente**.
@@ -100,7 +101,8 @@ Quando disponíveis no **GitHub Releases**, **APT** ou **Flathub**:
 | Atalho | Ação |
 | :--- | :--- |
 | `Ctrl+R` | Atualizar cotações |
-| `Ctrl+M` | Alternar Modo Simples / Avançado |
+| `Ctrl+G` | Alternar Simples / Gráficos |
+| `Ctrl+H` | Abrir / fechar Ajuda (Atalhos) |
 | `Ctrl+T` | Expandir / ocultar teclado da calculadora |
 | `Ctrl + Scroll` / `Ctrl+0` | Aumentar / diminuir / resetar zoom (100%) |
 | `Ctrl+,` ou `Ctrl+S` | Abrir Configurações |
@@ -123,17 +125,17 @@ Os **únicos** dados reunidos são exclusivamente para **reporte de erros/travam
 - **Android Nativo (`android_kotlin/`):**
   - Atualização automática silenciosa sem o toque final do instalador padrão do Android é restringida pelo sistema fora da Google Play (o CoinCalc guia a permissão de fontes desconhecidas na 1ª tentativa e abre o instalador do `.apk`).
   - Seletor livre de cor RGBA (`ColorWheel`): cores de destaque, fonte e fundo utilizam paletas predefinidas de alto contraste.
-  - Atalhos de teclado físicos (`Ctrl+R`, `Ctrl+M`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): substituídos pelos botões da barra superior e slider de zoom.
+  - Atalhos de teclado físicos (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): substituídos pelos botões da barra superior e slider de zoom.
 - **Flutter (`flutter_app/` — iOS, macOS, Windows):**
   - **iOS:** O sandbox da Apple impede instalação programática de `.ipa` fora da App Store; o CoinCalc exibe um pop-up tutorial (`SideStore`/`AltStore`/`Sideloadly`) apontando para a Release.
   - **macOS / Windows portátil:** Abre a GitHub Release para baixar o `.dmg` ou `.exe`/`.zip` em vez de auto-atualização silenciosa (`flatpak update`).
   - Seletor livre de cor RGBA: utiliza paletas predefinidas.
-  - Gestos exclusivos do desktop (`Ctrl+Scroll` / `Gtk.Revealer`): atalhos básicos funcionam em Flutter desktop.
+  - Gestos exclusivos do desktop (`Ctrl+Scroll` / `Gtk.Revealer`): atalhos padrão (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+T`, `Ctrl+0`, `Ctrl+, / Ctrl+S`) funcionam em Flutter desktop.
 - **Linux Nativo (`coincalc/` — GTK 4):** Nenhuma feature perdida (Flatpak dispara `flatpak update` diretamente; `.deb`/tarball abrem a Release).
 
 ## Funcionalidades Planejadas (Roadmap)
 
 > Os itens abaixo são **atualizações planejadas** (ainda não implementadas):
-- **v0.5:** Quatro novas categorias de gráfico (**15 anos**, **20 anos**, **30 anos** e **Tempo customizado** com Data de Início < Data de Término obrigatória), além de detecção automática de fontes gratuitas disponíveis para o gráfico com pergunta ao usuário (*"Você deseja trocar para a fonte X?"*; a troca automática continua restrita ao cálculo do valor).
 - **v0.6:** Primeiro ampliar o limite para até **6 moedas simultâneas**; em seguida, **seletor de 3 modos no topo esquerdo do gráfico** alternando entre **Modo Multi-Fonte** (travado em 2 moedas fechando colunas extras, cores por linha no mesmo período ou tempos diferentes), **Modo Multi-Moeda** (libera 2 a 6 moedas usando a 1ª como referência, com cores personalizáveis e padrão automático distinto pela cor predominante da bandeira) e **Modo Pavios / Candlestick (OHLC)** (também travado em 2 moedas), além de **estilos visuais do Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero** e temas clássicos).
 - **v0.7:** Switch centralizado **Modo Câmbio ↔ Modo Ultra Calculadora** abaixo da linha principal, com 3 caixas iniciais de moeda/cripto + valor intercaladas por operações matemáticas até o resultado final, e um sub-switch **"Digitar livre"** aceitando funções com siglas oficiais como `BTC(1) + USD(20)`.
+- **v0.8:** **Tutoriais interativos** dentro do menu retrátil do botão **`?` Ajuda** guiando o usuário pelo conversor, gráficos, fontes, calculadora e personalização.

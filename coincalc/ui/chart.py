@@ -22,7 +22,7 @@ from ..i18n import tr
 from ..providers import PROVIDER_MAP, HistoryPoint
 from .theme import parse_hex_rgb
 
-PERIOD_KEYS = ["hour", "day", "week", "month", "year", "decade", "15y", "20y", "30y", "custom"]
+PERIOD_KEYS = ["hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "30y", "custom"]
 
 
 class _DateSegmentPicker(Gtk.Box):

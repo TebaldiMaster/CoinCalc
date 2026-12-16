@@ -61,7 +61,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
 
   Future<void> _checkGitHubUpdates() async {
     final lang = widget.settings.language;
-    final appVer = '0.5.0';
+    final appVer = '0.5.1';
     setState(() => _updateStatus = '...');
     final res = await checkLatestGitHubRelease(appVer);
     if (!mounted) return;
@@ -119,103 +119,119 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
           ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              ListTile(
-                title: Text(tr(lang, 'decimals')),
-                subtitle: Text('${s.decimals} (2–10)'),
-                trailing: SizedBox(
-                  width: 180,
-                  child: Slider(
-                    min: 2,
-                    max: 10,
-                    divisions: 8,
-                    value: s.decimals.toDouble(),
-                    onChanged: (v) {
-                      s.decimals = v.round();
-                      _save();
-                    },
-                  ),
-                ),
-              ),
-              ListTile(
-                title: Text(tr(lang, 'mode')),
-                trailing: DropdownButton<String>(
-                  value: s.mode,
-                  items: [
-                    DropdownMenuItem(value: 'simple', child: Text(tr(lang, 'simple'))),
-                    DropdownMenuItem(value: 'advanced', child: Text(tr(lang, 'advanced'))),
+              Text(tr(lang, 'group_app_behavior'), style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 6),
+              Card(
+                child: Column(
+                  children: [
+                    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS))
+                      ListTile(
+                        title: Text(tr(lang, 'calc_behavior')),
+                        trailing: DropdownButton<String>(
+                          value: s.mobileInputMode,
+                          items: [
+                            DropdownMenuItem(value: 'calculator', child: Text(tr(lang, 'mobile_input_calculator'))),
+                            DropdownMenuItem(value: 'keyboard', child: Text(tr(lang, 'mobile_input_keyboard'))),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) {
+                              s.mobileInputMode = v;
+                              _save();
+                            }
+                          },
+                        ),
+                      )
+                    else
+                      ListTile(
+                        title: Text(tr(lang, 'calc_behavior')),
+                        subtitle: Text(tr(lang, 'desktop_calc_sub')),
+                        trailing: DropdownButton<String>(
+                          value: s.desktopCalcBehavior,
+                          items: [
+                            DropdownMenuItem(value: 'manual', child: Text(tr(lang, 'calc_behavior_manual'))),
+                            DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'calc_behavior_auto'))),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) {
+                              s.desktopCalcBehavior = v;
+                              _save();
+                            }
+                          },
+                        ),
+                      ),
                   ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      s.mode = v;
-                      _save();
-                    }
-                  },
                 ),
               ),
-              ListTile(
-                title: Text(tr(lang, 'language')),
-                trailing: DropdownButton<String>(
-                  value: s.language,
-                  items: kLanguages
-                      .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
-                      .toList(),
-                  onChanged: (v) {
-                    if (v != null) {
-                      s.language = v;
-                      _save();
-                    }
-                  },
-                ),
-              ),
-              SwitchListTile(
-                title: Text(tr(lang, 'auto_check_updates')),
-                value: s.autoCheckUpdates,
-                onChanged: (v) {
-                  s.autoCheckUpdates = v;
-                  _save();
-                },
-              ),
-              SwitchListTile(
-                title: Text(tr(lang, 'auto_update')),
-                value: s.autoUpdate,
-                onChanged: s.autoCheckUpdates
-                    ? (v) {
-                        s.autoUpdate = v;
+              const SizedBox(height: 14),
+              Text(tr(lang, 'group_sources_charts'), style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 6),
+              Card(
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      title: Text(tr(lang, 'auto_fallback')),
+                      value: s.autoFallbackSource,
+                      onChanged: (v) {
+                        s.autoFallbackSource = v;
                         _save();
-                      }
-                    : null,
-              ),
-              SwitchListTile(
-                title: Text(tr(lang, 'persist_logs')),
-                value: s.persistLogs,
-                onChanged: (v) {
-                  s.persistLogs = v;
-                  SessionLogger.persistLogs = v;
-                  _save();
-                },
-              ),
-              SwitchListTile(
-                title: Text(tr(lang, 'auto_fallback')),
-                value: s.autoFallbackSource,
-                onChanged: (v) {
-                  s.autoFallbackSource = v;
-                  _save();
-                },
-              ),
-              ListTile(
-                title: Text(tr(lang, 'chart_fallback_mode')),
-                trailing: DropdownButton<String>(
-                  value: s.chartFallbackMode,
-                  items: [
-                    DropdownMenuItem(value: 'manual', child: Text(tr(lang, 'chart_fallback_manual'))),
-                    DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'chart_fallback_auto'))),
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      title: Text(tr(lang, 'chart_fallback_mode')),
+                      trailing: DropdownButton<String>(
+                        value: s.chartFallbackMode,
+                        items: [
+                          DropdownMenuItem(value: 'manual', child: Text(tr(lang, 'chart_fallback_manual'))),
+                          DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'chart_fallback_auto'))),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            s.chartFallbackMode = v;
+                            _save();
+                          }
+                        },
+                      ),
+                    ),
                   ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      s.chartFallbackMode = v;
-                      _save();
-                    }
-                  },
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(tr(lang, 'group_updates_diag'), style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 6),
+              Card(
+                child: Column(
+                  children: [
+                    SwitchListTile(
+                      title: Text(tr(lang, 'auto_check_updates')),
+                      value: s.autoCheckUpdates,
+                      onChanged: (v) {
+                        s.autoCheckUpdates = v;
+                        _save();
+                      },
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: Text(tr(lang, 'auto_update')),
+                      value: s.autoUpdate,
+                      onChanged: s.autoCheckUpdates
+                          ? (v) {
+                              s.autoUpdate = v;
+                              _save();
+                            }
+                          : null,
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: Text(tr(lang, 'persist_logs')),
+                      value: s.persistLogs,
+                      onChanged: (v) {
+                        s.persistLogs = v;
+                        SessionLogger.persistLogs = v;
+                        _save();
+                      },
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -225,189 +241,246 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
           ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              ListTile(
-                title: Text(tr(lang, 'currency_display')),
-                trailing: DropdownButton<String>(
-                  value: s.currencyDisplayMode,
-                  items: [
-                    DropdownMenuItem(value: 'code', child: Text(tr(lang, 'display_code_only'))),
-                    DropdownMenuItem(value: 'code_name', child: Text(tr(lang, 'display_code_name'))),
-                    DropdownMenuItem(value: 'name', child: Text(tr(lang, 'display_name_only'))),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      s.currencyDisplayMode = v;
-                      _save();
-                    }
-                  },
-                ),
-              ),
-              ListTile(
-                title: Text(tr(lang, 'theme')),
-                trailing: DropdownButton<String>(
-                  value: s.theme,
-                  items: [
-                    DropdownMenuItem(value: 'system', child: Text(tr(lang, 'theme_system'))),
-                    DropdownMenuItem(value: 'light', child: Text(tr(lang, 'theme_light'))),
-                    DropdownMenuItem(value: 'dark', child: Text(tr(lang, 'theme_dark'))),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      s.theme = v;
-                      _save();
-                    }
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              Text(tr(lang, 'group_display_behavior'), style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 6),
+              Card(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(tr(lang, 'accent_color'), style: Theme.of(context).textTheme.titleMedium),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 10,
-                      children: kAccentPresets.map((hex) {
-                        final selected = s.accentColor == hex;
-                        return GestureDetector(
-                          onTap: () {
-                            s.accentColor = hex;
+                    ListTile(
+                      title: Text(tr(lang, 'language')),
+                      trailing: DropdownButton<String>(
+                        value: s.language,
+                        items: kLanguages
+                            .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) {
+                            s.language = v;
+                            _save();
+                          }
+                        },
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      title: Text(tr(lang, 'date_format')),
+                      trailing: DropdownButton<String>(
+                        value: s.dateFormat,
+                        items: [
+                          DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'date_format_auto'))),
+                          DropdownMenuItem(value: 'eu', child: Text(tr(lang, 'date_format_eu'))),
+                          DropdownMenuItem(value: 'us', child: Text(tr(lang, 'date_format_us'))),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            s.dateFormat = v;
+                            _save();
+                          }
+                        },
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      title: Text(tr(lang, 'time_format')),
+                      trailing: DropdownButton<String>(
+                        value: s.timeFormat,
+                        items: [
+                          DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'time_format_auto'))),
+                          DropdownMenuItem(value: '24h', child: Text(tr(lang, 'time_format_24h'))),
+                          DropdownMenuItem(value: '12h', child: Text(tr(lang, 'time_format_12h'))),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            s.timeFormat = v;
+                            _save();
+                          }
+                        },
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      title: Text(tr(lang, 'mode')),
+                      trailing: DropdownButton<String>(
+                        value: s.mode,
+                        items: [
+                          DropdownMenuItem(value: 'simple', child: Text(tr(lang, 'simple'))),
+                          DropdownMenuItem(value: 'advanced', child: Text(tr(lang, 'advanced'))),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            s.mode = v;
+                            _save();
+                          }
+                        },
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      title: Text(tr(lang, 'currency_display')),
+                      trailing: DropdownButton<String>(
+                        value: s.currencyDisplayMode,
+                        items: [
+                          DropdownMenuItem(value: 'code', child: Text(tr(lang, 'display_code_only'))),
+                          DropdownMenuItem(value: 'code_name', child: Text(tr(lang, 'display_code_name'))),
+                          DropdownMenuItem(value: 'name', child: Text(tr(lang, 'display_name_only'))),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            s.currencyDisplayMode = v;
+                            _save();
+                          }
+                        },
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      title: Text(tr(lang, 'decimals')),
+                      subtitle: Text('${s.decimals} (2–10)'),
+                      trailing: SizedBox(
+                        width: 180,
+                        child: Slider(
+                          min: 2,
+                          max: 10,
+                          divisions: 8,
+                          value: s.decimals.toDouble(),
+                          onChanged: (v) {
+                            s.decimals = v.round();
                             _save();
                           },
-                          child: CircleAvatar(
-                            radius: 16,
-                            backgroundColor: Color(hex),
-                            child: selected ? const Icon(Icons.check, color: Colors.white, size: 18) : null,
-                          ),
-                        );
-                      }).toList(),
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      title: Text(tr(lang, 'zoom')),
+                      subtitle: Text('${s.zoomPercent}%'),
+                      trailing: SizedBox(
+                        width: 180,
+                        child: Slider(
+                          min: 75,
+                          max: 150,
+                          divisions: 15,
+                          value: s.zoomPercent.toDouble(),
+                          onChanged: (v) {
+                            s.zoomPercent = v.round();
+                            _save();
+                          },
+                        ),
+                      ),
                     ),
                   ],
                 ),
               ),
-              ListTile(
-                title: Text(tr(lang, 'font_color')),
-                trailing: DropdownButton<String>(
-                  value: s.fontColorMode,
-                  items: [
-                    DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'font_auto'))),
-                    DropdownMenuItem(value: 'custom', child: Text(tr(lang, 'font_custom'))),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      s.fontColorMode = v;
-                      _save();
-                    }
-                  },
-                ),
-              ),
-              ListTile(
-                title: Text(tr(lang, 'bg_color')),
-                trailing: DropdownButton<String>(
-                  value: s.bgColorMode,
-                  items: [
-                    DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'bg_auto'))),
-                    DropdownMenuItem(value: 'custom', child: Text(tr(lang, 'bg_custom'))),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      s.bgColorMode = v;
-                      _save();
-                    }
-                  },
-                ),
-              ),
-              if (s.bgColorMode == 'custom')
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  child: Wrap(
-                    spacing: 10,
-                    children: kBgPresets.map((hex) {
-                      final selected = s.bgColor == hex;
-                      final darkSwatch = Color(hex).computeLuminance() < 0.4;
-                      return GestureDetector(
-                        onTap: () {
-                          s.bgColor = hex;
-                          _save();
+              const SizedBox(height: 14),
+              Text(tr(lang, 'group_colors_themes'), style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 6),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      title: Text(tr(lang, 'theme')),
+                      trailing: DropdownButton<String>(
+                        value: s.theme,
+                        items: [
+                          DropdownMenuItem(value: 'system', child: Text(tr(lang, 'theme_system'))),
+                          DropdownMenuItem(value: 'light', child: Text(tr(lang, 'theme_light'))),
+                          DropdownMenuItem(value: 'dark', child: Text(tr(lang, 'theme_dark'))),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            s.theme = v;
+                            _save();
+                          }
                         },
-                        child: CircleAvatar(
-                          radius: 16,
-                          backgroundColor: Color(hex),
-                          child: selected
-                              ? Icon(Icons.check, color: darkSwatch ? Colors.white : Colors.black, size: 18)
-                              : null,
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(tr(lang, 'accent_color'), style: Theme.of(context).textTheme.titleMedium),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 10,
+                            children: kAccentPresets.map((hex) {
+                              final selected = s.accentColor == hex;
+                              return GestureDetector(
+                                onTap: () {
+                                  s.accentColor = hex;
+                                  _save();
+                                },
+                                child: CircleAvatar(
+                                  radius: 16,
+                                  backgroundColor: Color(hex),
+                                  child: selected ? const Icon(Icons.check, color: Colors.white, size: 18) : null,
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      title: Text(tr(lang, 'font_color')),
+                      trailing: DropdownButton<String>(
+                        value: s.fontColorMode,
+                        items: [
+                          DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'font_auto'))),
+                          DropdownMenuItem(value: 'custom', child: Text(tr(lang, 'font_custom'))),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            s.fontColorMode = v;
+                            _save();
+                          }
+                        },
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      title: Text(tr(lang, 'bg_color')),
+                      trailing: DropdownButton<String>(
+                        value: s.bgColorMode,
+                        items: [
+                          DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'bg_auto'))),
+                          DropdownMenuItem(value: 'custom', child: Text(tr(lang, 'bg_custom'))),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            s.bgColorMode = v;
+                            _save();
+                          }
+                        },
+                      ),
+                    ),
+                    if (s.bgColorMode == 'custom')
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                        child: Wrap(
+                          spacing: 10,
+                          children: kBgPresets.map((hex) {
+                            final selected = s.bgColor == hex;
+                            final darkSwatch = Color(hex).computeLuminance() < 0.4;
+                            return GestureDetector(
+                              onTap: () {
+                                s.bgColor = hex;
+                                _save();
+                              },
+                              child: CircleAvatar(
+                                radius: 16,
+                                backgroundColor: Color(hex),
+                                child: selected
+                                    ? Icon(Icons.check, color: darkSwatch ? Colors.white : Colors.black, size: 18)
+                                    : null,
+                              ),
+                            );
+                          }).toList(),
                         ),
-                      );
-                    }).toList(),
-                  ),
-                ),
-              ListTile(
-                title: Text(tr(lang, 'date_format')),
-                trailing: DropdownButton<String>(
-                  value: s.dateFormat,
-                  items: [
-                    DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'date_format_auto'))),
-                    DropdownMenuItem(value: 'eu', child: Text(tr(lang, 'date_format_eu'))),
-                    DropdownMenuItem(value: 'us', child: Text(tr(lang, 'date_format_us'))),
+                      ),
                   ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      s.dateFormat = v;
-                      _save();
-                    }
-                  },
-                ),
-              ),
-              ListTile(
-                title: Text(tr(lang, 'time_format')),
-                trailing: DropdownButton<String>(
-                  value: s.timeFormat,
-                  items: [
-                    DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'time_format_auto'))),
-                    DropdownMenuItem(value: '24h', child: Text(tr(lang, 'time_format_24h'))),
-                    DropdownMenuItem(value: '12h', child: Text(tr(lang, 'time_format_12h'))),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      s.timeFormat = v;
-                      _save();
-                    }
-                  },
-                ),
-              ),
-              if (!kIsWeb && (Platform.isAndroid || Platform.isIOS))
-                ListTile(
-                  title: Text(tr(lang, 'mobile_input_mode')),
-                  trailing: DropdownButton<String>(
-                    value: s.mobileInputMode,
-                    items: [
-                      DropdownMenuItem(value: 'calculator', child: Text(tr(lang, 'mobile_input_calculator'))),
-                      DropdownMenuItem(value: 'keyboard', child: Text(tr(lang, 'mobile_input_keyboard'))),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) {
-                        s.mobileInputMode = v;
-                        _save();
-                      }
-                    },
-                  ),
-                ),
-              ListTile(
-                title: Text(tr(lang, 'zoom')),
-                subtitle: Text('${s.zoomPercent}%'),
-                trailing: SizedBox(
-                  width: 180,
-                  child: Slider(
-                    min: 75,
-                    max: 150,
-                    divisions: 15,
-                    value: s.zoomPercent.toDouble(),
-                    onChanged: (v) {
-                      s.zoomPercent = v.round();
-                      _save();
-                    },
-                  ),
                 ),
               ),
             ],
@@ -530,12 +603,13 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     ExpansionTile(
                       leading: const Icon(Icons.keyboard),
                       title: Text(tr(lang, 'shortcuts')),
-                      children: const [
-                        ListTile(title: Text('Ctrl+R'), trailing: Text('Refresh')),
-                        ListTile(title: Text('Ctrl+M'), trailing: Text('Simple / Advanced')),
-                        ListTile(title: Text('Ctrl+T'), trailing: Text('Calculator')),
-                        ListTile(title: Text('Ctrl + Scroll / Ctrl+0'), trailing: Text('Zoom')),
-                        ListTile(title: Text('Ctrl+, / Ctrl+S'), trailing: Text('Settings')),
+                      children: [
+                        ListTile(title: const Text('Ctrl+R'), trailing: Text(tr(lang, 'shortcut_refresh'))),
+                        ListTile(title: const Text('Ctrl+G'), trailing: Text(tr(lang, 'shortcut_mode'))),
+                        ListTile(title: const Text('Ctrl+H'), trailing: Text(tr(lang, 'shortcut_help'))),
+                        ListTile(title: const Text('Ctrl+T'), trailing: Text(tr(lang, 'shortcut_keypad'))),
+                        ListTile(title: const Text('Ctrl + Scroll / Ctrl+0'), trailing: Text(tr(lang, 'shortcut_zoom'))),
+                        ListTile(title: const Text('Ctrl+, / Ctrl+S'), trailing: Text(tr(lang, 'shortcut_settings'))),
                       ],
                     ),
                     const Divider(height: 1),
@@ -563,7 +637,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                                 onPressed: () {
                                   final msg = _feedbackCtrl.text.trim();
                                   if (msg.isNotEmpty) {
-                                    openMailto(subject: '[CoinCalc v0.5.0] Feedback', body: msg);
+                                    openMailto(subject: '[CoinCalc v0.5.1] Feedback', body: msg);
                                   }
                                 },
                               ),
@@ -587,7 +661,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         leading: const Icon(Icons.upgrade),
                         title: Text(tr(lang, 'update_invite_title')),
                         subtitle: Text(
-                          'v0.5.0 → ${_pendingUpdate!.latestVersion}'
+                          'v0.5.1 → ${_pendingUpdate!.latestVersion}'
                           '${widget.autoUpdateError.isNotEmpty ? ' · ${tr(lang, 'update_auto_failed_title')}' : ''}',
                         ),
                         trailing: FilledButton(
@@ -679,7 +753,12 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                           'ja': 'assets/CHANGELOG.ja.md',
                           'en': 'assets/CHANGELOG.md',
                         };
-                        final text = await rootBundle.loadString(fileMap[lang] ?? 'assets/CHANGELOG.md');
+                        final raw = await rootBundle.loadString(fileMap[lang] ?? 'assets/CHANGELOG.md');
+                        final cleanedLines = raw.split('\n').where((l) => !l.trimLeft().startsWith('🌐')).toList();
+                        final text = cleanedLines
+                            .join('\n')
+                            .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)\s]+\)'), (m) => m.group(1) ?? '')
+                            .trim();
                         if (!context.mounted) return;
                         showDialog(
                           context: context,

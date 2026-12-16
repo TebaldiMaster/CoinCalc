@@ -120,7 +120,7 @@ fun SettingsScreenDialog(
                             titleContentColor = safeOnBg,
                             navigationIconContentColor = safeOnBg,
                         ),
-                        title = { Text("${tr(lang, "settings")} · v0.5.0") },
+                        title = { Text("${tr(lang, "settings")} · v0.5.1") },
                         navigationIcon = {
                             IconButton(onClick = onClose) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -142,378 +142,426 @@ fun SettingsScreenDialog(
                 ) {
                     when (tabIdx) {
                         0 -> {
-                            Text("${tr(lang, "decimals")}: ${settings.decimals}", fontWeight = FontWeight.Medium)
-                            Slider(
-                                value = settings.decimals.toFloat(),
-                                onValueChange = { onUpdateSettings(settings.copy(decimals = it.toInt())) },
-                                valueRange = 2f..10f,
-                                steps = 7,
-                            )
-
-                            var modeOpen by remember { mutableStateOf(false) }
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Text(tr(lang, "mode"), modifier = Modifier.weight(1f))
-                                Box {
-                                    OutlinedButton(onClick = { modeOpen = true }) {
-                                        Text(tr(lang, settings.mode))
-                                    }
-                                    DropdownMenu(
-                                        expanded = modeOpen,
-                                        onDismissRequest = { modeOpen = false },
-                                        containerColor = opaqueCard,
-                                        tonalElevation = 0.dp,
-                                    ) {
-                                        listOf("simple", "advanced").forEach { m ->
-                                            DropdownMenuItem(
-                                                text = { Text(tr(lang, m)) },
-                                                onClick = {
-                                                    modeOpen = false
-                                                    onUpdateSettings(settings.copy(mode = m))
-                                                },
-                                            )
+                            Text(tr(lang, "group_app_behavior"), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = opaqueCard),
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    var inpOpen by remember { mutableStateOf(false) }
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Text(tr(lang, "mobile_input_mode"), modifier = Modifier.weight(1f))
+                                        Box {
+                                            val k = if (settings.mobileInputMode == "keyboard") "mobile_input_keyboard" else "mobile_input_calculator"
+                                            OutlinedButton(onClick = { inpOpen = true }) {
+                                                Text(tr(lang, k), maxLines = 1)
+                                            }
+                                            DropdownMenu(
+                                                expanded = inpOpen,
+                                                onDismissRequest = { inpOpen = false },
+                                                containerColor = opaqueCard,
+                                                tonalElevation = 0.dp,
+                                            ) {
+                                                listOf(
+                                                    "calculator" to "mobile_input_calculator",
+                                                    "keyboard" to "mobile_input_keyboard",
+                                                ).forEach { (id, kItem) ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(tr(lang, kItem)) },
+                                                        onClick = {
+                                                            inpOpen = false
+                                                            onUpdateSettings(settings.copy(mobileInputMode = id))
+                                                        },
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
 
-                            var langOpen by remember { mutableStateOf(false) }
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Text(tr(lang, "language"), modifier = Modifier.weight(1f))
-                                Box {
-                                    OutlinedButton(onClick = { langOpen = true }) {
-                                        Text(kLanguages.firstOrNull { it.first == settings.language }?.second ?: settings.language)
-                                    }
-                                    DropdownMenu(
-                                        expanded = langOpen,
-                                        onDismissRequest = { langOpen = false },
-                                        containerColor = opaqueCard,
-                                        tonalElevation = 0.dp,
-                                    ) {
-                                        kLanguages.forEach { (code, label) ->
-                                            DropdownMenuItem(
-                                                text = { Text(label) },
-                                                onClick = {
-                                                    langOpen = false
-                                                    onUpdateSettings(settings.copy(language = code))
-                                                },
-                                            )
+                            Text(tr(lang, "group_sources_charts"), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = opaqueCard),
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    SwitchRow(
+                                        label = tr(lang, "auto_fallback"),
+                                        checked = settings.autoFallbackSource,
+                                        onCheckedChange = { onUpdateSettings(settings.copy(autoFallbackSource = it)) },
+                                    )
+                                    var cfmOpen by remember { mutableStateOf(false) }
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Text(tr(lang, "chart_fallback_mode"), modifier = Modifier.weight(1f))
+                                        Box {
+                                            val cfmKey = if (settings.chartFallbackMode == "auto") "chart_fallback_auto" else "chart_fallback_manual"
+                                            OutlinedButton(onClick = { cfmOpen = true }) {
+                                                Text(tr(lang, cfmKey), maxLines = 1)
+                                            }
+                                            DropdownMenu(
+                                                expanded = cfmOpen,
+                                                onDismissRequest = { cfmOpen = false },
+                                                containerColor = opaqueCard,
+                                                tonalElevation = 0.dp,
+                                            ) {
+                                                listOf("manual" to "chart_fallback_manual", "auto" to "chart_fallback_auto").forEach { (id, k) ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(tr(lang, k)) },
+                                                        onClick = {
+                                                            cfmOpen = false
+                                                            onUpdateSettings(settings.copy(chartFallbackMode = id))
+                                                        },
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                 }
                             }
 
-                            SwitchRow(
-                                label = tr(lang, "auto_fallback"),
-                                checked = settings.autoFallbackSource,
-                                onCheckedChange = { onUpdateSettings(settings.copy(autoFallbackSource = it)) },
-                            )
-                            var cfmOpen by remember { mutableStateOf(false) }
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Text(tr(lang, "chart_fallback_mode"), modifier = Modifier.weight(1f))
-                                Box {
-                                    val cfmKey = if (settings.chartFallbackMode == "auto") "chart_fallback_auto" else "chart_fallback_manual"
-                                    OutlinedButton(onClick = { cfmOpen = true }) {
-                                        Text(tr(lang, cfmKey), maxLines = 1)
-                                    }
-                                    DropdownMenu(
-                                        expanded = cfmOpen,
-                                        onDismissRequest = { cfmOpen = false },
-                                        containerColor = opaqueCard,
-                                        tonalElevation = 0.dp,
-                                    ) {
-                                        listOf("manual" to "chart_fallback_manual", "auto" to "chart_fallback_auto").forEach { (id, k) ->
-                                            DropdownMenuItem(
-                                                text = { Text(tr(lang, k)) },
-                                                onClick = {
-                                                    cfmOpen = false
-                                                    onUpdateSettings(settings.copy(chartFallbackMode = id))
-                                                },
-                                            )
-                                        }
-                                    }
+                            Text(tr(lang, "group_updates_diag"), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = opaqueCard),
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    SwitchRow(
+                                        label = tr(lang, "auto_check_updates"),
+                                        checked = settings.autoCheckUpdates,
+                                        onCheckedChange = { onUpdateSettings(settings.copy(autoCheckUpdates = it)) },
+                                    )
+                                    SwitchRow(
+                                        label = tr(lang, "auto_update"),
+                                        checked = settings.autoUpdate,
+                                        enabled = settings.autoCheckUpdates,
+                                        onCheckedChange = { onUpdateSettings(settings.copy(autoUpdate = it)) },
+                                    )
+                                    SwitchRow(
+                                        label = tr(lang, "persist_logs"),
+                                        checked = settings.persistLogs,
+                                        onCheckedChange = {
+                                            SessionLogger.setPersist(it)
+                                            onUpdateSettings(settings.copy(persistLogs = it))
+                                        },
+                                    )
                                 }
                             }
-                            SwitchRow(
-                                label = tr(lang, "auto_check_updates"),
-                                checked = settings.autoCheckUpdates,
-                                onCheckedChange = { onUpdateSettings(settings.copy(autoCheckUpdates = it)) },
-                            )
-                            SwitchRow(
-                                label = tr(lang, "auto_update"),
-                                checked = settings.autoUpdate,
-                                enabled = settings.autoCheckUpdates,
-                                onCheckedChange = { onUpdateSettings(settings.copy(autoUpdate = it)) },
-                            )
-                            SwitchRow(
-                                label = tr(lang, "persist_logs"),
-                                checked = settings.persistLogs,
-                                onCheckedChange = {
-                                    SessionLogger.setPersist(it)
-                                    onUpdateSettings(settings.copy(persistLogs = it))
-                                },
-                            )
                         }
 
                         1 -> {
-                            var dispOpen by remember { mutableStateOf(false) }
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Text(tr(lang, "currency_display"), modifier = Modifier.weight(1f))
-                                Box {
-                                    val lblKey = when (settings.currencyDisplayMode) {
-                                        "code" -> "display_code_only"
-                                        "name" -> "display_name_only"
-                                        else -> "display_code_name"
-                                    }
-                                    OutlinedButton(onClick = { dispOpen = true }) {
-                                        Text(tr(lang, lblKey), maxLines = 1)
-                                    }
-                                    DropdownMenu(
-                                        expanded = dispOpen,
-                                        onDismissRequest = { dispOpen = false },
-                                        containerColor = opaqueCard,
-                                        tonalElevation = 0.dp,
-                                    ) {
-                                        listOf(
-                                            "code" to "display_code_only",
-                                            "code_name" to "display_code_name",
-                                            "name" to "display_name_only",
-                                        ).forEach { (id, k) ->
-                                            DropdownMenuItem(
-                                                text = { Text(tr(lang, k)) },
-                                                onClick = {
-                                                    dispOpen = false
-                                                    onUpdateSettings(settings.copy(currencyDisplayMode = id))
-                                                },
-                                            )
+                            Text(tr(lang, "group_display_behavior"), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = opaqueCard),
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    // 1. Language
+                                    var langOpen by remember { mutableStateOf(false) }
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Text(tr(lang, "language"), modifier = Modifier.weight(1f))
+                                        Box {
+                                            OutlinedButton(onClick = { langOpen = true }) {
+                                                Text(kLanguages.firstOrNull { it.first == settings.language }?.second ?: settings.language)
+                                            }
+                                            DropdownMenu(
+                                                expanded = langOpen,
+                                                onDismissRequest = { langOpen = false },
+                                                containerColor = opaqueCard,
+                                                tonalElevation = 0.dp,
+                                            ) {
+                                                kLanguages.forEach { (code, label) ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(label) },
+                                                        onClick = {
+                                                            langOpen = false
+                                                            onUpdateSettings(settings.copy(language = code))
+                                                        },
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
-                                }
-                            }
 
-                            var themeOpen by remember { mutableStateOf(false) }
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Text(tr(lang, "theme"), modifier = Modifier.weight(1f))
-                                Box {
-                                    OutlinedButton(onClick = { themeOpen = true }) {
-                                        Text(tr(lang, "theme_${settings.theme}"))
-                                    }
-                                    DropdownMenu(
-                                        expanded = themeOpen,
-                                        onDismissRequest = { themeOpen = false },
-                                        containerColor = opaqueCard,
-                                        tonalElevation = 0.dp,
-                                    ) {
-                                        listOf("glass", "system", "light", "dark").forEach { t ->
-                                            DropdownMenuItem(
-                                                text = { Text(tr(lang, "theme_$t")) },
-                                                onClick = {
-                                                    themeOpen = false
-                                                    onUpdateSettings(settings.copy(theme = t))
-                                                },
-                                            )
+                                    // 2. Date format
+                                    var dfmtOpen by remember { mutableStateOf(false) }
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Text(tr(lang, "date_format"), modifier = Modifier.weight(1f))
+                                        Box {
+                                            val dfKey = when (settings.dateFormat) {
+                                                "eu" -> "date_format_eu"
+                                                "us" -> "date_format_us"
+                                                else -> "date_format_auto"
+                                            }
+                                            OutlinedButton(onClick = { dfmtOpen = true }) {
+                                                Text(tr(lang, dfKey), maxLines = 1)
+                                            }
+                                            DropdownMenu(
+                                                expanded = dfmtOpen,
+                                                onDismissRequest = { dfmtOpen = false },
+                                                containerColor = opaqueCard,
+                                                tonalElevation = 0.dp,
+                                            ) {
+                                                listOf(
+                                                    "auto" to "date_format_auto",
+                                                    "eu" to "date_format_eu",
+                                                    "us" to "date_format_us",
+                                                ).forEach { (id, k) ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(tr(lang, k)) },
+                                                        onClick = {
+                                                            dfmtOpen = false
+                                                            onUpdateSettings(settings.copy(dateFormat = id))
+                                                        },
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
-                                }
-                            }
 
-                            Text(tr(lang, "accent_color"), fontWeight = FontWeight.Medium)
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                ACCENT_PRESETS.forEach { hex ->
-                                    ColorDot(
-                                        color = Color(hex),
-                                        selected = settings.accentColor == hex,
-                                        onClick = { onUpdateSettings(settings.copy(accentColor = hex)) },
+                                    // 3. Time format
+                                    var tfmtOpen by remember { mutableStateOf(false) }
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Text(tr(lang, "time_format"), modifier = Modifier.weight(1f))
+                                        Box {
+                                            val tfKey = when (settings.timeFormat) {
+                                                "24h" -> "time_format_24h"
+                                                "12h" -> "time_format_12h"
+                                                else -> "time_format_auto"
+                                            }
+                                            OutlinedButton(onClick = { tfmtOpen = true }) {
+                                                Text(tr(lang, tfKey), maxLines = 1)
+                                            }
+                                            DropdownMenu(
+                                                expanded = tfmtOpen,
+                                                onDismissRequest = { tfmtOpen = false },
+                                                containerColor = opaqueCard,
+                                                tonalElevation = 0.dp,
+                                            ) {
+                                                listOf(
+                                                    "auto" to "time_format_auto",
+                                                    "24h" to "time_format_24h",
+                                                    "12h" to "time_format_12h",
+                                                ).forEach { (id, k) ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(tr(lang, k)) },
+                                                        onClick = {
+                                                            tfmtOpen = false
+                                                            onUpdateSettings(settings.copy(timeFormat = id))
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // 4. Default display mode (Simple / Charts)
+                                    var modeOpen by remember { mutableStateOf(false) }
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Text(tr(lang, "mode"), modifier = Modifier.weight(1f))
+                                        Box {
+                                            OutlinedButton(onClick = { modeOpen = true }) {
+                                                Text(tr(lang, settings.mode))
+                                            }
+                                            DropdownMenu(
+                                                expanded = modeOpen,
+                                                onDismissRequest = { modeOpen = false },
+                                                containerColor = opaqueCard,
+                                                tonalElevation = 0.dp,
+                                            ) {
+                                                listOf("simple", "advanced").forEach { m ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(tr(lang, m)) },
+                                                        onClick = {
+                                                            modeOpen = false
+                                                            onUpdateSettings(settings.copy(mode = m))
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // 5. Currency display
+                                    var dispOpen by remember { mutableStateOf(false) }
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Text(tr(lang, "currency_display"), modifier = Modifier.weight(1f))
+                                        Box {
+                                            val lblKey = when (settings.currencyDisplayMode) {
+                                                "code" -> "display_code_only"
+                                                "name" -> "display_name_only"
+                                                else -> "display_code_name"
+                                            }
+                                            OutlinedButton(onClick = { dispOpen = true }) {
+                                                Text(tr(lang, lblKey), maxLines = 1)
+                                            }
+                                            DropdownMenu(
+                                                expanded = dispOpen,
+                                                onDismissRequest = { dispOpen = false },
+                                                containerColor = opaqueCard,
+                                                tonalElevation = 0.dp,
+                                            ) {
+                                                listOf(
+                                                    "code" to "display_code_only",
+                                                    "code_name" to "display_code_name",
+                                                    "name" to "display_name_only",
+                                                ).forEach { (id, k) ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(tr(lang, k)) },
+                                                        onClick = {
+                                                            dispOpen = false
+                                                            onUpdateSettings(settings.copy(currencyDisplayMode = id))
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // 6. Decimals
+                                    Text("${tr(lang, "decimals")}: ${settings.decimals}", fontWeight = FontWeight.Medium)
+                                    Slider(
+                                        value = settings.decimals.toFloat(),
+                                        onValueChange = { onUpdateSettings(settings.copy(decimals = it.toInt())) },
+                                        valueRange = 2f..10f,
+                                        steps = 7,
+                                    )
+
+                                    // 7. Zoom
+                                    Text("${tr(lang, "zoom")}: ${settings.zoomPercent}%", fontWeight = FontWeight.Medium)
+                                    Slider(
+                                        value = settings.zoomPercent.toFloat(),
+                                        onValueChange = { onUpdateSettings(settings.copy(zoomPercent = ((it / 5f).toInt() * 5).coerceIn(75, 150))) },
+                                        valueRange = 75f..150f,
+                                        steps = 14,
                                     )
                                 }
                             }
 
-                            var fontModeOpen by remember { mutableStateOf(false) }
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Text(tr(lang, "font_color"), modifier = Modifier.weight(1f))
-                                Box {
-                                    OutlinedButton(onClick = { fontModeOpen = true }) {
-                                        Text(tr(lang, settings.fontColorMode))
+                            Text(tr(lang, "group_colors_themes"), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = opaqueCard),
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    var themeOpen by remember { mutableStateOf(false) }
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Text(tr(lang, "theme"), modifier = Modifier.weight(1f))
+                                        Box {
+                                            OutlinedButton(onClick = { themeOpen = true }) {
+                                                Text(tr(lang, "theme_${settings.theme}"))
+                                            }
+                                            DropdownMenu(
+                                                expanded = themeOpen,
+                                                onDismissRequest = { themeOpen = false },
+                                                containerColor = opaqueCard,
+                                                tonalElevation = 0.dp,
+                                            ) {
+                                                listOf("glass", "system", "light", "dark").forEach { t ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(tr(lang, "theme_$t")) },
+                                                        onClick = {
+                                                            themeOpen = false
+                                                            onUpdateSettings(settings.copy(theme = t))
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
-                                    DropdownMenu(
-                                        expanded = fontModeOpen,
-                                        onDismissRequest = { fontModeOpen = false },
-                                        containerColor = opaqueCard,
-                                        tonalElevation = 0.dp,
-                                    ) {
-                                        listOf("auto", "custom").forEach { fm ->
-                                            DropdownMenuItem(
-                                                text = { Text(tr(lang, fm)) },
-                                                onClick = {
-                                                    fontModeOpen = false
-                                                    onUpdateSettings(settings.copy(fontColorMode = fm))
-                                                },
+
+                                    Text(tr(lang, "accent_color"), fontWeight = FontWeight.Medium)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        ACCENT_PRESETS.forEach { hex ->
+                                            ColorDot(
+                                                color = Color(hex),
+                                                selected = settings.accentColor == hex,
+                                                onClick = { onUpdateSettings(settings.copy(accentColor = hex)) },
                                             )
                                         }
                                     }
-                                }
-                            }
-                            if (settings.fontColorMode == "custom") {
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    FONT_PRESETS.forEach { hex ->
-                                        ColorDot(
-                                            color = Color(hex),
-                                            selected = settings.fontColor == hex,
-                                            onClick = { onUpdateSettings(settings.copy(fontColor = hex)) },
-                                        )
-                                    }
-                                }
-                            }
 
-                            var bgModeOpen by remember { mutableStateOf(false) }
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Text(tr(lang, "bg_color"), modifier = Modifier.weight(1f))
-                                Box {
-                                    OutlinedButton(onClick = { bgModeOpen = true }) {
-                                        Text(tr(lang, settings.bgColorMode))
-                                    }
-                                    DropdownMenu(
-                                        expanded = bgModeOpen,
-                                        onDismissRequest = { bgModeOpen = false },
-                                        containerColor = opaqueCard,
-                                        tonalElevation = 0.dp,
-                                    ) {
-                                        listOf("auto", "custom").forEach { bm ->
-                                            DropdownMenuItem(
-                                                text = { Text(tr(lang, bm)) },
-                                                onClick = {
-                                                    bgModeOpen = false
-                                                    onUpdateSettings(settings.copy(bgColorMode = bm))
-                                                },
-                                            )
+                                    var fontModeOpen by remember { mutableStateOf(false) }
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Text(tr(lang, "font_color"), modifier = Modifier.weight(1f))
+                                        Box {
+                                            OutlinedButton(onClick = { fontModeOpen = true }) {
+                                                Text(tr(lang, settings.fontColorMode))
+                                            }
+                                            DropdownMenu(
+                                                expanded = fontModeOpen,
+                                                onDismissRequest = { fontModeOpen = false },
+                                                containerColor = opaqueCard,
+                                                tonalElevation = 0.dp,
+                                            ) {
+                                                listOf("auto", "custom").forEach { fm ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(tr(lang, fm)) },
+                                                        onClick = {
+                                                            fontModeOpen = false
+                                                            onUpdateSettings(settings.copy(fontColorMode = fm))
+                                                        },
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
-                                }
-                            }
-                            if (settings.bgColorMode == "custom") {
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    BG_PRESETS.forEach { hex ->
-                                        ColorDot(
-                                            color = Color(hex),
-                                            selected = settings.bgColor == hex,
-                                            onClick = { onUpdateSettings(settings.copy(bgColor = hex)) },
-                                        )
-                                    }
-                                }
-                            }
-
-                            SwitchRow(
-                                label = tr(lang, "auto_contrast"),
-                                checked = settings.autoContrast,
-                                onCheckedChange = { onUpdateSettings(settings.copy(autoContrast = it)) },
-                            )
-
-                            var dfmtOpen by remember { mutableStateOf(false) }
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Text(tr(lang, "date_format"), modifier = Modifier.weight(1f))
-                                Box {
-                                    val dfKey = when (settings.dateFormat) {
-                                        "eu" -> "date_format_eu"
-                                        "us" -> "date_format_us"
-                                        else -> "date_format_auto"
-                                    }
-                                    OutlinedButton(onClick = { dfmtOpen = true }) {
-                                        Text(tr(lang, dfKey), maxLines = 1)
-                                    }
-                                    DropdownMenu(
-                                        expanded = dfmtOpen,
-                                        onDismissRequest = { dfmtOpen = false },
-                                        containerColor = opaqueCard,
-                                        tonalElevation = 0.dp,
-                                    ) {
-                                        listOf(
-                                            "auto" to "date_format_auto",
-                                            "eu" to "date_format_eu",
-                                            "us" to "date_format_us",
-                                        ).forEach { (id, k) ->
-                                            DropdownMenuItem(
-                                                text = { Text(tr(lang, k)) },
-                                                onClick = {
-                                                    dfmtOpen = false
-                                                    onUpdateSettings(settings.copy(dateFormat = id))
-                                                },
-                                            )
+                                    if (settings.fontColorMode == "custom") {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            FONT_PRESETS.forEach { hex ->
+                                                ColorDot(
+                                                    color = Color(hex),
+                                                    selected = settings.fontColor == hex,
+                                                    onClick = { onUpdateSettings(settings.copy(fontColor = hex)) },
+                                                )
+                                            }
                                         }
                                     }
-                                }
-                            }
 
-                            var tfmtOpen by remember { mutableStateOf(false) }
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Text(tr(lang, "time_format"), modifier = Modifier.weight(1f))
-                                Box {
-                                    val tfKey = when (settings.timeFormat) {
-                                        "24h" -> "time_format_24h"
-                                        "12h" -> "time_format_12h"
-                                        else -> "time_format_auto"
-                                    }
-                                    OutlinedButton(onClick = { tfmtOpen = true }) {
-                                        Text(tr(lang, tfKey), maxLines = 1)
-                                    }
-                                    DropdownMenu(
-                                        expanded = tfmtOpen,
-                                        onDismissRequest = { tfmtOpen = false },
-                                        containerColor = opaqueCard,
-                                        tonalElevation = 0.dp,
-                                    ) {
-                                        listOf(
-                                            "auto" to "time_format_auto",
-                                            "24h" to "time_format_24h",
-                                            "12h" to "time_format_12h",
-                                        ).forEach { (id, k) ->
-                                            DropdownMenuItem(
-                                                text = { Text(tr(lang, k)) },
-                                                onClick = {
-                                                    tfmtOpen = false
-                                                    onUpdateSettings(settings.copy(timeFormat = id))
-                                                },
-                                            )
+                                    var bgModeOpen by remember { mutableStateOf(false) }
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Text(tr(lang, "bg_color"), modifier = Modifier.weight(1f))
+                                        Box {
+                                            OutlinedButton(onClick = { bgModeOpen = true }) {
+                                                Text(tr(lang, settings.bgColorMode))
+                                            }
+                                            DropdownMenu(
+                                                expanded = bgModeOpen,
+                                                onDismissRequest = { bgModeOpen = false },
+                                                containerColor = opaqueCard,
+                                                tonalElevation = 0.dp,
+                                            ) {
+                                                listOf("auto", "custom").forEach { bm ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(tr(lang, bm)) },
+                                                        onClick = {
+                                                            bgModeOpen = false
+                                                            onUpdateSettings(settings.copy(bgColorMode = bm))
+                                                        },
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
-                                }
-                            }
-
-                            var inpOpen by remember { mutableStateOf(false) }
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Text(tr(lang, "mobile_input_mode"), modifier = Modifier.weight(1f))
-                                Box {
-                                    val k = if (settings.mobileInputMode == "keyboard") "mobile_input_keyboard" else "mobile_input_calculator"
-                                    OutlinedButton(onClick = { inpOpen = true }) {
-                                        Text(tr(lang, k), maxLines = 1)
-                                    }
-                                    DropdownMenu(
-                                        expanded = inpOpen,
-                                        onDismissRequest = { inpOpen = false },
-                                        containerColor = opaqueCard,
-                                        tonalElevation = 0.dp,
-                                    ) {
-                                        listOf(
-                                            "calculator" to "mobile_input_calculator",
-                                            "keyboard" to "mobile_input_keyboard",
-                                        ).forEach { (id, kItem) ->
-                                            DropdownMenuItem(
-                                                text = { Text(tr(lang, kItem)) },
-                                                onClick = {
-                                                    inpOpen = false
-                                                    onUpdateSettings(settings.copy(mobileInputMode = id))
-                                                },
-                                            )
+                                    if (settings.bgColorMode == "custom") {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            BG_PRESETS.forEach { hex ->
+                                                ColorDot(
+                                                    color = Color(hex),
+                                                    selected = settings.bgColor == hex,
+                                                    onClick = { onUpdateSettings(settings.copy(bgColor = hex)) },
+                                                )
+                                            }
                                         }
                                     }
+
+                                    SwitchRow(
+                                        label = tr(lang, "auto_contrast"),
+                                        checked = settings.autoContrast,
+                                        onCheckedChange = { onUpdateSettings(settings.copy(autoContrast = it)) },
+                                    )
                                 }
                             }
-
-                            Text("${tr(lang, "zoom")}: ${settings.zoomPercent}%", fontWeight = FontWeight.Medium)
-                            Slider(
-                                value = settings.zoomPercent.toFloat(),
-                                onValueChange = { onUpdateSettings(settings.copy(zoomPercent = ((it / 5f).toInt() * 5).coerceIn(75, 150))) },
-                                valueRange = 75f..150f,
-                                steps = 14,
-                            )
                         }
 
                         else -> {
@@ -541,7 +589,7 @@ fun SettingsScreenDialog(
                                                 val msg = feedbackText.trim()
                                                 if (msg.isNotEmpty()) {
                                                     val uri = Uri.parse(
-                                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.5.0] Feedback")}&body=${Uri.encode(msg)}",
+                                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.5.1] Feedback")}&body=${Uri.encode(msg)}",
                                                     )
                                                     ctx.startActivity(Intent(Intent.ACTION_SENDTO, uri))
                                                 }
@@ -557,13 +605,13 @@ fun SettingsScreenDialog(
                                                 onClick = {
                                                     scope.launch {
                                                         checkStatus = "..."
-                                                        val res = checkLatestGitHubRelease("0.5.0")
+                                                        val res = checkLatestGitHubRelease("0.5.1")
                                                         if (res.status == "update_available") {
                                                             localPending = res
                                                             checkStatus = "${tr(lang, "updates_available")} ${res.latestVersion}"
                                                         } else if (res.status == "up_to_date") {
                                                             localPending = null
-                                                            val upMsg = "${tr(lang, "updates_up_to_date")} (v0.5.0)"
+                                                            val upMsg = "${tr(lang, "updates_up_to_date")} (v0.5.1)"
                                                             checkStatus = upMsg
                                                             snackbarHostState.showSnackbar(upMsg)
                                                         } else {
@@ -580,7 +628,7 @@ fun SettingsScreenDialog(
                                             headlineContent = { Text(tr(lang, "update_invite_title")) },
                                             supportingContent = {
                                                 Text(
-                                                    "v0.5.0 → ${upd.latestVersion}" +
+                                                    "v0.5.1 → ${upd.latestVersion}" +
                                                         if (autoUpdateError.isNotEmpty()) " · ${tr(lang, "update_auto_failed_title")}" else "",
                                                 )
                                             },
@@ -750,15 +798,7 @@ fun SettingsScreenDialog(
             title = { Text(tr(lang, "changelog")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(
-                        "• v0.5.0: Novos prazos de longo prazo (15, 20 e 30 anos) e Tempo customizado com validação estrita Data Início < Data Término, troca manual/automática de fonte de gráficos em Geral com dropdown das fontes disponíveis (preservando Wise), formatação global de data/hora sincronizada ao idioma (Auto/Europeu/Americano e 24h/12h), e Exibição das moedas em 1º na Aparência.\n\n" +
-                            "• v0.4.4.1 (Android): Todos os menus dropdown (gráfico, fonte e configurações) agora são 100% opacos e os botões do Sobre ganharam visual arredondado e clean em caixinhas agrupadas.\n\n" +
-                            "• v0.4.4: Contraste automático adaptativo ao customizar cor de fundo/fonte no Android e Linux, seta 'Recolher' apontando para cima, correção do pop-up Sobre no Android (zero crash) e renderização Markdown no Changelog + Licença sem pré-seleção no Linux.\n\n" +
-                            "• v0.4.3.2: Cores dinâmicas em ícones/setinha/Com imposto, teclado retrátil com botão Recolher e toque no fundo, Configurações 100% opaca, Swap recalculando a moeda inferior, verificação de atualização com fallback e aviso de última versão, e clareza na tradução PT/ES de fonte de cotação.\n\n" +
-                            "• v0.4.3.1: Link do Site Oficial acima do GitHub no Sobre, menu retrátil dinâmico 'Outras plataformas' exibindo apenas sistemas distintos da build atual, e ajuste de espaçamento dinâmico no Sobre.\n\n" +
-                            "• v0.4.3: Ícone unificado do Desktop, tema Glassmorphism (Semifusa), bordas nos botões de moeda, calculadora interna por campo sem teclado do sistema, Modo Avançado com gráficos interativos, botão '+' apenas com moedas fiduciárias, exibição padrão Sigla — Nome, endurecimento OWASP e fluxo guiado de atualização.\n\n" +
-                            "• v0.4.2: Múltiplas moedas e cripto, subunidades (sat/Gwei/lamport/litoshi), Wise com IOF, relatório de erros CC-NET-001 / CC-SRC-003.",
-                    )
+                    Text(trChangelogText(lang))
                 }
             },
             confirmButton = { TextButton(onClick = { showChangelog = false }) { Text("OK") } },

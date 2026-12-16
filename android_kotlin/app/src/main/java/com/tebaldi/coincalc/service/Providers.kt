@@ -27,19 +27,19 @@ data class ProviderInfo(
 
 val kFiatProviders = listOf(
     ProviderInfo("wise", "Wise", emptySet(), supportsTax = true),
-    ProviderInfo("yahoo", "Yahoo Finance", setOf("hour", "day", "week", "month", "year", "decade", "15y", "20y", "30y", "custom")),
-    ProviderInfo("awesome", "AwesomeAPI", setOf("week", "month", "year")),
-    ProviderInfo("frankfurter", "Frankfurter (BCE)", setOf("week", "month", "year", "decade", "15y", "20y", "custom")),
-    ProviderInfo("bcb", "Banco Central do Brasil (PTAX)", setOf("week", "month", "year", "decade", "15y", "20y", "30y", "custom")),
-    ProviderInfo("boc", "Bank of Canada", setOf("week", "month", "year", "decade", "custom")),
+    ProviderInfo("yahoo", "Yahoo Finance", setOf("hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "custom")),
+    ProviderInfo("awesome", "AwesomeAPI", setOf("week", "15d", "month", "3m", "6m", "year")),
+    ProviderInfo("frankfurter", "Frankfurter (BCE)", setOf("week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "custom")),
+    ProviderInfo("bcb", "Banco Central do Brasil (PTAX)", setOf("week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "30y", "custom")),
+    ProviderInfo("boc", "Bank of Canada", setOf("week", "15d", "month", "3m", "6m", "year", "decade", "custom")),
     ProviderInfo("erapi", "ExchangeRate-API", emptySet()),
 )
 
 val kCryptoProviders = listOf(
-    ProviderInfo("coingecko", "CoinGecko", setOf("hour", "day", "week", "month", "year")),
-    ProviderInfo("binance", "Binance", setOf("hour", "day", "week", "month", "year", "decade", "custom")),
-    ProviderInfo("kraken", "Kraken", setOf("hour", "day", "week", "month", "year")),
-    ProviderInfo("yahoo_crypto", "Yahoo Finance (Crypto)", setOf("hour", "day", "week", "month", "year", "decade", "15y", "20y", "30y", "custom")),
+    ProviderInfo("coingecko", "CoinGecko", setOf("hour", "day", "week", "15d", "month", "3m", "6m", "year")),
+    ProviderInfo("binance", "Binance", setOf("hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "custom")),
+    ProviderInfo("kraken", "Kraken", setOf("hour", "day", "week", "15d", "month", "3m", "6m", "year")),
+    ProviderInfo("yahoo_crypto", "Yahoo Finance (Crypto)", setOf("hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "custom")),
 )
 
 fun getProviderInfo(id: String): ProviderInfo =
@@ -97,7 +97,7 @@ private fun httpGet(urlStr: String): String {
     conn.instanceFollowRedirects = true
     conn.connectTimeout = 10_000
     conn.readTimeout = 10_000
-    conn.setRequestProperty("User-Agent", "CoinCalc/0.5.0 (Android)")
+    conn.setRequestProperty("User-Agent", "CoinCalc/0.5.1 (Android)")
     conn.setRequestProperty("Accept", "application/json")
     try {
         val code = conn.responseCode
@@ -350,8 +350,8 @@ suspend fun fetchHistory(
     val info = getProviderInfo(source)
     if (!info.supportedPeriods.contains(period) || base == target) return@withContext emptyList()
     val periodDays = mapOf(
-        "hour" to 1, "day" to 1, "week" to 7, "month" to 30,
-        "year" to 365, "decade" to 3650, "15y" to 5475, "20y" to 7300, "30y" to 10950,
+        "hour" to 1, "day" to 1, "week" to 7, "15d" to 15, "month" to 30,
+        "3m" to 90, "6m" to 180, "year" to 365, "decade" to 3650, "15y" to 5475, "20y" to 7300, "30y" to 10950,
     )
     val (startDt, endDt, spanDays) = if (period == "custom") {
         val err = validateCustomDateRange(customStart, customEnd)
@@ -376,6 +376,8 @@ suspend fun fetchHistory(
             "day" to ("2d" to "15m"),
             "week" to ("5d" to "1h"),
             "month" to ("1mo" to "1d"),
+            "3m" to ("3mo" to "1d"),
+            "6m" to ("6mo" to "1d"),
             "year" to ("1y" to "1d"),
             "decade" to ("10y" to "1wk"),
         )[period]
@@ -384,7 +386,7 @@ suspend fun fetchHistory(
         }
         val iv = when {
             spanDays <= 2 -> "15m"
-            spanDays <= 14 -> "1h"
+            spanDays <= 21 -> "1h"
             spanDays <= 365 -> "1d"
             spanDays <= 3650 -> "1wk"
             else -> "1mo"
@@ -454,14 +456,22 @@ suspend fun fetchHistory(
             val iso = SimpleDateFormat("yyyy-MM-dd", Locale.US)
             fun series(code: String): Map<String, Double> {
                 if (code == "BRL") return emptyMap()
-                val u = "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@moeda='${enc(code)}'&@dataInicial='${fmt.format(startDt)}'&@dataFinalCotacao='${fmt.format(endDt)}'&%24top=15000&%24format=json"
-                val arr = JSONObject(httpGet(u)).optJSONArray("value") ?: return emptyMap()
                 val byDay = sortedMapOf<String, Double>()
-                for (i in 0 until arr.length()) {
-                    val row = arr.getJSONObject(i)
-                    val d = row.optString("dataHoraCotacao").take(10)
-                    val v = row.optDouble("cotacaoVenda")
-                    if (d.length == 10 && !v.isNaN() && v > 0) byDay[d] = v
+                var chunkEndMs = endDt.time
+                val startMs = startDt.time
+                val tenYearsMs = 3650L * 86400_000L
+                while (chunkEndMs >= startMs) {
+                    val chunkStartMs = maxOf(startMs, chunkEndMs - tenYearsMs)
+                    val u = "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@moeda='${enc(code)}'&@dataInicial='${fmt.format(Date(chunkStartMs))}'&@dataFinalCotacao='${fmt.format(Date(chunkEndMs))}'&%24top=15000&%24select=cotacaoVenda,dataHoraCotacao&%24format=json"
+                    val arr = JSONObject(httpGet(u)).optJSONArray("value") ?: JSONArray()
+                    for (i in 0 until arr.length()) {
+                        val row = arr.getJSONObject(i)
+                        val d = row.optString("dataHoraCotacao").take(10)
+                        val v = row.optDouble("cotacaoVenda")
+                        if (d.length == 10 && !v.isNaN() && v > 0) byDay[d] = v
+                    }
+                    if (chunkStartMs <= startMs) break
+                    chunkEndMs = chunkStartMs - 86400_000L
                 }
                 return byDay
             }
@@ -486,7 +496,7 @@ suspend fun fetchHistory(
         }
         "boc" -> {
             val iso = SimpleDateFormat("yyyy-MM-dd", Locale.US)
-            val param = if (period == "custom") {
+            val param = if (period in setOf("custom", "15d", "3m", "6m")) {
                 "start_date=${iso.format(startDt)}&end_date=${iso.format(endDt)}"
             } else {
                 when (period) {
@@ -592,7 +602,10 @@ suspend fun fetchHistory(
                     "hour" -> "1m" to 60
                     "day" -> "15m" to 96
                     "week" -> "1h" to 168
+                    "15d" -> "4h" to 90
                     "month" -> "1d" to 30
+                    "3m" -> "1d" to 90
+                    "6m" -> "1d" to 180
                     "year" -> "1d" to 365
                     else -> "1w" to 520
                 }
@@ -614,7 +627,7 @@ suspend fun fetchHistory(
                 "ADA" to "ADAUSD", "LTC" to "LTCUSD", "LINK" to "LINKUSD", "USDT" to "USDTZUSD",
                 "USDC" to "USDCUSD", "DAI" to "DAIUSD",
             )
-            val iv = mapOf("hour" to 1, "day" to 15, "week" to 60, "month" to 1440, "year" to 1440)[period]
+            val iv = mapOf("hour" to 1, "day" to 15, "week" to 60, "15d" to 60, "month" to 1440, "3m" to 1440, "6m" to 1440, "year" to 1440)[period]
                 ?: return@withContext emptyList()
             val since = (System.currentTimeMillis() / 1000) - ((periodDays[period] ?: 7) * 86400L)
             val invert = !isCrypto(base) && isCrypto(target)
@@ -702,7 +715,7 @@ private fun compareSemVer(a: String, b: String): Int {
     return 0
 }
 
-suspend fun checkLatestGitHubRelease(currentVersion: String = "0.5.0"): ReleaseUpdateInfo = withContext(Dispatchers.IO) {
+suspend fun checkLatestGitHubRelease(currentVersion: String = "0.5.1"): ReleaseUpdateInfo = withContext(Dispatchers.IO) {
     runCatching {
         val arr = JSONArray(httpGet("https://api.github.com/repos/TebaldiMaster/CoinCalc/releases?per_page=15"))
         var bestObj: JSONObject? = null
@@ -751,7 +764,7 @@ suspend fun checkLatestGitHubRelease(currentVersion: String = "0.5.0"): ReleaseU
             conn.instanceFollowRedirects = false
             conn.connectTimeout = 10_000
             conn.readTimeout = 10_000
-            conn.setRequestProperty("User-Agent", "CoinCalc/0.5.0 (Android)")
+            conn.setRequestProperty("User-Agent", "CoinCalc/0.5.1 (Android)")
             try {
                 conn.responseCode
                 val loc = conn.getHeaderField("Location") ?: ""
@@ -786,7 +799,7 @@ suspend fun downloadApkToCache(apkUrl: String, cacheDir: File): File = withConte
     conn.instanceFollowRedirects = true
     conn.connectTimeout = 15_000
     conn.readTimeout = 30_000
-    conn.setRequestProperty("User-Agent", "CoinCalc/0.5.0 (Android)")
+    conn.setRequestProperty("User-Agent", "CoinCalc/0.5.1 (Android)")
     try {
         val code = conn.responseCode
         if (conn.url.protocol != "https") throw SecurityException("Unsafe non-HTTPS redirect")
