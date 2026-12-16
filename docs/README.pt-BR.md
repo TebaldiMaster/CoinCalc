@@ -8,7 +8,7 @@
 
 **Calculadora de moedas e gráficos de câmbio nativa em GTK 4 & Libadwaita para Linux.**
 
-[![Versão](https://img.shields.io/badge/versão-0.5.1-blue.svg)](CHANGELOG.pt-BR.md)
+[![Versão](https://img.shields.io/badge/versão-0.5.2-blue.svg)](CHANGELOG.pt-BR.md)
 [![Licença: MIT](https://img.shields.io/badge/Licença-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -22,36 +22,43 @@
 
 O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / GNOME, oferecendo conversões de moedas rápidas e precisas com análise histórica de câmbio. Seja para comparar taxas comerciais em tempo real, simular o valor final com tarifas e IOF na **Wise**, ou acompanhar tendências históricas de até 30 anos, o CoinCalc é leve, funciona com cache offline e é altamente personalizável.
 
+## Avisos (Warnings)
+
+> Restrições não implementáveis impostas pelos sistemas operacionais, rastreadas em [`WARNINGS.md`](../WARNINGS.md):
+- **Android (`.apk`):** Fora da Google Play, o Android restringe a substituição silenciosa do APK sem confirmação no instalador do sistema; na 1ª atualização, o CoinCalc guia a permissão *Instalar apps desconhecidos* e abre o instalador `.apk`.
+- **iOS (`.ipa` Sideload):** O sandbox da Apple proíbe instalação programática de `.ipa` fora da App Store; ao detectar atualização, o CoinCalc exibe um tutorial passo a passo (`AltStore` / `SideStore` / `Sideloadly`, com re-assinatura a cada 7 dias em contas gratuitas) apontando para as GitHub Releases.
+- **macOS (`.dmg`) e Windows Portátil (`.zip`):** Abre as GitHub Releases para download manual em vez de substituição silenciosa (`flatpak update` no Linux Flatpak). No macOS, se o Gatekeeper bloquear a 1ª abertura, clique com o Botão Direito → **Abrir** (`xattr -cr /Applications/coincalc.app`).
+
 ## Funcionalidades
 
 - **Conversor Multi-Moedas (2 a 4 Colunas):** Compare 2 moedas por padrão ou adicione até 4 colunas simultâneas (`+`), remova colunas extras (`×`), edite em qualquer coluna de forma bidirecional, inverta moedas adjacentes (`⇄`) e recupere automaticamente as últimas moedas usadas.
 - **Múltiplas Fontes Simultâneas (Fiduciária + Cripto):**
-  - **Fiduciárias:** **Wise** (com opção **Com imposto** para simular tarifa + IOF aproximado), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (BCE)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada** e **Open ExchangeRate-API**.
+  - **Fiduciárias:** **Wise** (com opção **Com imposto** exibindo sigla local conforme o par — `IOF`, `GST / TCS`, `BSMV`, dedução ao vivo nas duas moedas com quebra de linha dinâmica e ícone **`?`** explicativo), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (BCE)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada** e **Open ExchangeRate-API**.
   - **Criptomoedas e Stablecoins:** **CoinGecko**, **Binance**, **Kraken** e **Yahoo Finance (Crypto)** com 12 moedas consolidadas (`BTC`, `ETH`, `SOL`, `BNB`, `XRP`, `ADA`, `LTC`, `LINK`, `USDT`, `USDC`, `DAI`, `EURC`) + **Pearl (`PEARL`)**.
   - **Execução Simultânea e Troca Automática:** Ambas as fontes rodam juntas para misturar fiduciárias e criptos na mesma tela, com fallback automático configurável.
 - **Switch de Escala (Subunidades):** Seletor de escala abaixo das criptos fracionadas (`BTC / mBTC / sat`, `ETH / mETH / Gwei`, `SOL / mSOL / lamport`, `LTC / mLTC / litoshi`).
-- **Calculadora Integrada:** Aceita expressões matemáticas (`150 + 45`, `200 * 1.15`, `500 / 2`, `%`) diretamente nos campos de valor, com ícone da calculadora dentro do campo focado no Desktop (modos **Manual** e **Automático** em Configurações) e botão **`Recolher ↑`** abaixo do teclado (`Ctrl+T`).
+- **Calculadora Integrada e Barra de 3 Cópias:** Aceita expressões matemáticas (`150 + 45`, `200 * 1.15`, `500 / 2`, `%`) diretamente nos campos de valor, com ícone da calculadora dentro do campo focado no Desktop (modos **Manual** e **Automático**), botão **`Recolher ↑`** abaixo do teclado e ações de copiar **Resultado**, **Fórmula (`𝑓𝑥`)** e **Resumo + Fonte** (com toast no Mobile).
 - **Modos Simples e Gráficos (`Ctrl+G`):**
   - **Modo Simples:** Foco total na conversão rápida. Ao voltar do Modo Gráficos, a janela retorna ao tamanho original.
-  - **Modo Gráficos:** Gráfico histórico em **Cairo** (padrão **Ano**; menu com **1h**, **24h**, **Semana**, **15 dias**, **Mês**, **Trimestre**, **Semestre**, **Ano**, **Década**, **15a**, **20a**, **30a** [1996–2026 no BCB PTAX] e **Tempo customizado** com calendário no Desktop / seletores nativos no Mobile e validação estrita `Início < Término`; prazos não suportados ficam esmaecidos) com **troca Manual/Automática de fonte + dropdown inteligente de fontes disponíveis**, Mínima, Máxima, Variação (`%`) e tooltip interativo.
-- **Botão Retrátil Ajuda (`?` / `Ctrl+H`):** Acesso rápido aos **Atalhos** no topo entre Gráficos e Configurações.
+  - **Modo Gráficos:** Gráfico histórico em **Cairo** (padrão **Ano**; menu com **1h**, **24h**, **Semana**, **15 dias**, **Mês**, **Trimestre**, **Semestre**, **Ano**, **Década**, **15a**, **20a**, **30a** [1996–2026 no BCB PTAX] e **Tempo customizado** com calendário no Desktop / seletores nativos no Mobile e validação estrita `Início < Término`; prazos não suportados ficam esmaecidos) com **cascata Manual/Automática + opção de sincronizar fonte dos gráficos**, **seletor de 10 cores dentro do card**, Mínima, Máxima, Variação (`%`) e tooltip interativo.
+- **Pop-up Modal Ajuda (`?` / `Ctrl+H`):** Acesso rápido no cabeçalho abrindo janela modal com **Atalhos** retráteis e visualizadores formatados com links clicáveis.
 - **Atualização Automática e Cache Offline:** Atualiza ao abrir, possui botão manual (`Ctrl+R`) e exibe a data/hora da última atualização com aviso visual quando offline.
 - **Personalização, Zoom e Atualizações (`Ctrl+,` / `Ctrl+S`):**
   - **2 a 10 casas decimais**, **Trocar fonte automaticamente**, e opções separadas de **Verificar atualizações automaticamente** / **Atualizar automaticamente**.
   - **Zoom (`75%–150%`):** `Ctrl + Scroll`, `Ctrl+0` para resetar, porcentagem em Aparência e escala dinâmica ao redimensionar/maximizar a janela.
   - Tema **Sistema / Claro / Escuro** (e **Glassmorphism** padrão no Android) + paleta e seletor de **cor de destaque**, **cor da fonte**, **cor de fundo**, **Manter contraste automático (`WCAG >= 4.2:1`)**, **Formato de Data e Hora** por idioma (`Auto / EU / US`, `Auto / 24h / 12h`), rótulo padrão **`Sigla — Nome`**, entrada mobile (**calculadora interna vs teclado numérico com símbolos**) e fluxo completo de **atualização e recuperação de erros**.
   - **6 idiomas e Configurações Reorganizadas:** Português (Brasil), English, Español, Deutsch, Français, 日本語 — organizadas em **Geral** (*Comportamento do App*, *Fontes de cotação e gráficos*, *Atualizações e diagnóstico*) e **Aparência** (*Comportamento de Exibição*, *Cores e temas*), além de **Ajuda** unificada (**Sobre** com Site oficial e **Outras plataformas** dinâmico, **Atalhos**, **Enviar feedback**, **Verificar atualizações**, **Licença** e **Changelog** padronizado).
-- **Diagnóstico e Feedback:** Códigos de erro estruturados (`CC-NET-001`, etc.), log de sessão opcional entre execuções e envio de relatório/feedback por e-mail em 1 clique.
+- **Diagnóstico e Feedback:** Catálogo alfanumérico estruturado ([`ERRORS_GUIDE.md`](../ERRORS_GUIDE.md): `CC-CRASH-001`, `CC-NET-001`, `CC-HIST-002`, etc.), aviso pós-crash na próxima execução, retenção com **exclusão automática após 7 dias**, envio direto via **Formspree** (`https://formspree.io/f/xbgykaap`) e contingência para **GitHub Issues**.
 
 ## Tecnologias e Linguagens Utilizadas
 
-- **Python 3** — Lógica principal, avaliador seguro de expressões (`ast`), provedores HTTPS/JSON, configurações, cache offline e logs privados (`0600`)
-- **GTK 4 & Libadwaita (PyGObject)** — Interface nativa Linux e build GTK 4 para Windows (`PyInstaller`)
+- **Python 3** — Lógica principal, avaliador seguro de expressões (`ast`), provedores HTTPS/JSON, configurações, cache offline, atalhos de área de trabalho e logs privados (`0600`)
+- **GTK 4 & Libadwaita + Pango (`PyGObject`)** — Interface nativa Linux, renderização Markdown/links, preferências e build GTK 4 para Windows (`PyInstaller`)
 - **Cairo (`pycairo`)** — Renderização 2D dos gráficos históricos e tooltips interativos
 - **Dart & Flutter (`flutter_app/`)** — Portes multiplataforma **Material You (Material 3)** para **Windows**, **iOS** e **macOS** (`fl_chart`, `http`, `shared_preferences`, `url_launcher`)
-- **Kotlin & Jetpack Compose (`android_kotlin/`)** — App Android nativo com tema **Glassmorphism** / Material 3, gráficos em `Canvas`, atualização guiada via `FileProvider` e hardening R8/ProGuard (`Gradle`)
-- **HTML5, CSS3 & JavaScript Puro (`site/`)** — Site oficial multilíngue no GitHub Pages
-- **CSS, SVG / PNG / ICO & Empacotamento** — Temas dinâmicos, ícone unificado em todas as plataformas, `.deb`, `.flatpak`, **Inno Setup** (`.exe`), `.ipa`, `.dmg` e **GitHub Actions CI/CD**
+- **Kotlin & Jetpack Compose (`android_kotlin/`)** — App Android nativo com tema **Glassmorphism** / Material 3, gráficos em `Canvas`, atalhos de teclado físico, atualização guiada via `FileProvider` e hardening R8/ProGuard (`Gradle`)
+- **HTML5, CSS3 & JavaScript Puro (`site/`)** — Site oficial multilíngue no GitHub Pages com suporte direto via **API Formspree**
+- **CSS, SVG / PNG / ICO & Empacotamento** — Temas dinâmicos, ícone unificado em todas as plataformas, `.deb`, `.flatpak`, **Inno Setup** (`.exe`), `.ipa`, `.dmg` (`/Applications` symlink) e **GitHub Actions CI/CD**
 
 ## Compatibilidade e Requisitos do Sistema
 
@@ -148,8 +155,7 @@ O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / 
 | :--- | :--- |
 | `Ctrl+R` | Atualizar cotações |
 | `Ctrl+G` | Alternar Simples / Gráficos |
-| `Ctrl+H` | Abrir / fechar Ajuda (Atalhos) |
-| `Ctrl+T` | Expandir / ocultar teclado da calculadora |
+| `Ctrl+H` | Abrir / fechar janela Ajuda (Atalhos) |
 | `Ctrl + Scroll` / `Ctrl+0` | Aumentar / diminuir / resetar zoom (100%) |
 | `Ctrl+,` ou `Ctrl+S` | Abrir Configurações |
 
@@ -157,27 +163,19 @@ O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / 
 
 Sua opinião ajuda a evoluir o **CoinCalc**!
 - **GitHub Issues (Recomendado):** [Abra uma *issue* no GitHub](https://github.com/TebaldiMaster/CoinCalc/issues/new) descrevendo sua sugestão ou passos para reproduzir ([ver issues](https://github.com/TebaldiMaster/CoinCalc/issues)).
-- **Site Oficial:** Acesse a aba de feedback em [tebaldimaster.github.io/CoinCalc](https://tebaldimaster.github.io/CoinCalc/) para enviar mensagem por e-mail ou abrir uma *issue* no GitHub.
-- **Pelo próprio app:** Acesse **Configurações → Ajuda → Enviar feedback** ou clique em **Reportar erro** na barra de status para enviar o código do erro e o log da sessão.
+- **Site Oficial:** Acesse a aba de feedback em [tebaldimaster.github.io/CoinCalc](https://tebaldimaster.github.io/CoinCalc/) para enviar diretamente via **Formspree** (com pré-detecção de código de erro em bugs e contingência para GitHub Issues).
+- **Pelo próprio app:** Acesse **Configurações → Ajuda → Enviar feedback** ou clique em **Enviar relatório** em qualquer aviso de erro/crash para remeter diagnósticos sanitizados via Formspree ou abrir uma GitHub Issue externa (consulte [`ERRORS_GUIDE.md`](../ERRORS_GUIDE.md)).
 
 ## Privacidade
 
 O **CoinCalc** não coleta nenhum tipo de telemetria automática, métricas de uso ou dados pessoais em segundo plano.
-Os **únicos** dados reunidos são exclusivamente para **reporte de erros/travamentos e feedback**, e **ainda assim isso é totalmente opcional** — nada é enviado automaticamente. Um rascunho de e-mail (`mailto:`) só é aberto se você clicar explicitamente em **Reportar erro** ou **Enviar feedback**, sendo o campo de e-mail para resposta também opcional.
+Os **únicos** dados enviados destinam-se exclusivamente a **feedbacks ou relatórios de erros/crashes** explícitos (`Formspree` POST ou **GitHub Issue** opcional) — nada é transmitido automaticamente. O e-mail de resposta e a mensagem de contexto são opcionais, endereços/tokens são mascarados dos logs antes do envio e logs locais são apagados automaticamente após **7 dias** por padrão.
 
 ## Missing Features (Paridade Multiplataforma)
 
-> Rastreado em [`MISSING_FEATURES.md`](../MISSING_FEATURES.md) — diferenças atuais fora do Desktop Linux (GTK 4):
-- **Android Nativo (`android_kotlin/`):**
-  - Atualização automática silenciosa sem o toque final do instalador padrão do Android é restringida pelo sistema fora da Google Play (o CoinCalc guia a permissão de fontes desconhecidas na 1ª tentativa e abre o instalador do `.apk`).
-  - Seletor livre de cor RGBA (`ColorWheel`): cores de destaque, fonte e fundo utilizam paletas predefinidas de alto contraste.
-  - Atalhos de teclado físicos (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): substituídos pelos botões da barra superior e slider de zoom.
-- **Flutter (`flutter_app/` — iOS, macOS, Windows):**
-  - **iOS:** O sandbox da Apple impede instalação programática de `.ipa` fora da App Store; o CoinCalc exibe um pop-up tutorial (`SideStore`/`AltStore`/`Sideloadly`) apontando para a Release.
-  - **macOS / Windows portátil:** Abre a GitHub Release para baixar o `.dmg` ou `.exe`/`.zip` em vez de auto-atualização silenciosa (`flatpak update`).
-  - Seletor livre de cor RGBA: utiliza paletas predefinidas.
-  - Gestos exclusivos do desktop (`Ctrl+Scroll` / `Gtk.Revealer`): atalhos padrão (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+T`, `Ctrl+0`, `Ctrl+, / Ctrl+S`) funcionam em Flutter desktop.
-- **Linux Nativo (`coincalc/` — GTK 4):** Nenhuma feature perdida (Flatpak dispara `flatpak update` diretamente; `.deb`/tarball abrem a Release).
+> Rastreado em [`MISSING_FEATURES.md`](../MISSING_FEATURES.md) (limitações não implementáveis de sistema operacional ficam em [`WARNINGS.md`](../WARNINGS.md)):
+
+Nenhuma feature perdida.
 
 ## Funcionalidades Planejadas (Roadmap)
 

@@ -7,6 +7,49 @@ Alle wesentlichen Änderungen an **CoinCalc** werden in dieser Datei dokumentier
 Das Format basiert auf [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 und dieses Projekt folgt [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Hinweise (Warnings)
+
+> Nicht umsetzbare Betriebssystembeschränkungen gemäß `WARNINGS.md`:
+- **Android (`.apk`):** Außerhalb von Google Play blockiert Android stille APK-Updates ohne System-Installationsdialog; beim ersten Update führt CoinCalc zur Berechtigung und startet das `.apk` direkt.
+- **iOS (`.ipa` Sideload):** Apples Sandbox verbietet direkte `.ipa`-Installation außerhalb des App Stores; CoinCalc zeigt ein Schritt-für-Schritt-Tutorial (`AltStore` / `SideStore` / `Sideloadly`, Erneuerung alle 7 Tage bei kostenlosen Konten) mit Link zu GitHub Releases.
+- **macOS (`.dmg`) & Portables Windows (`.zip`):** Öffnet GitHub Releases zum Download statt stiller Ersetzung (`flatpak update` unter Linux Flatpak). Auf macOS beim Erststart ggf. Rechtsklick → **Öffnen** (`xattr -cr /Applications/coincalc.app`).
+
+## [0.5.2] - 2026-12-16
+
+### Implementierte Funktionen
+- **Alle Plattformen:**
+  - **Dynamische lokale Wise-Steuern & Dual-Abzug:** Paarabhängige Steuerkürzel (`IOF`, `GST / TCS`, `BSMV`, `Wise-Gebühr/-Steuer`), automatischer doppelter Echtzeitabzug auch nach Währungstausch (`⇄`), dynamischer Zeilenumbruch und **`?`**-Erklärungsdialog.
+  - **3 Kopier-Aktionen pro Karte (Ergebnis, Formel `𝑓𝑥`, Zusammenfassung):** Stilisiertes **`𝑓𝑥` Formel kopieren** neben **Ergebnis kopieren** und **Zusammenfassung + Quelle kopieren**, inklusive Toast-Hinweisen mobil.
+  - **10-Farben-Diagrammwähler in der Karte:** Undurchsichtiges **Farbe anpassen**-Menü in der 2. Karte (nur im Diagrammmodus) mit 10 unterschiedlichen Farben unabhängig von der UI-Akzentfarbe.
+  - **Getrennte Diagramm-Quellenwahl & Kaskaden-Fallback:** Umschaltung auf **Manuell / Automatisch**-Menü, Synchronisationsabfrage (**Diagrammquelle mit Kursen synchronisieren**), Freischaltung der Kategorie-Zeitraumunion sowie eigenes **Diagrammquelle**-Menü unter dem Chart.
+  - **Modales `?`-Hilfefenster & Duplikat-Schutz:** **`?`** öffnet ein modales Dialogfeld mit ausklappbaren **Tastenkürzeln**; bereits gewählte Währungen werden in Auswahllisten abgeblendet.
+  - **7-Tage-Logbereinigung & Direkter Formspree-Versand:** Abhängiger Schalter **Logs nach 7 Tagen löschen** (standardmäßig aktiv) und vollständige Umstellung von `mailto:` auf Formspree (`https://formspree.io/f/xbgykaap`).
+- **Desktop:**
+  - **Linux (GTK 4):** Erststart-Abfrage und dynamischer Header-Button für **Desktop-Verknüpfung** plus Option zum Ausblenden (`desktop_shortcut.py`).
+  - **Windows (GTK 4 & Flutter):** Echtzeitprüfung und Anlage einer Desktop-`.lnk`-Verknüpfung sowie beibehaltene Option im `.exe`-Installer.
+  - **macOS (Flutter):** `~/Desktop/CoinCalc.app`-Verknüpfungshilfe und `/Applications`-Symlink im `.dmg`-Paket.
+- **Mobil:**
+  - **Alle Mobilgeräte:** **Zweispaltige Paaransicht** im Querformat, automatisches Scrollen zum Chart beim Öffnen des Diagrammmodus und kompakter **`Quellen`**-Dialog bei schmaler Portrait-Leiste.
+  - **Android (Kotlin):** **Freier RGB/HSV-Farbwähler** mit WCAG-Kontrastprüfung, **physische Tastenkürzel** (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+0`, `Ctrl+S`/`Ctrl+,`, `Ctrl++`/`Ctrl+-`) und **Absturzbericht-Dialog** beim nächsten Start (`CC-CRASH-001`).
+  - **iOS (Flutter):** **Freier RGB/HSV-Farbwähler** mit Kontrastprüfung und globale Absturz-Erfassung.
+
+### Verbesserungen & UX
+- **Alle Plattformen:**
+  - Formatierte Update-Vorschau mit **klickbaren Links**, klappbarem **Alles ansehen**, adaptiver Aktionsleiste (ohne `Warnings`), **Änderungen ansehen** nur für verpasste Versionen, max. 4 Kurzeinträgen in Einstellungen sowie präzisierter Bezeichnung in PT-BR/ES.
+  - Zeitraumauswahl im automatischen Diagramm-Fallback-Modus korrigiert.
+
+### Fehlerbehebungen
+- **Alle Plattformen:**
+  - Wise-Abzug nach `⇄`-Tausch, Entkopplung der Diagrammfarbe von der App-Akzentfarbe und schmale Mobil-Headerleiste korrigiert.
+
+### Sicherheit & Datenschutz
+- **Alle Plattformen:**
+  - Einheitlicher **`CC-*`-Fehlerkatalog**, automatische E-Mail-/Token-Bereinigung in Logs, optionales Kontextfeld und externer **GitHub-Issues**-Fallback bei Formspree-Fehlern.
+
+### Dokumentation & CI/CD
+- **Alle Plattformen, Website & CI:**
+  - `WARNINGS.md` & `ERRORS_GUIDE.md` erstellt, `MISSING_FEATURES.md` vollständig bereinigt, Website (`site/`) auf Formspree + automatische Fehlercode-Erkennung umgestellt und `.dmg`-`/Applications`-Symlink im macOS-CI ergänzt.
+
 ## [0.5.1] - 2026-12-16
 
 ### Implementierte Funktionen

@@ -59,12 +59,18 @@ fun HistoryChartCard(
     onPeriodSelected: (String) -> Unit,
     onCustomDatesApplied: (String, String) -> Unit,
     onApplyProbedSource: (String, List<HistoryPoint>) -> Unit,
+    hasCryptoPair: Boolean = false,
+    onBottomSourceSelected: (String) -> Unit = {},
 ) {
     val ctx = LocalContext.current
     var selectedIdx by remember(history) { mutableStateOf<Int?>(null) }
     var startIso by remember(customStart) { mutableStateOf(customStart) }
     var endIso by remember(customEnd) { mutableStateOf(customEnd) }
     val dateErrKey = if (period == "custom") validateCustomDateRange(startIso, endIso) else null
+    val autoMode = chartFallbackMode == "auto"
+    val allowedPeriods = remember(autoMode, hasCryptoPair, providerInfo) {
+        if (autoMode) supportedPeriodsForCategory(hasCryptoPair) else providerInfo.supportedPeriods
+    }
 
     val bgLum = MaterialTheme.colorScheme.background.luminance()
     val isDarkBg = bgLum < 0.45f
@@ -129,7 +135,7 @@ fun HistoryChartCard(
                         tonalElevation = 0.dp,
                     ) {
                         CHART_PERIODS.forEach { p ->
-                            val supported = providerInfo.supportedPeriods.contains(p)
+                            val supported = allowedPeriods.contains(p)
                             DropdownMenuItem(
                                 enabled = supported,
                                 text = {
@@ -209,14 +215,14 @@ fun HistoryChartCard(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                     )
                 }
-                !providerInfo.supportedPeriods.contains(period) || history.size < 2 -> {
+                !allowedPeriods.contains(period) || history.size < 2 -> {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                         modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
                     ) {
                         Text(
-                            tr(lang, if (!providerInfo.supportedPeriods.contains(period)) "chart_no_support" else "chart_unavailable"),
+                            tr(lang, if (!allowedPeriods.contains(period)) "chart_no_support" else "chart_unavailable"),
                             textAlign = TextAlign.Center,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -389,6 +395,51 @@ fun HistoryChartCard(
                             )
                             drawCircle(color = accentColor, radius = 9f, center = sel)
                             drawCircle(color = Color.White, radius = 4.5f, center = sel)
+                        }
+                    }
+                }
+            }
+
+            if (currencyCount <= 2) {
+                val chartProviders = remember(hasCryptoPair) {
+                    (if (hasCryptoPair) kCryptoProviders else kFiatProviders).filter { it.supportedPeriods.isNotEmpty() }
+                }
+                var bottomSrcOpen by remember { mutableStateOf(false) }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = tr(lang, "chart_source_label"),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Box {
+                        OutlinedButton(
+                            onClick = { bottomSrcOpen = true },
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, cardBorder),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(providerInfo.name, fontSize = 12.sp)
+                        }
+                        DropdownMenu(
+                            expanded = bottomSrcOpen,
+                            onDismissRequest = { bottomSrcOpen = false },
+                            containerColor = opaqueMenuBg,
+                            tonalElevation = 0.dp,
+                        ) {
+                            chartProviders.forEach { p ->
+                                DropdownMenuItem(
+                                    text = { Text(p.name) },
+                                    onClick = {
+                                        bottomSrcOpen = false
+                                        onBottomSourceSelected(p.id)
+                                    },
+                                )
+                            }
                         }
                     }
                 }

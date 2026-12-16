@@ -3,10 +3,12 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/changelog_utils.dart';
 import '../services/i18n.dart';
 import '../services/logger.dart';
 import '../services/providers.dart';
 import '../services/settings_service.dart';
+import 'markdown_dialog.dart';
 
 const List<int> kBgPresets = [
   0xFFFAFAFA,
@@ -49,8 +51,12 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabCtrl;
   final _feedbackCtrl = TextEditingController();
+  final _feedbackEmailCtrl = TextEditingController();
+  bool _sendingFeedback = false;
   String _updateStatus = '';
   ReleaseUpdateInfo? _pendingUpdate;
+
+  bool get _isDesktop => !kIsWeb && (Platform.isLinux || Platform.isWindows || Platform.isMacOS);
 
   @override
   void initState() {
@@ -61,7 +67,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
 
   Future<void> _checkGitHubUpdates() async {
     final lang = widget.settings.language;
-    final appVer = '0.5.1';
+    const appVer = kAppVersion;
     setState(() => _updateStatus = '...');
     final res = await checkLatestGitHubRelease(appVer);
     if (!mounted) return;
@@ -85,7 +91,76 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
   void dispose() {
     _tabCtrl.dispose();
     _feedbackCtrl.dispose();
+    _feedbackEmailCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickFreeColor(int initialHex, ValueChanged<int> onPicked) async {
+    final lang = widget.settings.language;
+    var hsv = HSVColor.fromColor(Color(initialHex));
+    final chosen = await showDialog<int>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) {
+          final preview = hsv.toColor();
+          final hex = preview.toARGB32();
+          return AlertDialog(
+            title: Text(tr(lang, 'custom_color_wheel')),
+            content: SizedBox(
+              width: 320,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: preview,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Theme.of(ctx).dividerColor),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '#${(hex & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: preview.computeLuminance() > 0.42 ? Colors.black : Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Slider(
+                    min: 0,
+                    max: 360,
+                    value: hsv.hue,
+                    onChanged: (v) => setDlg(() => hsv = hsv.withHue(v)),
+                  ),
+                  Slider(
+                    min: 0,
+                    max: 1,
+                    value: hsv.saturation,
+                    onChanged: (v) => setDlg(() => hsv = hsv.withSaturation(v)),
+                  ),
+                  Slider(
+                    min: 0,
+                    max: 1,
+                    value: hsv.value,
+                    onChanged: (v) => setDlg(() => hsv = hsv.withValue(v)),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(lang, 'update_cancel'))),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, hsv.toColor().toARGB32()),
+                child: const Text('OK'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (chosen != null) onPicked(chosen);
   }
 
   Future<void> _save() async {
@@ -168,13 +243,21 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
               Card(
                 child: Column(
                   children: [
-                    SwitchListTile(
+                    ListTile(
                       title: Text(tr(lang, 'auto_fallback')),
-                      value: s.autoFallbackSource,
-                      onChanged: (v) {
-                        s.autoFallbackSource = v;
-                        _save();
-                      },
+                      trailing: DropdownButton<bool>(
+                        value: s.autoFallbackSource,
+                        items: [
+                          DropdownMenuItem(value: false, child: Text(tr(lang, 'chart_fallback_manual'))),
+                          DropdownMenuItem(value: true, child: Text(tr(lang, 'chart_fallback_auto'))),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            s.autoFallbackSource = v;
+                            _save();
+                          }
+                        },
+                      ),
                     ),
                     const Divider(height: 1),
                     ListTile(
@@ -188,6 +271,24 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         onChanged: (v) {
                           if (v != null) {
                             s.chartFallbackMode = v;
+                            _save();
+                          }
+                        },
+                      ),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      title: Text(tr(lang, 'chart_sync_source')),
+                      trailing: DropdownButton<String>(
+                        value: s.chartSourceSync,
+                        items: [
+                          DropdownMenuItem(value: 'auto', child: Text(tr(lang, 'chart_fallback_auto'))),
+                          DropdownMenuItem(value: 'manual', child: Text(tr(lang, 'chart_fallback_manual'))),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            s.chartSourceSync = v;
+                            if (v == 'auto') s.chartSource = '';
                             _save();
                           }
                         },
@@ -228,8 +329,26 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       onChanged: (v) {
                         s.persistLogs = v;
                         SessionLogger.persistLogs = v;
+                        SessionLogger.deleteAfter7Days = s.deleteLogsAfter7Days;
+                        if (v && s.deleteLogsAfter7Days) {
+                          SessionLogger.pruneOldEntries();
+                        }
                         _save();
                       },
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: Text(tr(lang, 'delete_logs_7d')),
+                      subtitle: Text(tr(lang, 'delete_logs_7d_sub')),
+                      value: s.deleteLogsAfter7Days,
+                      onChanged: s.persistLogs
+                          ? (v) {
+                              s.deleteLogsAfter7Days = v;
+                              SessionLogger.deleteAfter7Days = v;
+                              if (v) SessionLogger.pruneOldEntries();
+                              _save();
+                            }
+                          : null,
                     ),
                   ],
                 ),
@@ -368,6 +487,17 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         ),
                       ),
                     ),
+                    if (_isDesktop) ...[
+                      const Divider(height: 1),
+                      SwitchListTile(
+                        title: Text(tr(lang, 'settings_show_desktop_shortcut')),
+                        value: s.showDesktopShortcutBtn,
+                        onChanged: (v) {
+                          s.showDesktopShortcutBtn = v;
+                          _save();
+                        },
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -404,20 +534,31 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                           const SizedBox(height: 10),
                           Wrap(
                             spacing: 10,
-                            children: kAccentPresets.map((hex) {
-                              final selected = s.accentColor == hex;
-                              return GestureDetector(
-                                onTap: () {
-                                  s.accentColor = hex;
+                            runSpacing: 8,
+                            children: [
+                              ...kAccentPresets.map((hex) {
+                                final selected = s.accentColor == hex;
+                                return GestureDetector(
+                                  onTap: () {
+                                    s.accentColor = hex;
+                                    _save();
+                                  },
+                                  child: CircleAvatar(
+                                    radius: 16,
+                                    backgroundColor: Color(hex),
+                                    child: selected ? const Icon(Icons.check, color: Colors.white, size: 18) : null,
+                                  ),
+                                );
+                              }),
+                              ActionChip(
+                                avatar: const Icon(Icons.colorize, size: 16),
+                                label: Text(tr(lang, 'font_custom')),
+                                onPressed: () => _pickFreeColor(s.accentColor, (c) {
+                                  s.accentColor = c;
                                   _save();
-                                },
-                                child: CircleAvatar(
-                                  radius: 16,
-                                  backgroundColor: Color(hex),
-                                  child: selected ? const Icon(Icons.check, color: Colors.white, size: 18) : null,
-                                ),
-                              );
-                            }).toList(),
+                                }),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -439,6 +580,42 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         },
                       ),
                     ),
+                    if (s.fontColorMode == 'custom')
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                        child: Wrap(
+                          spacing: 10,
+                          runSpacing: 8,
+                          children: [
+                            for (final hex in const [0xFF242424, 0xFFF8FAFC, 0xFF3584E4, 0xFF2EC27E, 0xFFE66100])
+                              GestureDetector(
+                                onTap: () {
+                                  s.fontColor = hex;
+                                  _save();
+                                },
+                                child: CircleAvatar(
+                                  radius: 16,
+                                  backgroundColor: Color(hex),
+                                  child: s.fontColor == hex
+                                      ? Icon(
+                                          Icons.check,
+                                          color: Color(hex).computeLuminance() > 0.4 ? Colors.black : Colors.white,
+                                          size: 18,
+                                        )
+                                      : null,
+                                ),
+                              ),
+                            ActionChip(
+                              avatar: const Icon(Icons.colorize, size: 16),
+                              label: Text(tr(lang, 'custom_color_wheel')),
+                              onPressed: () => _pickFreeColor(s.fontColor, (c) {
+                                s.fontColor = c;
+                                _save();
+                              }),
+                            ),
+                          ],
+                        ),
+                      ),
                     const Divider(height: 1),
                     ListTile(
                       title: Text(tr(lang, 'bg_color')),
@@ -461,25 +638,46 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                         child: Wrap(
                           spacing: 10,
-                          children: kBgPresets.map((hex) {
-                            final selected = s.bgColor == hex;
-                            final darkSwatch = Color(hex).computeLuminance() < 0.4;
-                            return GestureDetector(
-                              onTap: () {
-                                s.bgColor = hex;
+                          runSpacing: 8,
+                          children: [
+                            ...kBgPresets.map((hex) {
+                              final selected = s.bgColor == hex;
+                              final darkSwatch = Color(hex).computeLuminance() < 0.4;
+                              return GestureDetector(
+                                onTap: () {
+                                  s.bgColor = hex;
+                                  _save();
+                                },
+                                child: CircleAvatar(
+                                  radius: 16,
+                                  backgroundColor: Color(hex),
+                                  child: selected
+                                      ? Icon(Icons.check, color: darkSwatch ? Colors.white : Colors.black, size: 18)
+                                      : null,
+                                ),
+                              );
+                            }),
+                            ActionChip(
+                              avatar: const Icon(Icons.colorize, size: 16),
+                              label: Text(tr(lang, 'custom_color_wheel')),
+                              onPressed: () => _pickFreeColor(s.bgColor, (c) {
+                                s.bgColor = c;
                                 _save();
-                              },
-                              child: CircleAvatar(
-                                radius: 16,
-                                backgroundColor: Color(hex),
-                                child: selected
-                                    ? Icon(Icons.check, color: darkSwatch ? Colors.white : Colors.black, size: 18)
-                                    : null,
-                              ),
-                            );
-                          }).toList(),
+                              }),
+                            ),
+                          ],
                         ),
                       ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: Text(tr(lang, 'settings_auto_contrast')),
+                      subtitle: Text(tr(lang, 'settings_auto_contrast_sub')),
+                      value: s.autoContrast,
+                      onChanged: (v) {
+                        s.autoContrast = v;
+                        _save();
+                      },
+                    ),
                   ],
                 ),
               ),
@@ -538,7 +736,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                                             MouseRegion(
                                               cursor: SystemMouseCursors.click,
                                               child: GestureDetector(
-                                                onTap: () => launchUrl(Uri.parse('https://github.com/TebaldiMaster')),
+                                                onTap: () => launchUrl(Uri.parse('https://github.com/TebaldiMaster'), mode: LaunchMode.externalApplication),
                                                 child: Text(
                                                   'Tebaldi',
                                                   style: TextStyle(color: Theme.of(context).colorScheme.primary),
@@ -563,13 +761,13 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                                         ListTile(
                                           title: Text('${tr(lang, 'link_website')}:'),
                                           trailing: Text('tebaldimaster.github.io', style: TextStyle(color: Theme.of(context).colorScheme.primary)),
-                                          onTap: () => launchUrl(Uri.parse('https://tebaldimaster.github.io/CoinCalc/')),
+                                          onTap: () => launchUrl(Uri.parse('https://tebaldimaster.github.io/CoinCalc/'), mode: LaunchMode.externalApplication),
                                         ),
                                         const Divider(height: 1),
                                         ListTile(
                                           title: Text('${tr(lang, 'link_github')}:'),
                                           trailing: Text('TebaldiMaster/CoinCalc', style: TextStyle(color: Theme.of(context).colorScheme.primary)),
-                                          onTap: () => launchUrl(Uri.parse('https://github.com/TebaldiMaster/CoinCalc')),
+                                          onTap: () => launchUrl(Uri.parse('https://github.com/TebaldiMaster/CoinCalc'), mode: LaunchMode.externalApplication),
                                         ),
                                         const Divider(height: 1),
                                         ListTile(
@@ -584,7 +782,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                                                 (p) => ListTile(
                                                   title: Text(p.$2),
                                                   trailing: Text(tr(lang, 'link_website'), style: TextStyle(color: Theme.of(context).colorScheme.primary)),
-                                                  onTap: () => launchUrl(Uri.parse('https://tebaldimaster.github.io/CoinCalc/#downloads')),
+                                                  onTap: () => launchUrl(Uri.parse('https://tebaldimaster.github.io/CoinCalc/#downloads'), mode: LaunchMode.externalApplication),
                                                 ),
                                               )
                                               .toList(),
@@ -623,6 +821,15 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               TextField(
+                                controller: _feedbackEmailCtrl,
+                                keyboardType: TextInputType.emailAddress,
+                                decoration: InputDecoration(
+                                  border: const OutlineInputBorder(),
+                                  hintText: tr(lang, 'reply_email_hint'),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              TextField(
                                 controller: _feedbackCtrl,
                                 maxLines: 3,
                                 decoration: InputDecoration(
@@ -631,15 +838,75 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              FilledButton.icon(
-                                icon: const Icon(Icons.send),
-                                label: Text(tr(lang, 'send')),
-                                onPressed: () {
-                                  final msg = _feedbackCtrl.text.trim();
-                                  if (msg.isNotEmpty) {
-                                    openMailto(subject: '[CoinCalc v0.5.1] Feedback', body: msg);
-                                  }
-                                },
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                alignment: WrapAlignment.end,
+                                children: [
+                                  OutlinedButton.icon(
+                                    icon: const Icon(Icons.open_in_new, size: 16),
+                                    label: Text(tr(lang, 'error_open_github_issue')),
+                                    onPressed: () {
+                                      final msg = _feedbackCtrl.text.trim();
+                                      openExternalGithubIssue(
+                                        title: '[Feedback] CoinCalc v$kAppVersion',
+                                        body: msg.isNotEmpty ? msg : 'Feedback submitted from CoinCalc Settings -> Help.',
+                                        labels: 'feedback',
+                                      );
+                                    },
+                                  ),
+                                  FilledButton.icon(
+                                    icon: const Icon(Icons.send),
+                                    label: Text(_sendingFeedback ? tr(lang, 'feedback_sending') : tr(lang, 'send')),
+                                    onPressed: _sendingFeedback
+                                        ? null
+                                        : () async {
+                                            final msg = _feedbackCtrl.text.trim();
+                                            if (msg.isEmpty) return;
+                                            final email = _feedbackEmailCtrl.text.trim();
+                                            setState(() => _sendingFeedback = true);
+                                            final (ok, _err) = await sendFormspreeReport(
+                                              reportType: 'Feedback',
+                                              subject: 'CoinCalc Feedback',
+                                              messageBody: buildFeedbackReportBody(msg, replyEmail: email),
+                                              replyEmail: email,
+                                            );
+                                            if (!mounted) return;
+                                            setState(() => _sendingFeedback = false);
+                                            if (ok) {
+                                              _feedbackCtrl.clear();
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text(tr(lang, 'feedback_sent'))),
+                                              );
+                                            } else {
+                                              showDialog(
+                                                context: context,
+                                                builder: (ctx) => AlertDialog(
+                                                  title: Text(tr(lang, 'error_title')),
+                                                  content: Text(tr(lang, 'feedback_send_failed_body')),
+                                                  actions: [
+                                                    TextButton(
+                                                      onPressed: () => Navigator.pop(ctx),
+                                                      child: Text(tr(lang, 'update_cancel')),
+                                                    ),
+                                                    FilledButton(
+                                                      onPressed: () {
+                                                        Navigator.pop(ctx);
+                                                        openExternalGithubIssue(
+                                                          title: '[Feedback] CoinCalc v$kAppVersion',
+                                                          body: msg,
+                                                          labels: 'feedback',
+                                                        );
+                                                      },
+                                                      child: Text(tr(lang, 'yes_btn')),
+                                                    ),
+                                                  ],
+                                                ),
+                                              );
+                                            }
+                                          },
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -661,7 +928,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         leading: const Icon(Icons.upgrade),
                         title: Text(tr(lang, 'update_invite_title')),
                         subtitle: Text(
-                          'v0.5.1 → ${_pendingUpdate!.latestVersion}'
+                          'v$kAppVersion → ${_pendingUpdate!.latestVersion}'
                           '${widget.autoUpdateError.isNotEmpty ? ' · ${tr(lang, 'update_auto_failed_title')}' : ''}',
                         ),
                         trailing: FilledButton(
@@ -670,7 +937,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                             if (widget.onTriggerUpdate != null) {
                               widget.onTriggerUpdate!(upd);
                             } else if (upd.releaseUrl.isNotEmpty) {
-                              launchUrl(Uri.parse(upd.releaseUrl));
+                              launchUrl(Uri.parse(upd.releaseUrl), mode: LaunchMode.externalApplication);
                             }
                           },
                           child: Text(tr(lang, 'update_now')),
@@ -678,37 +945,50 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       ),
                       ListTile(
                         leading: const Icon(Icons.notes),
-                        title: Text(
-                          _pendingUpdate!.summary.isNotEmpty
-                              ? _pendingUpdate!.summary
-                              : tr(lang, 'update_summary_fallback'),
-                        ),
+                        title: Builder(builder: (_) {
+                          final upd = _pendingUpdate!;
+                          final bullets = extractShortUpdateBullets(
+                            upd.changelogBody.isNotEmpty ? upd.changelogBody : upd.summary,
+                            maxItems: 4,
+                          );
+                          return Text(
+                            bullets.isNotEmpty
+                                ? bullets.map((b) => '• $b').join('\n')
+                                : (upd.summary.isNotEmpty ? upd.summary : tr(lang, 'update_summary_fallback')),
+                          );
+                        }),
                         trailing: OutlinedButton(
-                          onPressed: () {
+                          onPressed: () async {
                             final upd = _pendingUpdate!;
-                            showDialog(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: Text('${tr(lang, 'update_changelog_title')} (${upd.latestVersion})'),
-                                content: SizedBox(
-                                  width: 480,
-                                  child: SingleChildScrollView(
-                                    child: SelectableText(
-                                      upd.changelogBody.isNotEmpty
-                                          ? upd.changelogBody
-                                          : tr(lang, 'update_summary_fallback'),
-                                    ),
-                                  ),
-                                ),
-                                actions: [
-                                  if (upd.releaseUrl.isNotEmpty)
-                                    TextButton(
-                                      onPressed: () => launchUrl(Uri.parse(upd.releaseUrl)),
-                                      child: Text(tr(lang, 'update_open_release')),
-                                    ),
-                                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
-                                ],
-                              ),
+                            final fileMap = {
+                              'pt_BR': 'assets/CHANGELOG.pt-BR.md',
+                              'es': 'assets/CHANGELOG.es.md',
+                              'de': 'assets/CHANGELOG.de.md',
+                              'fr': 'assets/CHANGELOG.fr.md',
+                              'ja': 'assets/CHANGELOG.ja.md',
+                              'en': 'assets/CHANGELOG.md',
+                            };
+                            var localCh = '';
+                            try {
+                              localCh = await rootBundle.loadString(fileMap[lang] ?? 'assets/CHANGELOG.md');
+                            } catch (_) {}
+                            var diffMd = extractVersionDiffMarkdown(
+                              changelogContent: localCh,
+                              installedVersion: kAppVersion,
+                              latestVersion: upd.latestVersion,
+                              remoteBody: upd.changelogBody,
+                            );
+                            if (diffMd.isEmpty) {
+                              diffMd = upd.summary.isNotEmpty ? upd.summary : tr(lang, 'update_summary_fallback');
+                            }
+                            if (upd.releaseUrl.isNotEmpty) {
+                              diffMd = '$diffMd\n\n[${tr(lang, 'update_open_release')}](${upd.releaseUrl})';
+                            }
+                            if (!context.mounted) return;
+                            showFormattedMarkdownModal(
+                              context,
+                              title: '${tr(lang, 'update_changelog_title')} (${upd.latestVersion})',
+                              markdown: diffMd,
                             );
                           },
                           child: Text(tr(lang, 'update_view_changes')),
@@ -754,24 +1034,11 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                           'en': 'assets/CHANGELOG.md',
                         };
                         final raw = await rootBundle.loadString(fileMap[lang] ?? 'assets/CHANGELOG.md');
-                        final cleanedLines = raw.split('\n').where((l) => !l.trimLeft().startsWith('🌐')).toList();
-                        final text = cleanedLines
-                            .join('\n')
-                            .replaceAllMapped(RegExp(r'\[([^\]]+)\]\([^)\s]+\)'), (m) => m.group(1) ?? '')
-                            .trim();
                         if (!context.mounted) return;
-                        showDialog(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: Text(tr(lang, 'changelog')),
-                            content: SizedBox(
-                              width: 520,
-                              child: SingleChildScrollView(child: SelectableText(text)),
-                            ),
-                            actions: [
-                              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
-                            ],
-                          ),
+                        showFormattedMarkdownModal(
+                          context,
+                          title: tr(lang, 'changelog'),
+                          markdown: raw,
                         );
                       },
                     ),

@@ -5,6 +5,51 @@ All notable changes to **CoinCalc** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Warnings
+
+> Non-implementable operating-system restrictions tracked in [`WARNINGS.md`](WARNINGS.md):
+- **Android (`.apk`):** Silent background APK replacement without system package-installer confirmation is restricted by Android outside Google Play; on first update, CoinCalc guides unknown-sources permission and opens the `.apk` installer directly.
+- **iOS (`.ipa` Sideload):** Apple's sandbox prohibits programmatic `.ipa` installation outside the App Store; CoinCalc displays a guided sideload tutorial (`AltStore` / `SideStore` / `Sideloadly`, with 7-day re-signing for free accounts) pointing to GitHub Releases.
+- **macOS (`.dmg`) & Portable Windows (`.zip`):** Opens GitHub Releases for manual download rather than silent background package replacement (`flatpak update` on Linux Flatpak). Bypass Gatekeeper on first macOS launch via Right-click → **Open** (`xattr -cr /Applications/coincalc.app`).
+
+## [0.5.2] - 2026-12-16
+
+### Features Implemented
+- **All Platforms:**
+  - **Dynamic Local Wise Taxes & Live Dual Deduction:** Replaced hardcoded tax abbreviations with currency-pair local acronyms (`IOF`, `GST / TCS`, `BSMV`, `Wise fee/tax`), live origin + destination currency deduction updated automatically while typing or swapping currencies (`⇄`), responsive line wrapping, and an inline `?` explainer pop-up showing local name, translation, and summary.
+  - **3-Action Card Copy Bar (Result, `𝑓𝑥` Formula, Summary):** Added a compact stylized **`𝑓𝑥` Copy formula** button alongside **Copy result** (evaluates math expressions before copying) and **Copy summary + source**, plus mobile timed toast/snackbar notifications (`Result copied successfully`, `Formula copied successfully`, `Summary + source copied successfully`).
+  - **In-Card 10-Color Chart Line Picker:** Added an expandable **Custom color** selector inside the second currency card (visible only when Charts mode is active) with strictly 10 distinct colors (7 accent presets + dark graphite, light gray, and white), decoupled from the UI accent color and preventing duplicate color selection.
+  - **Separate Chart Provider Sync & Cascade Fallback:** Changed **Chart auto-fallback source** from a toggle switch to a **Manual / Automatic** dropdown, added an explicit **Sync chart source with quotes** setting plus a first-switch prompt from the bottom **Chart source** dropdown, enabled union period unlocking in Automatic mode with nearest-period cascade before switching providers, and added a dedicated **Quotes** / **Chart source** selector inside the Charts panel.
+  - **Modal `?` Help Pop-up & Duplicate Currency Dimming:** Converted the `?` button into a modal Help pop-up containing an expandable **Shortcuts** drawer, and dimmed/disabled already-active currencies in secondary pickers to avoid duplicate rows.
+  - **Dependent 7-Day Log Auto-Deletion & Direct Formspree Reporting:** Added a nested **Delete logs after 7 days** toggle (enabled by default, dimmed when saving logs is disabled) and migrated all error, crash, and feedback forms to direct Formspree dispatch (`https://formspree.io/f/xbgykaap`), replacing every `mailto:` flow.
+- **Desktop:**
+  - **Linux (GTK 4):** Added first-launch **Desktop shortcut** prompt, optional dynamic header shortcut icon (`create_desktop_shortcut`), and **Appearance** visibility toggle (`desktop_shortcut.py`).
+  - **Windows (GTK 4 & Flutter):** Added runtime Desktop `.lnk` detection & creation button with Inno Setup Desktop shortcut option preserved.
+  - **macOS (Flutter):** Added `~/Desktop/CoinCalc.app` symlink detection & creation toggle alongside `.dmg` `/Applications` staging support.
+- **Mobile:**
+  - **All Mobile:** Added **landscape dual-column paired cards** (`2×2` side-by-side layout on wide/landscape viewports), automatic smooth scroll to bring the chart into view when opening Charts mode, and a responsive compact **Sources** header pop-up when portrait width is narrow.
+  - **Android (Kotlin):** Closed remaining cross-platform parity gaps by adding the **free RGB/HSV color picker** with automatic WCAG contrast, **physical keyboard shortcuts** (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+0`, `Ctrl+S`/`Ctrl+,`, `Ctrl++`/`Ctrl+-`), and **post-crash next-launch reporting prompt** (`CC-CRASH-001`).
+  - **iOS (Flutter):** Closed **free RGB/HSV color picker** with automatic WCAG contrast and global unhandled-error crash capture parity (`FlutterError.onError` / `PlatformDispatcher.onError`).
+
+### Improvements & UX
+- **All Platforms:**
+  - **Standardized Update & Changelog Pop-ups:** Startup **Update available** pop-ups display a compact formatted diff with **clickable links** (excluding `Warnings`), a collapsible **See all** toggle, and an adaptive action row (`Cancel | Remind later | Update now`); Settings **View changes** shows only missed versions, while **Changelog** shows the full history topped by `Warnings`; Settings feedback section shows `<= 4` short update bullets; replaced Portuguese and Spanish *"Auto-switch quote source"* phrasing to clearly distinguish quote provider from typography.
+  - **Manual Chart Source Behavior:** Fixed Automatic chart fallback blocking timeframe selection by unlocking the union of timeframes supported across category providers.
+
+### Bug Fixes
+- **All Platforms:**
+  - Fixed Wise tax lines failing to appear or recalculate immediately after `⇄` column swaps.
+  - Fixed UI accent color overriding chart line colors instead of using the currency card's independent chart color setting.
+  - Fixed narrow mobile top bars clipping the `?` Help and Chart buttons under long provider names.
+
+### Security & Privacy
+- **All Platforms:**
+  - **Unified Error Code Catalog (`CC-*`):** Added structured codes (`CC-CRASH-001`, `CC-NET-001`, `CC-HIST-002`, `CC-SRC-003`, `CC-UI-004`, `CC-CALC-004`, `CC-VAL-005`, `CC-UPD-006`, `CC-IO-007`, `CC-CLIP-008`, `CC-ERR-000`), automatic log/token/email redaction, optional collapsible user-context field, anonymous Formspree submission support, and a nested prompt offering **GitHub Issues** (external browser/app) on Formspree failures where **Cancel** closes both dialogs.
+
+### Documentation & CI/CD
+- **All Platforms & Website & CI:**
+  - Added [`WARNINGS.md`](WARNINGS.md) and [`ERRORS_GUIDE.md`](ERRORS_GUIDE.md), resolved every implementable item in [`MISSING_FEATURES.md`](MISSING_FEATURES.md), updated [`site/`](site/index.html) CSP & feedback form to direct Formspree POST + bug error-code pre-detection + GitHub Issue fallback modal, and added an `/Applications` drag-and-drop symlink to the macOS `.dmg` CI workflow.
+
 ## [0.5.1] - 2026-12-16
 
 ### Features Implemented

@@ -13,7 +13,7 @@ import urllib.request
 from .currencies import CURRENCIES, get_currency, is_crypto
 from .formatting import validate_custom_date_range
 
-USER_AGENT = "CoinCalc/0.5.1 (Zorin OS; +https://github.com/TebaldiMaster)"
+USER_AGENT = "CoinCalc/0.5.2 (Zorin OS; +https://github.com/TebaldiMaster)"
 TIMEOUT = 10
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
@@ -61,12 +61,123 @@ PERIOD_DAYS = {
 }
 
 
+ORDERED_PERIODS = ["hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "30y", "custom"]
+
+
+def supported_periods_for_category(has_crypto: bool) -> frozenset[str]:
+    """Return the union of all chart periods supported by providers in this category."""
+    group = CRYPTO_PROVIDERS if has_crypto else PROVIDERS
+    merged: set[str] = set()
+    for p in group:
+        merged.update(p.supported_periods)
+    return frozenset(merged)
+
+
+def nearest_periods_from(period: str, ordered: list[str] | None = None) -> list[str]:
+    """Return non-custom periods sorted outward by alternating distance (next, prev) from period."""
+    seq = [p for p in (ordered or ORDERED_PERIODS) if p != "custom"]
+    if period not in seq:
+        return list(seq)
+    idx = seq.index(period)
+    out: list[str] = []
+    for dist in range(1, len(seq)):
+        if idx + dist < len(seq):
+            out.append(seq[idx + dist])
+        if idx - dist >= 0:
+            out.append(seq[idx - dist])
+    return out
+
+
 def effective_chart_source(source: str, has_crypto: bool) -> str:
     """Resolve effective chart provider while preserving Wise default chart bridge."""
     info = PROVIDER_MAP.get(source)
     if not info or not info.supported_periods:
         return "coingecko" if has_crypto else "yahoo"
     return source
+
+
+def resolve_chart_cascade(
+    preferred_source: str,
+    requested_period: str,
+    has_crypto: bool,
+    base: str,
+    target: str,
+    custom_start: str = "",
+    custom_end: str = "",
+    user_selected_period: bool = False,
+    fetcher: Any = None,
+) -> tuple[list["HistoryPoint"], str, str, str | None]:
+    """Resolve chart history in Automatic mode with full period+source fallback cascade.
+
+    Order:
+    - If user explicitly selected a period (e.g. 30y) unsupported/failing on preferred_source:
+      try alternate providers supporting requested_period first.
+    - Otherwise (or if direct cross-provider lookup failed):
+      (1) 'year' on preferred_source -> (2) nearest supported periods on preferred_source ->
+      (3) alternate providers starting at 'year' then nearest supported periods.
+    """
+    fetch_fn = fetcher or fetch_history
+    pool = ("coingecko", "yahoo_crypto", "binance", "kraken") if has_crypto else ("yahoo", "frankfurter", "awesome", "bcb", "boc")
+    last_err: str | None = None
+
+    def _try(src: str, per: str) -> list[HistoryPoint]:
+        nonlocal last_err
+        info = PROVIDER_MAP.get(src)
+        if not info or per not in info.supported_periods:
+            return []
+        try:
+            pts = fetch_fn(src, base, target, per, custom_start=custom_start, custom_end=custom_end)
+            return pts if len(pts) >= 2 else []
+        except Exception as exc:
+            last_err = str(exc)
+            return []
+
+    # Step 0: exact preferred_source + requested_period
+    pts = _try(preferred_source, requested_period)
+    if pts:
+        return pts, preferred_source, requested_period, None
+
+    # Direct provider switch when user explicitly clicked a cross-provider period (e.g. 30y)
+    if user_selected_period:
+        for cand in pool:
+            if cand == preferred_source:
+                continue
+            pts = _try(cand, requested_period)
+            if pts:
+                return pts, cand, requested_period, None
+
+    # Step 1 & 2: default Year on preferred_source -> nearest neighbor periods on preferred_source
+    pref_periods: list[str] = []
+    if requested_period != "year":
+        pref_periods.append("year")
+    for candidate_p in nearest_periods_from(requested_period) + nearest_periods_from("year"):
+        if candidate_p != requested_period and candidate_p not in pref_periods:
+            pref_periods.append(candidate_p)
+
+    for per in pref_periods:
+        pts = _try(preferred_source, per)
+        if pts:
+            return pts, preferred_source, per, None
+
+    # Step 3: switch provider starting at default Year, then requested_period, then neighbors
+    alt_periods = ["year"]
+    if requested_period != "year":
+        alt_periods.append(requested_period)
+    for p in nearest_periods_from("year"):
+        if p not in alt_periods:
+            alt_periods.append(p)
+
+    for cand in pool:
+        if cand == preferred_source:
+            continue
+        for per in alt_periods:
+            pts = _try(cand, per)
+            if pts:
+                return pts, cand, per, None
+
+    if last_err is None:
+        last_err = f"No chart history available for {base}->{target} ({requested_period}) on {preferred_source}"
+    return [], preferred_source, requested_period, last_err
 
 
 @dataclass

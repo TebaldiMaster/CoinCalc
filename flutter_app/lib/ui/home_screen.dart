@@ -7,12 +7,16 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/currency.dart';
 import '../services/calculator.dart';
+import '../services/changelog_utils.dart';
 import '../services/date_time_format.dart';
+import '../services/desktop_shortcut.dart';
 import '../services/i18n.dart';
 import '../services/logger.dart';
 import '../services/providers.dart';
 import '../services/settings_service.dart';
+import '../services/taxes.dart';
 import 'custom_date_row.dart';
+import 'markdown_dialog.dart';
 import 'settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -26,9 +30,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final ScrollController _scrollCtrl = ScrollController();
   final List<TextEditingController> _controllers = [];
   final List<FocusNode> _focusNodes = [];
-  bool _showHelpDrawer = false;
   Map<String, double> _rates = {};
   Map<String, WiseFeeInfo> _wiseFees = {};
   String _baseCurrency = 'USD';
@@ -38,6 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ErrorReport? _lastError;
   List<HistoryPoint> _history = [];
   String? _chartSourceOverride;
+  bool _userSelectedChartPeriod = false;
   bool _probingChart = false;
   List<(String, List<HistoryPoint>)> _probeOptions = [];
   String? _selectedProbeId;
@@ -50,6 +55,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _scrollCtrl.dispose();
     for (final fn in _focusNodes) {
       fn.dispose();
     }
@@ -63,6 +69,9 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     final s = widget.settings;
+    if (s.chartSourceSync == 'manual' && s.chartSource.isNotEmpty) {
+      _chartSourceOverride = s.chartSource;
+    }
     if (s.chartCustomStart.isEmpty || s.chartCustomEnd.isEmpty) {
       final (ds, de) = defaultCustomDatesIso();
       if (s.chartCustomStart.isEmpty) s.chartCustomStart = ds;
@@ -71,9 +80,90 @@ class _HomeScreenState extends State<HomeScreen> {
     SessionLogger.setFormat(s.language, s.timeFormat);
     _syncControllers();
     _loadCacheAndRefresh();
+    Future.microtask(_checkPendingCrash);
+    if (_isDesktopPlatform) {
+      Future.microtask(_promptDesktopShortcutIfNeeded);
+    }
     if (widget.settings.autoCheckUpdates) {
       Future.microtask(_checkUpdatesStartup);
     }
+  }
+
+  int _getChartColorForCol(int idx) {
+    final valid = kChartColorPresets.map((e) => e.$2).toList();
+    final saved = widget.settings.chartLineColors['$idx'];
+    if (saved != null && valid.contains(saved)) return saved;
+    final used = widget.settings.chartLineColors.entries
+        .where((e) => e.key != '$idx')
+        .map((e) => e.value)
+        .toSet();
+    final chosen = valid.firstWhere((c) => !used.contains(c), orElse: () => valid[idx % valid.length]);
+    widget.settings.chartLineColors['$idx'] = chosen;
+    return chosen;
+  }
+
+  Future<void> _checkPendingCrash() async {
+    final crash = await SessionLogger.consumePendingCrash();
+    if (!mounted || crash == null) return;
+    final lang = widget.settings.language;
+    _lastError = ErrorReport(
+      code: (crash['code'] ?? 'CC-CRASH-001').toString(),
+      summary: '${tr(lang, 'crash_dialog_body')} (${crash['exception'] ?? 'Crash'})',
+      details: (crash['traceback'] ?? '').toString(),
+      source: 'crash-recovery (${crash['timestamp'] ?? ''})',
+      currencies: widget.settings.currencies.join(','),
+      extraLogs: (crash['logs'] ?? '').toString(),
+    );
+    _showErrorDialog(isCrash: true);
+  }
+
+  Future<void> _promptDesktopShortcutIfNeeded() async {
+    final s = widget.settings;
+    if (s.desktopShortcutPrompted || desktopShortcutExists()) return;
+    s.desktopShortcutPrompted = true;
+    await s.save();
+    if (!mounted) return;
+    final lang = s.language;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr(lang, 'desktop_shortcut_prompt_title')),
+        content: Text(tr(lang, 'desktop_shortcut_prompt_body')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr(lang, 'update_cancel'))),
+          FilledButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await _handleCreateDesktopShortcut();
+            },
+            child: Text(tr(lang, 'yes_btn')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _handleCreateDesktopShortcut() async {
+    final lang = widget.settings.language;
+    final (ok, info) = await createDesktopShortcut();
+    if (!mounted) return;
+    setState(() {});
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(ok ? tr(lang, 'desktop_shortcut_created') : '${tr(lang, 'desktop_shortcut_failed')} ($info)')),
+    );
+  }
+
+  void _scrollToChartBottom() {
+    if (!_isMobilePlatform) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.animateTo(
+          _scrollCtrl.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOut,
+        );
+      }
+    });
   }
 
   void _syncControllers() {
@@ -253,8 +343,12 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     final hasCrypto = isCrypto(base) || isCrypto(target);
     final rawSrc = hasCrypto ? s.cryptoSource : s.source;
-    final src = _chartSourceOverride ?? effectiveChartSource(rawSrc, hasCrypto);
+    final src = (s.chartSourceSync == 'manual' && _chartSourceOverride != null)
+        ? _chartSourceOverride!
+        : effectiveChartSource(_chartSourceOverride ?? rawSrc, hasCrypto);
     final manualMode = s.chartFallbackMode != 'auto';
+    final userClickedPeriod = _userSelectedChartPeriod;
+    _userSelectedChartPeriod = false;
     final info = getProvider(src);
 
     if (manualMode) {
@@ -338,42 +432,38 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
 
-    // Automatic fallback mode
-    final pool = hasCrypto ? ['coingecko', 'binance', 'kraken', 'yahoo_crypto'] : ['yahoo', 'frankfurter', 'awesome', 'bcb', 'boc'];
-    final candidates = [src, ...pool.where((x) => x != src)];
-    String? lastErr;
-    for (final cand in candidates) {
-      if (!getProvider(cand).supportedPeriods.contains(s.chartPeriod)) continue;
-      try {
-        final pts = await fetchHistory(
-          source: cand,
-          base: base,
-          target: target,
-          period: s.chartPeriod,
-          customStart: s.chartCustomStart,
-          customEnd: s.chartCustomEnd,
-        );
-        if (pts.length >= 2) {
-          if (mounted) {
-            setState(() {
-              _history = pts;
-              _probingChart = false;
-              _probeOptions = [];
-            });
-          }
-          return;
-        }
-      } catch (e) {
-        lastErr = e.toString();
+    // Automatic fallback cascade: Year on selected source -> nearest neighbor -> other sources starting at Year
+    final (pts, usedSrc, resolvedPer, histErr) = await resolveChartCascade(
+      preferredSource: src,
+      requestedPeriod: s.chartPeriod,
+      hasCrypto: hasCrypto,
+      base: base,
+      target: target,
+      customStart: s.chartCustomStart,
+      customEnd: s.chartCustomEnd,
+      userSelectedPeriod: userClickedPeriod,
+    );
+    if (pts.length >= 2) {
+      if (resolvedPer != s.chartPeriod) {
+        s.chartPeriod = resolvedPer;
+        await s.save();
       }
+      if (mounted) {
+        setState(() {
+          _history = pts;
+          _probingChart = false;
+          _probeOptions = [];
+        });
+      }
+      return;
     }
     if (mounted) {
       setState(() => _history = []);
       _lastError = ErrorReport(
         code: 'CC-HIST-002',
         summary: tr(s.language, 'chart_error_summary'),
-        details: lastErr ?? 'No chart history available for $base->$target',
-        source: src,
+        details: histErr ?? 'No chart history available for $base->$target',
+        source: usedSrc,
         currencies: '$base->$target',
       );
       WidgetsBinding.instance.addPostFrameCallback((_) => _showErrorDialog());
@@ -383,6 +473,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _pickCurrency(int index) async {
     final lang = widget.settings.language;
     final cat = isCrypto(widget.settings.currencies[index]) ? 'crypto' : 'fiat';
+    final currentCode = widget.settings.currencies[index];
+    final takenByOthers = widget.settings.currencies.toSet()..remove(currentCode);
     var query = '';
     final chosen = await showModalBottomSheet<String>(
       context: context,
@@ -413,10 +505,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     itemCount: items.length,
                     itemBuilder: (_, i) {
                       final cur = items[i];
-                      return ListTile(
-                        leading: Text(cur.flag, style: const TextStyle(fontSize: 22)),
-                        title: Text('${cur.code} — ${lang == 'pt_BR' ? cur.namePt : cur.nameEn}'),
-                        onTap: () => Navigator.pop(ctx, cur.code),
+                      final isTaken = takenByOthers.contains(cur.code);
+                      return Opacity(
+                        opacity: isTaken ? 0.40 : 1.0,
+                        child: ListTile(
+                          enabled: !isTaken,
+                          leading: Text(cur.flag, style: const TextStyle(fontSize: 22)),
+                          title: Text('${cur.code} — ${lang == 'pt_BR' ? cur.namePt : cur.nameEn}'),
+                          onTap: isTaken ? null : () => Navigator.pop(ctx, cur.code),
+                        ),
                       );
                     },
                   ),
@@ -437,50 +534,142 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _showErrorDialog() {
+  void _showErrorDialog({bool isCrash = false}) {
     final err = _lastError;
     if (err == null) return;
     final lang = widget.settings.language;
     final replyCtrl = TextEditingController();
+    final ctxCtrl = TextEditingController();
+    var showContextField = false;
+    var sending = false;
+    final subjToken = errorSubjectLine(err.code);
+
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('${tr(lang, 'error_title')} (${err.code})'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${err.summary}\n${err.details}'),
-            const SizedBox(height: 12),
-            TextField(
-              controller: replyCtrl,
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                border: const OutlineInputBorder(),
-                hintText: tr(lang, 'reply_email_hint'),
+      builder: (parentCtx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Text(tr(lang, isCrash ? 'crash_dialog_title' : 'error_title')),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(subjToken, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 6),
+                  Text('${err.summary}\n${err.details}'),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: replyCtrl,
+                    keyboardType: TextInputType.emailAddress,
+                    decoration: InputDecoration(
+                      border: const OutlineInputBorder(),
+                      hintText: tr(lang, 'reply_email_hint'),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton.icon(
+                    onPressed: () => setDlg(() => showContextField = !showContextField),
+                    icon: Icon(showContextField ? Icons.expand_less : Icons.expand_more, size: 18),
+                    label: Text(tr(lang, 'error_write_context')),
+                  ),
+                  if (showContextField)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: TextField(
+                        controller: ctxCtrl,
+                        maxLines: 3,
+                        decoration: InputDecoration(
+                          border: const OutlineInputBorder(),
+                          hintText: tr(lang, 'error_context_placeholder'),
+                        ),
+                      ),
+                    ),
+                ],
               ),
+            ),
+          ),
+          actions: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
+              children: [
+                TextButton(onPressed: () => Navigator.pop(parentCtx), child: const Text('OK')),
+                OutlinedButton(
+                  onPressed: () {
+                    openExternalGithubIssue(
+                      title: subjToken,
+                      body: buildErrorReportBody(err, userContext: ctxCtrl.text),
+                      labels: 'report bug',
+                    );
+                  },
+                  child: Text(tr(lang, 'error_open_github_issue')),
+                ),
+                FilledButton(
+                  onPressed: sending
+                      ? null
+                      : () async {
+                          final replyEmail = replyCtrl.text.trim();
+                          final userCtx = ctxCtrl.text.trim();
+                          setDlg(() => sending = true);
+                          final (ok, _fail) = await sendFormspreeReport(
+                            reportType: isCrash ? 'Crash Report' : 'Error Report',
+                            subject: subjToken,
+                            messageBody: buildErrorReportBody(err, replyEmail: replyEmail, userContext: userCtx),
+                            replyEmail: replyEmail,
+                          );
+                          if (!parentCtx.mounted) return;
+                          if (ok) {
+                            Navigator.pop(parentCtx);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(tr(lang, 'feedback_sent'))),
+                            );
+                          } else {
+                            setDlg(() => sending = false);
+                            showDialog(
+                              context: parentCtx,
+                              builder: (failCtx) => AlertDialog(
+                                title: Text(tr(lang, 'error_title')),
+                                content: Text(tr(lang, 'feedback_send_failed_body')),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () {
+                                      Navigator.pop(failCtx);
+                                      Navigator.pop(parentCtx);
+                                    },
+                                    child: Text(tr(lang, 'update_cancel')),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () {
+                                      Navigator.pop(failCtx);
+                                      Navigator.pop(parentCtx);
+                                      openExternalGithubIssue(
+                                        title: subjToken,
+                                        body: buildErrorReportBody(err, userContext: userCtx),
+                                        labels: 'report bug',
+                                      );
+                                    },
+                                    child: Text(tr(lang, 'yes_btn')),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }
+                        },
+                  child: Text(sending ? tr(lang, 'feedback_sending') : tr(lang, 'send_report')),
+                ),
+              ],
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
-          FilledButton(
-            onPressed: () {
-              openMailto(
-                subject: '[CoinCalc v0.5.1] ${err.code}: ${err.summary}',
-                body: buildErrorEmailBody(err, replyEmail: replyCtrl.text),
-              );
-              Navigator.pop(ctx);
-            },
-            child: Text(tr(lang, 'send_report')),
-          ),
-        ],
       ),
     );
   }
 
   Future<void> _checkUpdatesStartup() async {
-    final res = await checkLatestGitHubRelease('0.5.1');
+    final res = await checkLatestGitHubRelease(kAppVersion);
     if (!mounted || res.status != 'update_available') return;
     setState(() => _pendingUpdate = res);
     if (widget.settings.autoUpdate) {
@@ -495,39 +684,99 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _showUpdateAvailablePopup(ReleaseUpdateInfo res) {
+  Future<void> _showUpdateAvailablePopup(ReleaseUpdateInfo res) async {
     final lang = widget.settings.language;
-    final summary = res.summary.isNotEmpty ? res.summary : tr(lang, 'update_summary_fallback');
+    final fileMap = {
+      'pt_BR': 'assets/CHANGELOG.pt-BR.md',
+      'es': 'assets/CHANGELOG.es.md',
+      'de': 'assets/CHANGELOG.de.md',
+      'fr': 'assets/CHANGELOG.fr.md',
+      'ja': 'assets/CHANGELOG.ja.md',
+      'en': 'assets/CHANGELOG.md',
+    };
+    var localCh = '';
+    try {
+      localCh = await rootBundle.loadString(fileMap[lang] ?? 'assets/CHANGELOG.md');
+    } catch (_) {}
+    if (!mounted) return;
+    var diffMd = extractVersionDiffMarkdown(
+      changelogContent: localCh,
+      installedVersion: kAppVersion,
+      latestVersion: res.latestVersion,
+      remoteBody: res.changelogBody,
+    );
+    if (diffMd.isEmpty) {
+      diffMd = res.summary.isNotEmpty ? res.summary : tr(lang, 'update_summary_fallback');
+    }
+    final (previewMd, fullMd) = splitUpdatePreviewAndFull(diffMd, previewLines: 7);
+    final hasMore = fullMd.length > previewMd.length;
+    var seeAll = false;
+
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr(lang, 'update_popup_title')),
-        content: Text('${tr(lang, 'update_popup_body')} v0.5.1 → ${res.latestVersion}\n\n$summary'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              widget.settings.dismissedUpdateVersion = res.latestVersion;
-              widget.settings.save();
-              Navigator.pop(ctx);
-            },
-            child: Text(tr(lang, 'update_cancel')),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Text(tr(lang, 'update_popup_title')),
+          content: SizedBox(
+            width: 500,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '${tr(lang, 'update_popup_body')} v$kAppVersion → ${res.latestVersion}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 8),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: MarkdownBlockView(markdown: seeAll ? fullMd : previewMd),
+                  ),
+                ),
+                if (hasMore)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => setDlg(() => seeAll = !seeAll),
+                      child: Text(tr(lang, seeAll ? 'update_see_less' : 'update_see_all')),
+                    ),
+                  ),
+              ],
+            ),
           ),
-          TextButton(
-            onPressed: () {
-              widget.settings.dismissedUpdateVersion = '';
-              widget.settings.save();
-              Navigator.pop(ctx);
-            },
-            child: Text(tr(lang, 'update_remind_later')),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              _triggerUpdateFlow(res);
-            },
-            child: Text(tr(lang, 'update_now')),
-          ),
-        ],
+          actions: [
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () {
+                    widget.settings.dismissedUpdateVersion = res.latestVersion;
+                    widget.settings.save();
+                    Navigator.pop(ctx);
+                  },
+                  child: Text(tr(lang, 'update_cancel')),
+                ),
+                TextButton(
+                  onPressed: () {
+                    widget.settings.dismissedUpdateVersion = '';
+                    widget.settings.save();
+                    Navigator.pop(ctx);
+                  },
+                  child: Text(tr(lang, 'update_remind_later')),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _triggerUpdateFlow(res);
+                  },
+                  child: Text(tr(lang, 'update_now')),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -612,11 +861,122 @@ class _HomeScreenState extends State<HomeScreen> {
     _recalculateAll();
   }
 
+  void _showHelpPopup() {
+    final s = widget.settings;
+    final lang = s.language;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr(lang, 'help_tooltip')),
+        content: SizedBox(
+          width: 420,
+          child: SingleChildScrollView(
+            child: ExpansionTile(
+              leading: const Icon(Icons.keyboard),
+              title: Text(tr(lang, 'shortcuts')),
+              initiallyExpanded: false,
+              children: [
+                for (final row in [
+                  (tr(lang, 'shortcut_refresh'), 'Ctrl+R'),
+                  (tr(lang, 'shortcut_mode'), 'Ctrl+G'),
+                  (tr(lang, 'shortcut_help'), 'Ctrl+H'),
+                  (tr(lang, 'shortcut_keypad'), 'Ctrl+T'),
+                  (tr(lang, 'shortcut_zoom'), 'Ctrl + Scroll / Ctrl+0'),
+                  (tr(lang, 'shortcut_settings'), 'Ctrl+, / Ctrl+S'),
+                ])
+                  ListTile(
+                    dense: true,
+                    title: Text(row.$1),
+                    trailing: Text(
+                      row.$2,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+        ],
+      ),
+    );
+  }
+
+  void _showCompactSourcesDialog() {
+    final s = widget.settings;
+    final lang = s.language;
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Text(tr(lang, 'sources_popup_title')),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SegmentedButton<String>(
+                showSelectedIcon: false,
+                segments: [
+                  ButtonSegment(value: 'fiat', label: Text(tr(lang, 'cat_fiat'))),
+                  ButtonSegment(value: 'crypto', label: Text(tr(lang, 'cat_crypto'))),
+                ],
+                selected: {s.sourceView},
+                onSelectionChanged: (sel) {
+                  s.sourceView = sel.first;
+                  s.save();
+                  setDlg(() {});
+                  setState(() {});
+                },
+              ),
+              const SizedBox(height: 12),
+              Text(tr(lang, 'source'), style: Theme.of(ctx).textTheme.bodySmall),
+              const SizedBox(height: 4),
+              DropdownButtonFormField<String>(
+                initialValue: s.sourceView == 'crypto' ? s.cryptoSource : s.source,
+                decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
+                items: (s.sourceView == 'crypto' ? kCryptoProviders : kProviders)
+                    .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
+                    .toList(),
+                onChanged: (v) {
+                  if (v == null) return;
+                  if (s.chartSourceSync == 'auto') {
+                    _chartSourceOverride = null;
+                    s.chartSource = '';
+                  }
+                  if (s.sourceView == 'crypto') {
+                    s.cryptoSource = v;
+                    s.save();
+                    Navigator.pop(ctx);
+                    _refreshRates();
+                  } else {
+                    s.source = v;
+                    s.save();
+                    Navigator.pop(ctx);
+                    _loadCacheAndRefresh();
+                  }
+                },
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.settings;
     final lang = s.language;
     final providerInfo = getProvider(s.source);
+    final screenW = MediaQuery.sizeOf(context).width;
+    final isNarrowHeader = screenW < 580;
 
     return CallbackShortcuts(
       bindings: {
@@ -626,10 +986,9 @@ class _HomeScreenState extends State<HomeScreen> {
           s.save();
           setState(() {});
           _refreshHistory();
+          if (s.mode == 'advanced') _scrollToChartBottom();
         },
-        const SingleActivator(LogicalKeyboardKey.keyH, control: true): () {
-          setState(() => _showHelpDrawer = !_showHelpDrawer);
-        },
+        const SingleActivator(LogicalKeyboardKey.keyH, control: true): _showHelpPopup,
         const SingleActivator(LogicalKeyboardKey.keyT, control: true): () {
           s.keypadVisible = !s.keypadVisible;
           s.save();
@@ -660,64 +1019,76 @@ class _HomeScreenState extends State<HomeScreen> {
         autofocus: true,
         child: Scaffold(
           appBar: AppBar(
-            title: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Theme.of(context).dividerColor),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(value: 'fiat', label: Text(tr(lang, 'cat_fiat'))),
-                    ButtonSegment(value: 'crypto', label: Text(tr(lang, 'cat_crypto'))),
-                  ],
-                  selected: {s.sourceView},
-                  onSelectionChanged: (sel) {
-                    s.sourceView = sel.first;
-                    s.save();
-                    setState(() {});
-                  },
-                ),
-                const SizedBox(width: 8),
-                DropdownButtonHideUnderline(
-                  child: s.sourceView == 'crypto'
-                      ? DropdownButton<String>(
-                          value: s.cryptoSource,
-                          items: kCryptoProviders
-                              .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
-                              .toList(),
-                          onChanged: (v) {
-                            if (v != null) {
-                              _chartSourceOverride = null;
-                              s.cryptoSource = v;
-                              s.save();
-                              _refreshRates();
-                            }
-                          },
-                        )
-                      : DropdownButton<String>(
-                          value: s.source,
-                          items: kProviders
-                              .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
-                              .toList(),
-                          onChanged: (v) {
-                            if (v != null) {
-                              _chartSourceOverride = null;
-                              s.source = v;
-                              s.save();
-                              _loadCacheAndRefresh();
-                            }
+            title: isNarrowHeader
+                ? OutlinedButton.icon(
+                    onPressed: _showCompactSourcesDialog,
+                    icon: const Icon(Icons.tune, size: 18),
+                    label: Text(tr(lang, 'sources_btn')),
+                  )
+                : Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Theme.of(context).dividerColor),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SegmentedButton<String>(
+                          showSelectedIcon: false,
+                          segments: [
+                            ButtonSegment(value: 'fiat', label: Text(tr(lang, 'cat_fiat'))),
+                            ButtonSegment(value: 'crypto', label: Text(tr(lang, 'cat_crypto'))),
+                          ],
+                          selected: {s.sourceView},
+                          onSelectionChanged: (sel) {
+                            s.sourceView = sel.first;
+                            s.save();
+                            setState(() {});
                           },
                         ),
-                ),
-              ],
-            ),
-            ),
+                        const SizedBox(width: 8),
+                        DropdownButtonHideUnderline(
+                          child: s.sourceView == 'crypto'
+                              ? DropdownButton<String>(
+                                  value: s.cryptoSource,
+                                  items: kCryptoProviders
+                                      .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
+                                      .toList(),
+                                  onChanged: (v) {
+                                    if (v != null) {
+                                      if (s.chartSourceSync == 'auto') {
+                                        _chartSourceOverride = null;
+                                        s.chartSource = '';
+                                      }
+                                      s.cryptoSource = v;
+                                      s.save();
+                                      _refreshRates();
+                                    }
+                                  },
+                                )
+                              : DropdownButton<String>(
+                                  value: s.source,
+                                  items: kProviders
+                                      .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
+                                      .toList(),
+                                  onChanged: (v) {
+                                    if (v != null) {
+                                      if (s.chartSourceSync == 'auto') {
+                                        _chartSourceOverride = null;
+                                        s.chartSource = '';
+                                      }
+                                      s.source = v;
+                                      s.save();
+                                      _loadCacheAndRefresh();
+                                    }
+                                  },
+                                ),
+                        ),
+                      ],
+                    ),
+                  ),
             actions: [
               if (providerInfo.supportsTaxOption)
                 Row(
@@ -740,6 +1111,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ),
               IconButton(icon: const Icon(Icons.refresh), tooltip: _isDesktopPlatform ? '${tr(lang, 'refresh')} (Ctrl+R)' : tr(lang, 'refresh'), onPressed: _refreshRates),
+              if (_isDesktopPlatform && s.showDesktopShortcutBtn && !desktopShortcutExists())
+                IconButton(
+                  icon: const Icon(Icons.add_to_home_screen),
+                  tooltip: tr(lang, 'desktop_shortcut_btn_tooltip'),
+                  onPressed: _handleCreateDesktopShortcut,
+                ),
               if (!_isDesktopPlatform)
                 IconButton(
                   icon: Icon(s.keypadVisible ? Icons.calculate : Icons.calculate_outlined),
@@ -758,12 +1135,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   s.save();
                   setState(() {});
                   _refreshHistory();
+                  if (s.mode == 'advanced') _scrollToChartBottom();
                 },
               ),
               IconButton(
-                icon: Icon(_showHelpDrawer ? Icons.help : Icons.help_outline),
+                icon: const Icon(Icons.help_outline),
                 tooltip: _isDesktopPlatform ? '${tr(lang, 'help_tooltip')} (Ctrl+H)' : tr(lang, 'help_tooltip'),
-                onPressed: () => setState(() => _showHelpDrawer = !_showHelpDrawer),
+                onPressed: _showHelpPopup,
               ),
               IconButton(
                 icon: const Icon(Icons.settings),
@@ -801,49 +1179,20 @@ class _HomeScreenState extends State<HomeScreen> {
             child: LayoutBuilder(
               builder: (ctx, constraints) {
                 final isWide = constraints.maxWidth >= 720;
+                final isLandscapePairs = !isWide &&
+                    MediaQuery.orientationOf(ctx) == Orientation.landscape &&
+                    constraints.maxWidth >= 460;
                 return SingleChildScrollView(
+                  controller: _scrollCtrl,
                   padding: const EdgeInsets.all(14),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (_showHelpDrawer)
-                        Card(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Text(tr(lang, 'shortcuts'), style: Theme.of(context).textTheme.titleMedium),
-                                const SizedBox(height: 8),
-                                for (final row in [
-                                  (tr(lang, 'shortcut_refresh'), 'Ctrl+R'),
-                                  (tr(lang, 'shortcut_mode'), 'Ctrl+G'),
-                                  (tr(lang, 'shortcut_help'), 'Ctrl+H'),
-                                  (tr(lang, 'shortcut_keypad'), 'Ctrl+T'),
-                                  (tr(lang, 'shortcut_zoom'), 'Ctrl + Scroll / Ctrl+0'),
-                                  (tr(lang, 'shortcut_settings'), 'Ctrl+, / Ctrl+S'),
-                                ])
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(vertical: 3),
-                                    child: Row(
-                                      children: [
-                                        Expanded(child: Text(row.$1)),
-                                        Text(
-                                          row.$2,
-                                          style: TextStyle(
-                                            fontFamily: 'monospace',
-                                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      isWide ? _buildWideColumns() : _buildMobileColumns(inlineKeypad: _isMobilePlatform && s.mobileInputMode == 'calculator'),
+                      isWide
+                          ? _buildWideColumns()
+                          : (isLandscapePairs
+                              ? _buildMobilePairedColumns(inlineKeypad: _isMobilePlatform && s.mobileInputMode == 'calculator')
+                              : _buildMobileColumns(inlineKeypad: _isMobilePlatform && s.mobileInputMode == 'calculator')),
                       if (s.keypadVisible && !(!isWide && _isMobilePlatform && s.mobileInputMode == 'calculator'))
                         GestureDetector(onTap: () {}, child: _buildKeypad()),
                       const SizedBox(height: 8),
@@ -925,6 +1274,49 @@ class _HomeScreenState extends State<HomeScreen> {
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: children);
   }
 
+  Widget _buildMobilePairedColumns({bool inlineKeypad = false}) {
+    final s = widget.settings;
+    final rows = <Widget>[];
+    for (var p = 0; p < s.currencies.length; p += 2) {
+      final hasRight = p + 1 < s.currencies.length;
+      rows.add(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _buildCurrencyCard(p)),
+            if (hasRight) ...[
+              IconButton(icon: const Icon(Icons.swap_horiz), onPressed: () => _swapAdjacent(p)),
+              Expanded(child: _buildCurrencyCard(p + 1)),
+            ],
+          ],
+        ),
+      );
+      if (inlineKeypad && s.keypadVisible && (s.activeColumn == p || (hasRight && s.activeColumn == p + 1))) {
+        rows.add(_buildKeypad());
+      }
+      if (p + 2 < s.currencies.length) {
+        rows.add(
+          Center(
+            child: IconButton(icon: const Icon(Icons.swap_vert), onPressed: () => _swapAdjacent(p + 1)),
+          ),
+        );
+      }
+    }
+    if (s.currencies.length < 4) {
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: OutlinedButton.icon(
+            icon: const Icon(Icons.add),
+            label: Text(tr(s.language, 'add_currency')),
+            onPressed: _addColumn,
+          ),
+        ),
+      );
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
+  }
+
   Widget _buildMobileColumns({bool inlineKeypad = false}) {
     final s = widget.settings;
     final children = <Widget>[];
@@ -976,7 +1368,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (s.currencies.length >= 4) return;
     final next = _pickCalculableFiat(s.currencies.toSet());
     _lastAddedFiat = next;
+    final newIdx = s.currencies.length;
     s.currencies.add(next);
+    _getChartColorForCol(newIdx);
     _syncControllers();
     s.save();
     _refreshRates();
@@ -1007,6 +1401,12 @@ class _HomeScreenState extends State<HomeScreen> {
       s.columnScales['${left + 1}'] = scaleA;
     } else {
       s.columnScales.remove('${left + 1}');
+    }
+    if (left >= 1) {
+      final colA = _getChartColorForCol(left);
+      final colB = _getChartColorForCol(left + 1);
+      s.chartLineColors['$left'] = colB;
+      s.chartLineColors['${left + 1}'] = colA;
     }
 
     s.activeColumn = left;
@@ -1187,20 +1587,52 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             const SizedBox(height: 6),
-            if (s.source == 'wise' && s.wiseWithTax && idx != s.activeColumn && _wiseFees.containsKey(s.currencies[idx]) && s.currencies[s.activeColumn] == _baseCurrency)
+            if (s.source == 'wise' && s.wiseWithTax && idx != s.activeColumn && _wiseFees.isNotEmpty)
               Builder(builder: (_) {
-                final wf = _wiseFees[s.currencies[idx]]!;
                 final activeCode = s.currencies[s.activeColumn];
+                final wf = _wiseFees[s.currencies[idx]] ?? _wiseFees[activeCode] ?? _wiseFees.values.first;
                 final activeAmt = (MathEvaluator.evaluate(_controllers[s.activeColumn].text) ?? 0.0) *
                     getScaleFactor(activeCode, s.columnScales['${s.activeColumn}']);
-                final feeVal = (wf.send == activeAmt && wf.fee > 0) ? wf.fee : (activeAmt * (wf.feePct / 100.0));
+                final pairRate = _getPairRate(activeCode, cur.code) ?? 1.0;
+                final feeVal = (activeCode == _baseCurrency && wf.send == activeAmt && wf.fee > 0)
+                    ? wf.fee
+                    : (activeAmt * (wf.feePct / 100.0));
                 if (feeVal <= 0 && wf.feePct <= 0) return const SizedBox.shrink();
-                final sym = getCurrency(activeCode).symbol;
+                final convFee = feeVal * pairRate;
+                final origSym = getCurrency(activeCode).symbol;
+                final tgtSym = cur.symbol;
+                final taxMeta = getWiseTaxMeta(activeCode, cur.code, s.language);
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    '${tr(s.language, 'fee_info')}: -$sym${feeVal.toStringAsFixed(2)} (-${wf.feePct.toStringAsFixed(2)}%)',
-                    style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${taxMeta.shortTag}: -$origSym${feeVal.toStringAsFixed(2)} / -$tgtSym${convFee.toStringAsFixed(2)} (-${wf.feePct.toStringAsFixed(2)}%)',
+                          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary),
+                        ),
+                      ),
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
+                        iconSize: 16,
+                        icon: const Icon(Icons.help_outline),
+                        tooltip: tr(s.language, 'wise_tax_help_tooltip'),
+                        onPressed: () {
+                          final md = [
+                            '# ${taxMeta.shortTag}',
+                            '',
+                            '- **${tr(s.language, 'wise_tax_local_label')}:** ${taxMeta.localName}',
+                            if (taxMeta.translatedName.isNotEmpty)
+                              '- **${tr(s.language, 'wise_tax_translated_label')}:** ${taxMeta.translatedName}',
+                            '',
+                            taxMeta.summary,
+                          ].join('\n');
+                          showFormattedMarkdownModal(context, title: taxMeta.shortTag, markdown: md);
+                        },
+                      ),
+                    ],
                   ),
                 );
               }),
@@ -1226,9 +1658,28 @@ class _HomeScreenState extends State<HomeScreen> {
                   icon: const Icon(Icons.copy, size: 18),
                   tooltip: tr(s.language, 'copy_value'),
                   onPressed: () {
-                    Clipboard.setData(ClipboardData(text: _controllers[idx].text));
+                    final raw = _controllers[idx].text.trim();
+                    final evalVal = MathEvaluator.evaluate(raw);
+                    final copyTxt = evalVal != null ? MathEvaluator.formatAmount(evalVal, s.decimals) : raw;
+                    Clipboard.setData(ClipboardData(text: copyTxt));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(tr(s.language, 'copied')), duration: const Duration(seconds: 1)),
+                      SnackBar(content: Text(tr(s.language, 'copied_result_toast')), duration: const Duration(seconds: 1)),
+                    );
+                  },
+                ),
+                IconButton(
+                  icon: const Text(
+                    'fx',
+                    style: TextStyle(fontStyle: FontStyle.italic, fontWeight: FontWeight.w700, fontFamily: 'serif', fontSize: 15),
+                  ),
+                  tooltip: tr(s.language, 'copy_formula'),
+                  onPressed: () {
+                    final raw = _controllers[idx].text.trim();
+                    final evalVal = MathEvaluator.evaluate(raw);
+                    final txt = evalVal != null ? '$raw = ${MathEvaluator.formatAmount(evalVal, s.decimals)}' : '$raw ${cur.code}';
+                    Clipboard.setData(ClipboardData(text: txt));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(tr(s.language, 'copied_formula_toast')), duration: const Duration(seconds: 1)),
                     );
                   },
                 ),
@@ -1242,12 +1693,67 @@ class _HomeScreenState extends State<HomeScreen> {
                     final summary = '$srcVal $activeCode = $tgtVal ${cur.code} (${getProvider(isCrypto(cur.code) ? s.cryptoSource : s.source).name})';
                     Clipboard.setData(ClipboardData(text: summary));
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(tr(s.language, 'copied')), duration: const Duration(seconds: 1)),
+                      SnackBar(content: Text(tr(s.language, 'copied_summary_toast')), duration: const Duration(seconds: 1)),
                     );
                   },
                 ),
               ],
             ),
+            if (s.mode == 'advanced' && idx >= 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Row(
+                  children: [
+                    Text(tr(s.language, 'chart_custom_color'), style: Theme.of(context).textTheme.bodySmall),
+                    const Spacer(),
+                    Builder(builder: (_) {
+                      final curColor = _getChartColorForCol(idx);
+                      final usedOthers = s.chartLineColors.entries
+                          .where((e) => e.key != '$idx')
+                          .map((e) => e.value)
+                          .toSet();
+                      return DropdownButton<int>(
+                        value: curColor,
+                        isDense: true,
+                        underline: const SizedBox.shrink(),
+                        items: kChartColorPresets.map((entry) {
+                          final taken = usedOthers.contains(entry.$2) && entry.$2 != curColor;
+                          return DropdownMenuItem<int>(
+                            value: entry.$2,
+                            enabled: !taken,
+                            child: Opacity(
+                              opacity: taken ? 0.35 : 1.0,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 12,
+                                    height: 12,
+                                    decoration: BoxDecoration(
+                                      color: Color(entry.$2),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: Colors.grey.shade500),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(tr(s.language, entry.$1), style: const TextStyle(fontSize: 12)),
+                                ],
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (v) {
+                          if (v != null && !usedOthers.contains(v)) {
+                            s.chartLineColors['$idx'] = v;
+                            s.save();
+                            setState(() {});
+                          }
+                        },
+                      );
+                    }),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -1299,6 +1805,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildChartCard(ProviderInfo info) {
     final s = widget.settings;
     final lang = s.language;
+    final hasCrypto = s.currencies.length >= 2 && (isCrypto(s.currencies[0]) || isCrypto(s.currencies[1]));
+    final autoMode = s.chartFallbackMode == 'auto';
+    final allowedPeriods = autoMode ? supportedPeriodsForCategory(hasCrypto) : info.supportedPeriods;
+    final chartColor = Color(_getChartColorForCol(1));
+    final chartProvs = (hasCrypto ? kCryptoProviders : kProviders).where((p) => p.supportedPeriods.isNotEmpty).toList();
 
     return Card(
       margin: const EdgeInsets.only(top: 10),
@@ -1313,8 +1824,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 const Spacer(),
                 DropdownButton<String>(
                   value: s.chartPeriod,
-                  items: const ['hour', 'day', 'week', '15d', 'month', '3m', '6m', 'year', 'decade', '15y', '20y', '30y', 'custom'].map((p) {
-                    final ok = info.supportedPeriods.contains(p);
+                  items: kOrderedPeriods.map((p) {
+                    final ok = allowedPeriods.contains(p);
                     return DropdownMenuItem(
                       value: p,
                       enabled: ok,
@@ -1327,7 +1838,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   onChanged: s.currencies.length > 2
                       ? null
                       : (v) {
-                          if (v != null && info.supportedPeriods.contains(v)) {
+                          if (v != null && allowedPeriods.contains(v)) {
+                            _userSelectedChartPeriod = true;
                             s.chartPeriod = v;
                             s.save();
                             setState(() {});
@@ -1356,7 +1868,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.symmetric(vertical: 28),
                 child: Text(tr(lang, 'chart_disabled_multi'), textAlign: TextAlign.center),
               )
-            else if (!info.supportedPeriods.contains(s.chartPeriod) || _history.length < 2)
+            else if (!allowedPeriods.contains(s.chartPeriod) || _history.length < 2)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
                 child: Column(
@@ -1469,11 +1981,11 @@ class _HomeScreenState extends State<HomeScreen> {
                           LineChartBarData(
                             isCurved: true,
                             dotData: const FlDotData(show: false),
-                            color: Theme.of(context).colorScheme.primary,
+                            color: chartColor,
                             barWidth: 2.5,
                             belowBarData: BarAreaData(
                               show: true,
-                              color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.18),
+                              color: chartColor.withValues(alpha: 0.18),
                             ),
                             spots: [
                               for (var i = 0; i < _history.length; i++) FlSpot(i.toDouble(), _history[i].value),
@@ -1485,6 +1997,73 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ],
               ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Text(tr(lang, 'chart_source_label'), style: Theme.of(context).textTheme.bodySmall),
+                const SizedBox(width: 10),
+                DropdownButton<String>(
+                  value: chartProvs.any((p) => p.id == info.id) ? info.id : chartProvs.first.id,
+                  isDense: true,
+                  items: chartProvs.map((p) => DropdownMenuItem(value: p.id, child: Text(p.name))).toList(),
+                  onChanged: (v) {
+                    if (v == null) return;
+                    void apply(bool syncYes) {
+                      if (syncYes) {
+                        _chartSourceOverride = null;
+                        s.chartSource = '';
+                        if (hasCrypto) {
+                          s.cryptoSource = v;
+                        } else {
+                          s.source = v;
+                        }
+                        s.save();
+                        _refreshRates();
+                      } else {
+                        _chartSourceOverride = v;
+                        s.chartSource = v;
+                        s.save();
+                      }
+                      _refreshHistory();
+                    }
+
+                    if (!s.chartSyncPrompted) {
+                      showDialog(
+                        context: context,
+                        builder: (dlgCtx) => AlertDialog(
+                          title: Text(tr(lang, 'chart_sync_prompt_title')),
+                          content: Text(tr(lang, 'chart_sync_prompt_body')),
+                          actions: [
+                            TextButton(
+                              onPressed: () {
+                                Navigator.pop(dlgCtx);
+                                s.chartSyncPrompted = true;
+                                s.chartSourceSync = 'manual';
+                                s.save();
+                                apply(false);
+                              },
+                              child: Text(tr(lang, 'chart_sync_no')),
+                            ),
+                            FilledButton(
+                              onPressed: () {
+                                Navigator.pop(dlgCtx);
+                                s.chartSyncPrompted = true;
+                                s.chartSourceSync = 'auto';
+                                s.save();
+                                apply(true);
+                              },
+                              child: Text(tr(lang, 'chart_sync_yes')),
+                            ),
+                          ],
+                        ),
+                      );
+                    } else {
+                      apply(s.chartSourceSync == 'auto');
+                    }
+                  },
+                ),
+              ],
+            ),
           ],
         ),
       ),

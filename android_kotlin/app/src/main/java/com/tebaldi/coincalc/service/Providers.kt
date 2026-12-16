@@ -42,6 +42,107 @@ val kCryptoProviders = listOf(
     ProviderInfo("yahoo_crypto", "Yahoo Finance (Crypto)", setOf("hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "custom")),
 )
 
+val kChartColorPresets: List<Pair<String, Long>> = listOf(
+    "color_blue" to 0xFF3584E4L,
+    "color_emerald" to 0xFF2EC27EL,
+    "color_purple" to 0xFF9141ACL,
+    "color_orange" to 0xFFE66100L,
+    "color_red" to 0xFFE01B24L,
+    "color_pink" to 0xFFD14D72L,
+    "color_teal" to 0xFF2190A4L,
+    "color_graphite" to 0xFF1C1E24L,
+    "color_light_gray" to 0xFFCBD5E1L,
+    "color_white" to 0xFFFFFFFFL,
+)
+
+val kOrderedChartPeriods: List<String> = listOf(
+    "hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "30y", "custom",
+)
+
+fun supportedPeriodsForCategory(hasCrypto: Boolean): Set<String> =
+    (if (hasCrypto) kCryptoProviders else kProviders).flatMapTo(mutableSetOf()) { it.supportedPeriods }
+
+private fun nearestPeriodsFrom(period: String): List<String> {
+    val seq = kOrderedChartPeriods.filter { it != "custom" }
+    val idx = seq.indexOf(period)
+    if (idx < 0) return seq
+    val out = mutableListOf<String>()
+    for (dist in 1 until seq.size) {
+        if (idx + dist < seq.size) out.add(seq[idx + dist])
+        if (idx - dist >= 0) out.add(seq[idx - dist])
+    }
+    return out
+}
+
+data class ChartCascadeResult(
+    val points: List<HistoryPoint>,
+    val usedSource: String,
+    val resolvedPeriod: String,
+    val errorDetail: String?,
+)
+
+suspend fun resolveChartCascade(
+    preferredSource: String,
+    requestedPeriod: String,
+    hasCrypto: Boolean,
+    base: String,
+    target: String,
+    customStart: String = "",
+    customEnd: String = "",
+    userSelectedPeriod: Boolean = false,
+): ChartCascadeResult {
+    val pool = if (hasCrypto) {
+        listOf("coingecko", "yahoo_crypto", "binance", "kraken")
+    } else {
+        listOf("yahoo", "frankfurter", "awesome", "bcb", "boc")
+    }
+    var lastErr: String? = null
+
+    suspend fun attempt(src: String, per: String): List<HistoryPoint> {
+        if (!getProviderInfo(src).supportedPeriods.contains(per)) return emptyList()
+        return runCatching {
+            fetchHistory(src, base, target, per, customStart, customEnd)
+        }.onFailure { lastErr = it.message }.getOrDefault(emptyList()).let { pts ->
+            if (pts.size >= 2) pts else emptyList()
+        }
+    }
+
+    val direct = attempt(preferredSource, requestedPeriod)
+    if (direct.isNotEmpty()) return ChartCascadeResult(direct, preferredSource, requestedPeriod, null)
+
+    if (userSelectedPeriod) {
+        for (cand in pool) {
+            if (cand == preferredSource) continue
+            val pts = attempt(cand, requestedPeriod)
+            if (pts.isNotEmpty()) return ChartCascadeResult(pts, cand, requestedPeriod, null)
+        }
+    }
+
+    val prefPeriods = mutableListOf<String>()
+    if (requestedPeriod != "year") prefPeriods.add("year")
+    (nearestPeriodsFrom(requestedPeriod) + nearestPeriodsFrom("year")).forEach { p ->
+        if (p != requestedPeriod && p !in prefPeriods) prefPeriods.add(p)
+    }
+    for (per in prefPeriods) {
+        val pts = attempt(preferredSource, per)
+        if (pts.isNotEmpty()) return ChartCascadeResult(pts, preferredSource, per, null)
+    }
+
+    val altPeriods = mutableListOf("year")
+    if (requestedPeriod != "year") altPeriods.add(requestedPeriod)
+    nearestPeriodsFrom("year").forEach { p ->
+        if (p !in altPeriods) altPeriods.add(p)
+    }
+    for (cand in pool) {
+        if (cand == preferredSource) continue
+        for (per in altPeriods) {
+            val pts = attempt(cand, per)
+            if (pts.isNotEmpty()) return ChartCascadeResult(pts, cand, per, null)
+        }
+    }
+    return ChartCascadeResult(emptyList(), preferredSource, requestedPeriod, lastErr ?: "No data for $base->$target")
+}
+
 fun getProviderInfo(id: String): ProviderInfo =
     (kFiatProviders + kCryptoProviders).firstOrNull { it.id == id } ?: kFiatProviders.first()
 
@@ -97,7 +198,7 @@ private fun httpGet(urlStr: String): String {
     conn.instanceFollowRedirects = true
     conn.connectTimeout = 10_000
     conn.readTimeout = 10_000
-    conn.setRequestProperty("User-Agent", "CoinCalc/0.5.1 (Android)")
+    conn.setRequestProperty("User-Agent", "CoinCalc/0.5.2 (Android)")
     conn.setRequestProperty("Accept", "application/json")
     try {
         val code = conn.responseCode
@@ -715,7 +816,7 @@ private fun compareSemVer(a: String, b: String): Int {
     return 0
 }
 
-suspend fun checkLatestGitHubRelease(currentVersion: String = "0.5.1"): ReleaseUpdateInfo = withContext(Dispatchers.IO) {
+suspend fun checkLatestGitHubRelease(currentVersion: String = "0.5.2"): ReleaseUpdateInfo = withContext(Dispatchers.IO) {
     runCatching {
         val arr = JSONArray(httpGet("https://api.github.com/repos/TebaldiMaster/CoinCalc/releases?per_page=15"))
         var bestObj: JSONObject? = null
@@ -764,7 +865,7 @@ suspend fun checkLatestGitHubRelease(currentVersion: String = "0.5.1"): ReleaseU
             conn.instanceFollowRedirects = false
             conn.connectTimeout = 10_000
             conn.readTimeout = 10_000
-            conn.setRequestProperty("User-Agent", "CoinCalc/0.5.1 (Android)")
+            conn.setRequestProperty("User-Agent", "CoinCalc/0.5.2 (Android)")
             try {
                 conn.responseCode
                 val loc = conn.getHeaderField("Location") ?: ""
@@ -799,7 +900,7 @@ suspend fun downloadApkToCache(apkUrl: String, cacheDir: File): File = withConte
     conn.instanceFollowRedirects = true
     conn.connectTimeout = 15_000
     conn.readTimeout = 30_000
-    conn.setRequestProperty("User-Agent", "CoinCalc/0.5.1 (Android)")
+    conn.setRequestProperty("User-Agent", "CoinCalc/0.5.2 (Android)")
     try {
         val code = conn.responseCode
         if (conn.url.protocol != "https") throw SecurityException("Unsafe non-HTTPS redirect")

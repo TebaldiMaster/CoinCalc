@@ -18,6 +18,7 @@ _TMP_DIR = Path(tempfile.mkdtemp(prefix="coincalc_test_"))
 _cc_settings.DATA_DIR = _TMP_DIR
 _cc_settings.SETTINGS_FILE = _TMP_DIR / "settings.json"
 _cc_settings.CACHE_FILE = _TMP_DIR / "rates_cache.json"
+_cc_settings.SETTINGS_FILE.write_text('{"desktop_shortcut_prompted": true}', encoding="utf-8")
 
 from coincalc.providers import HistoryPoint
 from coincalc.ui.window import CoinCalcWindow

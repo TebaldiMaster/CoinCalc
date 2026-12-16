@@ -10,11 +10,20 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from .. import APP_NAME, __version__
 from ..calculator import evaluate_expression, format_amount
+from ..changelog_utils import extract_version_diff_markdown, split_update_preview_and_full
 from ..currencies import CURRENCIES, get_currency, get_scale_factor, is_crypto
-from ..errors import AppErrorReport, ERROR_CODES, format_error_email_body, open_mailto
+from ..desktop_shortcut import create_desktop_shortcut, desktop_shortcut_exists
+from ..errors import (
+    ERROR_CODES,
+    AppErrorReport,
+    build_github_issue_url,
+    error_subject_line,
+    format_error_report_body,
+    send_formspree_report,
+)
 from ..formatting import default_custom_dates, format_datetime_str, validate_custom_date_range
 from ..i18n import tr
-from ..logger import log_event, set_log_format
+from ..logger import consume_pending_crash, log_event, set_log_format
 from ..providers import (
     CRYPTO_PROVIDERS,
     PROVIDERS,
@@ -25,14 +34,17 @@ from ..providers import (
     fetch_combined_rates,
     fetch_history,
     probe_available_chart_sources,
+    resolve_chart_cascade,
 )
 from ..settings import AppSettings, RateCache
+from ..taxes import get_wise_tax_info
 from ..updater import UpdateCheckResult, attempt_auto_update, check_for_updates
 from .chart import HistoryChartWidget
 from .currency_column import CurrencyColumn
 from .keypad import CalculatorKeypad
+from .markdown_view import populate_markdown_box, show_markdown_modal
 from .settings_dialog import SettingsDialog
-from .theme import ZOOM_STEPS, apply_theme
+from .theme import CHART_COLOR_PRESETS, ZOOM_STEPS, apply_theme
 
 DEFAULT_EXTRA_CURRENCIES = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "USD", "BRL"]
 
@@ -56,7 +68,13 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._updated_at = ""
         self._fetch_seq = 0
         self._hist_seq = 0
-        self._chart_source_override: str | None = None
+        self._chart_source_override: str | None = (
+            self.settings.chart_source
+            if (self.settings.chart_source_sync == "manual" and self.settings.chart_source)
+            else None
+        )
+        self._user_selected_chart_period = False
+        self._syncing_header_sources = False
         self._wise_debounce_id: int | None = None
         self._columns: list[CurrencyColumn] = []
         self._simple_size: tuple[int, int] = (760, 380)
@@ -78,29 +96,35 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         scroll_ctrl.connect("scroll", self._on_ctrl_scroll)
         self.add_controller(scroll_ctrl)
         self.connect("notify::maximized", lambda *_: self._schedule_resize_scale())
+        self.connect("notify::default-width", lambda *_: self._update_responsive_header())
 
         self._build_ui()
         self._load_cached_rates()
         self._rebuild_columns(animate=False)
         self._update_translations()
         self._sync_mode_ui()
+        self._sync_shortcut_button()
 
-        # Auto-fetch rates and optional update check on startup
+        # Auto-fetch rates, pending crash recovery, shortcut prompt, and update check on startup
         GLib.idle_add(self.refresh_rates)
+        GLib.idle_add(self._check_pending_crash)
+        GLib.idle_add(self._prompt_first_desktop_shortcut)
         if self.settings.auto_check_updates:
             GLib.idle_add(self._start_startup_update_check)
 
     def _build_ui(self) -> None:
+        self._toast_overlay = Adw.ToastOverlay()
+        self.set_content(self._toast_overlay)
         toolbar_view = Adw.ToolbarView()
-        self.set_content(toolbar_view)
+        self._toast_overlay.set_child(toolbar_view)
 
         # HeaderBar
         header = Adw.HeaderBar()
         toolbar_view.add_top_bar(header)
 
         # Grouped source pill: [Fiat | Crypto] + active source dropdown
-        source_pill = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        source_pill.add_css_class("coincalc-source-pill")
+        self.source_pill = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self.source_pill.add_css_class("coincalc-source-pill")
 
         src_view_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         src_view_box.add_css_class("linked")
@@ -114,22 +138,28 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self.src_crypto_btn.connect("toggled", self._on_source_view_toggled, "crypto")
         src_view_box.append(self.src_fiat_btn)
         src_view_box.append(self.src_crypto_btn)
-        source_pill.append(src_view_box)
+        self.source_pill.append(src_view_box)
 
         # Fiat source selector
         self.source_dropdown = Gtk.DropDown.new_from_strings([p.name for p in PROVIDERS])
         src_idx = next((i for i, p in enumerate(PROVIDERS) if p.id == self.settings.source), 0)
         self.source_dropdown.set_selected(src_idx)
         self.source_dropdown.connect("notify::selected", self._on_source_changed)
-        source_pill.append(self.source_dropdown)
+        self.source_pill.append(self.source_dropdown)
 
         # Crypto source selector
         self.crypto_source_dropdown = Gtk.DropDown.new_from_strings([p.name for p in CRYPTO_PROVIDERS])
         csrc_idx = next((i for i, p in enumerate(CRYPTO_PROVIDERS) if p.id == self.settings.crypto_source), 0)
         self.crypto_source_dropdown.set_selected(csrc_idx)
         self.crypto_source_dropdown.connect("notify::selected", self._on_crypto_source_changed)
-        source_pill.append(self.crypto_source_dropdown)
-        header.pack_start(source_pill)
+        self.source_pill.append(self.crypto_source_dropdown)
+        header.pack_start(self.source_pill)
+
+        # Compact "Fontes" button shown automatically when header space is narrow
+        self.sources_compact_btn = Gtk.MenuButton()
+        self.sources_compact_btn.set_visible(False)
+        self._build_compact_sources_popover()
+        header.pack_start(self.sources_compact_btn)
 
         # Wise "Com imposto" checkbox
         self.tax_check = Gtk.CheckButton()
@@ -137,15 +167,13 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self.tax_check.connect("toggled", self._on_tax_toggled)
         header.pack_start(self.tax_check)
 
-        # Right header controls (packed right-to-left: Settings at corner, then Help, Chart, Refresh)
+        # Right header controls (packed right-to-left: Settings at corner, Help, Chart, Desktop Shortcut, Refresh)
         self.settings_btn = Gtk.Button.new_from_icon_name("emblem-system-symbolic")
         self.settings_btn.connect("clicked", lambda _b: self.open_settings())
         header.pack_end(self.settings_btn)
 
-        self.help_btn = Gtk.ToggleButton()
-        self.help_btn.set_icon_name("dialog-question-symbolic")
-        self.help_btn.set_active(False)
-        self.help_btn.connect("toggled", self._on_help_toggled)
+        self.help_btn = Gtk.Button.new_from_icon_name("dialog-question-symbolic")
+        self.help_btn.connect("clicked", lambda _b: self.toggle_help())
         header.pack_end(self.help_btn)
 
         self.mode_btn = Gtk.ToggleButton()
@@ -153,6 +181,11 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self.mode_btn.set_active(self.settings.mode == "advanced")
         self.mode_btn.connect("toggled", self._on_mode_btn_toggled)
         header.pack_end(self.mode_btn)
+
+        self.shortcut_btn = Gtk.Button.new_from_icon_name("insert-link-symbolic")
+        self.shortcut_btn.set_visible(False)
+        self.shortcut_btn.connect("clicked", self._on_create_desktop_shortcut_clicked)
+        header.pack_end(self.shortcut_btn)
 
         self.refresh_btn = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
         self.refresh_btn.connect("clicked", lambda _b: self.refresh_rates())
@@ -171,52 +204,11 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         main_box.set_margin_end(16)
         scroll.set_child(main_box)
 
-        # Outside click listener for automatic calculator collapse mode
+        # Outside click listener collapses calculator keypad in ALL modes (Manual and Automatic)
         outside_click = Gtk.GestureClick()
         outside_click.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         outside_click.connect("pressed", self._on_window_click_capture)
         self.add_controller(outside_click)
-
-        # Retractable Help -> Shortcuts drawer (toggled from '?' header button / Ctrl+H)
-        self.help_revealer = Gtk.Revealer(
-            transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN,
-            transition_duration=200,
-            reveal_child=False,
-        )
-        self.help_revealer.set_visible(False)
-        help_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        help_card.add_css_class("card")
-        help_card.set_margin_bottom(4)
-        help_card_inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        help_card_inner.set_margin_top(10)
-        help_card_inner.set_margin_bottom(10)
-        help_card_inner.set_margin_start(14)
-        help_card_inner.set_margin_end(14)
-        self._help_title_lbl = Gtk.Label(xalign=0.0)
-        self._help_title_lbl.add_css_class("heading")
-        help_card_inner.append(self._help_title_lbl)
-        self._help_shortcut_labels: list[tuple[str, Gtk.Label]] = []
-        for s_key, accel in [
-            ("shortcut_refresh", "Ctrl+R"),
-            ("shortcut_mode", "Ctrl+G"),
-            ("shortcut_help", "Ctrl+H"),
-            ("shortcut_keypad", "Ctrl+T"),
-            ("shortcut_zoom", "Ctrl + Scroll / Ctrl+0"),
-            ("shortcut_settings", "Ctrl+, / Ctrl+S"),
-        ]:
-            srow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-            slbl = Gtk.Label(xalign=0.0)
-            slbl.set_hexpand(True)
-            k_lbl = Gtk.Label(label=accel, xalign=1.0)
-            k_lbl.add_css_class("dim-label")
-            k_lbl.add_css_class("monospace")
-            srow.append(slbl)
-            srow.append(k_lbl)
-            help_card_inner.append(srow)
-            self._help_shortcut_labels.append((s_key, slbl))
-        help_card.append(help_card_inner)
-        self.help_revealer.set_child(help_card)
-        main_box.append(self.help_revealer)
 
         # Columns container + Add button
         cols_outer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -271,11 +263,11 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
         main_box.append(status_box)
 
-        # Historical chart (Advanced mode)
+        # Historical chart (Advanced mode — decoupled color from UI accent_color)
         self.chart = HistoryChartWidget(
             lang=self.settings.language,
             period=self.settings.chart_period,
-            accent_color=self.settings.accent_color,
+            accent_color=self._get_chart_color_for_col(1),
             decimals=self.settings.decimals,
             on_period_changed=self._on_chart_period_changed,
             custom_start=self.settings.chart_custom_start,
@@ -284,8 +276,100 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             time_format=self.settings.time_format,
             on_custom_dates_changed=self._on_custom_dates_changed,
             on_switch_chart_source=self._on_chart_source_switched,
+            on_bottom_source_changed=self._on_chart_bottom_source_changed,
         )
         main_box.append(self.chart)
+
+    def _build_compact_sources_popover(self) -> None:
+        pop = Gtk.Popover()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        box.set_margin_top(10)
+        box.set_margin_bottom(10)
+        box.set_margin_start(12)
+        box.set_margin_end(12)
+        box.set_size_request(240, -1)
+
+        self._compact_pop_title = Gtk.Label(xalign=0.0)
+        self._compact_pop_title.add_css_class("heading")
+        box.append(self._compact_pop_title)
+
+        sw_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        sw_box.add_css_class("linked")
+        self._compact_fiat_btn = Gtk.ToggleButton()
+        self._compact_fiat_btn.add_css_class("coincalc-mini-toggle")
+        self._compact_fiat_btn.set_hexpand(True)
+        self._compact_crypto_btn = Gtk.ToggleButton(group=self._compact_fiat_btn)
+        self._compact_crypto_btn.add_css_class("coincalc-mini-toggle")
+        self._compact_crypto_btn.set_hexpand(True)
+        self._compact_fiat_btn.set_active(self.settings.source_view != "crypto")
+        self._compact_crypto_btn.set_active(self.settings.source_view == "crypto")
+        self._compact_fiat_btn.connect("toggled", lambda b: b.get_active() and self.src_fiat_btn.set_active(True))
+        self._compact_crypto_btn.connect("toggled", lambda b: b.get_active() and self.src_crypto_btn.set_active(True))
+        sw_box.append(self._compact_fiat_btn)
+        sw_box.append(self._compact_crypto_btn)
+        box.append(sw_box)
+
+        self._compact_src_title = Gtk.Label(xalign=0.0)
+        self._compact_src_title.add_css_class("dim-label")
+        box.append(self._compact_src_title)
+
+        self._compact_fiat_dd = Gtk.DropDown.new_from_strings([p.name for p in PROVIDERS])
+        self._compact_fiat_dd.set_selected(self.source_dropdown.get_selected())
+        self._compact_fiat_dd.connect(
+            "notify::selected",
+            lambda dd, _p: not self._syncing_header_sources and self.source_dropdown.set_selected(dd.get_selected()),
+        )
+        box.append(self._compact_fiat_dd)
+
+        self._compact_crypto_dd = Gtk.DropDown.new_from_strings([p.name for p in CRYPTO_PROVIDERS])
+        self._compact_crypto_dd.set_selected(self.crypto_source_dropdown.get_selected())
+        self._compact_crypto_dd.connect(
+            "notify::selected",
+            lambda dd, _p: not self._syncing_header_sources and self.crypto_source_dropdown.set_selected(dd.get_selected()),
+        )
+        box.append(self._compact_crypto_dd)
+
+        pop.set_child(box)
+        self.sources_compact_btn.set_popover(pop)
+
+    def _update_responsive_header(self) -> None:
+        w = self.get_width() or self.get_default_size()[0] or 760
+        narrow = w < 640
+        self.source_pill.set_visible(not narrow)
+        self.sources_compact_btn.set_visible(narrow)
+
+    def _get_chart_color_for_col(self, idx: int) -> str:
+        valid_hexes = [h for _n, h in CHART_COLOR_PRESETS]
+        saved = str(self.settings.chart_line_colors.get(str(idx), "")).lower()
+        if saved in [h.lower() for h in valid_hexes]:
+            return saved
+        used = {
+            str(v).lower()
+            for k, v in self.settings.chart_line_colors.items()
+            if k != str(idx)
+        }
+        chosen = next((h for h in valid_hexes if h.lower() not in used), valid_hexes[idx % len(valid_hexes)])
+        self.settings.chart_line_colors[str(idx)] = chosen
+        return chosen
+
+    def _sync_column_constraints(self) -> None:
+        all_codes = set(self.settings.currencies)
+        charts_vis = self.settings.mode == "advanced" and len(self._columns) >= 2
+        used_colors: dict[int, str] = {}
+        for i in range(1, len(self._columns)):
+            used_colors[i] = self._get_chart_color_for_col(i)
+        for i, col in enumerate(self._columns):
+            col.set_disabled_currencies(all_codes - {col.code})
+            col_hex = used_colors.get(i, CHART_COLOR_PRESETS[0][1])
+            others = {v for k, v in used_colors.items() if k != i}
+            col.set_chart_color_state(charts_vis, col_hex, others)
+        if 1 in used_colors:
+            self.chart.set_style(used_colors[1], self.settings.decimals)
+
+    def _on_col_chart_color_changed(self, idx: int, hex_color: str) -> None:
+        self.settings.chart_line_colors[str(idx)] = hex_color.lower()
+        self.settings.save()
+        self._sync_column_constraints()
 
     def _rebuild_columns(self, animate: bool = True) -> None:
         while True:
@@ -314,6 +398,10 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 on_scale_changed=self._on_col_scale_changed,
                 display_mode=self.settings.currency_display_mode,
                 on_toggle_keypad=self.toggle_keypad,
+                on_wise_tax_help=self._on_wise_tax_help,
+                on_chart_color_changed=self._on_col_chart_color_changed,
+                chart_color=self._get_chart_color_for_col(idx) if idx >= 1 else CHART_COLOR_PRESETS[0][1],
+                disabled_currencies=set(currencies) - {code},
             )
             col.set_removable(n > 2)
             col.set_active(idx == self.settings.active_column)
@@ -347,12 +435,16 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._recalculate_all()
 
         self._update_tax_visibility()
+        self._sync_column_constraints()
         self._refresh_chart()
 
     def _update_tax_visibility(self) -> None:
         is_fiat_view = self.settings.source_view != "crypto"
         self.source_dropdown.set_visible(is_fiat_view)
         self.crypto_source_dropdown.set_visible(not is_fiat_view)
+        if hasattr(self, "_compact_fiat_dd"):
+            self._compact_fiat_dd.set_visible(is_fiat_view)
+            self._compact_crypto_dd.set_visible(not is_fiat_view)
         info = PROVIDER_MAP.get(self.settings.source)
         self.tax_check.set_visible(is_fiat_view and bool(info and info.supports_tax_option))
 
@@ -360,21 +452,25 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         lang = self.settings.language
         self.src_fiat_btn.set_label(tr(lang, "cat_fiat"))
         self.src_crypto_btn.set_label(tr(lang, "cat_crypto"))
+        self.sources_compact_btn.set_label(tr(lang, "sources_btn"))
+        self._compact_pop_title.set_text(tr(lang, "sources_popup_title"))
+        self._compact_fiat_btn.set_label(tr(lang, "cat_fiat"))
+        self._compact_crypto_btn.set_label(tr(lang, "cat_crypto"))
+        self._compact_src_title.set_text(tr(lang, "source"))
         self.tax_check.set_label(tr(lang, "with_tax"))
         self.tax_check.set_tooltip_text(tr(lang, "with_tax_tooltip"))
         self.refresh_btn.set_tooltip_text(f"{tr(lang, 'refresh')} (Ctrl+R)")
+        self.shortcut_btn.set_tooltip_text(tr(lang, "desktop_shortcut_btn_tooltip"))
         self.settings_btn.set_tooltip_text(f"{tr(lang, 'settings')} (Ctrl+, / Ctrl+S)")
         self.help_btn.set_tooltip_text(f"{tr(lang, 'help_tooltip')} (Ctrl+H)")
         self.add_col_btn.set_tooltip_text(tr(lang, "add_currency"))
         self.offline_pill.set_text(tr(lang, "offline_cache"))
         self.report_err_btn.set_label(tr(lang, "report_error_btn"))
         self.mode_btn.set_tooltip_text(f"{tr(lang, 'show_charts')} (Ctrl+G)")
-        self._help_title_lbl.set_text(tr(lang, "help_shortcuts"))
-        for s_key, slbl in self._help_shortcut_labels:
-            slbl.set_text(tr(lang, s_key))
         self.keypad.update_translations(tr(lang, "collapse_keypad"))
         for col in self._columns:
             col.update_translations(lang)
+        self._sync_column_constraints()
         self.chart.update_translations(lang, self.settings.date_format, self.settings.time_format)
         self._update_status_label()
 
@@ -405,8 +501,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         elif has_tax_row:
             base_h = max(base_h, 404)
         custom_h = 56 if (self.settings.mode == "advanced" and self.settings.chart_period == "custom") else 0
-        help_h = 195 if self.help_revealer.get_reveal_child() else 0
-        extra_h = (285 if self.settings.keypad_visible else 0) + (285 if self.settings.mode == "advanced" else 0) + custom_h + help_h
+        chart_h = 330 if self.settings.mode == "advanced" else 0
+        extra_h = (285 if self.settings.keypad_visible else 0) + chart_h + custom_h
         target_w = max(760, base_w)
         target_h = max(340, base_h + extra_h)
         self._programmatic_resize = True
@@ -428,6 +524,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self.chart.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
             self.chart.set_visible(True)
             self.chart.set_reveal_child(True)
+            self._sync_column_constraints()
             self._update_window_geometry()
             self._refresh_chart()
         else:
@@ -437,6 +534,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self.chart.set_transition_type(Gtk.RevealerTransitionType.NONE)
             self.chart.set_reveal_child(False)
             self.chart.set_visible(False)
+            self._sync_column_constraints()
             self._update_window_geometry()
 
     # --- Event handlers ---
@@ -445,6 +543,13 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         if not btn.get_active():
             return
         self.settings.source_view = view
+        self._syncing_header_sources = True
+        try:
+            if hasattr(self, "_compact_fiat_btn"):
+                self._compact_fiat_btn.set_active(view != "crypto")
+                self._compact_crypto_btn.set_active(view == "crypto")
+        finally:
+            self._syncing_header_sources = False
         self.settings.save()
         self._update_tax_visibility()
 
@@ -452,7 +557,16 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         idx = dropdown.get_selected()
         if 0 <= idx < len(PROVIDERS):
             self.settings.source = PROVIDERS[idx].id
-            self._chart_source_override = None
+            self._syncing_header_sources = True
+            try:
+                if hasattr(self, "_compact_fiat_dd"):
+                    self._compact_fiat_dd.set_selected(idx)
+            finally:
+                self._syncing_header_sources = False
+            if self.settings.chart_source_sync == "auto":
+                self._chart_source_override = None
+                self.settings.chart_source = ""
+            self._user_selected_chart_period = False
             log_event("SOURCE", f"Changed fiat source to {self.settings.source}")
             self.settings.save()
             self._update_tax_visibility()
@@ -464,7 +578,16 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         idx = dropdown.get_selected()
         if 0 <= idx < len(CRYPTO_PROVIDERS):
             self.settings.crypto_source = CRYPTO_PROVIDERS[idx].id
-            self._chart_source_override = None
+            self._syncing_header_sources = True
+            try:
+                if hasattr(self, "_compact_crypto_dd"):
+                    self._compact_crypto_dd.set_selected(idx)
+            finally:
+                self._syncing_header_sources = False
+            if self.settings.chart_source_sync == "auto":
+                self._chart_source_override = None
+                self.settings.chart_source = ""
+            self._user_selected_chart_period = False
             log_event("SOURCE", f"Changed crypto source to {self.settings.crypto_source}")
             self.settings.save()
             self.refresh_rates()
@@ -517,6 +640,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
     def _on_window_resized(self) -> bool:
         self._resize_debounce_id = None
+        self._update_responsive_header()
         if self._programmatic_resize:
             return False
         w = self.get_width() or 760
@@ -552,20 +676,56 @@ class CoinCalcWindow(Adw.ApplicationWindow):
     def toggle_mode(self) -> None:
         self.mode_btn.set_active(not self.mode_btn.get_active())
 
-    def _on_help_toggled(self, btn: Gtk.ToggleButton) -> None:
-        expanded = btn.get_active()
-        if expanded:
-            self.help_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
-            self.help_revealer.set_visible(True)
-            self.help_revealer.set_reveal_child(True)
-        else:
-            self.help_revealer.set_transition_type(Gtk.RevealerTransitionType.NONE)
-            self.help_revealer.set_reveal_child(False)
-            self.help_revealer.set_visible(False)
-        self._update_window_geometry()
-
     def toggle_help(self) -> None:
-        self.help_btn.set_active(not self.help_btn.get_active())
+        lang = self.settings.language
+        win = Adw.Window(
+            transient_for=self,
+            modal=True,
+            title=tr(lang, "help_tooltip"),
+            default_width=440,
+            default_height=340,
+        )
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(Adw.HeaderBar())
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.set_margin_top(16)
+        box.set_margin_bottom(20)
+        box.set_margin_start(18)
+        box.set_margin_end(18)
+
+        lb = Gtk.ListBox()
+        lb.add_css_class("boxed-list")
+        lb.set_selection_mode(Gtk.SelectionMode.NONE)
+        shortcuts_exp = Adw.ExpanderRow(
+            title=tr(lang, "help_shortcuts"),
+            subtitle=tr(lang, "settings_shortcuts"),
+            icon_name="preferences-desktop-keyboard-shortcuts-symbolic",
+            expanded=False,
+        )
+        for s_key, accel in [
+            ("shortcut_refresh", "Ctrl+R"),
+            ("shortcut_mode", "Ctrl+G"),
+            ("shortcut_help", "Ctrl+H"),
+            ("shortcut_keypad", "Ctrl+T"),
+            ("shortcut_zoom", "Ctrl + Scroll / Ctrl+0"),
+            ("shortcut_settings", "Ctrl+, / Ctrl+S"),
+        ]:
+            row = Adw.ActionRow(title=tr(lang, s_key))
+            klbl = Gtk.Label(label=accel)
+            klbl.add_css_class("dim-label")
+            klbl.add_css_class("monospace")
+            row.add_suffix(klbl)
+            shortcuts_exp.add_row(row)
+        lb.append(shortcuts_exp)
+        box.append(lb)
+
+        scroll.set_child(box)
+        tv.set_content(scroll)
+        win.set_content(tv)
+        win.present()
 
     def _set_keypad_visible(self, visible: bool) -> None:
         if self._collapse_keypad_id is not None:
@@ -593,7 +753,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._set_keypad_visible(not self.settings.keypad_visible)
 
     def _on_window_click_capture(self, _gesture: Gtk.GestureClick, _n_press: int, x: float, y: float) -> None:
-        if self.settings.desktop_calc_behavior != "auto" or not self.settings.keypad_visible:
+        if not self.settings.keypad_visible:
             return
         picked = self.pick(x, y, Gtk.PickFlags.DEFAULT)
         if picked is not None:
@@ -648,6 +808,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             return
         self._update_tax_visibility()
         self.settings.save()
+        self._sync_column_constraints()
         self._update_window_geometry()
         self._recalculate_all()
         self.refresh_rates()
@@ -709,6 +870,11 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             return
         c = self.settings.currencies
         c[left_idx], c[right_idx] = c[right_idx], c[left_idx]
+        lc_left = self._get_chart_color_for_col(left_idx) if left_idx >= 1 else ""
+        lc_right = self._get_chart_color_for_col(right_idx)
+        if left_idx >= 1 and lc_right:
+            self.settings.chart_line_colors[str(left_idx)] = lc_right
+            self.settings.chart_line_colors[str(right_idx)] = lc_left
         if self.settings.active_column == left_idx:
             self.settings.active_column = right_idx
         elif self.settings.active_column == right_idx:
@@ -721,6 +887,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self.refresh_rates()
 
     def _on_chart_period_changed(self, period: str) -> None:
+        self._user_selected_chart_period = True
         self.settings.chart_period = period
         self.settings.save()
         self._update_window_geometry()
@@ -734,9 +901,63 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
     def _on_chart_source_switched(self, source_id: str, pts: list[HistoryPoint]) -> None:
         self._chart_source_override = source_id
+        self.settings.chart_source = source_id
+        self.settings.save()
         if len(self.settings.currencies) >= 2:
             base, target = self.settings.currencies[0], self.settings.currencies[1]
+            has_crypto = is_crypto(base) or is_crypto(target)
+            auto_mode = self.settings.chart_fallback_mode == "auto"
+            self.chart.update_source_support(source_id, has_crypto=has_crypto, auto_mode=auto_mode)
             self.chart.set_data(base, target, pts, source_id, support_source_id=source_id)
+
+    def _on_chart_bottom_source_changed(self, new_source_id: str) -> None:
+        def _apply(sync_quotes: bool) -> None:
+            if sync_quotes:
+                self._chart_source_override = None
+                self.settings.chart_source = ""
+                if new_source_id in [p.id for p in CRYPTO_PROVIDERS]:
+                    cidx = next((i for i, p in enumerate(CRYPTO_PROVIDERS) if p.id == new_source_id), None)
+                    if cidx is not None:
+                        self.settings.crypto_source = new_source_id
+                        self.crypto_source_dropdown.set_selected(cidx)
+                else:
+                    sidx = next((i for i, p in enumerate(PROVIDERS) if p.id == new_source_id), None)
+                    if sidx is not None:
+                        self.settings.source = new_source_id
+                        self.source_dropdown.set_selected(sidx)
+                self.settings.save()
+                self._update_tax_visibility()
+                self.refresh_rates()
+            else:
+                self._chart_source_override = new_source_id
+                self.settings.chart_source = new_source_id
+                self.settings.save()
+            self._user_selected_chart_period = False
+            self._refresh_chart()
+
+        if not self.settings.chart_sync_prompted:
+            lang = self.settings.language
+            dlg = Adw.MessageDialog(
+                transient_for=self,
+                heading=tr(lang, "chart_sync_prompt_title"),
+                body=tr(lang, "chart_sync_prompt_body"),
+            )
+            dlg.add_response("no", tr(lang, "chart_sync_no"))
+            dlg.add_response("yes", tr(lang, "chart_sync_yes"))
+            dlg.set_response_appearance("yes", Adw.ResponseAppearance.SUGGESTED)
+
+            def _on_resp(_d: Adw.MessageDialog, resp: str) -> None:
+                self.settings.chart_sync_prompted = True
+                sync_yes = resp == "yes"
+                self.settings.chart_source_sync = "auto" if sync_yes else "manual"
+                self.settings.save()
+                _apply(sync_yes)
+
+            dlg.connect("response", _on_resp)
+            dlg.present()
+            return
+
+        _apply(self.settings.chart_source_sync == "auto")
 
     # --- Rate calculation & fetching ---
 
@@ -803,32 +1024,66 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
             converted = (amount * rate) / col_scale
             tax_note = ""
-            if (
-                self.settings.source == "wise"
-                and self.settings.wise_with_tax
-                and col.code in self._wise_fees
-                and active_code == self._base_currency
-            ):
-                wf = self._wise_fees[col.code]
-                eff = wf.get("effective_rate", rate)
-                converted = (amount * eff) / col_scale
-                fee_pct = wf.get("fee_pct")
-                if fee_pct is None:
-                    fee_pct = max(0.0, (1.0 - (eff / rate)) * 100.0) if rate > 0 else 0.0
-                fee_val = wf.get("fee", 0.0)
-                if wf.get("send") != amount or fee_val <= 0:
-                    fee_val = amount * (fee_pct / 100.0)
-                if fee_val > 0 or fee_pct > 0:
-                    cur = get_currency(active_code)
-                    tax_note = (
-                        f"{tr(self.settings.language, 'fee_info')}: "
-                        f"-{cur.symbol}{fee_val:.2f} (-{fee_pct:.2f}%)"
-                    )
+            tax_tip = ""
+            if self.settings.source == "wise" and self.settings.wise_with_tax and self._wise_fees:
+                wf = None
+                fee_pct = 0.0
+                if col.code in self._wise_fees and active_code == self._base_currency:
+                    wf = self._wise_fees[col.code]
+                elif active_code in self._wise_fees and col.code == self._base_currency:
+                    wf = self._wise_fees[active_code]
+                elif col.code in self._wise_fees:
+                    wf = self._wise_fees[col.code]
+                elif self._wise_fees:
+                    wf = next(iter(self._wise_fees.values()))
+
+                if wf:
+                    eff = wf.get("effective_rate", rate)
+                    fee_pct = float(wf.get("fee_pct") or 0.0)
+                    if fee_pct <= 0 and rate > 0 and active_code == self._base_currency:
+                        fee_pct = max(0.0, (1.0 - (eff / rate)) * 100.0)
+                    if active_code == self._base_currency and col.code in self._wise_fees:
+                        converted = (amount * eff) / col_scale
+                    elif fee_pct > 0:
+                        converted = converted * max(0.0, 1.0 - fee_pct / 100.0)
+
+                    fee_val = float(wf.get("fee") or 0.0)
+                    if active_code != self._base_currency or wf.get("send") != amount or fee_val <= 0:
+                        fee_val = amount * (fee_pct / 100.0)
+                    conv_fee = fee_val * rate
+                    if fee_val > 0 or fee_pct > 0:
+                        orig_cur = get_currency(active_code)
+                        tgt_cur = get_currency(col.code)
+                        tinfo = get_wise_tax_info(active_code, col.code, self.settings.language)
+                        tax_note = (
+                            f"{tinfo.short_tag}: "
+                            f"-{orig_cur.symbol}{fee_val:.{min(decimals, 4)}f} / "
+                            f"-{tgt_cur.symbol}{conv_fee:.{min(decimals, 4)}f} (-{fee_pct:.2f}%)"
+                        )
+                        tax_tip = tinfo.summary
 
             col.set_value_text(format_amount(converted, decimals))
             inv = (1.0 / rate) if rate > 0 else 0.0
             col.set_rate_info(f"1 {col.code} = {inv:.{decimals}f} {active_code}")
-            col.set_tax_info(tax_note)
+            col.set_tax_info(tax_note, tooltip=tax_tip)
+
+    def _on_wise_tax_help(self, idx: int) -> None:
+        if not (0 <= idx < len(self._columns)):
+            return
+        active_idx = self.settings.active_column
+        base_code = self._columns[active_idx].code if 0 <= active_idx < len(self._columns) else self.settings.currencies[0]
+        tgt_code = self._columns[idx].code
+        lang = self.settings.language
+        tinfo = get_wise_tax_info(base_code, tgt_code, lang)
+        md_lines = [
+            f"# {tinfo.short_tag}",
+            "",
+            f"- **{tr(lang, 'wise_tax_local_label')}:** {tinfo.local_name}",
+        ]
+        if tinfo.translated_name:
+            md_lines.append(f"- **{tr(lang, 'wise_tax_translated_label')}:** {tinfo.translated_name}")
+        md_lines.extend(["", tinfo.summary])
+        show_markdown_modal(self, tinfo.short_tag, "\n".join(md_lines))
 
     def _format_column_summary(self, idx: int) -> str:
         active_idx = self.settings.active_column
@@ -892,16 +1147,28 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         if res is not None:
             if used_fiat and used_fiat != self.settings.source:
                 self.settings.source = used_fiat
-                idx = next((i for i, p in enumerate(PROVIDERS) if p.id == used_fiat), None)
-                if idx is not None:
-                    self.source_dropdown.set_selected(idx)
+                self._syncing_header_sources = True
+                try:
+                    idx = next((i for i, p in enumerate(PROVIDERS) if p.id == used_fiat), None)
+                    if idx is not None:
+                        self.source_dropdown.set_selected(idx)
+                        if hasattr(self, "_compact_fiat_dd"):
+                            self._compact_fiat_dd.set_selected(idx)
+                finally:
+                    self._syncing_header_sources = False
                 self._update_tax_visibility()
                 self.settings.save()
             if used_crypto and used_crypto != self.settings.crypto_source:
                 self.settings.crypto_source = used_crypto
-                cidx = next((i for i, p in enumerate(CRYPTO_PROVIDERS) if p.id == used_crypto), None)
-                if cidx is not None:
-                    self.crypto_source_dropdown.set_selected(cidx)
+                self._syncing_header_sources = True
+                try:
+                    cidx = next((i for i, p in enumerate(CRYPTO_PROVIDERS) if p.id == used_crypto), None)
+                    if cidx is not None:
+                        self.crypto_source_dropdown.set_selected(cidx)
+                        if hasattr(self, "_compact_crypto_dd"):
+                            self._compact_crypto_dd.set_selected(cidx)
+                finally:
+                    self._syncing_header_sources = False
                 self.settings.save()
             log_event("FETCH_OK", f"source={source} rates={len(res.rates)}")
             self._base_currency = res.base
@@ -963,34 +1230,229 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._show_error_report_dialog()
         return False
 
-    def _show_error_report_dialog(self) -> None:
+    def _check_pending_crash(self) -> bool:
+        crash = consume_pending_crash()
+        if not crash:
+            return False
+        lang = self.settings.language
+        code = str(crash.get("code") or "CC-CRASH-001")
+        exc_name = str(crash.get("exception") or "Crash")
+        tb = str(crash.get("traceback") or "")
+        logs = str(crash.get("logs") or "")
+        self._last_error = AppErrorReport(
+            code=code,
+            summary=f"{tr(lang, 'crash_dialog_body')} ({exc_name})",
+            details=tb,
+            source=f"crash-recovery ({crash.get('timestamp', '')})",
+            currencies=",".join(self.settings.currencies),
+            extra_logs=logs,
+        )
+        self.report_err_btn.set_visible(True)
+        self._show_error_report_dialog(is_crash=True)
+        return False
+
+    def _sync_shortcut_button(self) -> None:
+        show_btn = bool(self.settings.show_desktop_shortcut_btn) and not desktop_shortcut_exists()
+        self.shortcut_btn.set_visible(show_btn)
+
+    def _prompt_first_desktop_shortcut(self) -> bool:
+        if self.settings.desktop_shortcut_prompted or desktop_shortcut_exists():
+            return False
+        self.settings.desktop_shortcut_prompted = True
+        self.settings.save()
+        lang = self.settings.language
+        dlg = Adw.MessageDialog(
+            transient_for=self,
+            heading=tr(lang, "desktop_shortcut_prompt_title"),
+            body=tr(lang, "desktop_shortcut_prompt_body"),
+        )
+        dlg.add_response("no", tr(lang, "cancel_btn"))
+        dlg.add_response("yes", tr(lang, "yes_btn"))
+        dlg.set_response_appearance("yes", Adw.ResponseAppearance.SUGGESTED)
+
+        def _on_resp(_d: Adw.MessageDialog, resp: str) -> None:
+            if resp == "yes":
+                self._on_create_desktop_shortcut_clicked(self.shortcut_btn)
+
+        dlg.connect("response", _on_resp)
+        dlg.present()
+        return False
+
+    def _on_create_desktop_shortcut_clicked(self, _btn: Gtk.Button) -> None:
+        lang = self.settings.language
+        ok, info = create_desktop_shortcut()
+        if ok:
+            self._sync_shortcut_button()
+            self._toast_overlay.add_toast(Adw.Toast.new(tr(lang, "desktop_shortcut_created")))
+        else:
+            log_event("SHORTCUT_ERR", f"CC-IO-007: {info}")
+            self._toast_overlay.add_toast(Adw.Toast.new(tr(lang, "desktop_shortcut_failed")))
+
+    def _show_error_report_dialog(self, is_crash: bool = False) -> None:
         if self._last_error is None:
             return
         lang = self.settings.language
         err = self._last_error
-        dlg = Adw.MessageDialog(
+        subj_token = error_subject_line(err.code)
+
+        win = Adw.Window(
             transient_for=self,
-            heading=f"{tr(lang, 'error_dialog_title')} ({err.code})",
-            body=f"{tr(lang, 'error_code_label')}: {err.code}\n{err.summary}\n\n{err.details}",
+            modal=True,
+            title=tr(lang, "crash_dialog_title" if is_crash else "error_dialog_title"),
+            default_width=470,
+            default_height=340,
         )
+        tv = Adw.ToolbarView()
+        tv.add_top_bar(Adw.HeaderBar())
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.set_margin_top(16)
+        box.set_margin_bottom(18)
+        box.set_margin_start(18)
+        box.set_margin_end(18)
+
+        title_lbl = Gtk.Label(label=subj_token, xalign=0.0)
+        title_lbl.add_css_class("heading")
+        box.append(title_lbl)
+
+        desc_lbl = Gtk.Label(label=f"{err.summary}\n{err.details}" if err.details else err.summary, xalign=0.0, wrap=True)
+        desc_lbl.add_css_class("dim-label")
+        box.append(desc_lbl)
+
         email_entry = Gtk.Entry()
         email_entry.set_placeholder_text(tr(lang, "error_reply_email_placeholder"))
         email_entry.set_input_purpose(Gtk.InputPurpose.EMAIL)
-        dlg.set_extra_child(email_entry)
+        box.append(email_entry)
 
-        dlg.add_response("close", "OK")
-        dlg.add_response("send", tr(lang, "error_send_report"))
-        dlg.set_response_appearance("send", Adw.ResponseAppearance.SUGGESTED)
-        dlg.connect("response", self._on_error_dialog_response, err, email_entry)
-        dlg.present()
+        ctx_toggle = Gtk.ToggleButton(label=tr(lang, "error_write_context"))
+        ctx_toggle.add_css_class("flat")
+        ctx_toggle.set_halign(Gtk.Align.START)
+        box.append(ctx_toggle)
 
-    def _on_error_dialog_response(
-        self, _dlg: Adw.MessageDialog, response: str, err: AppErrorReport, email_entry: Gtk.Entry
-    ) -> None:
-        if response == "send":
-            subject = f"[{APP_NAME} v{__version__}] {err.code}: {err.summary}"
+        ctx_rev = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN, reveal_child=False)
+        ctx_scroll = Gtk.ScrolledWindow()
+        ctx_scroll.set_min_content_height(75)
+        ctx_scroll.add_css_class("card")
+        ctx_view = Gtk.TextView()
+        ctx_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        ctx_view.set_top_margin(6)
+        ctx_view.set_bottom_margin(6)
+        ctx_view.set_left_margin(8)
+        ctx_view.set_right_margin(8)
+        ctx_scroll.set_child(ctx_view)
+        ctx_rev.set_child(ctx_scroll)
+        ctx_toggle.connect("toggled", lambda b: ctx_rev.set_reveal_child(b.get_active()))
+        box.append(ctx_rev)
+
+        status_lbl = Gtk.Label(xalign=0.0)
+        status_lbl.add_css_class("dim-label")
+        status_lbl.set_visible(False)
+        box.append(status_lbl)
+
+        actions = Gtk.FlowBox()
+        actions.set_selection_mode(Gtk.SelectionMode.NONE)
+        actions.set_max_children_per_line(3)
+        actions.set_min_children_per_line(1)
+        actions.set_column_spacing(8)
+        actions.set_row_spacing(8)
+        actions.set_halign(Gtk.Align.END)
+
+        close_btn = Gtk.Button(label="OK")
+        close_btn.connect("clicked", lambda _b: win.close())
+        actions.append(close_btn)
+
+        gh_btn = Gtk.Button(label=tr(lang, "error_open_github_issue"))
+        gh_btn.connect(
+            "clicked",
+            lambda _b: Gio.AppInfo.launch_default_for_uri(
+                build_github_issue_url(
+                    subj_token,
+                    format_error_report_body(err, user_context=self._get_textview_str(ctx_view)),
+                    labels="report bug",
+                ),
+                None,
+            ),
+        )
+        actions.append(gh_btn)
+
+        send_btn = Gtk.Button(label=tr(lang, "error_send_report"))
+        send_btn.add_css_class("suggested-action")
+        actions.append(send_btn)
+        box.append(actions)
+
+        def _on_send_clicked(_b: Gtk.Button) -> None:
             reply_email = email_entry.get_text().strip()
-            open_mailto(subject, format_error_email_body(err, reply_email=reply_email))
+            user_ctx = self._get_textview_str(ctx_view)
+            body = format_error_report_body(err, reply_email=reply_email, user_context=user_ctx)
+            rep_type = "Crash Report" if is_crash else "Error Report"
+            send_btn.set_sensitive(False)
+            status_lbl.set_text(tr(lang, "feedback_sending"))
+            status_lbl.set_visible(True)
+
+            def _worker() -> None:
+                ok, fail_err = send_formspree_report(rep_type, subj_token, body, reply_email=reply_email)
+                GLib.idle_add(self._on_error_send_finished, win, send_btn, status_lbl, err, user_ctx, ok, fail_err)
+
+            threading.Thread(target=_worker, daemon=True).start()
+
+        send_btn.connect("clicked", _on_send_clicked)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_child(box)
+        tv.set_content(scroll)
+        win.set_content(tv)
+        win.present()
+
+    @staticmethod
+    def _get_textview_str(tv: Gtk.TextView) -> str:
+        buf = tv.get_buffer()
+        s, e = buf.get_bounds()
+        return buf.get_text(s, e, False).strip()
+
+    def _on_error_send_finished(
+        self,
+        parent_win: Adw.Window,
+        send_btn: Gtk.Button,
+        status_lbl: Gtk.Label,
+        err: AppErrorReport,
+        user_ctx: str,
+        ok: bool,
+        _fail_err: str,
+    ) -> bool:
+        lang = self.settings.language
+        if ok:
+            parent_win.close()
+            self._toast_overlay.add_toast(Adw.Toast.new(tr(lang, "feedback_opened")))
+            return False
+
+        send_btn.set_sensitive(True)
+        status_lbl.set_visible(False)
+        prompt = Adw.MessageDialog(
+            transient_for=parent_win,
+            heading=tr(lang, "error_dialog_title"),
+            body=tr(lang, "feedback_send_failed_body"),
+        )
+        prompt.add_response("cancel", tr(lang, "cancel_btn"))
+        prompt.add_response("yes", tr(lang, "yes_btn"))
+        prompt.set_response_appearance("yes", Adw.ResponseAppearance.SUGGESTED)
+
+        def _on_fail_resp(_d: Adw.MessageDialog, resp: str) -> None:
+            if resp == "yes":
+                url = build_github_issue_url(
+                    error_subject_line(err.code),
+                    format_error_report_body(err, user_context=user_ctx),
+                    labels="report bug",
+                )
+                parent_win.close()
+                Gio.AppInfo.launch_default_for_uri(url, None)
+            elif resp == "cancel":
+                # Cancel dismisses BOTH this prompt and the parent error/crash window
+                parent_win.close()
+
+        prompt.connect("response", _on_fail_resp)
+        prompt.present()
+        return False
 
     def _effective_chart_support_source(self, base: str, target: str) -> str:
         has_crypto = is_crypto(base) or is_crypto(target)
@@ -1023,10 +1485,16 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
         has_crypto = is_crypto(base) or is_crypto(target)
         raw_source = self.settings.crypto_source if has_crypto else self.settings.source
-        source = self._chart_source_override or effective_chart_source(raw_source, has_crypto)
+        if self.settings.chart_source_sync == "manual" and self._chart_source_override:
+            source = self._chart_source_override
+        else:
+            source = effective_chart_source(self._chart_source_override or raw_source, has_crypto)
         support_source = source
-        self.chart.update_source_support(support_source)
-        manual_mode = self.settings.chart_fallback_mode != "auto"
+        auto_mode = self.settings.chart_fallback_mode == "auto"
+        self.chart.update_source_support(support_source, has_crypto=has_crypto, auto_mode=auto_mode)
+        manual_mode = not auto_mode
+        user_clicked_period = self._user_selected_chart_period
+        self._user_selected_chart_period = False
 
         self._hist_seq += 1
         seq = self._hist_seq
@@ -1047,6 +1515,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         def _worker() -> None:
             pts: list[HistoryPoint] = []
             used_src = source
+            used_period = period
             hist_err: str | None = None
             if manual_mode:
                 try:
@@ -1054,7 +1523,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 except Exception as exc:
                     hist_err = str(exc)
                 if len(pts) >= 2:
-                    GLib.idle_add(self._on_history_fetched, seq, base, target, pts, used_src, support_source, None)
+                    GLib.idle_add(self._on_history_fetched, seq, base, target, pts, used_src, support_source, used_period, None)
                     return
                 GLib.idle_add(self.chart.set_probing_state, base, target, source, support_source)
                 opts = probe_available_chart_sources(
@@ -1065,25 +1534,18 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                     log_event("HIST_ERR", f"source={source} pair={base}->{target} err={hist_err}")
                 return
 
-            # Automatic fallback mode
-            pool = ("coingecko", "yahoo_crypto", "binance", "kraken") if has_crypto else ("yahoo", "frankfurter", "awesome", "bcb", "boc")
-            candidates = [source] + [s for s in pool if s != source]
-            for cand in candidates:
-                c_info = PROVIDER_MAP.get(cand)
-                if not c_info or period not in c_info.supported_periods:
-                    continue
-                try:
-                    attempt = fetch_history(cand, base, target, period, custom_start=c_start, custom_end=c_end)
-                    if len(attempt) >= 2:
-                        pts = attempt
-                        used_src = cand
-                        hist_err = None
-                        break
-                except Exception as exc:
-                    hist_err = str(exc)
-            if len(pts) < 2 and hist_err is None:
-                hist_err = f"No chart history available for {base}->{target} ({period}) on {source}"
-            GLib.idle_add(self._on_history_fetched, seq, base, target, pts, used_src, support_source, hist_err)
+            # Automatic fallback cascade: Year on selected source -> nearest neighbor -> other sources starting at Year
+            pts, used_src, used_period, hist_err = resolve_chart_cascade(
+                preferred_source=source,
+                requested_period=period,
+                has_crypto=has_crypto,
+                base=base,
+                target=target,
+                custom_start=c_start,
+                custom_end=c_end,
+                user_selected_period=user_clicked_period,
+            )
+            GLib.idle_add(self._on_history_fetched, seq, base, target, pts, used_src, support_source, used_period, hist_err)
 
         threading.Thread(target=_worker, daemon=True).start()
 
@@ -1101,11 +1563,17 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         pts: list[HistoryPoint],
         source: str,
         support_source: str,
+        resolved_period: str = "",
         hist_err: str | None = None,
     ) -> bool:
         if seq != self._hist_seq:
             return False
-        self.chart.set_data(base, target, pts, source, support_source_id=support_source)
+        has_crypto = is_crypto(base) or is_crypto(target)
+        auto_mode = self.settings.chart_fallback_mode == "auto"
+        if resolved_period and resolved_period != self.chart.period:
+            self.chart.sync_period_selection(resolved_period)
+        self.chart.update_source_support(source, has_crypto=has_crypto, auto_mode=auto_mode)
+        self.chart.set_data(base, target, pts, source, support_source_id=source if auto_mode else support_source)
         if len(pts) < 2 and hist_err:
             log_event("HIST_ERR", f"source={source} pair={base}->{target} err={hist_err}")
             self._last_error = AppErrorReport(
@@ -1148,20 +1616,93 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
     def _show_update_available_dialog(self, res: UpdateCheckResult) -> None:
         lang = self.settings.language
-        summary = res.summary or tr(lang, "update_summary_fallback")
-        dlg = Adw.MessageDialog(
-            transient_for=self,
-            heading=tr(lang, "update_popup_title"),
-            body=f"{tr(lang, 'update_popup_body')} v{__version__} → {res.latest_version}\n\n{summary}",
-        )
-        dlg.add_response("cancel", tr(lang, "update_cancel"))
-        dlg.add_response("later", tr(lang, "update_remind_later"))
-        dlg.add_response("update", tr(lang, "update_now"))
-        dlg.set_response_appearance("update", Adw.ResponseAppearance.SUGGESTED)
-        dlg.connect("response", self._on_update_popup_response, res)
-        dlg.present()
+        diff_md = extract_version_diff_markdown(lang, __version__, res.latest_version, remote_body=res.changelog_body)
+        if not diff_md:
+            diff_md = res.summary or tr(lang, "update_summary_fallback")
+        preview_md, full_md = split_update_preview_and_full(diff_md, preview_lines=7)
+        has_more = len(full_md) > len(preview_md)
 
-    def _on_update_popup_response(self, _dlg: Adw.MessageDialog, response: str, res: UpdateCheckResult) -> None:
+        win = Adw.Window(
+            transient_for=self,
+            modal=True,
+            title=tr(lang, "update_popup_title"),
+            default_width=520,
+            default_height=400,
+        )
+        root_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        root_box.append(Adw.HeaderBar())
+
+        header_info = Gtk.Label(
+            label=f"{tr(lang, 'update_popup_body')} v{__version__} → {res.latest_version}",
+            xalign=0.0,
+            wrap=True,
+        )
+        header_info.add_css_class("heading")
+        header_info.set_margin_top(12)
+        header_info.set_margin_bottom(8)
+        header_info.set_margin_start(18)
+        header_info.set_margin_end(18)
+        root_box.append(header_info)
+
+        scroll = Gtk.ScrolledWindow()
+        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroll.set_vexpand(True)
+        md_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        md_box.set_margin_top(4)
+        md_box.set_margin_bottom(12)
+        md_box.set_margin_start(18)
+        md_box.set_margin_end(18)
+        populate_markdown_box(md_box, preview_md)
+        scroll.set_child(md_box)
+        root_box.append(scroll)
+
+        if has_more:
+            toggle_btn = Gtk.ToggleButton(label=tr(lang, "update_see_all"))
+            toggle_btn.add_css_class("flat")
+            toggle_btn.set_halign(Gtk.Align.START)
+            toggle_btn.set_margin_start(14)
+            toggle_btn.set_margin_bottom(6)
+
+            def _on_toggle_all(btn: Gtk.ToggleButton) -> None:
+                expanded = btn.get_active()
+                populate_markdown_box(md_box, full_md if expanded else preview_md)
+                btn.set_label(tr(lang, "update_see_less") if expanded else tr(lang, "update_see_all"))
+
+            toggle_btn.connect("toggled", _on_toggle_all)
+            root_box.append(toggle_btn)
+
+        # Pinned footer outside scroll: 1 row when width/zoom fits, adaptive wrap otherwise
+        footer_flow = Gtk.FlowBox()
+        footer_flow.set_selection_mode(Gtk.SelectionMode.NONE)
+        footer_flow.set_max_children_per_line(3)
+        footer_flow.set_min_children_per_line(1)
+        footer_flow.set_column_spacing(8)
+        footer_flow.set_row_spacing(8)
+        footer_flow.set_margin_top(8)
+        footer_flow.set_margin_bottom(14)
+        footer_flow.set_margin_start(18)
+        footer_flow.set_margin_end(18)
+        footer_flow.set_halign(Gtk.Align.END)
+
+        cancel_btn = Gtk.Button(label=tr(lang, "update_cancel"))
+        later_btn = Gtk.Button(label=tr(lang, "update_remind_later"))
+        upd_btn = Gtk.Button(label=tr(lang, "update_now"))
+        upd_btn.add_css_class("suggested-action")
+
+        cancel_btn.connect("clicked", lambda _b: (win.close(), self._on_update_popup_response(None, "cancel", res)))
+        later_btn.connect("clicked", lambda _b: (win.close(), self._on_update_popup_response(None, "later", res)))
+        upd_btn.connect("clicked", lambda _b: (win.close(), self._on_update_popup_response(None, "update", res)))
+
+        footer_flow.append(cancel_btn)
+        footer_flow.append(later_btn)
+        footer_flow.append(upd_btn)
+        root_box.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
+        root_box.append(footer_flow)
+
+        win.set_content(root_box)
+        win.present()
+
+    def _on_update_popup_response(self, _dlg: object, response: str, res: UpdateCheckResult) -> None:
         if response == "later":
             # Remind again on next launch
             self.settings.dismissed_update_version = ""
@@ -1226,9 +1767,13 @@ class CoinCalcWindow(Adw.ApplicationWindow):
     def _on_settings_changed(self) -> None:
         set_log_format(self.settings.language, self.settings.date_format, self.settings.time_format)
         self._apply_current_theme()
-        self.chart.set_style(self.settings.accent_color, self.settings.decimals)
         for col in self._columns:
             col.display_mode = self.settings.currency_display_mode
+        if self.settings.chart_source_sync == "auto":
+            self._chart_source_override = None
+        self._sync_shortcut_button()
+        self._sync_column_constraints()
         self._update_translations()
         self._sync_mode_ui()
         self._recalculate_all()
+        self._refresh_chart()

@@ -49,7 +49,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "decimals" to "Casas decimais",
         "mode" to "Modo de exibição padrão",
         "language" to "Idioma",
-        "auto_fallback" to "Trocar fonte de cotação automaticamente",
+        "auto_fallback" to "Troca automática de fonte de cotação",
         "auto_check_updates" to "Verificar atualizações automaticamente",
         "auto_update" to "Atualizar automaticamente",
         "persist_logs" to "Salvar logs entre sessões",
@@ -73,7 +73,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "Teclado numérico c/ símbolos",
         "zoom" to "Zoom da interface (%)",
         "about" to "Sobre",
-        "about_version" to "Versão 0.5.1",
+        "about_version" to "Versão 0.5.2",
         "about_dev" to "Desenvolvedor:",
         "about_assist" to "Com o auxílio de Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Enviar feedback",
@@ -138,6 +138,49 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "group_updates_diag" to "Atualizações e diagnóstico",
         "group_display_behavior" to "Comportamento de Exibição",
         "group_colors_themes" to "Cores e temas",
+        "source" to "Fonte",
+        "sources_btn" to "Fontes",
+        "sources_popup_title" to "Fontes de Cotação",
+        "delete_logs_7d" to "Apagar logs após 7 dias",
+        "chart_sync_source" to "Sincronizar fonte dos gráficos com cotações",
+        "chart_sync_prompt_title" to "Sincronizar fontes?",
+        "chart_sync_prompt_body" to "Deseja manter as fontes dos gráficos e cotações sincronizadas?",
+        "chart_sync_yes" to "Sim, manter sincronizadas",
+        "chart_sync_no" to "Não, usar separado",
+        "chart_source_label" to "Fonte do gráfico",
+        "chart_custom_color" to "Personalizar cor",
+        "color_blue" to "Azul Zorin",
+        "color_emerald" to "Esmeralda",
+        "color_purple" to "Roxo",
+        "color_orange" to "Laranja",
+        "color_red" to "Vermelho",
+        "color_pink" to "Rosa",
+        "color_teal" to "Azul-petróleo",
+        "color_graphite" to "Cinza grafite",
+        "color_light_gray" to "Cinza claro",
+        "color_white" to "Branco",
+        "custom_color_wheel" to "Seletor livre (RGB/HSV)",
+        "copy_value" to "Copiar resultado",
+        "copy_formula" to "Copiar fórmula",
+        "copy_formatted" to "Copiar resumo + fonte",
+        "copied_result_toast" to "Resultado copiado com sucesso",
+        "copied_formula_toast" to "Fórmula copiada com sucesso",
+        "copied_summary_toast" to "Resumo + fonte copiado com sucesso",
+        "wise_tax_local_label" to "Nome local",
+        "wise_tax_translated_label" to "Significado",
+        "wise_tax_help_tooltip" to "Saiba o que significa este imposto/tarifa",
+        "error_send_report" to "Enviar relatório",
+        "error_write_context" to "Escrever mensagem de contexto",
+        "error_context_placeholder" to "Descreva opcionalmente o que aconteceu antes do erro...",
+        "error_open_github_issue" to "Enviar issue no GitHub",
+        "feedback_sending" to "Enviando...",
+        "feedback_sent" to "Feedback enviado com sucesso!",
+        "feedback_send_failed_body" to "Este e-mail não pôde ser enviado. Deseja enviar uma issue no GitHub?",
+        "yes_btn" to "Sim",
+        "crash_dialog_title" to "Sessão anterior encerrada inesperadamente",
+        "crash_dialog_body" to "A última sessão encerrou inesperadamente. Deseja enviar o relatório?",
+        "update_see_all" to "Ver tudo",
+        "update_see_less" to "Recolher",
     ),
     "en" to mapOf(
         "cat_fiat" to "Fiat",
@@ -178,7 +221,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "decimals" to "Decimal places",
         "mode" to "Default display mode",
         "language" to "Language",
-        "auto_fallback" to "Auto-switch source",
+        "auto_fallback" to "Auto-switch quote source",
         "auto_check_updates" to "Check for updates automatically",
         "auto_update" to "Update automatically",
         "persist_logs" to "Persist logs across sessions",
@@ -202,7 +245,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "Numeric keyboard w/ symbols",
         "zoom" to "Interface zoom (%)",
         "about" to "About",
-        "about_version" to "Version 0.5.1",
+        "about_version" to "Version 0.5.2",
         "about_dev" to "Developer:",
         "about_assist" to "Built with Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Send feedback",
@@ -267,6 +310,49 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "group_updates_diag" to "Updates and diagnostics",
         "group_display_behavior" to "Display behavior",
         "group_colors_themes" to "Colors and themes",
+        "source" to "Source",
+        "sources_btn" to "Sources",
+        "sources_popup_title" to "Quote Sources",
+        "delete_logs_7d" to "Delete logs after 7 days",
+        "chart_sync_source" to "Sync chart source with quotes",
+        "chart_sync_prompt_title" to "Keep sources synced?",
+        "chart_sync_prompt_body" to "Do you want to keep chart and quote sources synchronized?",
+        "chart_sync_yes" to "Yes, keep synced",
+        "chart_sync_no" to "No, keep separate",
+        "chart_source_label" to "Chart source",
+        "chart_custom_color" to "Customize color",
+        "color_blue" to "Zorin Blue",
+        "color_emerald" to "Emerald",
+        "color_purple" to "Purple",
+        "color_orange" to "Orange",
+        "color_red" to "Red",
+        "color_pink" to "Pink",
+        "color_teal" to "Teal",
+        "color_graphite" to "Graphite Gray",
+        "color_light_gray" to "Light Gray",
+        "color_white" to "White",
+        "custom_color_wheel" to "Custom color picker (RGB/HSV)",
+        "copy_value" to "Copy result",
+        "copy_formula" to "Copy formula",
+        "copy_formatted" to "Copy summary + source",
+        "copied_result_toast" to "Result copied successfully",
+        "copied_formula_toast" to "Formula copied successfully",
+        "copied_summary_toast" to "Summary + source copied successfully",
+        "wise_tax_local_label" to "Local name",
+        "wise_tax_translated_label" to "Meaning",
+        "wise_tax_help_tooltip" to "Learn what this tax or fee means",
+        "error_send_report" to "Send report",
+        "error_write_context" to "Write context message",
+        "error_context_placeholder" to "Optionally describe what happened before the error...",
+        "error_open_github_issue" to "Submit GitHub Issue",
+        "feedback_sending" to "Sending...",
+        "feedback_sent" to "Feedback sent successfully!",
+        "feedback_send_failed_body" to "This email could not be sent. Would you like to submit a GitHub issue?",
+        "yes_btn" to "Yes",
+        "crash_dialog_title" to "Previous session closed unexpectedly",
+        "crash_dialog_body" to "The previous session closed unexpectedly. Would you like to send the crash report?",
+        "update_see_all" to "See all",
+        "update_see_less" to "Collapse",
     ),
     "es" to mapOf(
         "cat_fiat" to "Fiduciaria",
@@ -307,7 +393,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "decimals" to "Decimales",
         "mode" to "Modo de visualización predeterminado",
         "language" to "Idioma",
-        "auto_fallback" to "Cambiar fuente de cotización automáticamente",
+        "auto_fallback" to "Cambio automático de fuente de cotización",
         "auto_check_updates" to "Buscar actualizaciones automáticamente",
         "auto_update" to "Actualizar automáticamente",
         "persist_logs" to "Guardar registros entre sesiones",
@@ -331,7 +417,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "Teclado numérico con símbolos",
         "zoom" to "Zoom de la interfaz (%)",
         "about" to "Acerca de",
-        "about_version" to "Versión 0.5.1",
+        "about_version" to "Versión 0.5.2",
         "about_dev" to "Desarrollador:",
         "about_assist" to "Con ayuda de Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Enviar comentarios",
@@ -396,6 +482,49 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "group_updates_diag" to "Actualizaciones y diagnóstico",
         "group_display_behavior" to "Comportamiento de visualización",
         "group_colors_themes" to "Colores y temas",
+        "source" to "Fuente",
+        "sources_btn" to "Fuentes",
+        "sources_popup_title" to "Fuentes de Cotización",
+        "delete_logs_7d" to "Eliminar registros tras 7 días",
+        "chart_sync_source" to "Sincronizar fuente de gráficos con cotizaciones",
+        "chart_sync_prompt_title" to "¿Mantener fuentes sincronizadas?",
+        "chart_sync_prompt_body" to "¿Deseas mantener sincronizadas las fuentes de gráficos y cotizaciones?",
+        "chart_sync_yes" to "Sí, sincronizar",
+        "chart_sync_no" to "No, usar aparte",
+        "chart_source_label" to "Fuente del gráfico",
+        "chart_custom_color" to "Personalizar color",
+        "color_blue" to "Azul Zorin",
+        "color_emerald" to "Esmeralda",
+        "color_purple" to "Púrpura",
+        "color_orange" to "Naranja",
+        "color_red" to "Rojo",
+        "color_pink" to "Rosa",
+        "color_teal" to "Verde azulado",
+        "color_graphite" to "Gris grafito",
+        "color_light_gray" to "Gris claro",
+        "color_white" to "Blanco",
+        "custom_color_wheel" to "Selector libre (RGB/HSV)",
+        "copy_value" to "Copiar resultado",
+        "copy_formula" to "Copiar fórmula",
+        "copy_formatted" to "Copiar resumen + fuente",
+        "copied_result_toast" to "Resultado copiado con éxito",
+        "copied_formula_toast" to "Fórmula copiada con éxito",
+        "copied_summary_toast" to "Resumen + fuente copiado con éxito",
+        "wise_tax_local_label" to "Nombre local",
+        "wise_tax_translated_label" to "Significado",
+        "wise_tax_help_tooltip" to "Descubre qué significa este impuesto o comisión",
+        "error_send_report" to "Enviar reporte",
+        "error_write_context" to "Escribir mensaje de contexto",
+        "error_context_placeholder" to "Describe opcionalmente qué ocurrió antes del error...",
+        "error_open_github_issue" to "Enviar issue en GitHub",
+        "feedback_sending" to "Enviando...",
+        "feedback_sent" to "¡Comentarios enviados con éxito!",
+        "feedback_send_failed_body" to "No se pudo enviar este correo. ¿Deseas abrir una issue en GitHub?",
+        "yes_btn" to "Sí",
+        "crash_dialog_title" to "Sesión anterior cerrada inesperadamente",
+        "crash_dialog_body" to "La última sesión terminó inesperadamente. ¿Deseas enviar el informe?",
+        "update_see_all" to "Ver todo",
+        "update_see_less" to "Contraer",
     ),
     "de" to mapOf(
         "cat_fiat" to "Fiat",
@@ -436,7 +565,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "decimals" to "Dezimalstellen",
         "mode" to "Standard-Anzeigemodus",
         "language" to "Sprache",
-        "auto_fallback" to "Quelle automatisch wechseln",
+        "auto_fallback" to "Automatischer Kursquellen-Wechsel",
         "auto_check_updates" to "Automatisch nach Updates suchen",
         "auto_update" to "Automatisch aktualisieren",
         "persist_logs" to "Protokolle zwischen Sitzungen speichern",
@@ -460,7 +589,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "Zifferntastatur m. Symbolen",
         "zoom" to "Oberflächen-Zoom (%)",
         "about" to "Über",
-        "about_version" to "Version 0.5.1",
+        "about_version" to "Version 0.5.2",
         "about_dev" to "Entwickler:",
         "about_assist" to "Mit Hilfe von Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Feedback senden",
@@ -525,6 +654,49 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "group_updates_diag" to "Updates und Diagnose",
         "group_display_behavior" to "Anzeigeverhalten",
         "group_colors_themes" to "Farben und Designs",
+        "source" to "Quelle",
+        "sources_btn" to "Quellen",
+        "sources_popup_title" to "Kursquellen",
+        "delete_logs_7d" to "Protokolle nach 7 Tagen löschen",
+        "chart_sync_source" to "Diagrammquelle mit Kursen synchronisieren",
+        "chart_sync_prompt_title" to "Quellen synchron halten?",
+        "chart_sync_prompt_body" to "Möchten Sie Diagramm- und Kursquellen synchron halten?",
+        "chart_sync_yes" to "Ja, synchronisieren",
+        "chart_sync_no" to "Nein, getrennt",
+        "chart_source_label" to "Diagrammquelle",
+        "chart_custom_color" to "Farbe anpassen",
+        "color_blue" to "Zorin-Blau",
+        "color_emerald" to "Smaragd",
+        "color_purple" to "Lila",
+        "color_orange" to "Orange",
+        "color_red" to "Rot",
+        "color_pink" to "Rosa",
+        "color_teal" to "Blaugrün",
+        "color_graphite" to "Graphitgrau",
+        "color_light_gray" to "Hellgrau",
+        "color_white" to "Weiß",
+        "custom_color_wheel" to "Freier Farbwähler (RGB/HSV)",
+        "copy_value" to "Ergebnis kopieren",
+        "copy_formula" to "Formel kopieren",
+        "copy_formatted" to "Zusammenfassung + Quelle kopieren",
+        "copied_result_toast" to "Ergebnis erfolgreich kopiert",
+        "copied_formula_toast" to "Formel erfolgreich kopiert",
+        "copied_summary_toast" to "Zusammenfassung + Quelle erfolgreich kopiert",
+        "wise_tax_local_label" to "Lokaler Name",
+        "wise_tax_translated_label" to "Bedeutung",
+        "wise_tax_help_tooltip" to "Erfahren Sie, was diese Steuer/Gebühr bedeutet",
+        "error_send_report" to "Bericht senden",
+        "error_write_context" to "Kontextnachricht schreiben",
+        "error_context_placeholder" to "Optional beschreiben, was vor dem Fehler passiert ist...",
+        "error_open_github_issue" to "GitHub-Issue senden",
+        "feedback_sending" to "Wird gesendet...",
+        "feedback_sent" to "Feedback erfolgreich gesendet!",
+        "feedback_send_failed_body" to "Diese E-Mail konnte nicht gesendet werden. Möchten Sie ein GitHub-Issue erstellen?",
+        "yes_btn" to "Ja",
+        "crash_dialog_title" to "Vorherige Sitzung unerwartet beendet",
+        "crash_dialog_body" to "Die vorherige Sitzung wurde unerwartet beendet. Möchten Sie den Bericht senden?",
+        "update_see_all" to "Alles anzeigen",
+        "update_see_less" to "Einklappen",
     ),
     "fr" to mapOf(
         "cat_fiat" to "Fiduciaire",
@@ -589,7 +761,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "Clavier numérique av. symboles",
         "zoom" to "Zoom de l'interface (%)",
         "about" to "À propos",
-        "about_version" to "Version 0.5.1",
+        "about_version" to "Version 0.5.2",
         "about_dev" to "Développeur :",
         "about_assist" to "Avec l'aide d'Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Envoyer des commentaires",
@@ -654,6 +826,49 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "group_updates_diag" to "Mises à jour et diagnostics",
         "group_display_behavior" to "Comportement d'affichage",
         "group_colors_themes" to "Couleurs et thèmes",
+        "source" to "Source",
+        "sources_btn" to "Sources",
+        "sources_popup_title" to "Sources de cours",
+        "delete_logs_7d" to "Supprimer les journaux après 7 jours",
+        "chart_sync_source" to "Synchroniser la source graphique avec les cours",
+        "chart_sync_prompt_title" to "Synchroniser les sources ?",
+        "chart_sync_prompt_body" to "Souhaitez-vous garder les sources des graphiques et des cours synchronisées ?",
+        "chart_sync_yes" to "Oui, synchroniser",
+        "chart_sync_no" to "Non, séparer",
+        "chart_source_label" to "Source du graphique",
+        "chart_custom_color" to "Personnaliser la couleur",
+        "color_blue" to "Bleu Zorin",
+        "color_emerald" to "Émeraude",
+        "color_purple" to "Violet",
+        "color_orange" to "Orange",
+        "color_red" to "Rouge",
+        "color_pink" to "Rose",
+        "color_teal" to "Sarcelle",
+        "color_graphite" to "Gris graphite",
+        "color_light_gray" to "Gris clair",
+        "color_white" to "Blanc",
+        "custom_color_wheel" to "Sélecteur libre (RGB/HSV)",
+        "copy_value" to "Copier le résultat",
+        "copy_formula" to "Copier la formule",
+        "copy_formatted" to "Copier le résumé + source",
+        "copied_result_toast" to "Résultat copié avec succès",
+        "copied_formula_toast" to "Formule copiée avec succès",
+        "copied_summary_toast" to "Résumé + source copié avec succès",
+        "wise_tax_local_label" to "Nom local",
+        "wise_tax_translated_label" to "Signification",
+        "wise_tax_help_tooltip" to "Comprendre cette taxe ou ces frais",
+        "error_send_report" to "Envoyer le rapport",
+        "error_write_context" to "Écrire un message de contexte",
+        "error_context_placeholder" to "Décrivez facultativement ce qui s'est passé avant l'erreur...",
+        "error_open_github_issue" to "Ouvrir une issue GitHub",
+        "feedback_sending" to "Envoi en cours...",
+        "feedback_sent" to "Commentaires envoyés avec succès !",
+        "feedback_send_failed_body" to "Cet e-mail n'a pas pu être envoyé. Voulez-vous ouvrir une issue sur GitHub ?",
+        "yes_btn" to "Oui",
+        "crash_dialog_title" to "Session précédente fermée de manière inattendue",
+        "crash_dialog_body" to "La dernière session s'est terminée de façon inattendue. Voulez-vous envoyer le rapport ?",
+        "update_see_all" to "Tout voir",
+        "update_see_less" to "Réduire",
     ),
     "ja" to mapOf(
         "cat_fiat" to "法定通貨",
@@ -718,7 +933,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "記号付きテンキー",
         "zoom" to "画面ズーム (%)",
         "about" to "アプリについて",
-        "about_version" to "バージョン 0.5.1",
+        "about_version" to "バージョン 0.5.2",
         "about_dev" to "開発者:",
         "about_assist" to "Antigravity (Gemini 4 Hydrogen) の支援で構築",
         "send_feedback" to "フィードバック送信",
@@ -783,6 +998,49 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "group_updates_diag" to "アップデートと診断",
         "group_display_behavior" to "表示動作",
         "group_colors_themes" to "色とテーマ",
+        "source" to "取得元",
+        "sources_btn" to "取得元",
+        "sources_popup_title" to "為替レート取得元",
+        "delete_logs_7d" to "7日後にログを自動削除",
+        "chart_sync_source" to "チャートと為替レートの取得元を同期",
+        "chart_sync_prompt_title" to "取得元を同期しますか？",
+        "chart_sync_prompt_body" to "チャートと為替レートの取得元を同期したままにしますか？",
+        "chart_sync_yes" to "はい、同期する",
+        "chart_sync_no" to "いいえ、個別に使う",
+        "chart_source_label" to "チャート取得元",
+        "chart_custom_color" to "色をカスタマイズ",
+        "color_blue" to "Zorinブルー",
+        "color_emerald" to "エメラルド",
+        "color_purple" to "パープル",
+        "color_orange" to "オレンジ",
+        "color_red" to "レッド",
+        "color_pink" to "ピンク",
+        "color_teal" to "ティール",
+        "color_graphite" to "グラファイト",
+        "color_light_gray" to "ライトグレー",
+        "color_white" to "ホワイト",
+        "custom_color_wheel" to "自由カラー選択 (RGB/HSV)",
+        "copy_value" to "結果をコピー",
+        "copy_formula" to "数式をコピー",
+        "copy_formatted" to "詳細と取得元をコピー",
+        "copied_result_toast" to "結果をコピーしました",
+        "copied_formula_toast" to "数式をコピーしました",
+        "copied_summary_toast" to "詳細と取得元をコピーしました",
+        "wise_tax_local_label" to "現地名称",
+        "wise_tax_translated_label" to "意味",
+        "wise_tax_help_tooltip" to "この税金・手数料の説明を表示",
+        "error_send_report" to "報告を送信",
+        "error_write_context" to "状況メッセージを入力",
+        "error_context_placeholder" to "エラー発生前の状況を任意で入力してください...",
+        "error_open_github_issue" to "GitHub Issue を送信",
+        "feedback_sending" to "送信中...",
+        "feedback_sent" to "フィードバックを送信しました！",
+        "feedback_send_failed_body" to "メールを送信できませんでした。GitHub Issue を作成しますか？",
+        "yes_btn" to "はい",
+        "crash_dialog_title" to "前回のセッションが予期せず終了しました",
+        "crash_dialog_body" to "前回のセッションが異常終了しました。クラッシュレポートを送信しますか？",
+        "update_see_all" to "すべて表示",
+        "update_see_less" to "折りたたむ",
     ),
 )
 
@@ -791,59 +1049,75 @@ fun tr(lang: String, key: String): String =
 
 fun trChangelogText(lang: String): String = when (lang) {
     "pt_BR" -> """
-• v0.5.1: Correção real do prazo de 30 anos (BCB PTAX 1996–2026 em fatias < 2 MB; 30 anos esmaecido no Yahoo/Wise), novos prazos (15 dias, Trimestre, Semestre), Ano como padrão inicial, botão Gráficos unificado (Ctrl+G), botão Ajuda (?) retrátil com Atalhos (Ctrl+H), Comportamento da calculadora unificado e reorganização completa de Geral e Aparência, além de Changelogs alinhados ao padrão do inglês.
+> **Avisos (Limites Inevitáveis do Sistema):** No Android (APK fora da Google Play), as atualizações exigem permissão de fontes desconhecidas e confirmação no instalador do sistema; no iOS/macOS e Windows portátil abrem o [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-• v0.5.0: Períodos longos (15, 20 e 30 anos), Tempo customizado com validação estrita Data Início < Data Término, troca manual/automática de fontes nos gráficos e formatação global de data e hora sincronizada ao idioma.
+## [v0.5.2] - 2026-12-16
+### Funcionalidades Implementadas
+- **Todos:** Envio direto via Formspree, fallback para [GitHub Issues](https://github.com/TebaldiMaster/CoinCalc/issues/new), recuperação de crash, retenção de logs de 7 dias, cor exclusiva do gráfico dentro do card (10 cores), explicador dinâmico de imposto Wise, sincronização de fontes e cascata de período, 3 botões de cópia (`Copiar resultado`, `Copiar fórmula`, `Copiar resumo + fonte`) e links clicáveis.
+- **Android / Mobile:** Grade em pares na paisagem com rolagem automática ao gráfico, menu Fontes responsivo e seletor livre RGB/HSV + atalhos de teclado físico.
 
-• v0.4.4.1 (Android): Menus dropdown 100% opacos em todo o app e botões do Sobre arredondados e agrupados.
+## [v0.5.1]
+- Correção real de 30 anos (BCB PTAX 1996–2026), prazos 15d/Trimestre/Semestre, Ano padrão, ícone Gráficos e Ajuda (?) retrátil.
 
-• v0.4.4: Contraste automático adaptativo ao personalizar cores, seta Recolher ↑ e correção do pop-up Sobre.
+## [v0.5.0]
+- Períodos longos (15–30 anos), Tempo customizado estrito e formato global de data/hora.
 
-• v0.4.3.2: Cores dinâmicas, teclado retrátil, Configurações 100% opacas e Swap com recálculo imediato.
-
-• v0.4.3: Ícone unificado, tema Glass, bordas nos botões de moeda, calculadora interna por campo, gráficos Canvas e fluxo de atualização.
-
-• v0.4.2: Múltiplas moedas e cripto, subunidades (sat/Gwei/lamport/litoshi), Wise com IOF e relatório de erros.
+## [v0.4.4.1] - [v0.4.2]
+- Menus opacos, contraste automático, tema Glass, calculadora interna, gráficos Canvas, cripto e Wise.
 """.trimIndent()
     "es" -> """
-• v0.5.1: Corrección real del período de 30 años (BCB PTAX 1996–2026 en bloques < 2 MB; 30 años atenuado en Yahoo/Wise), nuevos plazos (15 días, Trimestre, Semestre), Año como valor inicial, icono Gráficos unificado, botón Ayuda (?) retráctil con Atajos, Comportamiento de la calculadora y reorganización de General/Apariencia, junto con Changelogs alineados al estándar en inglés.
+> **Avisos (Límites del Sistema):** En Android (APK), las actualizaciones requieren permiso de orígenes desconocidos e instalador del sistema; en iOS/macOS y Windows portátil abren [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-• v0.5.0: Períodos largos (15, 20 y 30 años), Rango personalizado estricto, cambio manual/automático de fuente en gráficos y formato global de fecha y hora.
+## [v0.5.2] - 2026-12-16
+### Funciones Implementadas
+- **Todos:** Envío directo Formspree, respaldo [GitHub Issues](https://github.com/TebaldiMaster/CoinCalc/issues/new), recuperación tras cierre inesperado, eliminación de logs tras 7 días, color de gráfico en tarjeta (10 colores), explicador dinámico Wise, sincronización de fuentes y cascada, 3 botones de copia (`Copiar resultado`, `Copiar fórmula`, `Copiar resumen + fuente`) y enlaces clicables.
+- **Android / Mobile:** Cuadrícula por pares en horizontal, menú Fuentes adaptativo y selector libre RGB/HSV + atajos físicos.
 
-• v0.4.4.1 (Android): Menús desplegables 100% opacos y botones redondeados en Acerca de.
-
-• v0.4.4: Contraste automático adaptativo, flecha Contraer ↑ y pop-up Acerca de estable.
-
-• v0.4.3.2 – v0.4.2: Colores dinámicos, tema Glass, calculadora interna por campo, gráficos Canvas y soporte cripto completo.
+## [v0.5.1] - [v0.4.2]
+- Corrección de 30 años (BCB PTAX), plazos nuevos, contraste adaptativo, tema Glass, calculadora interna, Canvas y cripto.
 """.trimIndent()
     "de" -> """
-• v0.5.1: Echte 30-Jahre-Korrektur (BCB PTAX 1996–2026 in Blöcken < 2 MB; 30 Jahre bei Yahoo/Wise abgeblendet), neue Zeiträume (15 Tage, Quartal, Halbjahr), Jahr als Startstandard, einheitliches Diagrammsymbol, einklappbares Hilfe-Menü (?) mit Kurzhilfen, einheitliche Rechner-Einstellung sowie neu strukturierte Allgemein- & Erscheinungsbild-Bereiche und angeglichenes Changelog.
+> **Warnhinweise (Systemgrenzen):** Unter Android (APK) erfordern Updates die Berechtigung für unbekannte Quellen und das System-Installationsprogramm; auf iOS/macOS & Windows Portable öffnen sich [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-• v0.5.0: Langfristige Zeiträume (15, 20, 30 Jahre), benutzerdefinierter Bereich mit strenger Prüfung, manueller/automatischer Quellenwechsel und globales Datums-/Zeitformat.
+## [v0.5.2] - 2026-12-16
+### Implementierte Funktionen
+- **Alle:** Direkter Formspree-Versand, [GitHub Issues](https://github.com/TebaldiMaster/CoinCalc/issues/new)-Fallback, Crash-Erkennung, 7-Tage-Log-Löschung, exklusive Diagrammfarbe in der Karte (10 Farben), Wise-Steuer-Erklärer, Quellensynchronisierung & Zeitraum-Kaskade, 3 Kopier-Buttons (`Ergebnis`, `Formel`, `Zusammenfassung + Quelle`) und klickbare Links.
+- **Android / Mobile:** Querformat-Paarraster, responsives Quellen-Menü und freier RGB/HSV-Wähler + Hardware-Tastaturkürzel.
 
-• v0.4.4.1 – v0.4.2: Blickdichte Menüs, Glass-Design, adaptiver Kontrast, interaktive Canvas-Diagramme und vollständige Krypto-Unterstützung.
+## [v0.5.1] - [v0.4.2]
+- Echte 30-Jahre-Daten (BCB PTAX), benutzerdefinierter Zeitraum, Glass-Design, adaptiver Kontrast, Canvas-Diagramme & Krypto.
 """.trimIndent()
     "fr" -> """
-• v0.5.1 : Correction réelle des 30 ans (BCB PTAX 1996–2026 par tranches < 2 Mo ; 30 ans grisé sur Yahoo/Wise), nouvelles périodes (15 jours, Trimestre, Semestre), Année par défaut, bouton Graphiques unifié, menu Aide (?) rétractable avec Raccourcis, Comportement de la calculatrice unifié, réorganisation de Général/Apparence et journaux alignés sur le modèle anglais.
+> **Avertissements (Limites OS) :** Sur Android (APK), les mises à jour exigent l'autorisation de sources inconnues et l'installeur système ; sur iOS/macOS et Windows portable, elles ouvrent [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-• v0.5.0 : Périodes longues (15, 20, 30 ans), plage personnalisée stricte, bascule manuelle/auto des sources graphiques et format global date/heure.
+## [v0.5.2] - 2026-12-16
+### Fonctionnalités Implémentées
+- **Tous :** Envoi direct Formspree, repli [GitHub Issues](https://github.com/TebaldiMaster/CoinCalc/issues/new), reprise après crash, suppression des journaux après 7 jours, couleur graphique dans la carte (10 couleurs), aide fiscale Wise, synchro des sources, 3 boutons de copie (`Résultat`, `Formule`, `Résumé + source`) et liens cliquables.
+- **Android / Mobile :** Paires en mode paysage, menu Sources adaptatif, sélecteur libre RGB/HSV et raccourcis clavier physique.
 
-• v0.4.4.1 – v0.4.2 : Menus 100 % opaques, thème Glass, contraste automatique, graphiques Canvas et prise en charge crypto complète.
+## [v0.5.1] - [v0.4.2]
+- Correction 30 ans (BCB PTAX), périodes 15j/Trimestre/Semestre, thème Glass, contraste auto, graphiques Canvas et crypto.
 """.trimIndent()
     "ja" -> """
-• v0.5.1: 30年期間の実データ修正（BCB PTAX 1996〜2026を2MB未満で分割取得、Yahoo/Wiseでは30年を非対応無効化）、新期間追加（15日・四半期・半期）、初期期間を「年間」に変更、統合されたチャートアイコン、折りたたみ可能な「ヘルプ (?)」ショートカットパネル、電卓の動作と一般／外観タブの整理、英語基準に沿った変更履歴の整備。
+> **注意事項（OS上の制約）:** Android (APK) の更新には提供元不明アプリの許可とシステムインストーラーの確認が必要です。iOS / macOS / ポータブル版 Windows では [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases) を開きます。
 
-• v0.5.0: 長期期間（15・20・30年）、厳密な日付検証付きカスタム範囲、チャート取得元の手動/自動切替、言語連動の日時形式。
+## [v0.5.2] - 2026-12-16
+### 実装された機能
+- **全プラットフォーム:** Formspree 直接送信、[GitHub Issues](https://github.com/TebaldiMaster/CoinCalc/issues/new) フォールバック、クラッシュ復旧通知、7日間ログ自動削除、カード内グラフ色選択（10色固定）、Wise税制解説、取得元同期＆期間フォールバック、3種のコピーボタン（結果・数式・詳細+取得元）、クリック可能なリンク。
+- **Android / モバイル:** 横画面での2列ペア表示、可変幅「取得元」ボタン、自由 RGB/HSV ピッカー、物理キーボードショートカット。
 
-• v0.4.4.1 – v0.4.2: 不透明メニュー、Glassテーマ、自動コントラスト、Canvasチャート、暗号資産およびWise手数料対応。
+## [v0.5.1] - [v0.4.2]
+- 30年チャート修正 (BCB PTAX)、長期期間、Glassテーマ、自動コントラスト、Canvasチャート、暗号資産対応。
 """.trimIndent()
     else -> """
-• v0.5.1: Genuine 30-year chart fix (BCB PTAX 1996–2026 in < 2 MB slices; unsupported 30y dimmed on Yahoo/Wise), new timeframes (15 days, Quarter, Semester), Year as first-run default, unified Charts header icon, retractable Help (?) Shortcuts drawer, unified Calculator behavior option, reorganized General & Appearance tabs, and English-aligned Changelogs across languages.
+> **Warnings (OS Constraints):** On Android (APK), updates require unknown-sources permission and system installer confirmation; on iOS/macOS and portable Windows they open [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-• v0.5.0: Long-term periods (15y, 20y, 30y), custom range with strict Start < End validation, Manual/Auto chart source switching, and global locale-aware Date & Time formatting.
+## [v0.5.2] - 2026-12-16
+### Features Implemented
+- **All Platforms:** Direct Formspree delivery, [GitHub Issues](https://github.com/TebaldiMaster/CoinCalc/issues/new) fallback, next-launch crash recovery, 7-day log retention toggle, exclusive in-card chart colors (10 presets), dynamic Wise tax explainer, source sync & period cascade, 3 copy buttons (`Copy result`, `Copy formula`, `Copy summary + source`), and clickable Markdown links.
+- **Android / Mobile:** Landscape paired grid with auto-scroll to chart, responsive Sources button, free RGB/HSV color picker, and hardware keyboard shortcuts.
 
-• v0.4.4.1 (Android): 100% opaque dropdowns everywhere and Zorin/Libadwaita-style rounded About boxes.
-
-• v0.4.4 – v0.4.2: Adaptive auto-contrast, Glass theme, Canvas interactive charts, multi-currency/crypto units, and Wise tax estimates.
+## [v0.5.1] - [v0.4.2]
+- Genuine 30-year chart fix (BCB PTAX), new timeframes (15d/Quarter/Semester), Year default, Glass theme, adaptive contrast, Canvas charts, and multi-currency/crypto units.
 """.trimIndent()
 }

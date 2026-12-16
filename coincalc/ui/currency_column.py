@@ -5,11 +5,25 @@ from typing import Callable
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import Gdk, GLib, Gtk
+from gi.repository import Gdk, GLib, Gtk, Pango
 
 from ..calculator import evaluate_expression, format_amount, is_math_expression
 from ..currencies import get_currency, is_crypto, search_currencies
 from ..i18n import tr
+from .theme import CHART_COLOR_PRESETS
+
+_CHART_COLOR_KEYS = [
+    ("color_blue", "#3584e4"),
+    ("color_emerald", "#2ec27e"),
+    ("color_purple", "#9141ac"),
+    ("color_orange", "#e66100"),
+    ("color_red", "#e01b24"),
+    ("color_pink", "#d14d72"),
+    ("color_teal", "#2190a4"),
+    ("color_graphite", "#1c1e24"),
+    ("color_light_gray", "#cbd5e1"),
+    ("color_white", "#ffffff"),
+]
 
 
 class CurrencyColumn(Gtk.Box):
@@ -29,6 +43,10 @@ class CurrencyColumn(Gtk.Box):
         on_scale_changed: Callable[[int, str], None],
         display_mode: str = "code_name",
         on_toggle_keypad: Callable[[], None] | None = None,
+        on_wise_tax_help: Callable[[int], None] | None = None,
+        on_chart_color_changed: Callable[[int, str], None] | None = None,
+        chart_color: str = "#3584e4",
+        disabled_currencies: set[str] | None = None,
     ) -> None:
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.index = index
@@ -44,6 +62,11 @@ class CurrencyColumn(Gtk.Box):
         self._on_copy_formatted = on_copy_formatted
         self._on_scale_changed = on_scale_changed
         self._on_toggle_keypad = on_toggle_keypad
+        self._on_wise_tax_help = on_wise_tax_help
+        self._on_chart_color_changed = on_chart_color_changed
+        self.chart_color = chart_color
+        self._disabled_currencies: set[str] = set(disabled_currencies or ())
+        self._used_chart_colors: set[str] = set()
         self._updating_text = False
         self._syncing_cat = False
         self._has_focus = False
@@ -126,14 +149,25 @@ class CurrencyColumn(Gtk.Box):
         self.scale_box.set_visible(False)
         self.append(self.scale_box)
 
-        # Wise tax / fee deduction description (dedicated line below value)
+        # Wise tax / fee deduction description (dedicated wrapping line + ? explainer button)
+        self.tax_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+        self.tax_box.set_visible(False)
         self.tax_label = Gtk.Label(xalign=0.0)
         self.tax_label.add_css_class("coincalc-expr-badge")
-        self.tax_label.set_ellipsize(3)
-        self.tax_label.set_visible(False)
-        self.append(self.tax_label)
+        self.tax_label.set_wrap(True)
+        self.tax_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        self.tax_label.set_hexpand(True)
+        self.tax_box.append(self.tax_label)
 
-        # Bottom bar: unit rate + copy buttons
+        self.tax_help_btn = Gtk.Button.new_from_icon_name("dialog-question-symbolic")
+        self.tax_help_btn.add_css_class("flat")
+        self.tax_help_btn.add_css_class("circular")
+        self.tax_help_btn.set_valign(Gtk.Align.START)
+        self.tax_help_btn.connect("clicked", lambda _b: self._on_wise_tax_help and self._on_wise_tax_help(self.index))
+        self.tax_box.append(self.tax_help_btn)
+        self.append(self.tax_box)
+
+        # Bottom bar: unit rate + 3 copy buttons (Result | Formula f(x) | Summary + Source)
         bottom_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
         self.rate_label = Gtk.Label(xalign=0.0)
         self.rate_label.add_css_class("coincalc-rate-label")
@@ -144,8 +178,17 @@ class CurrencyColumn(Gtk.Box):
         self.copy_val_btn = Gtk.Button.new_from_icon_name("edit-copy-symbolic")
         self.copy_val_btn.add_css_class("flat")
         self.copy_val_btn.add_css_class("circular")
-        self.copy_val_btn.connect("clicked", lambda _b: self._copy_text(self.entry.get_text()))
+        self.copy_val_btn.connect("clicked", lambda _b: self._copy_evaluated_result())
         bottom_box.append(self.copy_val_btn)
+
+        self.copy_formula_btn = Gtk.Button()
+        self._copy_fx_lbl = Gtk.Label()
+        self._copy_fx_lbl.set_markup('<span font_family="serif" font_style="italic" font_weight="bold">fx</span>')
+        self.copy_formula_btn.set_child(self._copy_fx_lbl)
+        self.copy_formula_btn.add_css_class("flat")
+        self.copy_formula_btn.add_css_class("circular")
+        self.copy_formula_btn.connect("clicked", lambda _b: self._copy_formula_text())
+        bottom_box.append(self.copy_formula_btn)
 
         self.copy_fmt_btn = Gtk.Button.new_from_icon_name("view-list-symbolic")
         self.copy_fmt_btn.add_css_class("flat")
@@ -154,6 +197,30 @@ class CurrencyColumn(Gtk.Box):
         bottom_box.append(self.copy_fmt_btn)
 
         self.append(bottom_box)
+
+        # In-card Chart Color picker (strictly visible in Charts mode from 2nd currency onward)
+        self.chart_color_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.chart_color_box.set_visible(False)
+        self.chart_color_title = Gtk.Label(xalign=0.0)
+        self.chart_color_title.add_css_class("coincalc-rate-label")
+        self.chart_color_title.set_hexpand(True)
+        self.chart_color_box.append(self.chart_color_title)
+
+        self.chart_color_btn = Gtk.MenuButton()
+        self.chart_color_btn.add_css_class("flat")
+        self.chart_color_btn.add_css_class("coincalc-mini-toggle")
+        cc_inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self._chart_dot = Gtk.Box()
+        self._chart_dot.set_size_request(12, 12)
+        self._chart_dot.set_valign(Gtk.Align.CENTER)
+        self._chart_color_lbl = Gtk.Label(xalign=0.0)
+        cc_inner.append(self._chart_dot)
+        cc_inner.append(self._chart_color_lbl)
+        cc_inner.append(Gtk.Image.new_from_icon_name("pan-down-symbolic"))
+        self.chart_color_btn.set_child(cc_inner)
+        self._build_chart_color_popover()
+        self.chart_color_box.append(self.chart_color_btn)
+        self.append(self.chart_color_box)
 
         self.copied_label = Gtk.Label(xalign=1.0)
         self.copied_label.add_css_class("coincalc-expr-badge")
@@ -218,6 +285,10 @@ class CurrencyColumn(Gtk.Box):
         for cur in items:
             row = Gtk.ListBoxRow()
             row.currency_code = cur.code
+            is_taken = cur.code in self._disabled_currencies and cur.code != self.code
+            row.set_sensitive(not is_taken)
+            row.set_activatable(not is_taken)
+            row.set_opacity(0.40 if is_taken else 1.0)
             hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             hbox.set_margin_top(6)
             hbox.set_margin_bottom(6)
@@ -231,11 +302,81 @@ class CurrencyColumn(Gtk.Box):
             self._list_box.append(row)
 
     def _on_row_activated(self, _lb: Gtk.ListBox, row: Gtk.ListBoxRow) -> None:
+        if not row.get_sensitive():
+            return
         code = getattr(row, "currency_code", None)
         if code:
             self.selector_btn.get_popover().popdown()
             self.set_currency(code)
             self._on_currency_changed(self.index, code)
+
+    def set_disabled_currencies(self, codes: set[str]) -> None:
+        self._disabled_currencies = set(codes) - {self.code}
+        self._populate_list(search_currencies(self._search_entry.get_text(), self.category))
+
+    def _build_chart_color_popover(self) -> None:
+        pop = Gtk.Popover()
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        box.set_margin_top(4)
+        box.set_margin_bottom(4)
+        box.set_margin_start(4)
+        box.set_margin_end(4)
+        self._cc_listbox = Gtk.ListBox()
+        self._cc_listbox.set_selection_mode(Gtk.SelectionMode.NONE)
+        self._cc_listbox.connect("row-activated", self._on_chart_color_row_activated)
+        box.append(self._cc_listbox)
+        pop.set_child(box)
+        pop.connect("show", lambda _p: self._populate_chart_color_list())
+        self.chart_color_btn.set_popover(pop)
+
+    def _populate_chart_color_list(self) -> None:
+        while True:
+            r = self._cc_listbox.get_row_at_index(0)
+            if r is None:
+                break
+            self._cc_listbox.remove(r)
+        for key, hex_val in _CHART_COLOR_KEYS:
+            row = Gtk.ListBoxRow()
+            row.hex_color = hex_val
+            used_elsewhere = hex_val.lower() in self._used_chart_colors and hex_val.lower() != self.chart_color.lower()
+            row.set_sensitive(not used_elsewhere)
+            row.set_activatable(not used_elsewhere)
+            row.set_opacity(0.38 if used_elsewhere else 1.0)
+            hb = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            hb.set_margin_top(4)
+            hb.set_margin_bottom(4)
+            hb.set_margin_start(6)
+            hb.set_margin_end(6)
+            dot = Gtk.Box()
+            dot.set_size_request(14, 14)
+            dot.set_valign(Gtk.Align.CENTER)
+            prov = Gtk.CssProvider()
+            prov.load_from_data(f"box {{ background: {hex_val}; border-radius: 999px; border: 1px solid alpha(#888, 0.5); }}".encode())
+            dot.get_style_context().add_provider(prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            hb.append(dot)
+            hb.append(Gtk.Label(label=tr(self.lang, key), xalign=0.0))
+            row.set_child(hb)
+            self._cc_listbox.append(row)
+
+    def _on_chart_color_row_activated(self, _lb: Gtk.ListBox, row: Gtk.ListBoxRow) -> None:
+        if not row.get_sensitive():
+            return
+        hex_val = getattr(row, "hex_color", None)
+        if hex_val:
+            self.chart_color_btn.get_popover().popdown()
+            self.set_chart_color_state(True, hex_val, self._used_chart_colors)
+            if self._on_chart_color_changed:
+                self._on_chart_color_changed(self.index, hex_val)
+
+    def set_chart_color_state(self, visible: bool, hex_color: str, used_colors: set[str]) -> None:
+        self.chart_color = hex_color
+        self._used_chart_colors = {c.lower() for c in used_colors}
+        self.chart_color_box.set_visible(visible and self.index >= 1)
+        prov = Gtk.CssProvider()
+        prov.load_from_data(f"box {{ background: {hex_color}; border-radius: 999px; border: 1px solid alpha(#888, 0.55); }}".encode())
+        self._chart_dot.get_style_context().add_provider(prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        key = next((k for k, h in _CHART_COLOR_KEYS if h.lower() == hex_color.lower()), "color_blue")
+        self._chart_color_lbl.set_text(tr(self.lang, key))
 
     def _format_selector_label(self, cur) -> str:
         name = cur.name_pt if self.lang == "pt_BR" else cur.name_en
@@ -310,9 +451,13 @@ class CurrencyColumn(Gtk.Box):
     def set_rate_info(self, text: str) -> None:
         self.rate_label.set_text(text)
 
-    def set_tax_info(self, text: str) -> None:
+    def set_tax_info(self, text: str, tooltip: str = "") -> None:
         self.tax_label.set_text(text)
-        self.tax_label.set_visible(bool(text))
+        if tooltip:
+            self.tax_help_btn.set_tooltip_text(tooltip)
+        else:
+            self.tax_help_btn.set_tooltip_text(tr(self.lang, "wise_tax_help_tooltip"))
+        self.tax_box.set_visible(bool(text))
 
     def update_translations(self, lang: str) -> None:
         self.lang = lang
@@ -321,11 +466,38 @@ class CurrencyColumn(Gtk.Box):
         self._search_entry.set_placeholder_text(tr(lang, "search_currency"))
         self.remove_btn.set_tooltip_text(tr(lang, "remove_currency"))
         self.copy_val_btn.set_tooltip_text(tr(lang, "copy_value"))
+        self.copy_formula_btn.set_tooltip_text(tr(lang, "copy_formula"))
         self.copy_fmt_btn.set_tooltip_text(tr(lang, "copy_formatted"))
+        self.chart_color_title.set_text(tr(lang, "chart_custom_color"))
+        key = next((k for k, h in _CHART_COLOR_KEYS if h.lower() == self.chart_color.lower()), "color_blue")
+        self._chart_color_lbl.set_text(tr(lang, key))
+        self.tax_help_btn.set_tooltip_text(tr(lang, "wise_tax_help_tooltip"))
         self.copied_label.set_text(tr(lang, "copied"))
         self._selector_label.set_text(self._format_selector_label(get_currency(self.code)))
         self._populate_list(search_currencies(self._search_entry.get_text(), self.category))
         self._sync_entry_calc_icon()
+
+    def _copy_evaluated_result(self) -> None:
+        raw = self.entry.get_text().strip()
+        if not raw:
+            return
+        if is_math_expression(raw):
+            val = evaluate_expression(raw)
+            if val is not None:
+                self._copy_text(f"{val:.10f}".rstrip("0").rstrip(".") if "." in f"{val:.10f}" else str(val))
+                return
+        self._copy_text(raw)
+
+    def _copy_formula_text(self) -> None:
+        raw = self.entry.get_text().strip()
+        if not raw:
+            return
+        if is_math_expression(raw):
+            val = evaluate_expression(raw)
+            if val is not None:
+                self._copy_text(f"{raw} = {val:.6f}".rstrip("0").rstrip("."))
+                return
+        self._copy_text(f"{raw} {self.code}")
 
     def _sync_entry_calc_icon(self) -> None:
         if self._has_focus:

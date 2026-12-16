@@ -8,7 +8,7 @@
 
 **Nativer GTK 4 & Libadwaita Währungsrechner und Wechselkurs-Tracker für Linux.**
 
-[![Version](https://img.shields.io/badge/Version-0.5.1-blue.svg)](CHANGELOG.de.md)
+[![Version](https://img.shields.io/badge/Version-0.5.2-blue.svg)](CHANGELOG.de.md)
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -22,23 +22,30 @@
 
 **CoinCalc** integriert sich nahtlos in Zorin OS und GNOME und bietet schnelle Währungsumrechnungen sowie historische Kursanalysen — inklusive **Wise**-Gebührensimulation, Offline-Cache und umfangreicher Anpassung.
 
+## Hinweise (Warnings)
+
+> Nicht umsetzbare Betriebssystembeschränkungen gemäß [`WARNINGS.md`](../WARNINGS.md):
+- **Android (`.apk`):** Außerhalb von Google Play blockiert Android stille APK-Updates ohne System-Installationsdialog; CoinCalc führt zur Berechtigung und startet das `.apk`.
+- **iOS (`.ipa` Sideload):** Apples Sandbox verbietet direkte `.ipa`-Installation außerhalb des App Stores; CoinCalc zeigt ein Schritt-für-Schritt-Tutorial (`AltStore` / `SideStore` / `Sideloadly`, Erneuerung alle 7 Tage).
+- **macOS (`.dmg`) & Portables Windows (`.zip`):** Öffnet GitHub Releases zum Download statt stiller Ersetzung (`flatpak update` unter Linux Flatpak).
+
 ## Funktionen
 
 - **Mehrwährungsrechner (2 bis 4 Spalten):** Bis zu 4 Währungen gleichzeitig (`+` / `×`), bidirektionale Bearbeitung, benachbartes Tauschen (`⇄`) und Speicherung der zuletzt genutzten Währungen.
 - **Simultane Kursquellen (Fiat + Krypto):** **Wise** (inkl. Gebühr/Steuer), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (EZB)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada**, **Open ExchangeRate-API** + **CoinGecko**, **Binance**, **Kraken** und **Yahoo Finance (Crypto)** für 12 Kryptos/Stablecoins + **Pearl (`PEARL`)**, mit Untereinheiten-Skalen (`sat`, `Gwei`, `lamport`, `litoshi`) und automatischem Quellenwechsel.
 - **Zoom & Dynamische Skalierung:** `Ctrl + Scroll`, `Ctrl+0`, Prozentwert unter Erscheinungsbild und automatische Fensterskalierung.
-- **Integrierter Rechner:** Mathematische Ausdrücke (`150 + 45`, `200 * 1.15`, `%`), Rechnersymbol direkt im fokussierten Desktop-Feld (**Manuell** / **Automatisch**) und **`Einklappen ↑`**-Schaltfläche (`Ctrl+T`).
-- **Einfach- & Diagramme-Modus (`Ctrl+G`) & Hilfe (`?` / `Ctrl+H`):** Interaktive **Cairo**-Verlaufsdiagramme (**1h**, **24h**, **Woche**, **15 Tage**, **Monat**, **Quartal**, **Halbjahr**, **Jahr** [Standard], **Jahrzehnt**, **15J**, **20J**, **30J** [1996–2026 über BCB PTAX], **Benutzerdefiniert** mit Desktop-Kalender / nativem Mobile-Dialog & `Start < Ende`-Prüfung), **Manueller/Automatischer Diagramm-Quellenwechsel + smarte Quellenliste**, Min, Max, Änderung (`%`) und Hover-Tooltip.
-- **Einstellungen (`Ctrl+,` / `Ctrl+S`):** 2–10 Nachkommastellen, **Glass**-Standarddesign (Android)/System/Hell/Dunkel, Akzent-, Schrift- & Hintergrundfarbe, **Automatischer Kontrast (`WCAG >= 4.2:1`)**, sprachabhängiges **Datums- & Zeitformat**, Standardanzeige **`Kürzel — Name`**, mobile Eingabe (**interner Rechner vs. Zifferntastatur**), gegliederte Reiter **Allgemein** & **Erscheinungsbild**, **Über** mit Website & **Weitere Plattformen**, 6-sprachiger Changelog & geführte Updates.
-- **Diagnose & Feedback:** Fehlercodes (`CC-NET-001`), optionales Sitzungsprotokoll und 1-Klick-E-Mail-Bericht.
+- **Integrierter Rechner & 3 Kopier-Aktionen:** Mathematische Ausdrücke (`150 + 45`, `200 * 1.15`, `%`), Rechnersymbol im fokussierten Desktop-Feld (**Manuell** / **Automatisch**), **`Einklappen ↑`** sowie **Ergebnis**, **Formel (`𝑓𝑥`)** und **Zusammenfassung + Quelle** kopieren (inkl. Toast-Meldung mobil).
+- **Einfach- & Diagramme-Modus (`Ctrl+G`) & Modale Hilfe (`?` / `Ctrl+H`):** Interaktive **Cairo**-Verlaufsdiagramme (**1h**–**30J**, **Benutzerdefiniert**) mit **Manueller/Automatischer Kaskade**, **getrennter Quellen-Synchronisation**, **10-Farben-Auswahl direkt in der Karte**, Min, Max, Änderung (`%`) und Tooltip.
+- **Einstellungen (`Ctrl+,` / `Ctrl+S`):** 2–10 Nachkommastellen, **Glass** (Android)/System/Hell/Dunkel, **freier RGB/HSV-Farbwähler** auf allen Plattformen, **Automatischer Kontrast (`WCAG >= 4.2:1`)**, **Desktop-Verknüpfungsassistent**, **Datums- & Zeitformat**, **`Kürzel — Name`**, 6-sprachiger Changelog & geführte Updates.
+- **Diagnose & Feedback:** Einheitlicher Fehlerkatalog [`ERRORS_GUIDE.md`](../ERRORS_GUIDE.md) (`CC-*`), Absturzbericht beim Neustart, automatische 7-Tage-Logbereinigung und direkter **Formspree**-Versand + **GitHub Issues**.
 
 ## Technologien
 
-- **Python 3, GTK 4 & Libadwaita (`PyGObject`), Cairo (`pycairo`), CSS & SVG:** Native Linux-Version sowie Windows GTK 4 (`PyInstaller`).
+- **Python 3, GTK 4 & Libadwaita + Pango (`PyGObject`), Cairo (`pycairo`), CSS & SVG:** Native Linux-Version, Desktop-Verknüpfung sowie Windows GTK 4 (`PyInstaller`).
 - **Dart & Flutter (`flutter_app/`):** Plattformübergreifende **Material You (Material 3)**-Builds für **Windows**, **iOS** und **macOS** (`fl_chart`, `http`, `shared_preferences`, `url_launcher`).
-- **Kotlin & Jetpack Compose (`android_kotlin/`):** Native Android-App mit **Glassmorphism**-Design, `Canvas`-Diagrammen, `FileProvider` und R8/ProGuard (`Gradle`).
-- **HTML5, CSS3 & JavaScript (`site/`):** Offizielle Website auf GitHub Pages.
-- **Paketierung & CI/CD:** `.deb`, `.flatpak`, **Inno Setup** (`.exe`), `.ipa`, `.dmg`, SVG/PNG/ICO und **GitHub Actions**.
+- **Kotlin & Jetpack Compose (`android_kotlin/`):** Native Android-App mit **Glassmorphism**-Design, `Canvas`-Diagrammen, Hardware-Tastenkürzeln, `FileProvider` und R8/ProGuard (`Gradle`).
+- **HTML5, CSS3 & JavaScript (`site/`):** Offizielle Website auf GitHub Pages mit direkter **Formspree REST API**.
+- **Paketierung & CI/CD:** `.deb`, `.flatpak`, **Inno Setup** (`.exe`), `.ipa`, `.dmg` (`/Applications`-Symlink), SVG/PNG/ICO und **GitHub Actions**.
 
 ## Kompatibilität & Systemanforderungen
 
@@ -91,32 +98,24 @@
 | :--- | :--- |
 | `Ctrl+R` | Kurse aktualisieren |
 | `Ctrl+G` | Einfach / Diagramme wechseln |
-| `Ctrl+H` | Hilfe / Tastenkürzel ein-/ausblenden |
-| `Ctrl+T` | Rechner ein-/ausblenden |
+| `Ctrl+H` | Modales Hilfe-Fenster (Tastenkürzel) |
 | `Ctrl + Scroll` / `Ctrl+0` | Zoom (+ / - / 100%) |
 | `Ctrl+,` / `Ctrl+S` | Einstellungen öffnen |
 
 ## Feedback & Fehlerberichte
 
-Feedback hilft, **CoinCalc** zu verbessern! [Erstellen Sie ein GitHub-Issue](https://github.com/TebaldiMaster/CoinCalc/issues/new) ([Issues ansehen](https://github.com/TebaldiMaster/CoinCalc/issues)), nutzen Sie den Feedback-Bereich auf [tebaldimaster.github.io/CoinCalc](https://tebaldimaster.github.io/CoinCalc/) oder in der App **Einstellungen → Hilfe → Feedback senden** / **Fehler melden**.
+Feedback hilft, **CoinCalc** zu verbessern! [Erstellen Sie ein GitHub-Issue](https://github.com/TebaldiMaster/CoinCalc/issues/new) ([Issues ansehen](https://github.com/TebaldiMaster/CoinCalc/issues)), senden Sie direkt über **Formspree** auf [tebaldimaster.github.io/CoinCalc](https://tebaldimaster.github.io/CoinCalc/) oder nutzen Sie **Einstellungen → Hilfe → Feedback senden** / **Bericht senden** (`ERRORS_GUIDE.md`).
 
 ## Datenschutz
 
 **CoinCalc** erfasst keine automatische Telemetrie und keine Nutzungsdaten im Hintergrund.
-Die **einzigen** erfassten Daten dienen ausschließlich **Fehler-/Absturzberichten sowie Feedback**, und **auch das ist völlig optional** — es wird nichts automatisch gesendet. Ein E-Mail-Entwurf (`mailto:`) wird nur geöffnet, wenn Sie ausdrücklich auf **Fehler melden** oder **Feedback senden** klicken (eine Antwort-E-Mail-Adresse ist ebenfalls optional).
+Die **einzigen** übermittelten Daten dienen expliziten **Feedback- oder Fehler-/Absturzberichten** (`Formspree` POST oder optional **GitHub Issue**) — nichts wird automatisch gesendet. Antwort-Adresse und Kontext sind optional, lokale Logs werden standardmäßig nach **7 Tagen** gelöscht.
 
 ## Missing Features (Plattform-Parität)
 
-> Verfolgt in [`MISSING_FEATURES.md`](../MISSING_FEATURES.md) — aktuelle Einschränkungen außerhalb von Desktop-Linux (GTK 4):
-- **Natives Android (`android_kotlin/`):**
-  - Stille Selbstaktualisierung ohne System-Installationsdialog ist außerhalb von Google Play durch Android eingeschränkt (CoinCalc führt zur Berechtigung und startet den `.apk`-Installer direkt).
-  - Freies RGBA-Farbrad (`ColorWheel`): nutzt kuratierte Kontrast-Paletten.
-  - Physische Tastenkürzel (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): mobil durch App-Leiste und Zoom-Regler ersetzt.
-- **Flutter (`flutter_app/` — iOS, macOS, Windows):**
-  - **iOS:** Apples Sandbox verbietet direkte `.ipa`-Installation; CoinCalc zeigt ein Schritt-für-Schritt-Tutorial (`SideStore`/`AltStore`/`Sideloadly`).
-  - **macOS / Portables Windows:** Öffnet die GitHub-Release-Seite für `.dmg` bzw. `.exe`/`.zip`.
-  - Freies RGBA-Farbrad sowie GTK-spezifische Gesten.
-- **Natives Linux (`coincalc/` — GTK 4):** Keine fehlenden Funktionen (`flatpak update` direkt bei Flatpak).
+> Verfolgt in [`MISSING_FEATURES.md`](../MISSING_FEATURES.md) (OS-bedingte Update-Einschränkungen in [`WARNINGS.md`](../WARNINGS.md)):
+
+Keine fehlenden Funktionen.
 
 ## Geplante Funktionen (Roadmap)
 

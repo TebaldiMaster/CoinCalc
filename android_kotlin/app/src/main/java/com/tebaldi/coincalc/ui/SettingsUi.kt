@@ -1,6 +1,7 @@
 package com.tebaldi.coincalc.ui
 
 import android.content.Intent
+import android.graphics.Color as AndroidColor
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -21,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -77,6 +79,10 @@ fun SettingsScreenDialog(
     var showLicense by remember { mutableStateOf(false) }
     var showReleaseChanges by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
     var feedbackText by remember { mutableStateOf("") }
+    var feedbackEmail by remember { mutableStateOf("") }
+    var sendingFeedback by remember { mutableStateOf(false) }
+    var showFeedbackFailPrompt by remember { mutableStateOf<String?>(null) }
+    var colorPickerRequest by remember { mutableStateOf<Pair<Long, (Long) -> Unit>?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     val baseBg = MaterialTheme.colorScheme.background
@@ -120,7 +126,7 @@ fun SettingsScreenDialog(
                             titleContentColor = safeOnBg,
                             navigationIconContentColor = safeOnBg,
                         ),
-                        title = { Text("${tr(lang, "settings")} · v0.5.1") },
+                        title = { Text("${tr(lang, "settings")} · v$ANDROID_APP_VERSION") },
                         navigationIcon = {
                             IconButton(onClick = onClose) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -186,11 +192,32 @@ fun SettingsScreenDialog(
                                 colors = CardDefaults.cardColors(containerColor = opaqueCard),
                             ) {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    SwitchRow(
-                                        label = tr(lang, "auto_fallback"),
-                                        checked = settings.autoFallbackSource,
-                                        onCheckedChange = { onUpdateSettings(settings.copy(autoFallbackSource = it)) },
-                                    )
+                                    var afbOpen by remember { mutableStateOf(false) }
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Text(tr(lang, "auto_fallback"), modifier = Modifier.weight(1f))
+                                        Box {
+                                            val afbKey = if (settings.autoFallbackSource) "chart_fallback_auto" else "chart_fallback_manual"
+                                            OutlinedButton(onClick = { afbOpen = true }) {
+                                                Text(tr(lang, afbKey), maxLines = 1)
+                                            }
+                                            DropdownMenu(
+                                                expanded = afbOpen,
+                                                onDismissRequest = { afbOpen = false },
+                                                containerColor = opaqueCard,
+                                                tonalElevation = 0.dp,
+                                            ) {
+                                                listOf(false to "chart_fallback_manual", true to "chart_fallback_auto").forEach { (flag, k) ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(tr(lang, k)) },
+                                                        onClick = {
+                                                            afbOpen = false
+                                                            onUpdateSettings(settings.copy(autoFallbackSource = flag))
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                     var cfmOpen by remember { mutableStateOf(false) }
                                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                                         Text(tr(lang, "chart_fallback_mode"), modifier = Modifier.weight(1f))
@@ -211,6 +238,37 @@ fun SettingsScreenDialog(
                                                         onClick = {
                                                             cfmOpen = false
                                                             onUpdateSettings(settings.copy(chartFallbackMode = id))
+                                                        },
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    var syncOpen by remember { mutableStateOf(false) }
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Text(tr(lang, "chart_sync_source"), modifier = Modifier.weight(1f))
+                                        Box {
+                                            val sk = if (settings.chartSourceSync == "auto") "chart_fallback_auto" else "chart_fallback_manual"
+                                            OutlinedButton(onClick = { syncOpen = true }) {
+                                                Text(tr(lang, sk), maxLines = 1)
+                                            }
+                                            DropdownMenu(
+                                                expanded = syncOpen,
+                                                onDismissRequest = { syncOpen = false },
+                                                containerColor = opaqueCard,
+                                                tonalElevation = 0.dp,
+                                            ) {
+                                                listOf("auto" to "chart_fallback_auto", "manual" to "chart_fallback_manual").forEach { (id, k) ->
+                                                    DropdownMenuItem(
+                                                        text = { Text(tr(lang, k)) },
+                                                        onClick = {
+                                                            syncOpen = false
+                                                            onUpdateSettings(
+                                                                settings.copy(
+                                                                    chartSourceSync = id,
+                                                                    chartSource = if (id == "auto") "" else settings.chartSource,
+                                                                ),
+                                                            )
                                                         },
                                                     )
                                                 }
@@ -241,8 +299,17 @@ fun SettingsScreenDialog(
                                         label = tr(lang, "persist_logs"),
                                         checked = settings.persistLogs,
                                         onCheckedChange = {
-                                            SessionLogger.setPersist(it)
+                                            SessionLogger.setPersist(it, settings.deleteLogsAfter7Days)
                                             onUpdateSettings(settings.copy(persistLogs = it))
+                                        },
+                                    )
+                                    SwitchRow(
+                                        label = tr(lang, "delete_logs_7d"),
+                                        checked = settings.deleteLogsAfter7Days,
+                                        enabled = settings.persistLogs,
+                                        onCheckedChange = {
+                                            SessionLogger.setPersist(settings.persistLogs, it)
+                                            onUpdateSettings(settings.copy(deleteLogsAfter7Days = it))
                                         },
                                     )
                                 }
@@ -471,7 +538,7 @@ fun SettingsScreenDialog(
                                     }
 
                                     Text(tr(lang, "accent_color"), fontWeight = FontWeight.Medium)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         ACCENT_PRESETS.forEach { hex ->
                                             ColorDot(
                                                 color = Color(hex),
@@ -479,6 +546,14 @@ fun SettingsScreenDialog(
                                                 onClick = { onUpdateSettings(settings.copy(accentColor = hex)) },
                                             )
                                         }
+                                        OutlinedButton(
+                                            onClick = {
+                                                colorPickerRequest = settings.accentColor to { picked ->
+                                                    onUpdateSettings(settings.copy(accentColor = picked))
+                                                }
+                                            },
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        ) { Text("HSV", fontSize = 11.sp) }
                                     }
 
                                     var fontModeOpen by remember { mutableStateOf(false) }
@@ -507,7 +582,7 @@ fun SettingsScreenDialog(
                                         }
                                     }
                                     if (settings.fontColorMode == "custom") {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                             FONT_PRESETS.forEach { hex ->
                                                 ColorDot(
                                                     color = Color(hex),
@@ -515,6 +590,14 @@ fun SettingsScreenDialog(
                                                     onClick = { onUpdateSettings(settings.copy(fontColor = hex)) },
                                                 )
                                             }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    colorPickerRequest = settings.fontColor to { picked ->
+                                                        onUpdateSettings(settings.copy(fontColor = picked))
+                                                    }
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            ) { Text("HSV", fontSize = 11.sp) }
                                         }
                                     }
 
@@ -544,7 +627,7 @@ fun SettingsScreenDialog(
                                         }
                                     }
                                     if (settings.bgColorMode == "custom") {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                             BG_PRESETS.forEach { hex ->
                                                 ColorDot(
                                                     color = Color(hex),
@@ -552,6 +635,14 @@ fun SettingsScreenDialog(
                                                     onClick = { onUpdateSettings(settings.copy(bgColor = hex)) },
                                                 )
                                             }
+                                            OutlinedButton(
+                                                onClick = {
+                                                    colorPickerRequest = settings.bgColor to { picked ->
+                                                        onUpdateSettings(settings.copy(bgColor = picked))
+                                                    }
+                                                },
+                                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                            ) { Text("HSV", fontSize = 11.sp) }
                                         }
                                     }
 
@@ -579,22 +670,56 @@ fun SettingsScreenDialog(
                                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(tr(lang, "send_feedback"), fontWeight = FontWeight.Medium)
                                         OutlinedTextField(
+                                            value = feedbackEmail,
+                                            onValueChange = { feedbackEmail = it },
+                                            label = { Text(tr(lang, "reply_hint")) },
+                                            singleLine = true,
+                                            modifier = Modifier.fillMaxWidth(),
+                                        )
+                                        OutlinedTextField(
                                             value = feedbackText,
                                             onValueChange = { feedbackText = it },
                                             minLines = 2,
                                             modifier = Modifier.fillMaxWidth(),
                                         )
-                                        Button(
-                                            onClick = {
-                                                val msg = feedbackText.trim()
-                                                if (msg.isNotEmpty()) {
-                                                    val uri = Uri.parse(
-                                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.5.1] Feedback")}&body=${Uri.encode(msg)}",
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(
+                                                onClick = {
+                                                    val msg = feedbackText.trim()
+                                                    openExternalGithubIssue(
+                                                        ctx,
+                                                        "[Feedback] CoinCalc v$ANDROID_APP_VERSION",
+                                                        msg.ifEmpty { "Feedback submitted from CoinCalc Android." },
+                                                        labels = "feedback",
                                                     )
-                                                    ctx.startActivity(Intent(Intent.ACTION_SENDTO, uri))
-                                                }
-                                            },
-                                        ) { Text(tr(lang, "send_feedback")) }
+                                                },
+                                            ) { Text(tr(lang, "error_open_github_issue"), fontSize = 12.sp) }
+                                            Button(
+                                                enabled = !sendingFeedback,
+                                                onClick = {
+                                                    val msg = feedbackText.trim()
+                                                    if (msg.isNotEmpty()) {
+                                                        val em = feedbackEmail.trim()
+                                                        sendingFeedback = true
+                                                        scope.launch {
+                                                            val (ok, _) = sendFormspreeReport(
+                                                                "Feedback",
+                                                                "CoinCalc Feedback",
+                                                                buildFeedbackReportBody(msg, replyEmail = em),
+                                                                replyEmail = em,
+                                                            )
+                                                            sendingFeedback = false
+                                                            if (ok) {
+                                                                feedbackText = ""
+                                                                snackbarHostState.showSnackbar(tr(lang, "feedback_sent"))
+                                                            } else {
+                                                                showFeedbackFailPrompt = msg
+                                                            }
+                                                        }
+                                                    }
+                                                },
+                                            ) { Text(if (sendingFeedback) tr(lang, "feedback_sending") else tr(lang, "send_feedback")) }
+                                        }
                                     }
                                     HorizontalDivider()
                                     ListItem(
@@ -605,13 +730,13 @@ fun SettingsScreenDialog(
                                                 onClick = {
                                                     scope.launch {
                                                         checkStatus = "..."
-                                                        val res = checkLatestGitHubRelease("0.5.1")
+                                                        val res = checkLatestGitHubRelease(ANDROID_APP_VERSION)
                                                         if (res.status == "update_available") {
                                                             localPending = res
                                                             checkStatus = "${tr(lang, "updates_available")} ${res.latestVersion}"
                                                         } else if (res.status == "up_to_date") {
                                                             localPending = null
-                                                            val upMsg = "${tr(lang, "updates_up_to_date")} (v0.5.1)"
+                                                            val upMsg = "${tr(lang, "updates_up_to_date")} (v$ANDROID_APP_VERSION)"
                                                             checkStatus = upMsg
                                                             snackbarHostState.showSnackbar(upMsg)
                                                         } else {
@@ -628,7 +753,7 @@ fun SettingsScreenDialog(
                                             headlineContent = { Text(tr(lang, "update_invite_title")) },
                                             supportingContent = {
                                                 Text(
-                                                    "v0.5.1 → ${upd.latestVersion}" +
+                                                    "v$ANDROID_APP_VERSION → ${upd.latestVersion}" +
                                                         if (autoUpdateError.isNotEmpty()) " · ${tr(lang, "update_auto_failed_title")}" else "",
                                                 )
                                             },
@@ -640,7 +765,11 @@ fun SettingsScreenDialog(
                                         )
                                         ListItem(
                                             headlineContent = {
-                                                Text(upd.summary.ifEmpty { tr(lang, "update_summary_fallback") })
+                                                val bullets = extractShortUpdateBullets(upd.changelogBody.ifEmpty { upd.summary }, 4)
+                                                Text(
+                                                    if (bullets.isNotEmpty()) bullets.joinToString("\n") { "• $it" }
+                                                    else upd.summary.ifEmpty { tr(lang, "update_summary_fallback") },
+                                                )
                                             },
                                             trailingContent = {
                                                 OutlinedButton(onClick = { showReleaseChanges = upd }) {
@@ -795,10 +924,11 @@ fun SettingsScreenDialog(
     if (showChangelog) {
         AlertDialog(
             onDismissRequest = { showChangelog = false },
+            containerColor = opaqueCard,
             title = { Text(tr(lang, "changelog")) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(trChangelogText(lang))
+                    MarkdownBlockView(trChangelogText(lang))
                 }
             },
             confirmButton = { TextButton(onClick = { showChangelog = false }) { Text("OK") } },
@@ -806,12 +936,19 @@ fun SettingsScreenDialog(
     }
 
     showReleaseChanges?.let { upd ->
+        val diffMd = extractVersionDiffMarkdown(
+            changelogContent = trChangelogText(lang),
+            installedVersion = ANDROID_APP_VERSION,
+            latestVersion = upd.latestVersion,
+            remoteBody = upd.changelogBody,
+        ).ifEmpty { tr(lang, "update_summary_fallback") }
         AlertDialog(
             onDismissRequest = { showReleaseChanges = null },
+            containerColor = opaqueCard,
             title = { Text("${tr(lang, "update_changelog_title")} (${upd.latestVersion})") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Text(upd.changelogBody.ifEmpty { tr(lang, "update_summary_fallback") })
+                    MarkdownBlockView(diffMd)
                 }
             },
             confirmButton = {
@@ -822,6 +959,61 @@ fun SettingsScreenDialog(
                 }) { Text(tr(lang, "update_open_release")) }
             },
             dismissButton = { TextButton(onClick = { showReleaseChanges = null }) { Text("OK") } },
+        )
+    }
+
+    showFeedbackFailPrompt?.let { pendingMsg ->
+        AlertDialog(
+            onDismissRequest = { showFeedbackFailPrompt = null },
+            containerColor = opaqueCard,
+            title = { Text(tr(lang, "error_title")) },
+            text = { Text(tr(lang, "feedback_send_failed_body")) },
+            confirmButton = {
+                Button(onClick = {
+                    showFeedbackFailPrompt = null
+                    openExternalGithubIssue(ctx, "[Feedback] CoinCalc v$ANDROID_APP_VERSION", pendingMsg, labels = "feedback")
+                }) { Text(tr(lang, "yes_btn")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFeedbackFailPrompt = null }) { Text(tr(lang, "update_cancel")) }
+            },
+        )
+    }
+
+    colorPickerRequest?.let { (initialHex, onPicked) ->
+        var hsv by remember(initialHex) {
+            val arr = FloatArray(3)
+            AndroidColor.colorToHSV(Color(initialHex).toArgb(), arr)
+            mutableStateOf(Triple(arr[0], arr[1], arr[2]))
+        }
+        val preview = Color.hsv(hsv.first, hsv.second, hsv.third)
+        AlertDialog(
+            onDismissRequest = { colorPickerRequest = null },
+            containerColor = opaqueCard,
+            title = { Text(tr(lang, "custom_color_wheel")) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(42.dp)
+                            .background(preview, RoundedCornerShape(10.dp))
+                            .border(1.dp, safeOnBg.copy(alpha = 0.3f), RoundedCornerShape(10.dp)),
+                    )
+                    Slider(value = hsv.first, onValueChange = { hsv = hsv.copy(first = it) }, valueRange = 0f..360f)
+                    Slider(value = hsv.second, onValueChange = { hsv = hsv.copy(second = it) }, valueRange = 0f..1f)
+                    Slider(value = hsv.third, onValueChange = { hsv = hsv.copy(third = it) }, valueRange = 0f..1f)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onPicked(preview.toArgb().toLong() and 0xFFFFFFFFL)
+                    colorPickerRequest = null
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { colorPickerRequest = null }) { Text(tr(lang, "update_cancel")) }
+            },
         )
     }
     }

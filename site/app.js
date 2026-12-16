@@ -3,12 +3,66 @@
 
   const REPO = 'TebaldiMaster/CoinCalc';
   const RELEASE_DOWNLOAD_PREFIX = `https://github.com/${REPO}/releases/download/`;
+  const FORMSPREE_ENDPOINT = 'https://formspree.io/f/xbgykaap';
+  const GITHUB_ISSUES_NEW_URL = `https://github.com/${REPO}/issues/new`;
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  // Assemble contact recipient dynamically to avoid plain-text email scraping in HTML.
-  function getFeedbackAddress() {
-    const userCodes = [109, 97, 116, 101, 117, 115, 116, 101, 98, 97, 108, 100, 105];
-    const domCodes = [104, 111, 116, 109, 97, 105, 108, 46, 99, 111, 109];
-    return `${String.fromCharCode(...userCodes)}@${String.fromCharCode(...domCodes)}`;
+  function detectProbableErrorCode(subject, message) {
+    const hay = `${subject} ${message}`.toLowerCase();
+    if (/(crash|fechou|travou|segfault|exception|traceback|exited|killed|panic)/.test(hay)) {
+      return {
+        code: 'CC-CRASH-001',
+        name: 'App Crash / Terminated',
+        desc: 'Encerramento inesperado ou exceção não tratada na sessão anterior.',
+      };
+    }
+    if (/(hist[oó]rico|chart|gr[aá]fico|graph|timeline|period|15y|20y|30y|custom date)/.test(hay)) {
+      return {
+        code: 'CC-HIST-002',
+        name: 'Chart History Unavailable',
+        desc: 'Falha ou indisponibilidade ao carregar série histórica de gráfico.',
+      };
+    }
+    if (/(atualiza[cç][aã]o|update|apk|dmg|ipa|exe|upgrade|release|installer)/.test(hay)) {
+      return {
+        code: 'CC-UPD-006',
+        name: 'Update Check / Package Error',
+        desc: 'Erro ao verificar, baixar ou iniciar instalação de nova versão.',
+      };
+    }
+    if (/(wise|frankfurter|coingecko|binance|kraken|yahoo|bcb|awesome|fonte|provider|source|cotação|taxa|rate)/.test(hay)) {
+      return {
+        code: 'CC-SRC-003',
+        name: 'Quote Provider Unavailable',
+        desc: 'Provedor de cotação retornou erro ou não cobriu a moeda solicitada.',
+      };
+    }
+    if (/(offline|internet|rede|network|timeout|connection|conex[aã]o|dns|ssl|tls|http)/.test(hay)) {
+      return {
+        code: 'CC-NET-001',
+        name: 'Network / Connection Error',
+        desc: 'Falha de comunicação ou tempo limite esgotado na requisição externa.',
+      };
+    }
+    if (/(f[oó]rmula|express[aã]o|calcular|eval|divid|math|calculadora|teclado)/.test(hay)) {
+      return {
+        code: 'CC-CALC-004',
+        name: 'Math Evaluation Error',
+        desc: 'Expressão matemática inválida ou divisão impossível.',
+      };
+    }
+    if (/(data|date|dd\/mm|mm\/dd|inv[aá]lid|formspree|campo|field)/.test(hay)) {
+      return {
+        code: 'CC-VAL-005',
+        name: 'Input Validation Error',
+        desc: 'Entrada, data ou formato informado fora das regras esperadas.',
+      };
+    }
+    return {
+      code: 'CC-ERR-000',
+      name: 'General Reported Issue',
+      desc: 'Relato técnico geral enviado pelo formulário web.',
+    };
   }
 
   const I18N = {
@@ -31,7 +85,7 @@
       f2_title: 'Wise com Tarifa & IOF Detalhados',
       f2_desc: 'Alterne entre cotação comercial e simulador "Com imposto" exibindo o valor exato deduzido e a porcentagem abaixo do resultado, mantendo a 1ª moeda fixa.',
       f3_title: 'Calculadora Integrada + Subunidades',
-      f3_desc: 'Digite expressões como 150 + 45 ou (200 * 1.15) direto nos campos, abra o teclado retrátil (Ctrl+T) e converta frações em sat, Gwei, lamport e litoshi.',
+      f3_desc: 'Digite expressões como 150 + 45 ou (200 * 1.15) direto nos campos, abra o teclado retrátil ao focar o valor e converta frações em sat, Gwei, lamport e litoshi.',
       f4_title: 'Gráficos Históricos & Cache Offline',
       f4_desc: 'Períodos de 1h, 24h, Semana, Mês, Ano e Década com mínima, máxima, variação % e tooltip interativo. Cache local funciona mesmo sem internet.',
       dl_title: 'Downloads & Releases',
@@ -85,8 +139,8 @@
       shots_sub: 'Capturas reais do CoinCalc em GTK 4 + Libadwaita.',
       shot_1: 'Modo Simples · Wise com IOF/tarifa detalhada',
       shot_2: 'Modo Simples · Criptomoedas e escalas (BTC / mBTC / sat)',
-      shot_3: 'Calculadora integrada e teclado retrátil (Ctrl+T)',
-      shot_4: 'Modo Avançado · Gráficos históricos interativos (Ctrl+M)',
+      shot_3: 'Calculadora integrada e teclado retrátil',
+      shot_4: 'Modo Gráficos · Gráficos históricos interativos (Ctrl+G)',
       fb_title: 'Feedback & Suporte',
       fb_sub: 'Escolha enviar uma mensagem por e-mail diretamente pelo formulário abaixo ou abrir uma issue pública no GitHub.',
       fb_email_tab: 'Enviar Feedback por E-mail (direto na página)',
@@ -97,13 +151,18 @@
       fb_reply_lbl: 'Seu e-mail para resposta (opcional)',
       fb_subj_lbl: 'Assunto (obrigatório)',
       fb_msg_lbl: 'Mensagem (obrigatório)',
-      fb_send_btn: 'Enviar via Cliente de E-mail',
+      fb_send_btn: 'Enviar Feedback',
       fb_gh_title: 'GitHub Issues',
       fb_gh_desc: 'Prefere acompanhar publicamente ou anexar capturas de tela? Abra uma issue direto no repositório oficial do CoinCalc.',
       fb_gh_new: 'Abrir nova Issue',
       fb_gh_list: 'Ver Issues abertas',
       fb_err_required: 'Preencha o assunto e a mensagem antes de enviar.',
-      fb_opened: 'Abrindo seu aplicativo de e-mail com a mensagem pronta...',
+      fb_sending: 'Enviando feedback...',
+      fb_sent: 'Feedback enviado com sucesso!',
+      fb_fail_title: 'Este e-mail não pôde ser enviado',
+      fb_fail_body: 'Este e-mail não pôde ser enviado. Deseja enviar uma issue no GitHub?',
+      fb_fail_yes: 'Sim',
+      fb_fail_cancel: 'Cancelar',
       detected_prefix: 'Sistema detectado:',
       footer_license: 'Licença MIT · Desenvolvido por',
       footer_assist: 'com auxílio de Antigravity (Gemini 4 Hydrogen)',
@@ -137,7 +196,7 @@
       f2_title: 'Wise Fee & Tax Breakdown',
       f2_desc: 'Switch between mid-market and "With tax" simulation showing the exact deducted amount and percentage below converted values while keeping column 1 anchored.',
       f3_title: 'Inline Calculator & Sub-Units',
-      f3_desc: 'Evaluate expressions like 150 + 45 or (200 * 1.15) inline, toggle the calculator keypad (Ctrl+T), and switch between sat, Gwei, lamport, and litoshi.',
+      f3_desc: 'Evaluate expressions like 150 + 45 or (200 * 1.15) inline, expand the calculator keypad on focus, and switch between sat, Gwei, lamport, and litoshi.',
       f4_title: 'Interactive Charts & Offline Cache',
       f4_desc: '1h, 24h, Week, Month, Year, and Decade timeframes with min/max/variation % stats and hover tooltips. Local JSON cache works offline.',
       dl_title: 'Downloads & Releases',
@@ -191,8 +250,8 @@
       shots_sub: 'Real screenshots of CoinCalc running on GTK 4 + Libadwaita.',
       shot_1: 'Simple Mode · Wise with fee & tax deduction details',
       shot_2: 'Simple Mode · Cryptocurrencies and sub-unit scales',
-      shot_3: 'Built-in math calculator and collapsible keypad (Ctrl+T)',
-      shot_4: 'Advanced Mode · Interactive historical charts (Ctrl+M)',
+      shot_3: 'Built-in math calculator and collapsible keypad',
+      shot_4: 'Charts Mode · Interactive historical charts (Ctrl+G)',
       fb_title: 'Feedback & Support',
       fb_sub: 'Send an email message directly from the form below or open a public issue on GitHub.',
       fb_email_tab: 'Send Feedback by Email (directly on page)',
@@ -203,13 +262,18 @@
       fb_reply_lbl: 'Your reply email (optional)',
       fb_subj_lbl: 'Subject (required)',
       fb_msg_lbl: 'Message (required)',
-      fb_send_btn: 'Send via Email Client',
+      fb_send_btn: 'Send Feedback',
       fb_gh_title: 'GitHub Issues',
       fb_gh_desc: 'Prefer public tracking or attaching screenshots? Open an issue directly on the official CoinCalc repository.',
       fb_gh_new: 'Open new Issue',
       fb_gh_list: 'View open Issues',
       fb_err_required: 'Please fill in both subject and message before sending.',
-      fb_opened: 'Opening your email app with the prepared message...',
+      fb_sending: 'Sending feedback...',
+      fb_sent: 'Feedback sent successfully!',
+      fb_fail_title: 'Email could not be sent',
+      fb_fail_body: 'This email could not be sent. Would you like to submit a GitHub issue instead?',
+      fb_fail_yes: 'Yes',
+      fb_fail_cancel: 'Cancel',
       detected_prefix: 'Detected OS:',
       footer_license: 'MIT License · Developed by',
       footer_assist: 'with Antigravity (Gemini 4 Hydrogen)',
@@ -243,7 +307,7 @@
       f2_title: 'Desglose de Tarifa e Impuestos en Wise',
       f2_desc: 'Alterna entre tasa comercial y simulación "Con impuesto" mostrando el monto exacto deducido y el porcentaje debajo del resultado manteniendo fija la 1.ª divisa.',
       f3_title: 'Calculadora Integrada y Subunidades',
-      f3_desc: 'Evalúa expresiones como 150 + 45 o (200 * 1.15) en el campo, abre el teclado retráctil (Ctrl+T) y convierte sat, Gwei, lamport y litoshi.',
+      f3_desc: 'Evalúa expresiones como 150 + 45 o (200 * 1.15) en el campo, abre el teclado retráctil al enfocar el valor y convierte sat, Gwei, lamport y litoshi.',
       f4_title: 'Gráficos Históricos y Caché Offline',
       f4_desc: 'Períodos de 1h, 24h, Semana, Mes, Año y Década con mínima, máxima, variación % y tooltip interactivo. La caché JSON funciona sin conexión.',
       dl_title: 'Descargas y Releases',
@@ -297,8 +361,8 @@
       shots_sub: 'Capturas reales de CoinCalc en GTK 4 + Libadwaita.',
       shot_1: 'Modo Simple · Wise con desglose de tarifa e impuesto',
       shot_2: 'Modo Simple · Criptomonedas y escalas de subunidades',
-      shot_3: 'Calculadora matemática integrada y teclado retráctil (Ctrl+T)',
-      shot_4: 'Modo Avanzado · Gráficos históricos interactivos (Ctrl+M)',
+      shot_3: 'Calculadora matemática integrada y teclado retráctil',
+      shot_4: 'Modo Gráficos · Gráficos históricos interactivos (Ctrl+G)',
       fb_title: 'Comentarios y Soporte',
       fb_sub: 'Envía un correo directamente desde el formulario o abre un issue público en GitHub.',
       fb_email_tab: 'Enviar comentarios por correo (en esta página)',
@@ -309,13 +373,18 @@
       fb_reply_lbl: 'Tu correo para respuesta (opcional)',
       fb_subj_lbl: 'Asunto (obligatorio)',
       fb_msg_lbl: 'Mensaje (obligatorio)',
-      fb_send_btn: 'Enviar por Correo',
+      fb_send_btn: 'Enviar Comentario',
       fb_gh_title: 'GitHub Issues',
       fb_gh_desc: '¿Prefieres seguimiento público o adjuntar capturas? Abre un issue directamente en el repositorio oficial de CoinCalc.',
       fb_gh_new: 'Abrir nuevo Issue',
       fb_gh_list: 'Ver Issues abiertos',
       fb_err_required: 'Completa el asunto y el mensaje antes de enviar.',
-      fb_opened: 'Abriendo tu cliente de correo con el mensaje preparado...',
+      fb_sending: 'Enviando comentario...',
+      fb_sent: '¡Comentario enviado con éxito!',
+      fb_fail_title: 'No se pudo enviar el correo',
+      fb_fail_body: 'Este correo no pudo enviarse. ¿Deseas abrir un issue en GitHub?',
+      fb_fail_yes: 'Sí',
+      fb_fail_cancel: 'Cancelar',
       detected_prefix: 'Sistema detectado:',
       footer_license: 'Licencia MIT · Desarrollado por',
       footer_assist: 'con ayuda de Antigravity (Gemini 4 Hydrogen)',
@@ -349,7 +418,7 @@
       f2_title: 'Wise-Gebühren & Steuern im Detail',
       f2_desc: 'Wechseln Sie zwischen Mittelkurs und „Mit Steuer“, inklusive abgezogenem Betrag und Prozentwert unterhalb des Resultats bei verankerter 1. Spalte.',
       f3_title: 'Integrierter Rechner & Untereinheiten',
-      f3_desc: 'Berechnen Sie Ausdrücke wie 150 + 45 oder (200 * 1.15) direkt im Feld, klappen Sie das Tastenfeld aus (Ctrl+T) und nutzen Sie sat, Gwei, lamport und litoshi.',
+      f3_desc: 'Berechnen Sie Ausdrücke wie 150 + 45 oder (200 * 1.15) direkt im Feld, klappen Sie das Tastenfeld beim Fokussieren aus und nutzen Sie sat, Gwei, lamport und litoshi.',
       f4_title: 'Interaktive Diagramme & Offline-Cache',
       f4_desc: 'Zeiträume 1h, 24h, Woche, Monat, Jahr und Jahrzehnt mit Min/Max/Änderung % und Tooltip. Lokaler JSON-Cache funktioniert auch offline.',
       dl_title: 'Downloads & Releases',
@@ -403,8 +472,8 @@
       shots_sub: 'Echte Screenshots von CoinCalc mit GTK 4 + Libadwaita.',
       shot_1: 'Einfacher Modus · Wise mit Gebühren- & Steueraufschlüsselung',
       shot_2: 'Einfacher Modus · Kryptowährungen & Untereinheiten',
-      shot_3: 'Integrierter Rechner & ausklappbares Tastenfeld (Ctrl+T)',
-      shot_4: 'Erweiterter Modus · Interaktive Verlaufsdiagramme (Ctrl+M)',
+      shot_3: 'Integrierter Rechner & ausklappbares Tastenfeld',
+      shot_4: 'Diagramm-Modus · Interaktive Verlaufsdiagramme (Ctrl+G)',
       fb_title: 'Feedback & Support',
       fb_sub: 'Senden Sie eine E-Mail direkt über das Formular oder eröffnen Sie ein öffentliches Issue auf GitHub.',
       fb_email_tab: 'Feedback per E-Mail senden (direkt hier)',
@@ -415,13 +484,18 @@
       fb_reply_lbl: 'Ihre Antwort-E-Mail (optional)',
       fb_subj_lbl: 'Betreff (erforderlich)',
       fb_msg_lbl: 'Nachricht (erforderlich)',
-      fb_send_btn: 'Im E-Mail-Programm öffnen',
+      fb_send_btn: 'Feedback senden',
       fb_gh_title: 'GitHub Issues',
       fb_gh_desc: 'Möchten Sie Probleme öffentlich verfolgen oder Screenshots anhängen? Öffnen Sie ein Issue im offiziellen Repository.',
       fb_gh_new: 'Neues Issue öffnen',
       fb_gh_list: 'Offene Issues ansehen',
       fb_err_required: 'Bitte Betreff und Nachricht ausfüllen.',
-      fb_opened: 'E-Mail-Programm wird mit der vorbereiteten Nachricht geöffnet...',
+      fb_sending: 'Feedback wird gesendet...',
+      fb_sent: 'Feedback erfolgreich gesendet!',
+      fb_fail_title: 'E-Mail konnte nicht gesendet werden',
+      fb_fail_body: 'Diese E-Mail konnte nicht gesendet werden. Möchten Sie stattdessen ein GitHub-Issue erstellen?',
+      fb_fail_yes: 'Ja',
+      fb_fail_cancel: 'Abbrechen',
       detected_prefix: 'Erkanntes System:',
       footer_license: 'MIT-Lizenz · Entwickelt von',
       footer_assist: 'mit Antigravity (Gemini 4 Hydrogen)',
@@ -455,7 +529,7 @@
       f2_title: 'Détail des Frais et Taxes Wise',
       f2_desc: 'Basculez entre taux du marché et simulation « Avec taxe » affichant le montant exact déduit et le pourcentage sous la valeur convertie.',
       f3_title: 'Calculatrice Intégrée & Sous-Unités',
-      f3_desc: 'Évaluez des expressions comme 150 + 45 ou (200 * 1.15) directement, dépliez le pavé (Ctrl+T) et convertissez en sat, Gwei, lamport et litoshi.',
+      f3_desc: 'Évaluez des expressions comme 150 + 45 ou (200 * 1.15) directement, affichez le pavé au focus et convertissez en sat, Gwei, lamport et litoshi.',
       f4_title: 'Graphiques Interactifs & Cache Hors Ligne',
       f4_desc: 'Périodes 1h, 24h, Semaine, Mois, Année et Décennie avec min/max/variation % et infobulles. Cache JSON local utilisable hors ligne.',
       dl_title: 'Téléchargements & Releases',
@@ -509,8 +583,8 @@
       shots_sub: 'Captures réelles de CoinCalc sous GTK 4 + Libadwaita.',
       shot_1: 'Mode Simple · Wise avec détail des frais et taxes',
       shot_2: 'Mode Simple · Cryptomonnaies et échelles de sous-unités',
-      shot_3: 'Calculatrice intégrée et pavé rétractable (Ctrl+T)',
-      shot_4: 'Mode Avancé · Graphiques historiques interactifs (Ctrl+M)',
+      shot_3: 'Calculatrice intégrée et pavé rétractable',
+      shot_4: 'Mode Graphiques · Graphiques historiques interactifs (Ctrl+G)',
       fb_title: 'Avis & Support',
       fb_sub: 'Envoyez un e-mail directement depuis le formulaire ci-dessous ou ouvrez une issue publique sur GitHub.',
       fb_email_tab: 'Envoyer un avis par e-mail (sur cette page)',
@@ -521,13 +595,18 @@
       fb_reply_lbl: 'Votre e-mail de réponse (optionnel)',
       fb_subj_lbl: 'Objet (obligatoire)',
       fb_msg_lbl: 'Message (obligatoire)',
-      fb_send_btn: 'Envoyer par E-mail',
+      fb_send_btn: 'Envoyer l’avis',
       fb_gh_title: 'GitHub Issues',
       fb_gh_desc: 'Vous préférez un suivi public ou joindre des captures ? Ouvrez une issue sur le dépôt officiel CoinCalc.',
       fb_gh_new: 'Ouvrir une Issue',
       fb_gh_list: 'Voir les Issues',
       fb_err_required: 'Veuillez renseigner l’objet et le message.',
-      fb_opened: 'Ouverture de votre client e-mail avec le message prêt...',
+      fb_sending: 'Envoi en cours...',
+      fb_sent: 'Avis envoyé avec succès !',
+      fb_fail_title: 'Échec de l’envoi de l’e-mail',
+      fb_fail_body: 'Cet e-mail n’a pas pu être envoyé. Voulez-vous ouvrir une issue sur GitHub ?',
+      fb_fail_yes: 'Oui',
+      fb_fail_cancel: 'Annuler',
       detected_prefix: 'Système détecté :',
       footer_license: 'Licence MIT · Développé par',
       footer_assist: 'avec Antigravity (Gemini 4 Hydrogen)',
@@ -561,7 +640,7 @@
       f2_title: 'Wise 手数料・概算税の詳細表示',
       f2_desc: '通常レートと「税込み」シミュレーションを切り替え、換算額の下に控除額と割合（%）を明示します。',
       f3_title: '内蔵数式電卓＆単位スケール切替',
-      f3_desc: '150 + 45 や (200 * 1.15) などの数式入力、折りたたみ式キーパッド（Ctrl+T）、sat・Gwei・lamport・litoshi への切替に対応。',
+      f3_desc: '150 + 45 や (200 * 1.15) などの数式入力、フォーカス時の折りたたみ式キーパッド、sat・Gwei・lamport・litoshi への切替に対応。',
       f4_title: '対話式チャート＆オフラインキャッシュ',
       f4_desc: '1時間・24時間・週間・月間・年間・10年グラフ（最小/最大/変動率・ツールチップ付き）。オフライン時もローカルキャッシュで動作。',
       dl_title: 'ダウンロード＆リリース',
@@ -615,8 +694,8 @@
       shots_sub: 'GTK 4 + Libadwaita 上で動作する CoinCalc の実際のスクリーンショット。',
       shot_1: 'シンプルモード · Wise 手数料・税額の詳細表示',
       shot_2: 'シンプルモード · 暗号資産と最小単位スケール',
-      shot_3: '内蔵数式電卓＆折りたたみキーパッド（Ctrl+T）',
-      shot_4: '詳細モード · 対話式履歴チャート（Ctrl+M）',
+      shot_3: '内蔵数式電卓＆折りたたみキーパッド',
+      shot_4: 'グラフモード · 対話式履歴チャート（Ctrl+G）',
       fb_title: 'フィードバック＆サポート',
       fb_sub: '下のフォームからメール送信するか、GitHub で公開 Issue を作成できます。',
       fb_email_tab: 'このページからメールで送信',
@@ -627,13 +706,18 @@
       fb_reply_lbl: '返信先メールアドレス（任意）',
       fb_subj_lbl: '件名（必須）',
       fb_msg_lbl: 'メッセージ（必須）',
-      fb_send_btn: 'メールアプリで送信',
+      fb_send_btn: 'フィードバックを送信',
       fb_gh_title: 'GitHub Issues',
       fb_gh_desc: '公開でのトラッキングや画像添付を希望する場合は、公式リポジトリで Issue を作成してください。',
       fb_gh_new: '新しい Issue を作成',
       fb_gh_list: 'Issue 一覧を見る',
       fb_err_required: '件名とメッセージを入力してください。',
-      fb_opened: 'メール作成画面を開いています...',
+      fb_sending: '送信中...',
+      fb_sent: 'フィードバックが送信されました！',
+      fb_fail_title: 'メール送信に失敗しました',
+      fb_fail_body: 'このメールを送信できませんでした。代わりに GitHub で Issue を作成しますか？',
+      fb_fail_yes: 'はい',
+      fb_fail_cancel: 'キャンセル',
       detected_prefix: '検出された OS:',
       footer_license: 'MIT ライセンス · 開発:',
       footer_assist: 'Antigravity (Gemini 4 Hydrogen) の支援で構築',
@@ -809,26 +893,103 @@
   function setupFeedbackForm() {
     const form = document.getElementById('feedback-form');
     const status = document.getElementById('fb-status');
+    const submitBtn = document.getElementById('fb-submit-btn');
+    const modal = document.getElementById('fb-fail-modal');
+    const cancelBtn = document.getElementById('fb-fail-cancel');
+    const confirmBtn = document.getElementById('fb-fail-confirm');
     if (!form) return;
-    form.addEventListener('submit', (ev) => {
+
+    let pendingIssueUrl = GITHUB_ISSUES_NEW_URL;
+
+    if (cancelBtn && modal) {
+      cancelBtn.addEventListener('click', () => {
+        modal.hidden = true;
+      });
+    }
+    if (confirmBtn && modal) {
+      confirmBtn.addEventListener('click', () => {
+        modal.hidden = true;
+        window.open(pendingIssueUrl, '_blank', 'noopener,noreferrer');
+      });
+    }
+
+    form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
-      const typeVal = (document.getElementById('fb-type')?.value || 'Feedback').replace(/[\r\n]/g, ' ').trim();
-      const replyVal = (document.getElementById('fb-reply')?.value || '').replace(/[\r\n]/g, '').trim();
-      const subjVal = (document.getElementById('fb-subject')?.value || '').replace(/[\r\n]/g, ' ').trim();
-      const msgVal = (document.getElementById('fb-message')?.value || '').trim();
+      const typeEl = document.getElementById('fb-type');
+      const replyEl = document.getElementById('fb-reply');
+      const subjEl = document.getElementById('fb-subject');
+      const msgEl = document.getElementById('fb-message');
+
+      const typeVal = (typeEl?.value || 'Feedback').replace(/[\r\n]/g, ' ').trim();
+      const typeLabel = (typeEl?.selectedOptions?.[0]?.textContent || typeVal).replace(/[\r\n]/g, ' ').trim();
+      const replyVal = (replyEl?.value || '').replace(/[\r\n]/g, '').trim();
+      const subjVal = (subjEl?.value || '').replace(/[\r\n]/g, ' ').trim();
+      const msgVal = (msgEl?.value || '').trim();
 
       if (!subjVal || !msgVal) {
         if (status) status.textContent = t('fb_err_required');
         return;
       }
-      const ver = document.getElementById('nav-version')?.textContent || 'v0.4.2';
-      const subject = `[CoinCalc ${ver}] [${typeVal}] ${subjVal}`;
-      const replyLine = replyVal ? `Reply-To: ${replyVal}\n` : '';
-      const body = `${msgVal}\n\n---\n${replyLine}Source: CoinCalc Website (${navigator.platform || 'Web'})`;
-      const target = getFeedbackAddress();
-      const mailtoUri = `mailto:${target}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      if (status) status.textContent = t('fb_opened');
-      window.location.href = mailtoUri;
+
+      const ver = document.getElementById('nav-version')?.textContent || 'v0.5.2';
+      const subject = `${typeLabel}: ${subjVal}`;
+      const matchedErr = typeVal === 'Bug' ? detectProbableErrorCode(subjVal, msgVal) : null;
+      const errBlock = matchedErr
+        ? `Erro provável detectado: ${matchedErr.code} — ${matchedErr.name} (${matchedErr.desc})\n\n`
+        : '';
+      const contactLine = replyVal || 'Anônimo';
+      const structuredMsg = [
+        errBlock + msgVal,
+        '',
+        '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━',
+        `Categoria: ${typeLabel}`,
+        `E-mail para resposta: ${contactLine}`,
+        `Plataforma: Web (${navigator.platform || 'Browser'}) • CoinCalc ${ver}`,
+      ].join('\n');
+
+      const labelMap = {
+        Bug: 'report bug',
+        Feature: 'suggest new features',
+        Feedback: 'feedback',
+      };
+      const ghParams = new URLSearchParams({
+        title: subject.slice(0, 120),
+        body: msgVal.slice(0, 1800) + `\n\n---\nPlatform: Web (${ver})`,
+        labels: labelMap[typeVal] || 'feedback',
+      });
+      pendingIssueUrl = `${GITHUB_ISSUES_NEW_URL}?${ghParams.toString()}`;
+
+      const payload = {
+        type: typeVal,
+        subject: subject.slice(0, 140),
+        _subject: `[CoinCalc ${ver}] ${subject}`.slice(0, 140),
+        message: structuredMsg,
+      };
+      if (EMAIL_RE.test(replyVal)) {
+        payload.email = replyVal;
+      }
+
+      if (status) status.textContent = t('fb_sending');
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const resp = await fetch(FORMSPREE_ENDPOINT, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify(payload),
+        });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        if (status) status.textContent = t('fb_sent');
+        if (subjEl) subjEl.value = '';
+        if (msgEl) msgEl.value = '';
+      } catch (_) {
+        if (status) status.textContent = '';
+        if (modal) modal.hidden = false;
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
     });
   }
 

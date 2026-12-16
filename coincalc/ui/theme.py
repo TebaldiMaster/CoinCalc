@@ -27,6 +27,14 @@ ACCENT_PRESETS = [
     ("Teal", "#2190a4"),
 ]
 
+# Fixed 10-color exclusive palette for Chart customization (NO free color wheel on charts)
+CHART_COLOR_PRESETS = [
+    *ACCENT_PRESETS,
+    ("Graphite", "#1c1e24"),
+    ("Light Gray", "#cbd5e1"),
+    ("White", "#ffffff"),
+]
+
 ZOOM_STEPS = [75, 90, 100, 115, 130, 150]
 
 _css_provider: Gtk.CssProvider | None = None

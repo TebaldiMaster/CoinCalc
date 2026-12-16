@@ -13,11 +13,13 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from .. import APP_NAME, __version__
-from ..errors import format_feedback_email_body, open_mailto
+from ..changelog_utils import extract_short_update_bullets, extract_version_diff_markdown
+from ..errors import build_github_issue_url, format_feedback_report_body, send_formspree_report
 from ..i18n import LANGUAGES, tr
 from ..logger import set_persist_logs
 from ..settings import AppSettings
 from ..updater import UpdateCheckResult, check_for_updates
+from .markdown_view import show_markdown_modal
 from .theme import ACCENT_PRESETS, sanitize_hex_color
 
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
@@ -101,13 +103,16 @@ class SettingsDialog(Adw.PreferencesWindow):
         sources_group = Adw.PreferencesGroup(title=tr(lang, "settings_group_sources_charts"))
         self._general_page.add(sources_group)
 
-        # Auto-fallback source switch (quotes)
-        self._auto_fallback_row = Adw.SwitchRow(
+        # Auto-fallback source combo for quotes (Manual / Automatic)
+        self._auto_fallback_row = Adw.ComboRow(
             title=tr(lang, "settings_auto_fallback"),
             subtitle=tr(lang, "settings_auto_fallback_sub"),
         )
-        self._auto_fallback_row.set_active(self.settings.auto_fallback_source)
-        self._auto_fallback_row.connect("notify::active", self._on_auto_fallback_changed)
+        self._auto_fallback_row.set_model(
+            Gtk.StringList.new([tr(lang, "chart_fallback_manual"), tr(lang, "chart_fallback_auto")])
+        )
+        self._auto_fallback_row.set_selected(1 if self.settings.auto_fallback_source else 0)
+        self._auto_fallback_row.connect("notify::selected", self._on_auto_fallback_changed)
         sources_group.add(self._auto_fallback_row)
 
         # Chart source fallback behavior (Manual default / Auto)
@@ -121,6 +126,18 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._chart_fallback_row.set_selected(0 if self.settings.chart_fallback_mode != "auto" else 1)
         self._chart_fallback_row.connect("notify::selected", self._on_chart_fallback_changed)
         sources_group.add(self._chart_fallback_row)
+
+        # Sync chart source with quote source (Auto default / Manual)
+        self._chart_sync_row = Adw.ComboRow(
+            title=tr(lang, "settings_chart_sync_source"),
+            subtitle=tr(lang, "settings_chart_sync_source_sub"),
+        )
+        self._chart_sync_row.set_model(
+            Gtk.StringList.new([tr(lang, "chart_fallback_auto"), tr(lang, "chart_fallback_manual")])
+        )
+        self._chart_sync_row.set_selected(0 if self.settings.chart_source_sync == "auto" else 1)
+        self._chart_sync_row.connect("notify::selected", self._on_chart_sync_changed)
+        sources_group.add(self._chart_sync_row)
 
         # Group 3: Updates and diagnostics
         updates_group = Adw.PreferencesGroup(title=tr(lang, "settings_group_updates_diag"))
@@ -153,6 +170,16 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._persist_logs_row.set_active(self.settings.persist_logs)
         self._persist_logs_row.connect("notify::active", self._on_persist_logs_changed)
         updates_group.add(self._persist_logs_row)
+
+        # Delete logs after 7 days (ON by default; dimmed when persist_logs is OFF)
+        self._delete_logs_7d_row = Adw.SwitchRow(
+            title=tr(lang, "settings_delete_logs_7d"),
+            subtitle=tr(lang, "settings_delete_logs_7d_sub"),
+        )
+        self._delete_logs_7d_row.set_active(self.settings.delete_logs_after_7_days)
+        self._delete_logs_7d_row.set_sensitive(self.settings.persist_logs)
+        self._delete_logs_7d_row.connect("notify::active", self._on_delete_logs_7d_changed)
+        updates_group.add(self._delete_logs_7d_row)
 
         # Page 2: Appearance
         self._app_page = Adw.PreferencesPage(
@@ -241,6 +268,15 @@ class SettingsDialog(Adw.PreferencesWindow):
         )
         self._zoom_row.connect("notify::value", self._on_zoom_changed)
         display_group.add(self._zoom_row)
+
+        # 8. Show desktop shortcut header button (Desktop only)
+        self._desktop_shortcut_btn_row = Adw.SwitchRow(
+            title=tr(lang, "settings_show_desktop_shortcut"),
+            subtitle=tr(lang, "settings_show_desktop_shortcut_sub"),
+        )
+        self._desktop_shortcut_btn_row.set_active(self.settings.show_desktop_shortcut_btn)
+        self._desktop_shortcut_btn_row.connect("notify::active", self._on_desktop_shortcut_btn_changed)
+        display_group.add(self._desktop_shortcut_btn_row)
 
         # Group 2: Colors and themes
         colors_group = Adw.PreferencesGroup(title=tr(lang, "settings_group_colors_themes"))
@@ -376,6 +412,11 @@ class SettingsDialog(Adw.PreferencesWindow):
         fb_box.set_margin_start(12)
         fb_box.set_margin_end(12)
 
+        self._fb_email = Gtk.Entry()
+        self._fb_email.set_placeholder_text(tr(lang, "error_reply_email_placeholder"))
+        self._fb_email.set_input_purpose(Gtk.InputPurpose.EMAIL)
+        fb_box.append(self._fb_email)
+
         fb_scroll = Gtk.ScrolledWindow()
         fb_scroll.set_min_content_height(90)
         fb_scroll.add_css_class("card")
@@ -394,10 +435,14 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._fb_status.set_hexpand(True)
         fb_footer.append(self._fb_status)
 
-        fb_send_btn = Gtk.Button(label=tr(lang, "feedback_send"))
-        fb_send_btn.add_css_class("suggested-action")
-        fb_send_btn.connect("clicked", self._on_send_feedback)
-        fb_footer.append(fb_send_btn)
+        fb_gh_btn = Gtk.Button(label=tr(lang, "error_open_github_issue"))
+        fb_gh_btn.connect("clicked", self._on_feedback_github_issue)
+        fb_footer.append(fb_gh_btn)
+
+        self._fb_send_btn = Gtk.Button(label=tr(lang, "feedback_send"))
+        self._fb_send_btn.add_css_class("suggested-action")
+        self._fb_send_btn.connect("clicked", self._on_send_feedback)
+        fb_footer.append(self._fb_send_btn)
         fb_box.append(fb_footer)
 
         fb_row = Gtk.ListBoxRow(activatable=False, selectable=False)
@@ -544,15 +589,31 @@ class SettingsDialog(Adw.PreferencesWindow):
 
     def _on_persist_logs_changed(self, row: Adw.SwitchRow, _pspec) -> None:
         self.settings.persist_logs = row.get_active()
-        set_persist_logs(self.settings.persist_logs)
+        self._delete_logs_7d_row.set_sensitive(self.settings.persist_logs)
+        set_persist_logs(self.settings.persist_logs, self.settings.delete_logs_after_7_days)
         self._emit()
 
-    def _on_auto_fallback_changed(self, row: Adw.SwitchRow, _pspec) -> None:
-        self.settings.auto_fallback_source = row.get_active()
+    def _on_delete_logs_7d_changed(self, row: Adw.SwitchRow, _pspec) -> None:
+        self.settings.delete_logs_after_7_days = row.get_active()
+        set_persist_logs(self.settings.persist_logs, self.settings.delete_logs_after_7_days)
+        self._emit()
+
+    def _on_desktop_shortcut_btn_changed(self, row: Adw.SwitchRow, _pspec) -> None:
+        self.settings.show_desktop_shortcut_btn = row.get_active()
+        self._emit()
+
+    def _on_auto_fallback_changed(self, row: Adw.ComboRow, _pspec) -> None:
+        self.settings.auto_fallback_source = row.get_selected() == 1
         self._emit()
 
     def _on_chart_fallback_changed(self, row: Adw.ComboRow, _pspec) -> None:
         self.settings.chart_fallback_mode = "auto" if row.get_selected() == 1 else "manual"
+        self._emit()
+
+    def _on_chart_sync_changed(self, row: Adw.ComboRow, _pspec) -> None:
+        self.settings.chart_source_sync = "auto" if row.get_selected() == 0 else "manual"
+        if self.settings.chart_source_sync == "auto":
+            self.settings.chart_source = ""
         self._emit()
 
     def _on_calc_behavior_changed(self, row: Adw.ComboRow, _pspec) -> None:
@@ -567,16 +628,65 @@ class SettingsDialog(Adw.PreferencesWindow):
         self.settings.time_format = ["auto", "24h", "12h"][row.get_selected()]
         self._emit()
 
+    def _on_feedback_github_issue(self, _btn: Gtk.Button) -> None:
+        buf = self._fb_text.get_buffer()
+        start, end = buf.get_bounds()
+        msg = buf.get_text(start, end, False).strip()
+        url = build_github_issue_url(
+            f"[Feedback] {APP_NAME} v{__version__}",
+            msg or "Feedback submitted from CoinCalc Settings -> Help.",
+            labels="feedback",
+        )
+        Gio.AppInfo.launch_default_for_uri(url, None)
+
     def _on_send_feedback(self, _btn: Gtk.Button) -> None:
         buf = self._fb_text.get_buffer()
         start, end = buf.get_bounds()
         msg = buf.get_text(start, end, False).strip()
+        reply_email = self._fb_email.get_text().strip()
         lang = self.settings.language
         if not msg:
             self._fb_status.set_text(tr(lang, "feedback_empty"))
             return
-        ok = open_mailto(f"[{APP_NAME} v{__version__}] Feedback", format_feedback_email_body(msg))
-        self._fb_status.set_text(tr(lang, "feedback_opened") if ok else tr(lang, "error_dialog_title"))
+        self._fb_send_btn.set_sensitive(False)
+        self._fb_status.set_text(tr(lang, "feedback_sending"))
+        body = format_feedback_report_body(msg, reply_email=reply_email)
+
+        def _worker() -> None:
+            ok, err = send_formspree_report("Feedback", f"{APP_NAME} Feedback", body, reply_email=reply_email)
+            GLib.idle_add(self._on_feedback_finished, ok, msg, err)
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def _on_feedback_finished(self, ok: bool, msg: str, _err: str) -> bool:
+        lang = self.settings.language
+        self._fb_send_btn.set_sensitive(True)
+        if ok:
+            self._fb_status.set_text(tr(lang, "feedback_opened"))
+            self.add_toast(Adw.Toast.new(tr(lang, "feedback_opened")))
+            return False
+        self._fb_status.set_text(tr(lang, "error_dialog_title"))
+        prompt = Adw.MessageDialog(
+            transient_for=self,
+            heading=tr(lang, "error_dialog_title"),
+            body=tr(lang, "feedback_send_failed_body"),
+        )
+        prompt.add_response("cancel", tr(lang, "cancel_btn"))
+        prompt.add_response("yes", tr(lang, "yes_btn"))
+        prompt.set_response_appearance("yes", Adw.ResponseAppearance.SUGGESTED)
+
+        def _on_resp(_d: Adw.MessageDialog, resp: str) -> None:
+            if resp == "yes":
+                url = build_github_issue_url(
+                    f"[Feedback] {APP_NAME} v{__version__}",
+                    msg,
+                    labels="feedback",
+                )
+                Gio.AppInfo.launch_default_for_uri(url, None)
+
+        prompt.connect("response", _on_resp)
+        prompt.present()
+        return False
 
     def _on_check_updates(self, _btn: Gtk.Button) -> None:
         lang = self.settings.language
@@ -601,7 +711,12 @@ class SettingsDialog(Adw.PreferencesWindow):
             if self._auto_update_error:
                 sub = f"{sub} · {tr(lang, 'update_auto_failed_title')}"
             self._update_invite_row.set_subtitle(sub)
-            self._update_changes_row.set_title(res.summary or tr(lang, "update_summary_fallback"))
+            diff_src = res.changelog_body or extract_version_diff_markdown(lang, __version__, res.latest_version)
+            short_bullets = extract_short_update_bullets(diff_src, max_items=4)
+            if short_bullets:
+                self._update_changes_row.set_title(" • ".join(short_bullets))
+            else:
+                self._update_changes_row.set_title(res.summary or tr(lang, "update_summary_fallback"))
 
     def _on_invite_update_clicked(self, _btn: Gtk.Button) -> None:
         if self._pending_update and self._on_trigger_update:
@@ -614,10 +729,12 @@ class SettingsDialog(Adw.PreferencesWindow):
         res = self._pending_update
         if not res:
             return
-        body = res.changelog_body.strip() or res.summary or tr(lang, "update_summary_fallback")
+        body = extract_version_diff_markdown(lang, __version__, res.latest_version, remote_body=res.changelog_body)
+        if not body:
+            body = res.summary or tr(lang, "update_summary_fallback")
         if res.release_url:
-            body = f"{body}\n\n{res.release_url}"
-        self._show_text_window(f"{tr(lang, 'update_changelog_title')} ({res.latest_version})", body)
+            body = f"{body}\n\n[{tr(lang, 'update_open_release')}]({res.release_url})"
+        show_markdown_modal(self, f"{tr(lang, 'update_changelog_title')} ({res.latest_version})", body)
 
     def _on_updates_checked(self, res: UpdateCheckResult) -> bool:
         lang = self.settings.language
@@ -820,116 +937,8 @@ class SettingsDialog(Adw.PreferencesWindow):
         win.set_content(tv)
         win.present()
 
-    @staticmethod
-    def _md_inline_to_pango(text: str) -> str:
-        tokens: list[tuple[str, str]] = []
-        pattern = re.compile(r"(\[[^\]]+\]\([^)\s]+\)|`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)")
-        pos = 0
-        for m in pattern.finditer(text):
-            if m.start() > pos:
-                tokens.append(("plain", text[pos:m.start()]))
-            tok = m.group(0)
-            if tok.startswith("["):
-                inner = tok[1:].split("](", 1)
-                raw_url = inner[1][:-1]
-                if not raw_url.startswith(("http://", "https://")):
-                    clean_rel = raw_url.lstrip("./")
-                    raw_url = f"https://github.com/TebaldiMaster/CoinCalc/blob/main/{clean_rel}"
-                tokens.append(("link", f"{inner[0]}\x00{raw_url}"))
-            elif tok.startswith("`"):
-                tokens.append(("code", tok[1:-1]))
-            elif tok.startswith("**"):
-                tokens.append(("bold", tok[2:-2]))
-            else:
-                tokens.append(("italic", tok[1:-1]))
-            pos = m.end()
-        if pos < len(text):
-            tokens.append(("plain", text[pos:]))
-
-        out: list[str] = []
-        for kind, val in tokens:
-            if kind == "link":
-                label, url = val.split("\x00", 1)
-                out.append(f'<a href="{GLib.markup_escape_text(url)}">{GLib.markup_escape_text(label)}</a>')
-            elif kind == "code":
-                out.append(f"<tt>{GLib.markup_escape_text(val)}</tt>")
-            elif kind == "bold":
-                inner_bold = re.sub(
-                    r"`([^`]+)`",
-                    lambda mm: f"<tt>{GLib.markup_escape_text(mm.group(1))}</tt>",
-                    GLib.markup_escape_text(val),
-                )
-                out.append(f"<b>{inner_bold}</b>")
-            elif kind == "italic":
-                out.append(f"<i>{GLib.markup_escape_text(val)}</i>")
-            else:
-                out.append(GLib.markup_escape_text(val))
-        return "".join(out)
-
     def _show_markdown_window(self, title: str, md_text: str) -> None:
-        win = Adw.Window(
-            transient_for=self,
-            modal=True,
-            title=title,
-            default_width=640,
-            default_height=540,
-        )
-        tv = Adw.ToolbarView()
-        tv.add_top_bar(Adw.HeaderBar())
-
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        content.set_margin_top(16)
-        content.set_margin_bottom(22)
-        content.set_margin_start(20)
-        content.set_margin_end(20)
-
-        lines = md_text.splitlines()
-        # Strip GitHub web language-navigation bar (🌐 [English]... | ...) inside the offline Linux app viewer
-        while lines and (not lines[0].strip() or lines[0].lstrip().startswith("🌐")):
-            lines.pop(0)
-
-        for raw_line in lines:
-            stripped = raw_line.strip()
-            if not stripped:
-                spacer = Gtk.Box()
-                spacer.set_size_request(-1, 4)
-                content.append(spacer)
-                continue
-            if stripped == "---":
-                content.append(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL))
-                continue
-
-            indent = len(raw_line) - len(raw_line.lstrip(" "))
-            lbl = Gtk.Label(xalign=0.0, yalign=0.0, wrap=True, selectable=True)
-            lbl.set_can_focus(False)
-            if stripped.startswith("# "):
-                lbl.set_markup(f'<span size="x-large" weight="bold">{self._md_inline_to_pango(stripped[2:].strip())}</span>')
-                lbl.set_margin_bottom(4)
-            elif stripped.startswith("## "):
-                lbl.set_markup(f'<span size="large" weight="bold">{self._md_inline_to_pango(stripped[3:].strip())}</span>')
-                lbl.set_margin_top(8)
-                lbl.set_margin_bottom(2)
-            elif stripped.startswith("### "):
-                lbl.set_markup(f'<b>{self._md_inline_to_pango(stripped[4:].strip())}</b>')
-                lbl.set_margin_top(4)
-            elif stripped.startswith(("- ", "* ")):
-                bullet = "•  " + self._md_inline_to_pango(stripped[2:].strip())
-                lbl.set_markup(bullet)
-                lbl.set_margin_start(14 if indent >= 2 else 6)
-            elif stripped.startswith("> "):
-                lbl.set_markup(f'<i>{self._md_inline_to_pango(stripped[2:].strip())}</i>')
-                lbl.add_css_class("dim-label")
-                lbl.set_margin_start(8)
-            else:
-                lbl.set_markup(self._md_inline_to_pango(stripped))
-            content.append(lbl)
-
-        scroll.set_child(content)
-        tv.set_content(scroll)
-        win.set_content(tv)
-        win.present()
+        show_markdown_modal(self, title, md_text)
 
     def _on_open_license(self, _row: Adw.ActionRow) -> None:
         lang = self.settings.language

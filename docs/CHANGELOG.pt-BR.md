@@ -7,6 +7,51 @@ Todas as alterações relevantes do **CoinCalc** serão documentadas neste arqui
 O formato segue o padrão [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 e este projeto adere ao [Versionamento Semântico (SemVer)](https://semver.org/spec/v2.0.0.html).
 
+## Avisos (Warnings)
+
+> Restrições não implementáveis impostas pelos sistemas operacionais, rastreadas em `WARNINGS.md`:
+- **Android (`.apk`):** Fora da Google Play, o Android restringe a substituição silenciosa de APKs sem confirmação no instalador do sistema; na 1ª atualização, o CoinCalc guia a permissão *Instalar apps desconhecidos* e abre o instalador `.apk` diretamente.
+- **iOS (`.ipa` Sideload):** O sandbox da Apple proíbe instalação programática de `.ipa` fora da App Store; ao detectar atualização, o CoinCalc exibe um tutorial passo a passo (`AltStore` / `SideStore` / `Sideloadly`, com re-assinatura a cada 7 dias em contas gratuitas) apontando para as GitHub Releases.
+- **macOS (`.dmg`) e Windows Portátil (`.zip`):** Abre as GitHub Releases para download em vez de atualização silenciosa (`flatpak update` no Linux Flatpak). No macOS, se o Gatekeeper bloquear a 1ª abertura, clique com o Botão Direito → **Abrir** (`xattr -cr /Applications/coincalc.app`).
+
+## [0.5.2] - 2026-12-16
+
+### Features Implementadas
+- **Todas as Plataformas:**
+  - **Imposto Local Dinâmico na Wise e Dedução Dupla ao Vivo:** Substituída a sigla fixa por siglas locais conforme o par de moedas (`IOF`, `GST / TCS`, `BSMV`, `Taxa Wise`), exibindo na mesma linha o desconto `-moeda original / -moeda destino (-%)` atualizado automaticamente ao digitar ou inverter (`⇄`), com quebra de linha dinâmica e ícone **`?`** explicativo.
+  - **3 Botões de Cópia por Card (Resultado, Fórmula `𝑓𝑥`, Resumo + Fonte):** Adicionado o botão estilizado **`𝑓𝑥` Copiar fórmula** ao lado de **Copiar resultado** (avalia expressões antes de copiar) e **Copiar resumo + fonte**, com toasts/snackbars discretos no Mobile (*Resultado copiado com sucesso*, *Fórmula copiada com sucesso*, *Resumo + fonte copiado com sucesso*).
+  - **Seletor de 10 Cores do Gráfico Dentro do Card:** Adicionado menu opaco **Personalizar cor** dentro do card da 2ª moeda (visível apenas no modo Gráficos) com 10 cores fixas (7 cores de destaque + cinza grafite, cinza claro e branco), desacoplado da cor de realce da interface e sem permitir cores repetidas.
+  - **Sincronização Separada de Fonte e Cascata nos Gráficos:** Alterada **Troca automática de fonte nos gráficos** de flip switch para dropdown **Manual / Automático**, adicionada opção **Sincronizar fonte dos gráficos com cotações** com pergunta interativa na 1ª troca pelo seletor inferior **Fonte do gráfico**, desbloqueio da união de períodos no modo Automático com cascata inteligente e recuperação direta sem erro precoce.
+  - **Pop-up Modal de Ajuda `?` e Bloqueio Visual de Moedas Repetidas:** Transformado o botão **`?`** em janela pop-up modal com seção retrátil **Atalhos**, e esmaecidas moedas já abertas em outras colunas para impedir seleção duplicada.
+  - **Exclusão de Logs após 7 Dias e Envio Direto Formspree:** Adicionado switch dependente **Apagar logs após 7 dias** (ativado por padrão e esmaecido se salvar logs estiver desligado) e migrados todos os fluxos de erro, crash e feedback para Formspree (`https://formspree.io/f/xbgykaap`), eliminando `mailto:`.
+- **Desktop:**
+  - **Linux (GTK 4):** Adicionado aviso inicial perguntando se deseja criar **atalho na área de trabalho**, botão dinâmico no cabeçalho e opção em Aparência para ocultá-lo (`desktop_shortcut.py`).
+  - **Windows (GTK 4 e Flutter):** Adicionada detecção em tempo real de `.lnk` na Área de Trabalho e botão dinâmico de criação quando ausente, mantendo a opção marcada no instalador `.exe`.
+  - **macOS (Flutter):** Adicionada detecção/criação de atalho em `~/Desktop/CoinCalc.app` junto ao empacotamento `.dmg` com link para `/Applications`.
+- **Mobile:**
+  - **Todo Mobile:** Adicionado **layout lado a lado (2 colunas por par)** em modo paisagem, rolagem suave automática até o gráfico ao ativar o modo Gráficos e botão compacto **`Fontes`** no topo quando a largura em retrato for estreita.
+  - **Android (Kotlin):** Fechadas todas as pendências de paridade com **seletor livre RGB/HSV** e contraste WCAG automático, **atalhos físicos de teclado** (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+0`, `Ctrl+S`/`Ctrl+,`, `Ctrl++`/`Ctrl+-`) e **prompt de relatório pós-crash** na próxima abertura (`CC-CRASH-001`).
+  - **iOS (Flutter):** Adicionado **seletor livre RGB/HSV** com contraste automático e captura global de crashes (`FlutterError.onError` / `PlatformDispatcher.onError`).
+
+### Melhorias e Experiência de Uso (UX)
+- **Todas as Plataformas:**
+  - **Padronização de Atualização e Changelog:** Pop-up inicial de **Atualização disponível** agora traz prévia formatada com **links clicáveis** (sem `Warnings`), botão retrátil **Ver tudo** e barra adaptativa **Cancelar | Lembrar mais tarde | Atualizar agora**; **Ver mudanças** exibe apenas versões perdidas, enquanto **Changelog** exibe todo o histórico com `Warnings` no topo e Config./Atualizar mostra até 4 tópicos curtos; ajustado texto *"fonte de cotação"* em PT-BR e ES.
+  - **Correção da Cascata no Modo Automático:** Liberados os períodos suportados pela união dos provedores quando a troca automática do gráfico está ativa.
+
+### Correções de Bugs
+- **Todas as Plataformas:**
+  - Corrigida falha em que a taxa da Wise desaparecia ou deixava de recalcular após inverter moedas com `⇄`.
+  - Desvinculada a cor das linhas do gráfico da cor de destaque geral da interface.
+  - Corrigida sobreposição dos ícones `?` e Gráficos em telas estreitas no Mobile.
+
+### Segurança e Privacidade
+- **Todas as Plataformas:**
+  - **Catálogo Unificado de Erros (`CC-*`):** Implementados códigos legíveis (`CC-CRASH-001`, `CC-NET-001`, `CC-HIST-002`, `CC-SRC-003`, `CC-UI-004`, `CC-CALC-004`, `CC-VAL-005`, `CC-UPD-006`, `CC-IO-007`, `CC-CLIP-008`, `CC-ERR-000`), mascaramento automático de e-mails/tokens nos logs, campo colapsável de contexto opcional, suporte anônimo e prompt de contingência para **GitHub Issues** em caso de falha do Formspree (onde **Cancelar** fecha ambas as janelas).
+
+### Documentação e CI/CD
+- **Todas as Plataformas, Site e CI:**
+  - Criados `WARNINGS.md` e `ERRORS_GUIDE.md`, zerado `MISSING_FEATURES.md`, migrado o formulário de feedback do site (`site/`) para Formspree com pré-detecção automática de código de erro em bugs + modal GitHub Issues, e adicionado link simbólico `/Applications` no `.dmg` do workflow macOS.
+
 ## [0.5.1] - 2026-12-16
 
 ### Features Implementadas

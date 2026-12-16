@@ -38,6 +38,42 @@ const List<ProviderInfo> kCryptoProviders = [
 ProviderInfo getProvider(String id) =>
     [...kProviders, ...kCryptoProviders].firstWhere((p) => p.id == id, orElse: () => kProviders.first);
 
+const List<(String, int)> kChartColorPresets = [
+  ('color_blue', 0xFF3584E4),
+  ('color_emerald', 0xFF2EC27E),
+  ('color_purple', 0xFF9141AC),
+  ('color_orange', 0xFFE66100),
+  ('color_red', 0xFFE01B24),
+  ('color_pink', 0xFFD14D72),
+  ('color_teal', 0xFF2190A4),
+  ('color_graphite', 0xFF1C1E24),
+  ('color_light_gray', 0xFFCBD5E1),
+  ('color_white', 0xFFFFFFFF),
+];
+
+const List<String> kOrderedPeriods = ['hour', 'day', 'week', '15d', 'month', '3m', '6m', 'year', 'decade', '15y', '20y', '30y', 'custom'];
+
+Set<String> supportedPeriodsForCategory(bool hasCrypto) {
+  final group = hasCrypto ? kCryptoProviders : kProviders;
+  final out = <String>{};
+  for (final p in group) {
+    out.addAll(p.supportedPeriods);
+  }
+  return out;
+}
+
+List<String> _nearestPeriodsFrom(String period) {
+  final seq = kOrderedPeriods.where((p) => p != 'custom').toList();
+  final idx = seq.indexOf(period);
+  if (idx < 0) return seq;
+  final out = <String>[];
+  for (var dist = 1; dist < seq.length; dist++) {
+    if (idx + dist < seq.length) out.add(seq[idx + dist]);
+    if (idx - dist >= 0) out.add(seq[idx - dist]);
+  }
+  return out;
+}
+
 String effectiveChartSource(String source, bool hasCrypto) {
   final info = getProvider(source);
   if (info.supportedPeriods.isEmpty) {
@@ -114,7 +150,7 @@ Future<dynamic> _getJson(String url) async {
     throw Exception('Only HTTPS URLs are allowed');
   }
   final res = await http
-      .get(uri, headers: const {'User-Agent': 'CoinCalc/0.5.1', 'Accept': 'application/json'})
+      .get(uri, headers: const {'User-Agent': 'CoinCalc/0.5.2', 'Accept': 'application/json'})
       .timeout(const Duration(seconds: 10));
   if (res.statusCode < 200 || res.statusCode >= 300) {
     throw Exception('HTTP ${res.statusCode}');
@@ -902,7 +938,7 @@ Future<ReleaseUpdateInfo> checkLatestGitHubRelease(String currentVersion) async 
       try {
         final req = http.Request('GET', Uri.parse('https://github.com/TebaldiMaster/CoinCalc/releases/latest'))
           ..followRedirects = false
-          ..headers['User-Agent'] = 'CoinCalc/0.5.1';
+          ..headers['User-Agent'] = 'CoinCalc/0.5.2';
         final streamed = await client.send(req).timeout(const Duration(seconds: 10));
         final loc = streamed.headers['location'] ?? '';
         final locUri = Uri.tryParse(loc);
@@ -918,7 +954,76 @@ Future<ReleaseUpdateInfo> checkLatestGitHubRelease(String currentVersion) async 
       } finally {
         client.close();
       }
-    } catch (_) {}
+  } catch (_) {}
     return ReleaseUpdateInfo(status: 'error', errorDetail: e.toString());
   }
+}
+
+Future<(List<HistoryPoint>, String, String, String?)> resolveChartCascade({
+  required String preferredSource,
+  required String requestedPeriod,
+  required bool hasCrypto,
+  required String base,
+  required String target,
+  String customStart = '',
+  String customEnd = '',
+  bool userSelectedPeriod = false,
+}) async {
+  final pool = hasCrypto
+      ? const ['coingecko', 'yahoo_crypto', 'binance', 'kraken']
+      : const ['yahoo', 'frankfurter', 'awesome', 'bcb', 'boc'];
+  String? lastErr;
+
+  Future<List<HistoryPoint>> attempt(String src, String per) async {
+    if (!getProvider(src).supportedPeriods.contains(per)) return const [];
+    try {
+      final pts = await fetchHistory(
+        source: src,
+        base: base,
+        target: target,
+        period: per,
+        customStart: customStart,
+        customEnd: customEnd,
+      );
+      return pts.length >= 2 ? pts : const [];
+    } catch (e) {
+      lastErr = e.toString();
+      return const [];
+    }
+  }
+
+  final direct = await attempt(preferredSource, requestedPeriod);
+  if (direct.isNotEmpty) return (direct, preferredSource, requestedPeriod, null);
+
+  if (userSelectedPeriod) {
+    for (final cand in pool) {
+      if (cand == preferredSource) continue;
+      final pts = await attempt(cand, requestedPeriod);
+      if (pts.isNotEmpty) return (pts, cand, requestedPeriod, null);
+    }
+  }
+
+  final prefPeriods = <String>[];
+  if (requestedPeriod != 'year') prefPeriods.add('year');
+  for (final p in [..._nearestPeriodsFrom(requestedPeriod), ..._nearestPeriodsFrom('year')]) {
+    if (p != requestedPeriod && !prefPeriods.contains(p)) prefPeriods.add(p);
+  }
+  for (final per in prefPeriods) {
+    final pts = await attempt(preferredSource, per);
+    if (pts.isNotEmpty) return (pts, preferredSource, per, null);
+  }
+
+  final altPeriods = <String>['year'];
+  if (requestedPeriod != 'year') altPeriods.add(requestedPeriod);
+  for (final p in _nearestPeriodsFrom('year')) {
+    if (!altPeriods.contains(p)) altPeriods.add(p);
+  }
+  for (final cand in pool) {
+    if (cand == preferredSource) continue;
+    for (final per in altPeriods) {
+      final pts = await attempt(cand, per);
+      if (pts.isNotEmpty) return (pts, cand, per, null);
+    }
+  }
+  return (const <HistoryPoint>[], preferredSource, requestedPeriod, lastErr ?? 'No chart history available');
 }

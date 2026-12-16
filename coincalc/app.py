@@ -1,15 +1,19 @@
 """Adwaita Application entry and keyboard shortcut bindings."""
 
+import os
+from pathlib import Path
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio
+from gi.repository import Adw, Gdk, Gio
 
 from . import APP_ID
 from .logger import init_session_log
 from .settings import AppSettings
 from .ui.window import CoinCalcWindow
+
+ASSETS_ICONS_DIR = Path(__file__).resolve().parent.parent / "assets" / "icons"
 
 
 class CoinCalcApp(Adw.Application):
@@ -19,7 +23,12 @@ class CoinCalcApp(Adw.Application):
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
-        init_session_log(persist=AppSettings.load().persist_logs)
+        s = AppSettings.load()
+        init_session_log(persist=s.persist_logs, delete_after_7_days=s.delete_logs_after_7_days)
+        display = Gdk.Display.get_default()
+        if display and ASSETS_ICONS_DIR.exists():
+            Gtk_theme = __import__("gi.repository", fromlist=["Gtk"]).Gtk.IconTheme.get_for_display(display)
+            Gtk_theme.add_search_path(str(ASSETS_ICONS_DIR))
 
         actions = [
             ("refresh", lambda _a, _p: self._win and self._win.refresh_rates(), ["<Control>r"]),

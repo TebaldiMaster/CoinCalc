@@ -27,7 +27,6 @@
 - **Conversor Multidivisa (2 a 4 Columnas):** Compara 2 divisas por defecto o añade hasta 4 (`+`), elimina columnas (`×`), edita bidireccionalmente en cualquiera de ellas, intercambia divisas adyacentes (`⇄`) y guarda las últimas usadas.
 - **Múltiples Fuentes Simultáneas:** **Wise** (con impuesto), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (BCE)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada**, **Open ExchangeRate-API** + **CoinGecko**, **Binance**, **Kraken** y **Yahoo Finance (Crypto)** para 12 criptos/stablecoins + **Pearl (`PEARL`)**, con escalas (`sat`, `Gwei`, `lamport`, `litoshi`) y cambio automático de fuente.
 - **Zoom y Escala Dinámica:** `Ctrl + Scroll`, `Ctrl+0`, porcentaje en Apariencia y escala automática de ventana.
-- **Multiplataforma:** Linux GTK 4, **Flutter** (`flutter_app/`) y **Android Nativo Kotlin / Jetpack Compose** (`android_kotlin/`).
 - **Calculadora Integrada:** Admite expresiones (`150 + 45`, `200 * 1.15`, `%`), icono de calculadora dentro del campo enfocado en Escritorio (modos **Manual** / **Automático**) y botón **`Contraer ↑`** (`Ctrl+T`).
 - **Modo Simple y Gráficos (`Ctrl+G`) y Ayuda (`?` / `Ctrl+H`):** Restaura el tamaño original en Simple; en Gráficos muestra curvas **Cairo** (**1h**, **24h**, **Semana**, **15 días**, **Mes**, **Trimestre**, **Semestre**, **Año** [predeterminado], **Década**, **15a**, **20a**, **30a** [1996–2026 en BCB PTAX], **Personalizado** con calendario en Escritorio / selectores nativos en Móvil y validación `Inicio < Fin`) con **cambio Manual/Automático de fuente + lista inteligente disponible**, Mín, Máx, Variación (`%`) y tooltip interactivo.
 - **Caché Sin Conexión y Personalización (`Ctrl+,` / `Ctrl+S`):** 2 a 10 decimales, tema **Glass** (Android)/Sistema/Claro/Oscuro, color de énfasis, fuente y fondo, **Mantener contraste automático (`WCAG >= 4.2:1`)**, **Formato de Fecha y Hora** (`Auto / EU / US`, `Auto / 24h / 12h`), etiquetas **`Código — Nombre`**, entrada móvil (**calculadora interna vs teclado numérico**) con borde visible, pestañas reorganizadas en **General** y **Apariencia**, **Acerca de** con Sitio oficial y **Otras plataformas**, **Changelog** unificado en 6 idiomas y flujo guiado de actualización.
@@ -41,22 +40,50 @@
 - **HTML5, CSS3 & JavaScript (`site/`):** Sitio oficial en GitHub Pages.
 - **Empaquetado y CI/CD:** `.deb`, `.flatpak`, **Inno Setup** (`.exe`), `.ipa`, `.dmg`, SVG/PNG/ICO y **GitHub Actions**.
 
-## Instalación en Linux
+## Compatibilidad y Requisitos del Sistema
 
-### Opción 1: Paquetes / Binarios Listos
-- **Ubuntu / Zorin OS / Debian (`.deb`):** `sudo apt install ./coincalc_0.2.0_all.deb`
-- **Flatpak:** `flatpak install flathub com.tebaldi.CoinCalc`
+| Plataforma | Sistema Operativo y Versión | Arquitectura | Formatos de Paquete, Código e Interfaz | Dependencias y Seguridad | Espacio en Disco y Modo Offline |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Linux** | Zorin OS 18+, Ubuntu, Debian, Fedora, Arch (X11 / Wayland) | `x86_64` / `arm64` | `.deb`, `.flatpak`, `.tar.gz` portátil, fuente (`coincalc/` — **GTK 4 + Libadwaita nativo**, gráficos Cairo, icono unificado) | `.flatpak`: runtime GNOME Platform 47 incluido; `.deb`/fuente: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo` · Endurecimiento OWASP (`0o600`, AST/`#RRGGBB`) | ~25 MB · Caché sin conexión completa (`rates_cache.json`) |
+| **Windows** | Windows 10 / 11 (64 bits) | `x86_64` | Instalador (`-setup.exe`) y Portátil (`.zip`) en **Zorin OS (GTK 4)** o **Material You (Flutter `flutter_app/`)**, icono unificado | Ninguna (GTK 4/Cairo o motor Flutter integrados; instalación simple sin admin; protección HTTPS OWASP) | ~30 MB (Flutter) a ~65 MB (GTK 4) · Caché sin conexión |
+| **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | `.apk` firmado (`android_kotlin/` — **Kotlin + Jetpack Compose Glassmorphism**, gráficos `Canvas`, icono unificado) | Ninguna (cero telemetría y sin Google Play Services; permisos mínimos: Internet + instalar APK; R8, `allowBackup=false`) | ~10 MB · Caché sin conexión local |
+| **iOS** | iOS 12+ (iPhone y iPad) | 64 bits (`arm64`) | `.ipa` sin firma por **Sideload** (`flutter_app/` — **Flutter Material 3**, icono unificado) | **AltStore**, **SideStore** o **Sideloadly** (Apple ID gratuito, renovación cada 7 días; `ITSAppUsesNonExemptEncryption = false`) | ~20 MB · Caché sin conexión local |
+| **macOS** | macOS (Apple Silicon e Intel) | `arm64` (M1–M4) y `x86_64` | `.dmg` firmado ad-hoc (`flutter_app/` — **Flutter Material 3**, icono unificado) | Ninguna (motor Flutter incluido; autorizar en Gatekeeper) | ~45 MB · Caché sin conexión local |
 
-### Opción 2: Desde el Código Fuente
-1. **Instalar dependencias:**
-   - Ubuntu/Debian/Zorin: `sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1`
-   - Fedora: `sudo dnf install -y git python3 python3-gobject python3-cairo gtk4 libadwaita`
-   - Arch: `sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita`
-2. **Clonar y ejecutar:**
-   ```bash
-   git clone https://github.com/TU_USUARIO/CoinCalc.git ~/.CoinCalc
-   cd ~/.CoinCalc && python3 main.py
-   ```
+## Instalación en Todas las Plataformas
+
+> Descarga instaladores y paquetes desde el [**Sitio Web Oficial**](https://tebaldimaster.github.io/CoinCalc/#downloads) o [**GitHub Releases**](https://github.com/TebaldiMaster/CoinCalc/releases).
+
+### 1. Linux (`.deb` / `.flatpak` / `.tar.gz` / Código Fuente)
+- **Ubuntu / Zorin OS / Debian (`.deb`):** `sudo apt install ./CoinCalc-linux-all.deb`
+- **Flatpak:** descarga `CoinCalc-linux-x86_64.flatpak` y ejecuta `flatpak install ./CoinCalc-linux-x86_64.flatpak` *(publicación oficial en **Flathub** prevista para `v0.6`)*.
+- **Portátil (`.tar.gz`):** `tar -xzf CoinCalc-linux-x86_64.tar.gz && python3 CoinCalc-linux/main.py`
+- **Desde el Código Fuente:**
+  1. **Instalar dependencias:**
+     - Ubuntu/Debian/Zorin: `sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1`
+     - Fedora: `sudo dnf install -y git python3 python3-gobject python3-cairo gtk4 libadwaita`
+     - Arch: `sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita`
+  2. **Clonar y ejecutar:**
+     ```bash
+     git clone https://github.com/TebaldiMaster/CoinCalc.git ~/.CoinCalc
+     cd ~/.CoinCalc && python3 main.py
+     ```
+
+### 2. Windows (`-setup.exe` / `.zip` Portátil)
+1. Descarga **`CoinCalc-windows-x86_64-setup.exe`** (Zorin GTK 4) o **`CoinCalc-flutter-windows-setup.exe`** (Material You Flutter) — o su `.zip` portátil.
+2. Ejecuta el instalador (sin privilegios de administrador) o extrae el `.zip` y abre `CoinCalc.exe`. Si SmartScreen avisa, pulsa **Más información** → **Ejecutar de todas formas**.
+
+### 3. Android (`.apk`)
+1. Descarga **`CoinCalc-android-kotlin.apk`** en el teléfono y tócalo para instalar.
+2. En la 1.ª instalación, concede **Instalar aplicaciones desconocidas** cuando Android lo solicite.
+
+### 4. iOS (`.ipa` Sideload)
+1. Descarga **`CoinCalc-iOS-unsigned.ipa`** e instálalo con **AltStore**, **SideStore** o **Sideloadly** usando tu Apple ID.
+2. En **Ajustes → General → VPN y gestión de dispositivos**, confía en tu perfil (renovación cada 7 días con cuentas gratuitas).
+
+### 5. macOS (`.dmg`)
+1. Descarga y abre **`CoinCalc-macOS.dmg`**, arrastra **CoinCalc** a **Aplicaciones**.
+2. Si Gatekeeper bloquea la 1.ª apertura, haz clic derecho → **Abrir** o ejecuta `xattr -cr /Applications/coincalc.app`.
 
 ## Atajos de Teclado
 
@@ -94,5 +121,5 @@ Los **únicos** datos que se recopilan son exclusivamente para **reportes de err
 ## Funciones Planificadas (Roadmap)
 
 > Los siguientes elementos son **actualizaciones planificadas** (aún no implementadas):
-- **v0.6:** Primero ampliar el límite hasta **10 monedas simultáneas**; después, **selector de 3 modos arriba a la izquierda del gráfico** para alternar entre **modo multi-fuente** (bloqueado en 2 monedas cerrando columnas extra, colores seleccionables en mismo o distinto rango temporal), **modo multi-moneda** (habilita 2 a 10 monedas tomando la 1.ª como referencia, colores personalizables según el color predominante de cada bandera) y **modo Mechas / Candlestick (OHLC)** (también bloqueado en 2 monedas); **vista dividida automática 50% / 50%** con gráficos al usar **iPad/Tablets** (monedas a la izquierda y gráfico a la derecha, intercambiable y desactivable) o **plegables abiertos (Android Fold y iPhone plegable)**; más **estilos visuales de Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**).
-- **v0.7:** Interruptor centrado **Cambio ↔ Ultra Calculadora** debajo de la barra principal (con 3 cajas iniciales de moneda/cripto + valor conectadas por operadores matemáticos y sub-interruptor **"Escritura libre"** para ecuaciones como `BTC(1) + USD(20)`), junto con **Tutoriales interactivos** dentro del panel **`?` Ayuda** guiando por conversor, gráficos, fuentes, calculadora y personalización.
+- **v0.6:** Primero ampliar el límite hasta **10 monedas simultáneas**; después, **selector de 3 modos arriba a la izquierda del gráfico** para alternar entre **modo multi-fuente** (bloqueado en 2 monedas cerrando columnas extra, colores seleccionables en mismo o distinto rango temporal), **modo multi-moneda** (habilita 2 a 10 monedas tomando la 1.ª como referencia, colores personalizables según el color predominante de cada bandera) y **modo Mechas / Candlestick (OHLC)** (también bloqueado en 2 monedas); **vista dividida automática 50% / 50%** con gráficos al usar **iPad/Tablets** (monedas a la izquierda y gráfico a la derecha, intercambiable y desactivable) o **plegables abiertos (Android Fold y iPhone plegable)**; **estilos visuales de Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**); y **envío oficial del paquete a Flathub** (`com.tebaldi.CoinCalc`).
+- **v0.7:** Interruptor centrado **Cambio ↔ Ultra Calculadora** debajo de la barra principal (con 3 cajas iniciales de moneda/cripto + valor conectadas por operadores matemáticos y sub-interruptor **"Escritura libre"** para ecuaciones como `BTC(1) + USD(20)`), junto con **Tutoriales interactivos añadidos dentro del área existente de Ayuda (`?`)** (donde hoy están los Atajos) guiando por conversor, gráficos, fuentes, calculadora y personalización.

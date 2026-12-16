@@ -8,7 +8,7 @@
 
 **Linux向け GTK 4 & Libadwaita ネイティブ通貨計算・為替チャートアプリ**
 
-[![バージョン](https://img.shields.io/badge/version-0.5.1-blue.svg)](CHANGELOG.ja.md)
+[![バージョン](https://img.shields.io/badge/version-0.5.2-blue.svg)](CHANGELOG.ja.md)
 [![ライセンス: MIT](https://img.shields.io/badge/License-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -22,23 +22,30 @@
 
 **CoinCalc** は Zorin OS / GNOME 環境に自然に調和する高速・高精度な通貨換算アプリです。リアルタイム為替レート、**Wise** の手数料・税金シミュレーション、過去30年までの為替チャートを1つの軽量アプリで利用できます。
 
+## ご注意 (Warnings)
+
+> OS の仕様により実装不可能な制限事項は [`WARNINGS.md`](../WARNINGS.md) に記録しています:
+- **Android (`.apk`):** Google Play 以外ではシステムの確認画面なしでのサイレント APK 更新が制限されます。初回更新時は不明なアプリのインストール許可画面へ案内し、`.apk` インストーラを直接起動します。
+- **iOS (`.ipa` Sideload):** iOS サンドボックス制限により直接インストールできないため、`AltStore` / `SideStore` / `Sideloadly` のガイド（無料アカウントは7日ごとに再署名）を表示します。
+- **macOS (`.dmg`)・Windows ポータブル (`.zip`):** サイレント置換の代わりに GitHub Releases を開きます。
+
 ## 主な機能
 
 - **マルチ通貨比較 (2〜4列):** 最大4通貨を同時表示 (`+` / `×`)、双方向入力、隣接通貨の入れ替え (`⇄`)、前回通貨の自動記憶。
 - **同時取得元 (法定通貨 + 暗号資産):** **CoinGecko**・**Binance**・**Kraken**・**Yahoo Finance (Crypto)**（主要12銘柄 + **Pearl (`PEARL`)**、単位スケール、自動切替）、**Bank of Canada**、**ズーム (`Ctrl + Scroll` / `Ctrl+0`)** 対応。
 - **複数のレート取得元:** **Wise**（手数料・税込み切替対応）、**Yahoo Finance**、**AwesomeAPI**、**Frankfurter (ECB)**、**Banco Central do Brasil (PTAX)**、**Open ExchangeRate-API**。
-- **電卓機能:** 入力欄での数式計算 (`150 + 45`, `200 * 1.15`, `%`)、デスクトップ入力欄内アイコン（**手動** / **自動**切替）および下部 **「閉じる ↑」** ボタン付きキーパッド (`Ctrl+T`)。
-- **シンプル / チャートモード (`Ctrl+G`)・ヘルプ (`?` / `Ctrl+H`):** **Cairo** 推移グラフ（**1h**・**24h**・**1週間**・**15日**・**1ヶ月**・**四半期**・**半期**・**1年**[既定]・**10年**・**15年**・**20年**・**30年**[BCB PTAX 1996–2026対応]・**カスタム**[デスクトップカレンダー / モバイル標準ピッカー・`開始 < 終了`検証]）、**チャート取得元の手動/自動切替とスマート一覧**、最安・最高・変動率 (`%`)、ホバー表示。
-- **カスタマイズ (`Ctrl+,` / `Ctrl+S`):** 小数点2〜10桁、**Glass**標準(Android)/システム/ライト/ダークテーマ、アクセント・文字・背景色、**自動コントラスト維持 (`WCAG >= 4.2:1`)**、言語連動の **日付・時刻形式**、既定表示 **`通貨コード — 名称`**、モバイル入力切替（**内蔵電卓 vs 記号付きテンキー**）、再構成された **一般 / 外観** 設定、**アプリについて**（公式サイト・動的他プラットフォーム）、6言語履歴・更新ガイド対応。
-- **診断とフィードバック:** エラーコード表示 (`CC-NET-001`)、オプションのセッションログ保存、ワンクリックのメール報告。
+- **電卓機能＆3種コピーボタン:** 入力欄での数式計算 (`150 + 45`, `200 * 1.15`, `%`)、デスクトップ入力欄内アイコン（**手動** / **自動**切替）、下部 **「閉じる ↑」** ボタン、**結果**・**`𝑓𝑥` 数式**・**概要＋取得元** の3種コピー（モバイルトースト付き）。
+- **シンプル / チャートモード (`Ctrl+G`)・モーダルヘルプ (`?` / `Ctrl+H`):** **Cairo** 推移グラフ（**1h**〜**30年**・**カスタム**）、**自動カスケード＆取得元同期切替**、**カード内 10 色カラー選択**、最安・最高・変動率 (`%`)、ホバー表示。
+- **カスタマイズ (`Ctrl+,` / `Ctrl+S`):** 小数点2〜10桁、**Glass**標準/システム/ライト/ダーク、全機種対応 **自由 RGB/HSV ピッカー**・**自動コントラスト維持 (`WCAG >= 4.2:1`)**、**デスクトップショートカット作成**、言語連動 **日付・時刻形式**、**`通貨コード — 名称`**、6言語履歴・更新ガイド対応。
+- **診断とフィードバック:** 統一エラーカタログ [`ERRORS_GUIDE.md`](../ERRORS_GUIDE.md) (`CC-*`)、次回起動時クラッシュ確認、7日経過ログ自動削除、**Formspree** 直接送信＋**GitHub Issues** 対応。
 
 ## 使用技術
 
-- **Python 3・GTK 4 & Libadwaita (`PyGObject`)・Cairo (`pycairo`)・CSS・SVG:** Linux ネイティブ版および Windows GTK 4 版 (`PyInstaller`)
+- **Python 3・GTK 4 & Libadwaita + Pango (`PyGObject`)・Cairo (`pycairo`)・CSS・SVG:** Linux ネイティブ版・デスクトップショートカット・Windows GTK 4 版 (`PyInstaller`)
 - **Dart & Flutter (`flutter_app/`):** **Windows**・**iOS**・**macOS** 向け **Material You (Material 3)** ビルド（`fl_chart`・`http`・`shared_preferences`・`url_launcher`）
-- **Kotlin & Jetpack Compose (`android_kotlin/`):** **Glassmorphism** デザイン・`Canvas` グラフ・`FileProvider`・R8/ProGuard 対応の Android ネイティブ版 (`Gradle`)
-- **HTML5・CSS3・JavaScript (`site/`):** GitHub Pages 公式サイト
-- **パッケージング & CI/CD:** `.deb`・`.flatpak`・**Inno Setup** (`.exe`)・`.ipa`・`.dmg`・SVG/PNG/ICO・**GitHub Actions**
+- **Kotlin & Jetpack Compose (`android_kotlin/`):** **Glassmorphism**・`Canvas` グラフ・物理ショートカット・`FileProvider`・R8/ProGuard 対応 Android ネイティブ版 (`Gradle`)
+- **HTML5・CSS3・JavaScript (`site/`):** **Formspree REST API** 搭載 GitHub Pages 公式サイト
+- **パッケージング & CI/CD:** `.deb`・`.flatpak`・**Inno Setup** (`.exe`)・`.ipa`・`.dmg` (`/Applications` シンボリックリンク)・SVG/PNG/ICO・**GitHub Actions**
 
 ## 互換性とシステム要件
 
@@ -91,32 +98,24 @@
 | :--- | :--- |
 | `Ctrl+R` | レートを更新 |
 | `Ctrl+G` | シンプル / チャートを切り替え |
-| `Ctrl+H` | ヘルプ（ショートカット）を表示 / 非表示 |
-| `Ctrl+T` | 電卓を表示 / 非表示 |
+| `Ctrl+H` | モーダルヘルプ（ショートカット）を開く / 閉じる |
 | `Ctrl + Scroll` / `Ctrl+0` | ズーム (+ / - / 100%) |
 | `Ctrl+,` / `Ctrl+S` | 設定を開く |
 
 ## フィードバック・不具合報告
 
-ご意見やバグ報告は [GitHub Issues を作成](https://github.com/TebaldiMaster/CoinCalc/issues/new)（[一覧を見る](https://github.com/TebaldiMaster/CoinCalc/issues)）、[tebaldimaster.github.io/CoinCalc](https://tebaldimaster.github.io/CoinCalc/) のフィードバック欄、またはアプリ内の **設定 → ヘルプ → フィードバックを送信** / **エラーを報告** ボタンからお送りください。
+ご意見やバグ報告は [GitHub Issues を作成](https://github.com/TebaldiMaster/CoinCalc/issues/new)（[一覧を見る](https://github.com/TebaldiMaster/CoinCalc/issues)）、[tebaldimaster.github.io/CoinCalc](https://tebaldimaster.github.io/CoinCalc/) の **Formspree** フォーム、またはアプリ内の **設定 → ヘルプ → フィードバックを送信** / **レポートを送信**（[`ERRORS_GUIDE.md`](../ERRORS_GUIDE.md)）からお送りください。
 
 ## プライバシーについて
 
 **CoinCalc** はバックグラウンドでの自動テレメトリーや個人データの収集を一切行いません。
-収集される**唯一**のデータは **エラー・クラッシュ報告およびフィードバック** のみであり、**それも完全に任意**です。ユーザーが **エラーを報告** または **フィードバックを送信** を明示的にクリックした場合にのみメール作成画面 (`mailto:`) が開き、返信用メールアドレスの入力も任意です。
+送信される**唯一**のデータは明示的な **フィードバック・エラー/クラッシュ報告**（`Formspree` POST または任意で **GitHub Issue**）のみであり、バックグラウンドでの自動送信は行いません。返信先や状況説明は任意で、ローカルログは既定で **7日後** に自動削除されます。
 
 ## Missing Features (プラットフォーム間の差異)
 
-> [`MISSING_FEATURES.md`](../MISSING_FEATURES.md) で管理 — Desktop Linux (GTK 4) と比較した非デスクトップ版の制限事項:
-- **Android ネイティブ (`android_kotlin/`):**
-  - Google Play 外の `.apk` 更新では OS のインストール確認ダイアログを省略した完全自動置換が Android 仕様上制限されます（CoinCalc が権限設定を案内し `.apk` インストーラを直接起動します）。
-  - 自由選択式 RGBA カラーホイール (`ColorWheel`): 視認性の高いプリセット配色を使用します。
-  - 物理キーボードショートカット (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): モバイルでは上部ボタンと設定のズームスライダーを使用します。
-- **Flutter (`flutter_app/` — iOS, macOS, Windows):**
-  - **iOS:** サンドボックス制限によりアプリ内から `.ipa` を直接インストールできないため、`SideStore`/`AltStore`/`Sideloadly` を使う手順ポップアップを表示します。
-  - **macOS / Windows ポータブル版:** サイレント置換の代わりに GitHub Releases を開いて `.dmg` / `.exe` / `.zip` を取得します。
-  - 自由選択式 RGBA カラーホイールと GTK 固有の操作ジェスチャー。
-- **Linux ネイティブ (`coincalc/` — GTK 4):** 不足している機能はありません（Flatpak 版は `flatpak update` を自動実行）。
+> [`MISSING_FEATURES.md`](../MISSING_FEATURES.md) で管理（OS 上の制約は [`WARNINGS.md`](../WARNINGS.md) を参照）：
+
+不足している機能はありません。
 
 ## 今後の実装予定 (Roadmap)
 

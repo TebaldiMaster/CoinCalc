@@ -7,6 +7,51 @@ Todos los cambios relevantes de **CoinCalc** se documentarán en este archivo.
 El formato se basa en [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 y este proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Advertencias (Warnings)
+
+> Restricciones no implementables impuestas por el sistema operativo, documentadas en `WARNINGS.md`:
+- **Android (`.apk`):** Fuera de Google Play, Android restringe la sustitución silenciosa del APK sin confirmar en el instalador del sistema; en la 1.ª actualización, CoinCalc guía el permiso de orígenes desconocidos y lanza el instalador `.apk`.
+- **iOS (`.ipa` Sideload):** El sandbox de Apple prohíbe instalar `.ipa` programáticamente fuera de App Store; CoinCalc muestra un tutorial paso a paso (`AltStore` / `SideStore` / `Sideloadly`, con renovación cada 7 días para cuentas gratuitas) enlazando a GitHub Releases.
+- **macOS (`.dmg`) y Windows Portátil (`.zip`):** Abre GitHub Releases para descargar en lugar de reemplazo silencioso (`flatpak update` en Linux Flatpak). En macOS, si Gatekeeper bloquea la 1.ª apertura, haz clic derecho → **Abrir** (`xattr -cr /Applications/coincalc.app`).
+
+## [0.5.2] - 2026-12-16
+
+### Funciones Implementadas
+- **Todas las Plataformas:**
+  - **Impuesto Local Dinámico de Wise y Deducción Doble en Vivo:** Reemplazadas las siglas fijas por el tributo local del par (`IOF`, `GST / TCS`, `BSMV`, `Tarifa/impuesto Wise`), mostrando deducción dual en vivo al escribir o intercambiar (`⇄`), salto de línea automático y botón **`?`** explicativo.
+  - **3 Botones de Copia por Tarjeta (Resultado, Fórmula `𝑓𝑥`, Resumen + Fuente):** Añadido botón **`𝑓𝑥` Copiar fórmula** junto a **Copiar resultado** y **Copiar resumen + fuente**, con notificaciones toast/snackbar en Móvil.
+  - **Selector de 10 Colores del Gráfico Dentro de la Tarjeta:** Menú opaco **Personalizar color** dentro de la 2.ª tarjeta (visible solo en modo Gráficos) con 10 colores exclusivos sin duplicados, independiente del color de énfasis global.
+  - **Sincronización de Fuente del Gráfico y Cascada Automática:** Convertido el ajuste **Cambio automático de fuente en gráficos** a menú **Manual / Automático**, añadida la opción **Sincronizar fuente de gráficos con cotizaciones** con diálogo al primer cambio, desbloqueo de unión de períodos en modo Automático y selector **Fuente del gráfico** inferior.
+  - **Ventana Modal de Ayuda `?` y Atenuación de Divisas Repetidas:** El botón **`?`** abre ahora una ventana modal con sección plegable de **Atajos**; las divisas ya presentes se atenúan y bloquean para evitar duplicados.
+  - **Borrado de Logs a los 7 Días y Envío Directo Formspree:** Interruptor dependiente **Eliminar logs tras 7 días** y envío directo por Formspree (`https://formspree.io/f/xbgykaap`) en todos los reportes y comentarios, eliminando `mailto:`.
+- **Escritorio:**
+  - **Linux (GTK 4):** Diálogo inicial para **acceso directo en el escritorio**, botón dinámico en barra y ajuste para ocultarlo (`desktop_shortcut.py`).
+  - **Windows (GTK 4 y Flutter):** Detección en tiempo real y creación de `.lnk` en Escritorio cuando falta, manteniendo la opción en el instalador `.exe`.
+  - **macOS (Flutter):** Detección y creación de enlace en `~/Desktop/CoinCalc.app` junto con `/Applications` en el `.dmg`.
+- **Móvil:**
+  - **Todo Móvil:** **Diseño en pares (2 columnas)** en orientación horizontal, desplazamiento automático suave hacia el gráfico al activarlo y botón compacto **`Fuentes`** cuando falta ancho en vertical.
+  - **Android (Kotlin):** Cerradas todas las brechas de paridad: **selector libre RGB/HSV** con contraste automático WCAG, **atajos físicos de teclado** (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+0`, `Ctrl+S`/`Ctrl+,`, `Ctrl++`/`Ctrl+-`) y **aviso post-crash** en la siguiente ejecución (`CC-CRASH-001`).
+  - **iOS (Flutter):** **Selector libre RGB/HSV** con contraste automático y captura global de cierres inesperados.
+
+### Mejoras y Experiencia de Uso (UX)
+- **Todas las Plataformas:**
+  - Vista previa formateada con **enlaces clicables**, **Ver todo** plegable y botones adaptativos en el aviso de actualización (sin `Warnings`); **Ver cambios** restringido a versiones nuevas; hasta 4 viñetas breves en Ajustes; aclarado el texto *"fuente de cotización"* en Español y Portugués.
+  - Desbloqueada la selección de períodos soportados por la categoría cuando el respaldo automático de gráficos está activado.
+
+### Correcciones de Errores
+- **Todas las Plataformas:**
+  - Corregido el cálculo y visibilidad inmediata del desglose Wise tras intercambiar divisas (`⇄`).
+  - Separado el color del gráfico respecto al color de énfasis general de la interfaz.
+  - Corregida la superposición en barra superior estrecha en Móvil.
+
+### Seguridad y Privacidad
+- **Todas las Plataformas:**
+  - Catálogo unificado **`CC-*`** (`CC-CRASH-001`, `CC-NET-001`, `CC-HIST-002`, `CC-SRC-003`, `CC-UI-004`, `CC-CALC-004`, `CC-VAL-005`, `CC-UPD-006`, `CC-IO-007`, `CC-CLIP-008`, `CC-ERR-000`), saneamiento de logs, soporte anónimo y aviso secundario hacia **GitHub Issues** si falla Formspree.
+
+### Documentación y CI/CD
+- **Todas las Plataformas, Web y CI:**
+  - Creados `WARNINGS.md` y `ERRORS_GUIDE.md`, completado `MISSING_FEATURES.md` sin pendientes, migrado el formulario web (`site/`) a Formspree con detección automática de error en bugs y añadido enlace `/Applications` en `.dmg` para macOS.
+
 ## [0.5.1] - 2026-12-16
 
 ### Funciones Implementadas

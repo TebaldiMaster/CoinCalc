@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -30,14 +32,25 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalTextInputService
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,7 +63,7 @@ import com.tebaldi.coincalc.model.*
 import com.tebaldi.coincalc.service.*
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CoinCalcScreen() {
     val ctx = LocalContext.current
@@ -70,7 +83,9 @@ fun CoinCalcScreen() {
         SessionLogger.setFormat(withDates.language, withDates.timeFormat)
         mutableStateOf(withDates)
     }
-    LaunchedEffect(Unit) { SessionLogger.init(ctx, settings.persistLogs) }
+    LaunchedEffect(Unit) {
+        SessionLogger.init(ctx, settings.persistLogs, settings.deleteLogsAfter7Days)
+    }
 
     fun persist(next: AndroidAppSettings) {
         SessionLogger.setFormat(next.language, next.timeFormat)
@@ -171,13 +186,68 @@ fun CoinCalcScreen() {
             var probingChart by remember { mutableStateOf(false) }
             var probeOptions by remember { mutableStateOf<List<Pair<String, List<HistoryPoint>>>>(emptyList()) }
             var showKeypad by remember { mutableStateOf(false) }
-            var showHelpDrawer by remember { mutableStateOf(false) }
+            var showHelpPopup by remember { mutableStateOf(false) }
             var showSettings by remember { mutableStateOf(false) }
             var pickerColumnIdx by remember { mutableStateOf<Int?>(null) }
             var errorCode by remember { mutableStateOf<String?>(null) }
             var errorMsg by remember { mutableStateOf<String?>(null) }
-            var copiedToast by remember { mutableStateOf(false) }
+            var errorIsCrash by remember { mutableStateOf(false) }
+            var errorExtraLogs by remember { mutableStateOf("") }
             var lastAddedFiat by remember { mutableStateOf<String?>(null) }
+            var userSelectedChartPeriod by remember { mutableStateOf(false) }
+            var pendingBottomChartSrc by remember { mutableStateOf<String?>(null) }
+            var showWiseTaxHelp by remember { mutableStateOf<WiseTaxMeta?>(null) }
+            var showCompactSourcesDialog by remember { mutableStateOf(false) }
+            val scrollState = rememberScrollState()
+            val snackbarHostState = remember { SnackbarHostState() }
+
+            LaunchedEffect(Unit) {
+                SessionLogger.consumePendingCrash(ctx)?.let { crash ->
+                    errorCode = crash.optString("code", "CC-CRASH-001")
+                    errorIsCrash = true
+                    val exc = crash.optString("exception", "")
+                    val tb = crash.optString("traceback", "")
+                    val lg = crash.optString("logs", "")
+                    errorExtraLogs = listOf(exc, tb, lg).filter { it.isNotBlank() }.joinToString("\n\n")
+                    errorMsg = tr(settings.language, "crash_dialog_body")
+                }
+            }
+
+            fun showBottomToast(message: String) {
+                scope.launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short)
+                }
+            }
+
+            fun getChartColorForCol(idx: Int): Long {
+                settings.chartLineColors[idx]?.let { saved ->
+                    if (kChartColorPresets.any { it.second == saved }) return saved
+                }
+                val taken = (1 until settings.currencies.size)
+                    .filter { it != idx }
+                    .mapNotNull { settings.chartLineColors[it] }
+                    .toMutableSet()
+                if (idx != 1 && 1 < settings.currencies.size && !settings.chartLineColors.containsKey(1)) {
+                    taken.add(kChartColorPresets.first().second)
+                }
+                val fallback = kChartColorPresets.firstOrNull { it.second !in taken }?.second
+                    ?: kChartColorPresets[(idx - 1).coerceAtLeast(0) % kChartColorPresets.size].second
+                return fallback
+            }
+
+            fun colorLabelKey(col: Long): String = when (col) {
+                0xFF3584E4L -> "color_blue"
+                0xFF2EC27EL -> "color_emerald"
+                0xFF9141ACL -> "color_purple"
+                0xFFE66100L -> "color_orange"
+                0xFFE01B24L -> "color_red"
+                0xFFD14D72L -> "color_pink"
+                0xFF38BDF8L -> "color_teal"
+                0xFF2E3440L -> "color_graphite"
+                0xFFCBD5E1L -> "color_light_gray"
+                else -> "color_white"
+            }
 
             var pendingUpdate by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
             var autoUpdateErrorMsg by remember { mutableStateOf("") }
@@ -241,9 +311,16 @@ fun CoinCalcScreen() {
                 }
                 val hasCrypto = isCrypto(base) || isCrypto(target)
                 val rawSrc = if (hasCrypto) curSettings.cryptoSource else curSettings.fiatSource
-                val src = chartSourceOverride ?: effectiveChartSource(rawSrc, hasCrypto)
+                val baseSrc = if (curSettings.chartSourceSync == "manual" && curSettings.chartSource.isNotEmpty()) {
+                    effectiveChartSource(curSettings.chartSource, hasCrypto)
+                } else {
+                    effectiveChartSource(rawSrc, hasCrypto)
+                }
+                val src = chartSourceOverride ?: baseSrc
                 val manualMode = curSettings.chartFallbackMode != "auto"
                 val info = getProviderInfo(src)
+                val periodChangedByUser = userSelectedChartPeriod
+                userSelectedChartPeriod = false
 
                 scope.launch {
                     if (manualMode) {
@@ -292,26 +369,34 @@ fun CoinCalcScreen() {
                         return@launch
                     }
 
-                    val pool = if (hasCrypto) listOf("coingecko", "binance", "kraken", "yahoo_crypto")
-                    else listOf("yahoo", "frankfurter", "awesome", "bcb", "boc")
-                    val candidates = listOf(src) + pool.filter { it != src }
-                    var lastErr: String? = null
-                    for (cand in candidates) {
-                        if (!getProviderInfo(cand).supportedPeriods.contains(curSettings.chartPeriod)) continue
-                        val pts = runCatching {
-                            fetchHistory(cand, base, target, curSettings.chartPeriod, curSettings.chartCustomStart, curSettings.chartCustomEnd)
-                        }.onFailure { lastErr = it.message }.getOrNull()
-                        if (pts != null && pts.size >= 2) {
-                            history = pts
-                            probingChart = false
-                            probeOptions = emptyList()
-                            return@launch
+                    val cascade = resolveChartCascade(
+                        preferredSource = src,
+                        requestedPeriod = curSettings.chartPeriod,
+                        hasCrypto = hasCrypto,
+                        base = base,
+                        target = target,
+                        customStart = curSettings.chartCustomStart,
+                        customEnd = curSettings.chartCustomEnd,
+                        userSelectedPeriod = periodChangedByUser,
+                    )
+                    if (cascade.points.size >= 2) {
+                        history = cascade.points
+                        probingChart = false
+                        probeOptions = emptyList()
+                        if (cascade.usedSource != src) {
+                            chartSourceOverride = cascade.usedSource
                         }
+                        if (cascade.resolvedPeriod != curSettings.chartPeriod) {
+                            persist(curSettings.copy(chartPeriod = cascade.resolvedPeriod))
+                        }
+                        return@launch
                     }
                     history = emptyList()
                     errorCode = "CC-HIST-002"
-                    errorMsg = "${tr(lang, "chart_error_summary")}\n${lastErr ?: "No data for $base->$target"}"
-                    SessionLogger.log("HIST_ERR", "source=$src pair=$base->$target err=$lastErr")
+                    errorIsCrash = false
+                    errorExtraLogs = ""
+                    errorMsg = "${tr(lang, "chart_error_summary")}\n${cascade.errorDetail ?: "No data for $base->$target"}"
+                    SessionLogger.log("HIST_ERR", "source=$src pair=$base->$target err=${cascade.errorDetail}")
                 }
             }
 
@@ -424,7 +509,7 @@ fun CoinCalcScreen() {
                 }
                 refresh(settings)
                 if (settings.autoCheckUpdates) {
-                    val upd = checkLatestGitHubRelease("0.5.1")
+                    val upd = checkLatestGitHubRelease(ANDROID_APP_VERSION)
                     if (upd.status == "update_available") {
                         pendingUpdate = upd
                         if (settings.autoUpdate) {
@@ -470,10 +555,422 @@ fun CoinCalcScreen() {
                 }
             }
 
+            @Composable
+            fun CurrencyCardBlock(idx: Int, code: String, modifier: Modifier = Modifier) {
+                val cur = getCurrency(code)
+                val isActive = settings.activeColumn == idx
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = cardBg,
+                    contentColor = fgColor,
+                    border = BorderStroke(
+                        width = if (isActive) 1.6.dp else 1.dp,
+                        color = if (isActive) accent else cardBorder,
+                    ),
+                    modifier = modifier,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            FilterChip(
+                                selected = !isCrypto(code),
+                                onClick = {
+                                    if (isCrypto(code)) {
+                                        val replacement = pickCalculableFiat(settings.currencies.toSet(), rates)
+                                        val newList = settings.currencies.toMutableList().apply { set(idx, replacement) }
+                                        val next = settings.copy(
+                                            currencies = newList,
+                                            columnScales = settings.columnScales - idx,
+                                            sourceView = "fiat",
+                                            mode = if (settings.mode == "advanced" && newList.size == 2 && newList[0] == newList[1]) "simple" else settings.mode,
+                                        )
+                                        persist(next)
+                                        recalculate(next)
+                                        refresh(next)
+                                    }
+                                },
+                                label = { Text(tr(lang, "cat_fiat"), fontSize = 11.sp) },
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            FilterChip(
+                                selected = isCrypto(code),
+                                onClick = {
+                                    if (!isCrypto(code)) {
+                                        val taken = settings.currencies.filterIndexed { i, _ -> i != idx }.toSet()
+                                        val cryptoCode = listOf("BTC", "ETH", "SOL", "ADA").firstOrNull { it !in taken } ?: "BTC"
+                                        val newList = settings.currencies.toMutableList().apply { set(idx, cryptoCode) }
+                                        val next = settings.copy(
+                                            currencies = newList,
+                                            columnScales = settings.columnScales - idx,
+                                            sourceView = "crypto",
+                                        )
+                                        persist(next)
+                                        recalculate(next)
+                                        refresh(next)
+                                    }
+                                },
+                                label = { Text(tr(lang, "cat_crypto"), fontSize = 11.sp) },
+                            )
+                            Spacer(Modifier.weight(1f))
+                            if (settings.currencies.size > 2) {
+                                IconButton(
+                                    onClick = {
+                                        val newList = settings.currencies.toMutableList().apply { removeAt(idx) }
+                                        val newActive = settings.activeColumn.coerceIn(0, newList.lastIndex)
+                                        val nextColors = settings.chartLineColors
+                                            .filterKeys { it != idx }
+                                            .mapKeys { (k, _) -> if (k > idx) k - 1 else k }
+                                        val next = settings.copy(
+                                            currencies = newList,
+                                            activeColumn = newActive,
+                                            chartLineColors = nextColors,
+                                        )
+                                        persist(next)
+                                        recalculate(next)
+                                        refresh(next)
+                                    },
+                                ) {
+                                    Icon(Icons.Default.Close, contentDescription = "Remove", modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = { pickerColumnIdx = idx },
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.3.dp, buttonBorder),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = if (isGlass) Color.White.copy(alpha = 0.05f) else Color.Transparent,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(cur.flag, fontSize = 18.sp)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                formatCurrencyButton(cur),
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                        }
+
+                        if (cur.scales.isNotEmpty()) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                cur.scales.forEach { sc ->
+                                    val sel = (settings.columnScales[idx] ?: cur.scales.first().name) == sc.name
+                                    FilterChip(
+                                        selected = sel,
+                                        onClick = {
+                                            val next = settings.copy(columnScales = settings.columnScales + (idx to sc.name))
+                                            persist(next)
+                                            recalculate(next)
+                                        },
+                                        label = { Text(sc.name, fontSize = 11.sp) },
+                                    )
+                                }
+                            }
+                        }
+
+                        val interactionSource = remember { MutableInteractionSource() }
+                        val useInternalCalc = settings.mobileInputMode == "calculator"
+                        LaunchedEffect(interactionSource, useInternalCalc, idx) {
+                            interactionSource.interactions.collect { inter ->
+                                if (inter is PressInteraction.Release) {
+                                    val switched = settings.activeColumn != idx
+                                    if (switched) {
+                                        persist(settings.copy(activeColumn = idx, lastAmount = values.getOrNull(idx) ?: ""))
+                                    }
+                                    if (useInternalCalc) {
+                                        keyboardCtrl?.hide()
+                                        showKeypad = true
+                                    }
+                                }
+                            }
+                        }
+
+                        CompositionLocalProvider(
+                            LocalTextInputService provides if (useInternalCalc) null else LocalTextInputService.current,
+                        ) {
+                            OutlinedTextField(
+                                value = values.getOrNull(idx) ?: "",
+                                onValueChange = { txt ->
+                                    if (!useInternalCalc) {
+                                        values[idx] = txt
+                                        val next = settings.copy(activeColumn = idx, lastAmount = txt)
+                                        persist(next)
+                                        recalculate(next)
+                                    }
+                                },
+                                readOnly = useInternalCalc,
+                                singleLine = true,
+                                interactionSource = interactionSource,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                                textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+
+                        val currentValTxt = values.getOrNull(idx) ?: ""
+                        if (isActive && MathEvaluator.isMathExpression(currentValTxt)) {
+                            MathEvaluator.evaluate(currentValTxt)?.let { evalRes ->
+                                Text(
+                                    text = "= ${MathEvaluator.formatAmount(evalRes, settings.decimals)}",
+                                    color = accent,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp,
+                                )
+                            }
+                        }
+
+                        if (!useInternalCalc && isActive) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                                listOf("+", "-", "×", "÷", "(", ")", "%", "=").forEach { op ->
+                                    OutlinedButton(
+                                        onClick = { applyKeypad(op) },
+                                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                                        modifier = Modifier.weight(1f).height(34.dp),
+                                    ) {
+                                        Text(op, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+
+                        val wf = wiseFees[cur.code]
+                        if (settings.fiatSource == "wise" && settings.wiseWithTax && idx != settings.activeColumn && wf != null && (wf.fee > 0 || wf.feePct > 0)) {
+                            val activeCur = getCurrency(settings.currencies[settings.activeColumn])
+                            val activeAmt = (MathEvaluator.evaluate(values.getOrNull(settings.activeColumn) ?: "0") ?: 0.0) *
+                                getScaleFactor(activeCur.code, settings.columnScales[settings.activeColumn])
+                            val feeValOrig = if (wf.send == activeAmt && wf.fee > 0) wf.fee else activeAmt * (wf.feePct / 100.0)
+                            val pairR = getPairRate(activeCur.code, cur.code) ?: 1.0
+                            val feeValTarget = feeValOrig * pairR
+                            val taxMeta = getWiseTaxMeta(activeCur.code, cur.code, lang)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = "${taxMeta.shortTag}: -${activeCur.symbol}${MathEvaluator.formatAmount(feeValOrig, 2)} / -${cur.symbol}${MathEvaluator.formatAmount(feeValTarget, 2)} (-${MathEvaluator.formatAmount(wf.feePct, 2)}%)",
+                                    fontSize = 12.sp,
+                                    color = accent,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                IconButton(
+                                    onClick = { showWiseTaxHelp = taxMeta },
+                                    modifier = Modifier.size(28.dp),
+                                ) {
+                                    Icon(
+                                        Icons.Default.HelpOutline,
+                                        contentDescription = tr(lang, "wise_tax_help_tooltip"),
+                                        tint = accent,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            val neighborIdx = if (idx == 0) 1 else 0
+                            val neighborCode = settings.currencies.getOrNull(neighborIdx)
+                            val unitRate = neighborCode?.let { getPairRate(code, it) }
+                            Text(
+                                text = if (unitRate != null && neighborCode != null && code != neighborCode) {
+                                    "1 $code = ${MathEvaluator.formatAmount(unitRate, settings.decimals)} $neighborCode"
+                                } else "",
+                                fontSize = 11.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = {
+                                    val raw = values.getOrNull(idx) ?: ""
+                                    val evaluated = MathEvaluator.evaluate(raw)
+                                    val toCopy = if (evaluated != null) MathEvaluator.formatAmount(evaluated, settings.decimals) else raw
+                                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("value", toCopy))
+                                    showBottomToast(tr(lang, "copied_result_toast"))
+                                },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(Icons.Default.ContentCopy, contentDescription = tr(lang, "copy_value"), modifier = Modifier.size(16.dp))
+                            }
+                            IconButton(
+                                onClick = {
+                                    val formulaTxt = values.getOrNull(idx) ?: ""
+                                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("formula", formulaTxt))
+                                    showBottomToast(tr(lang, "copied_formula_toast"))
+                                },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Text(
+                                    text = "fx",
+                                    fontFamily = FontFamily.Serif,
+                                    fontStyle = FontStyle.Italic,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
+                                    color = fgColor,
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    val activeCode = settings.currencies[settings.activeColumn]
+                                    val srcVal = values.getOrNull(settings.activeColumn) ?: ""
+                                    val tgtVal = values.getOrNull(idx) ?: ""
+                                    val pName = getProviderInfo(if (isCrypto(code)) settings.cryptoSource else settings.fiatSource).name
+                                    val summary = "$srcVal $activeCode = $tgtVal $code ($pName)"
+                                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("summary", summary))
+                                    showBottomToast(tr(lang, "copied_summary_toast"))
+                                },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(Icons.Default.CopyAll, contentDescription = tr(lang, "copy_formatted"), modifier = Modifier.size(16.dp))
+                            }
+                        }
+
+                        if (settings.mode == "advanced" && idx >= 1) {
+                            val currentColColor = getChartColorForCol(idx)
+                            val takenColors = (1 until settings.currencies.size)
+                                .filter { it != idx }
+                                .map { getChartColorForCol(it) }
+                                .toSet()
+                            var colorMenuOpen by remember { mutableStateOf(false) }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = tr(lang, "chart_custom_color"),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Box {
+                                    OutlinedButton(
+                                        onClick = { colorMenuOpen = true },
+                                        shape = RoundedCornerShape(10.dp),
+                                        border = BorderStroke(1.dp, cardBorder),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.height(30.dp),
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(Color(currentColColor)),
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(tr(lang, colorLabelKey(currentColColor)), fontSize = 11.sp)
+                                    }
+                                    DropdownMenu(
+                                        expanded = colorMenuOpen,
+                                        onDismissRequest = { colorMenuOpen = false },
+                                        containerColor = opaqueSurface,
+                                        tonalElevation = 0.dp,
+                                    ) {
+                                        kChartColorPresets.forEach { (i18nKey, colHex) ->
+                                            val isUsedElsewhere = colHex in takenColors
+                                            DropdownMenuItem(
+                                                enabled = !isUsedElsewhere,
+                                                leadingContent = {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(14.dp)
+                                                            .clip(CircleShape)
+                                                            .background(Color(colHex).copy(alpha = if (isUsedElsewhere) 0.35f else 1f)),
+                                                    )
+                                                },
+                                                text = {
+                                                    Text(
+                                                        tr(lang, i18nKey),
+                                                        color = if (isUsedElsewhere) fgColor.copy(alpha = 0.38f) else fgColor,
+                                                    )
+                                                },
+                                                onClick = {
+                                                    if (!isUsedElsewhere) {
+                                                        colorMenuOpen = false
+                                                        persist(settings.copy(chartLineColors = settings.chartLineColors + (idx to colHex)))
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            fun swapColumns(i: Int, j: Int) {
+                val list = settings.currencies.toMutableList()
+                val tmp = list[i]
+                list[i] = list[j]
+                list[j] = tmp
+                val newScales = settings.columnScales.toMutableMap()
+                val sa = newScales[i]
+                val sb = newScales[j]
+                if (sb != null) newScales[i] = sb else newScales.remove(i)
+                if (sa != null) newScales[j] = sa else newScales.remove(j)
+                val keptAmount = values.getOrNull(i) ?: settings.lastAmount
+                val next = settings.copy(
+                    currencies = list,
+                    columnScales = newScales,
+                    activeColumn = i,
+                    lastAmount = keptAmount,
+                )
+                persist(next)
+                recalculate(next)
+                refresh(next)
+                refreshHistory(next)
+            }
+
+            val cfg = LocalConfiguration.current
+            val isCompactBar = cfg.screenWidthDp < 440
+            val isLandscapeTwoCol = cfg.orientation == Configuration.ORIENTATION_LANDSCAPE && cfg.screenWidthDp >= 480
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(bgBase)
+                    .onPreviewKeyEvent { ev ->
+                        if (ev.type == KeyEventType.KeyDown && ev.isCtrlPressed) {
+                            when (ev.key) {
+                                Key.R -> { refresh(); true }
+                                Key.G -> {
+                                    val nextMode = if (settings.mode == "simple") "advanced" else "simple"
+                                    val next = settings.copy(mode = nextMode)
+                                    persist(next)
+                                    refreshHistory(next)
+                                    if (nextMode == "advanced") {
+                                        scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
+                                    }
+                                    true
+                                }
+                                Key.H -> { showHelpPopup = !showHelpPopup; true }
+                                Key.S, Key.Comma -> { showSettings = !showSettings; true }
+                                Key.Zero -> { persist(settings.copy(zoomPercent = 100)); true }
+                                Key.Equals, Key.Plus -> {
+                                    persist(settings.copy(zoomPercent = (settings.zoomPercent + 10).coerceAtMost(150)))
+                                    true
+                                }
+                                Key.Minus -> {
+                                    persist(settings.copy(zoomPercent = (settings.zoomPercent - 10).coerceAtLeast(70)))
+                                    true
+                                }
+                                else -> false
+                            }
+                        } else false
+                    }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -515,6 +1012,7 @@ fun CoinCalcScreen() {
                 Scaffold(
                     containerColor = Color.Transparent,
                     contentColor = fgColor,
+                    snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
                     topBar = {
                         TopAppBar(
                             colors = TopAppBarDefaults.topAppBarColors(
@@ -523,59 +1021,72 @@ fun CoinCalcScreen() {
                                 actionIconContentColor = fgColor,
                             ),
                             title = {
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    border = BorderStroke(1.dp, cardBorder),
-                                    color = cardBg,
-                                    contentColor = fgColor,
-                                ) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                if (isCompactBar) {
+                                    OutlinedButton(
+                                        onClick = { showCompactSourcesDialog = true },
+                                        shape = RoundedCornerShape(12.dp),
+                                        border = BorderStroke(1.dp, cardBorder),
+                                        colors = ButtonDefaults.outlinedButtonColors(containerColor = cardBg),
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                     ) {
-                                        FilterChip(
-                                            selected = settings.sourceView == "fiat",
-                                            onClick = { persist(settings.copy(sourceView = "fiat")) },
-                                            label = { Text(tr(lang, "cat_fiat"), fontSize = 11.sp) },
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        FilterChip(
-                                            selected = settings.sourceView == "crypto",
-                                            onClick = { persist(settings.copy(sourceView = "crypto")) },
-                                            label = { Text(tr(lang, "cat_crypto"), fontSize = 11.sp) },
-                                        )
-                                        var expanded by remember { mutableStateOf(false) }
-                                        val list = if (settings.sourceView == "fiat") kFiatProviders else kCryptoProviders
-                                        val currentId = if (settings.sourceView == "fiat") settings.fiatSource else settings.cryptoSource
-                                        Box {
-                                            TextButton(onClick = { expanded = true }) {
-                                                Text(
-                                                    list.firstOrNull { it.id == currentId }?.name ?: currentId,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                            DropdownMenu(
-                                                expanded = expanded,
-                                                onDismissRequest = { expanded = false },
-                                                containerColor = opaqueSurface,
-                                                tonalElevation = 0.dp,
-                                            ) {
-                                                list.forEach { p ->
-                                                    DropdownMenuItem(
-                                                        text = { Text(p.name) },
-                                                        onClick = {
-                                                            val next = if (settings.sourceView == "fiat") {
-                                                                settings.copy(fiatSource = p.id)
-                                                            } else {
-                                                                settings.copy(cryptoSource = p.id)
-                                                            }
-                                                            expanded = false
-                                                            chartSourceOverride = null
-                                                            persist(next)
-                                                            refresh(next)
-                                                        },
+                                        Text(tr(lang, "sources_btn"), maxLines = 1, fontSize = 12.sp)
+                                        Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.size(16.dp))
+                                    }
+                                } else {
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        border = BorderStroke(1.dp, cardBorder),
+                                        color = cardBg,
+                                        contentColor = fgColor,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        ) {
+                                            FilterChip(
+                                                selected = settings.sourceView == "fiat",
+                                                onClick = { persist(settings.copy(sourceView = "fiat")) },
+                                                label = { Text(tr(lang, "cat_fiat"), fontSize = 11.sp) },
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                            FilterChip(
+                                                selected = settings.sourceView == "crypto",
+                                                onClick = { persist(settings.copy(sourceView = "crypto")) },
+                                                label = { Text(tr(lang, "cat_crypto"), fontSize = 11.sp) },
+                                            )
+                                            var expanded by remember { mutableStateOf(false) }
+                                            val list = if (settings.sourceView == "fiat") kFiatProviders else kCryptoProviders
+                                            val currentId = if (settings.sourceView == "fiat") settings.fiatSource else settings.cryptoSource
+                                            Box {
+                                                TextButton(onClick = { expanded = true }) {
+                                                    Text(
+                                                        list.firstOrNull { it.id == currentId }?.name ?: currentId,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
                                                     )
+                                                }
+                                                DropdownMenu(
+                                                    expanded = expanded,
+                                                    onDismissRequest = { expanded = false },
+                                                    containerColor = opaqueSurface,
+                                                    tonalElevation = 0.dp,
+                                                ) {
+                                                    list.forEach { p ->
+                                                        DropdownMenuItem(
+                                                            text = { Text(p.name) },
+                                                            onClick = {
+                                                                val next = if (settings.sourceView == "fiat") {
+                                                                    settings.copy(fiatSource = p.id)
+                                                                } else {
+                                                                    settings.copy(cryptoSource = p.id)
+                                                                }
+                                                                expanded = false
+                                                                chartSourceOverride = null
+                                                                persist(next)
+                                                                refresh(next)
+                                                            },
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -595,6 +1106,9 @@ fun CoinCalcScreen() {
                                         val next = settings.copy(mode = nextMode)
                                         persist(next)
                                         refreshHistory(next)
+                                        if (nextMode == "advanced") {
+                                            scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
+                                        }
                                     },
                                 ) {
                                     Icon(
@@ -602,9 +1116,9 @@ fun CoinCalcScreen() {
                                         tr(lang, "show_charts"),
                                     )
                                 }
-                                IconButton(onClick = { showHelpDrawer = !showHelpDrawer }) {
+                                IconButton(onClick = { showHelpPopup = true }) {
                                     Icon(
-                                        if (showHelpDrawer) Icons.Default.Help else Icons.Default.HelpOutline,
+                                        Icons.Default.HelpOutline,
                                         tr(lang, "help_tooltip"),
                                     )
                                 }
@@ -619,30 +1133,9 @@ fun CoinCalcScreen() {
                         modifier = Modifier
                             .padding(pad)
                             .padding(horizontal = 14.dp, vertical = 8.dp)
-                            .verticalScroll(rememberScrollState()),
+                            .verticalScroll(scrollState),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        AnimatedVisibility(visible = showHelpDrawer) {
-                            Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = cardBg,
-                                contentColor = fgColor,
-                                border = BorderStroke(1.dp, cardBorder),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    Text(tr(lang, "shortcuts"), fontWeight = FontWeight.Bold, color = accent)
-                                    Text(
-                                        tr(lang, "shortcuts_mobile_note"),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = fgColor.copy(alpha = 0.85f),
-                                    )
-                                }
-                            }
-                        }
 
                         if (settings.sourceView == "fiat" && settings.fiatSource == "wise") {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -661,280 +1154,64 @@ fun CoinCalcScreen() {
 
                         if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
 
-                        settings.currencies.forEachIndexed { idx, code ->
-                            val cur = getCurrency(code)
-                            val isActive = settings.activeColumn == idx
-                            Surface(
-                                shape = RoundedCornerShape(20.dp),
-                                color = cardBg,
-                                contentColor = fgColor,
-                                border = BorderStroke(
-                                    width = if (isActive) 1.6.dp else 1.dp,
-                                    color = if (isActive) accent else cardBorder,
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                        if (isLandscapeTwoCol) {
+                            val pairs = settings.currencies.indices.chunked(2)
+                            pairs.forEach { pair ->
+                                val idxA = pair[0]
+                                val idxB = pair.getOrNull(1)
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.Top,
+                                    modifier = Modifier.fillMaxWidth(),
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        FilterChip(
-                                            selected = !isCrypto(code),
-                                            onClick = {
-                                                if (isCrypto(code)) {
-                                                    val newList = settings.currencies.toMutableList().apply { set(idx, "USD") }
-                                                    val next = settings.copy(
-                                                        currencies = newList,
-                                                        columnScales = settings.columnScales - idx,
-                                                        sourceView = "fiat",
-                                                        mode = if (settings.mode == "advanced" && newList.size == 2 && newList[0] == newList[1]) "simple" else settings.mode,
-                                                    )
-                                                    persist(next)
-                                                    recalculate(next)
-                                                    refresh(next)
-                                                }
-                                            },
-                                            label = { Text(tr(lang, "cat_fiat"), fontSize = 11.sp) },
-                                        )
-                                        Spacer(Modifier.width(4.dp))
-                                        FilterChip(
-                                            selected = isCrypto(code),
-                                            onClick = {
-                                                if (!isCrypto(code)) {
-                                                    val newList = settings.currencies.toMutableList().apply { set(idx, "BTC") }
-                                                    val next = settings.copy(
-                                                        currencies = newList,
-                                                        columnScales = settings.columnScales - idx,
-                                                        sourceView = "crypto",
-                                                    )
-                                                    persist(next)
-                                                    recalculate(next)
-                                                    refresh(next)
-                                                }
-                                            },
-                                            label = { Text(tr(lang, "cat_crypto"), fontSize = 11.sp) },
-                                        )
+                                    CurrencyCardBlock(idxA, settings.currencies[idxA], Modifier.weight(1f))
+                                    if (idxB != null) {
+                                        Box(modifier = Modifier.padding(top = 56.dp)) {
+                                            IconButton(onClick = { swapColumns(idxA, idxB) }, modifier = Modifier.size(32.dp)) {
+                                                Icon(Icons.Default.SwapHoriz, contentDescription = "Swap", tint = fgColor)
+                                            }
+                                        }
+                                        CurrencyCardBlock(idxB, settings.currencies[idxB], Modifier.weight(1f))
+                                    } else {
                                         Spacer(Modifier.weight(1f))
-                                        if (settings.currencies.size > 2) {
-                                            IconButton(
-                                                onClick = {
-                                                    val newList = settings.currencies.toMutableList().apply { removeAt(idx) }
-                                                    val newActive = settings.activeColumn.coerceIn(0, newList.lastIndex)
-                                                    val next = settings.copy(currencies = newList, activeColumn = newActive)
-                                                    persist(next)
-                                                    recalculate(next)
-                                                    refresh(next)
-                                                },
-                                            ) {
-                                                Icon(Icons.Default.Close, contentDescription = "Remove", modifier = Modifier.size(18.dp))
-                                            }
-                                        }
-                                    }
-
-                                    // Bordered currency selector button (clearly clickable in dark/glass & light modes)
-                                    OutlinedButton(
-                                        onClick = { pickerColumnIdx = idx },
-                                        shape = RoundedCornerShape(12.dp),
-                                        border = BorderStroke(1.3.dp, buttonBorder),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = if (isGlass) Color.White.copy(alpha = 0.05f) else Color.Transparent,
-                                        ),
-                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Text(cur.flag, fontSize = 18.sp)
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            formatCurrencyButton(cur),
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                                    }
-
-                                    if (cur.scales.isNotEmpty()) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            cur.scales.forEach { sc ->
-                                                val sel = (settings.columnScales[idx] ?: cur.scales.first().name) == sc.name
-                                                FilterChip(
-                                                    selected = sel,
-                                                    onClick = {
-                                                        val next = settings.copy(columnScales = settings.columnScales + (idx to sc.name))
-                                                        persist(next)
-                                                        recalculate(next)
-                                                    },
-                                                    label = { Text(sc.name, fontSize = 11.sp) },
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    val interactionSource = remember { MutableInteractionSource() }
-                                    val useInternalCalc = settings.mobileInputMode == "calculator"
-                                    LaunchedEffect(interactionSource, useInternalCalc, idx) {
-                                        interactionSource.interactions.collect { inter ->
-                                            if (inter is PressInteraction.Release) {
-                                                val switched = settings.activeColumn != idx
-                                                if (switched) {
-                                                    persist(settings.copy(activeColumn = idx, lastAmount = values.getOrNull(idx) ?: ""))
-                                                }
-                                                if (useInternalCalc) {
-                                                    keyboardCtrl?.hide()
-                                                    showKeypad = true
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    CompositionLocalProvider(
-                                        LocalTextInputService provides if (useInternalCalc) null else LocalTextInputService.current,
-                                    ) {
-                                        OutlinedTextField(
-                                            value = values.getOrNull(idx) ?: "",
-                                            onValueChange = { txt ->
-                                                if (!useInternalCalc) {
-                                                    values[idx] = txt
-                                                    val next = settings.copy(activeColumn = idx, lastAmount = txt)
-                                                    persist(next)
-                                                    recalculate(next)
-                                                }
-                                            },
-                                            readOnly = useInternalCalc,
-                                            singleLine = true,
-                                            interactionSource = interactionSource,
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                                            textStyle = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                                            shape = RoundedCornerShape(14.dp),
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
-                                    }
-
-                                    val currentValTxt = values.getOrNull(idx) ?: ""
-                                    if (isActive && MathEvaluator.isMathExpression(currentValTxt)) {
-                                        MathEvaluator.evaluate(currentValTxt)?.let { evalRes ->
-                                            Text(
-                                                text = "= ${MathEvaluator.formatAmount(evalRes, settings.decimals)}",
-                                                color = accent,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 16.sp,
-                                            )
-                                        }
-                                    }
-
-                                    // Math symbol bar when OS keyboard mode is selected
-                                    if (!useInternalCalc && isActive) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                                            listOf("+", "-", "×", "÷", "(", ")", "%", "=").forEach { op ->
-                                                OutlinedButton(
-                                                    onClick = { applyKeypad(op) },
-                                                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                                                    modifier = Modifier.weight(1f).height(34.dp),
-                                                ) {
-                                                    Text(op, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    val wf = wiseFees[cur.code]
-                                    if (settings.fiatSource == "wise" && settings.wiseWithTax && idx != settings.activeColumn && wf != null && (wf.fee > 0 || wf.feePct > 0)) {
-                                        val activeCur = getCurrency(settings.currencies[settings.activeColumn])
-                                        val activeAmt = (MathEvaluator.evaluate(values.getOrNull(settings.activeColumn) ?: "0") ?: 0.0) *
-                                            getScaleFactor(activeCur.code, settings.columnScales[settings.activeColumn])
-                                        val feeVal = if (wf.send == activeAmt && wf.fee > 0) wf.fee else activeAmt * (wf.feePct / 100.0)
-                                        Text(
-                                            text = "${tr(lang, "fee_info")}: -${activeCur.symbol}${MathEvaluator.formatAmount(feeVal, 2)} (-${MathEvaluator.formatAmount(wf.feePct, 2)}%)",
-                                            fontSize = 12.sp,
-                                            color = accent,
-                                        )
-                                    }
-
-                                    // Unit rate & Copy actions
-                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                        val neighborIdx = if (idx == 0) 1 else 0
-                                        val neighborCode = settings.currencies.getOrNull(neighborIdx)
-                                        val unitRate = neighborCode?.let { getPairRate(code, it) }
-                                        Text(
-                                            text = if (unitRate != null && neighborCode != null && code != neighborCode) {
-                                                "1 $code = ${MathEvaluator.formatAmount(unitRate, settings.decimals)} $neighborCode"
-                                            } else "",
-                                            fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        IconButton(
-                                            onClick = {
-                                                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                                cm.setPrimaryClip(ClipData.newPlainText("value", values.getOrNull(idx) ?: ""))
-                                                copiedToast = true
-                                            },
-                                            modifier = Modifier.size(32.dp),
-                                        ) {
-                                            Icon(Icons.Default.ContentCopy, contentDescription = "Copy", modifier = Modifier.size(16.dp))
-                                        }
-                                        IconButton(
-                                            onClick = {
-                                                val activeCode = settings.currencies[settings.activeColumn]
-                                                val srcVal = values.getOrNull(settings.activeColumn) ?: ""
-                                                val tgtVal = values.getOrNull(idx) ?: ""
-                                                val pName = getProviderInfo(if (isCrypto(code)) settings.cryptoSource else settings.fiatSource).name
-                                                val summary = "$srcVal $activeCode = $tgtVal $code ($pName)"
-                                                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                                cm.setPrimaryClip(ClipData.newPlainText("summary", summary))
-                                                copiedToast = true
-                                            },
-                                            modifier = Modifier.size(32.dp),
-                                        ) {
-                                            Icon(Icons.Default.CopyAll, contentDescription = "Copy Summary", modifier = Modifier.size(16.dp))
-                                        }
                                     }
                                 }
+                                AnimatedVisibility(visible = showKeypad && (settings.activeColumn == idxA || settings.activeColumn == idxB)) {
+                                    CalculatorKeypadCard(
+                                        cardBg = cardBg,
+                                        cardBorder = cardBorder,
+                                        accent = accent,
+                                        fgColor = fgColor,
+                                        collapseLabel = tr(lang, "collapse_keypad"),
+                                        onKey = { tok -> applyKeypad(tok) },
+                                        onCollapse = { showKeypad = false },
+                                    )
+                                }
                             }
+                        } else {
+                            settings.currencies.forEachIndexed { idx, code ->
+                                CurrencyCardBlock(idx, code, Modifier.fillMaxWidth())
 
-                            // Internal keypad expands ONLY directly below the currently focused field
-                            AnimatedVisibility(visible = showKeypad && isActive) {
-                                CalculatorKeypadCard(
-                                    cardBg = cardBg,
-                                    cardBorder = cardBorder,
-                                    accent = accent,
-                                    fgColor = fgColor,
-                                    collapseLabel = tr(lang, "collapse_keypad"),
-                                    onKey = { tok -> applyKeypad(tok) },
-                                    onCollapse = { showKeypad = false },
-                                )
-                            }
+                                AnimatedVisibility(visible = showKeypad && settings.activeColumn == idx) {
+                                    CalculatorKeypadCard(
+                                        cardBg = cardBg,
+                                        cardBorder = cardBorder,
+                                        accent = accent,
+                                        fgColor = fgColor,
+                                        collapseLabel = tr(lang, "collapse_keypad"),
+                                        onKey = { tok -> applyKeypad(tok) },
+                                        onCollapse = { showKeypad = false },
+                                    )
+                                }
 
-                            if (idx < settings.currencies.lastIndex) {
-                                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    IconButton(
-                                        onClick = {
-                                            val list = settings.currencies.toMutableList()
-                                            val tmp = list[idx]
-                                            list[idx] = list[idx + 1]
-                                            list[idx + 1] = tmp
-                                            val newScales = settings.columnScales.toMutableMap()
-                                            val sa = newScales[idx]
-                                            val sb = newScales[idx + 1]
-                                            if (sb != null) newScales[idx] = sb else newScales.remove(idx)
-                                            if (sa != null) newScales[idx + 1] = sa else newScales.remove(idx + 1)
-                                            val keptAmount = values.getOrNull(idx) ?: settings.lastAmount
-                                            val next = settings.copy(
-                                                currencies = list,
-                                                columnScales = newScales,
-                                                activeColumn = idx,
-                                                lastAmount = keptAmount,
-                                            )
-                                            persist(next)
-                                            recalculate(next)
-                                            refresh(next)
-                                            refreshHistory(next)
-                                        },
-                                        modifier = Modifier.size(36.dp),
-                                    ) {
-                                        Icon(Icons.Default.SwapVert, contentDescription = "Swap", tint = fgColor)
+                                if (idx < settings.currencies.lastIndex) {
+                                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        IconButton(
+                                            onClick = { swapColumns(idx, idx + 1) },
+                                            modifier = Modifier.size(36.dp),
+                                        ) {
+                                            Icon(Icons.Default.SwapVert, contentDescription = "Swap", tint = fgColor)
+                                        }
                                     }
                                 }
                             }
@@ -945,7 +1222,12 @@ fun CoinCalcScreen() {
                                 onClick = {
                                     val nextFiat = pickCalculableFiat(settings.currencies.toSet())
                                     lastAddedFiat = nextFiat
-                                    val next = settings.copy(currencies = settings.currencies + nextFiat)
+                                    val newIdx = settings.currencies.size
+                                    val nextColor = getChartColorForCol(newIdx)
+                                    val next = settings.copy(
+                                        currencies = settings.currencies + nextFiat,
+                                        chartLineColors = settings.chartLineColors + (newIdx to nextColor),
+                                    )
                                     persist(next)
                                     values.add("")
                                     refresh(next)
@@ -970,14 +1252,6 @@ fun CoinCalcScreen() {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),
                             )
-                            if (copiedToast) {
-                                LaunchedEffect(copiedToast) {
-                                    kotlinx.coroutines.delay(1400)
-                                    copiedToast = false
-                                }
-                                Text(tr(lang, "copied"), fontSize = 11.sp, color = accent, fontWeight = FontWeight.Bold)
-                                Spacer(Modifier.width(8.dp))
-                            }
                             if (isOffline) {
                                 AssistChip(onClick = {}, label = { Text(tr(lang, "offline_cache"), fontSize = 10.sp) })
                             }
@@ -988,7 +1262,13 @@ fun CoinCalcScreen() {
                             val t = settings.currencies[1]
                             val hasCrypto = isCrypto(b) || isCrypto(t)
                             val rawSrc = if (hasCrypto) settings.cryptoSource else settings.fiatSource
-                            val effInfo = getProviderInfo(chartSourceOverride ?: effectiveChartSource(rawSrc, hasCrypto))
+                            val effSrc = chartSourceOverride ?: if (settings.chartSourceSync == "manual" && settings.chartSource.isNotEmpty()) {
+                                effectiveChartSource(settings.chartSource, hasCrypto)
+                            } else {
+                                effectiveChartSource(rawSrc, hasCrypto)
+                            }
+                            val effInfo = getProviderInfo(effSrc)
+                            val chartColor = Color(getChartColorForCol(1))
 
                             HistoryChartCard(
                                 baseCode = b,
@@ -1006,16 +1286,19 @@ fun CoinCalcScreen() {
                                 chartFallbackMode = settings.chartFallbackMode,
                                 decimals = settings.decimals,
                                 lang = lang,
-                                accentColor = accent,
+                                accentColor = chartColor,
                                 isGlass = isGlass,
                                 cardBg = cardBg,
                                 cardBorder = cardBorder,
+                                hasCryptoPair = hasCrypto,
                                 onPeriodSelected = { p ->
+                                    userSelectedChartPeriod = true
                                     val next = settings.copy(chartPeriod = p)
                                     persist(next)
                                     refreshHistory(next)
                                 },
                                 onCustomDatesApplied = { sIso, eIso ->
+                                    userSelectedChartPeriod = true
                                     val next = settings.copy(chartCustomStart = sIso, chartCustomEnd = eIso)
                                     persist(next)
                                     refreshHistory(next)
@@ -1025,20 +1308,38 @@ fun CoinCalcScreen() {
                                     history = pts
                                     probeOptions = emptyList()
                                 },
+                                onBottomSourceSelected = { chosenId ->
+                                    if (!settings.chartSyncPrompted && settings.chartFallbackMode != "auto") {
+                                        pendingBottomChartSrc = chosenId
+                                    } else {
+                                        val isCry = hasCrypto
+                                        chartSourceOverride = chosenId
+                                        val next = if (settings.chartSourceSync == "auto") {
+                                            if (isCry) settings.copy(cryptoSource = chosenId) else settings.copy(fiatSource = chosenId)
+                                        } else {
+                                            settings.copy(chartSource = chosenId)
+                                        }
+                                        persist(next)
+                                        if (settings.chartSourceSync == "auto") refresh(next) else refreshHistory(next)
+                                    }
+                                },
                             )
                         }
                     }
                 }
 
-                // Searchable currency selector modal
+                // Searchable currency selector modal (dims duplicates already present in other columns)
                 pickerColumnIdx?.let { colIdx ->
                     val targetCat = if (isCrypto(settings.currencies[colIdx])) "crypto" else "fiat"
+                    val takenByOthers = remember(colIdx, settings.currencies) {
+                        settings.currencies.filterIndexed { i, _ -> i != colIdx }.toSet()
+                    }
                     var query by remember { mutableStateOf("") }
                     val items = remember(query, targetCat) { searchCurrencies(query, targetCat) }
                     Dialog(onDismissRequest = { pickerColumnIdx = null }) {
                         Surface(
                             shape = RoundedCornerShape(20.dp),
-                            color = if (darkPalette) Color(0xFF14161D) else MaterialTheme.colorScheme.surface,
+                            color = opaqueSurface,
                             border = BorderStroke(1.dp, cardBorder),
                             modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
                         ) {
@@ -1053,25 +1354,30 @@ fun CoinCalcScreen() {
                                 )
                                 LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
                                     items(items, key = { it.code }) { opt ->
+                                        val isTaken = opt.code in takenByOthers
                                         val name = if (lang == "pt_BR") opt.namePt else opt.nameEn
                                         ListItem(
                                             leadingContent = { Text(opt.flag, fontSize = 20.sp) },
                                             headlineContent = { Text("${opt.code} — $name", fontWeight = FontWeight.Medium) },
-                                            modifier = Modifier.clickable {
-                                                val newList = settings.currencies.toMutableList().apply { set(colIdx, opt.code) }
-                                                val newMode = if (settings.mode == "advanced" && newList.size == 2 && newList[0] == newList[1]) {
-                                                    "simple"
-                                                } else settings.mode
-                                                val next = settings.copy(
-                                                    currencies = newList,
-                                                    columnScales = settings.columnScales - colIdx,
-                                                    mode = newMode,
-                                                )
-                                                pickerColumnIdx = null
-                                                persist(next)
-                                                recalculate(next)
-                                                refresh(next)
-                                            },
+                                            modifier = Modifier
+                                                .alpha(if (isTaken) 0.38f else 1f)
+                                                .let { mod ->
+                                                    if (isTaken) mod else mod.clickable {
+                                                        val newList = settings.currencies.toMutableList().apply { set(colIdx, opt.code) }
+                                                        val newMode = if (settings.mode == "advanced" && newList.size == 2 && newList[0] == newList[1]) {
+                                                            "simple"
+                                                        } else settings.mode
+                                                        val next = settings.copy(
+                                                            currencies = newList,
+                                                            columnScales = settings.columnScales - colIdx,
+                                                            mode = newMode,
+                                                        )
+                                                        pickerColumnIdx = null
+                                                        persist(next)
+                                                        recalculate(next)
+                                                        refresh(next)
+                                                    }
+                                                },
                                         )
                                     }
                                 }
@@ -1080,59 +1386,381 @@ fun CoinCalcScreen() {
                     }
                 }
 
-                // Error dialog
-                errorMsg?.let { msg ->
-                    var replyEmail by remember { mutableStateOf("") }
+                // Compact sources pop-up when portrait width is narrow
+                if (showCompactSourcesDialog) {
+                    var srcDropOpen by remember { mutableStateOf(false) }
+                    val list = if (settings.sourceView == "fiat") kFiatProviders else kCryptoProviders
+                    val curId = if (settings.sourceView == "fiat") settings.fiatSource else settings.cryptoSource
                     AlertDialog(
-                        onDismissRequest = { errorMsg = null },
-                        title = { Text("${tr(lang, "error_title")} (${errorCode ?: "CC-ERR"})") },
+                        onDismissRequest = { showCompactSourcesDialog = false },
+                        containerColor = opaqueSurface,
+                        title = { Text(tr(lang, "sources_popup_title")) },
                         text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val nextCat = if (settings.sourceView == "fiat") "crypto" else "fiat"
+                                        persist(settings.copy(sourceView = nextCat))
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        if (settings.sourceView == "fiat") "${tr(lang, "cat_fiat")} → ${tr(lang, "cat_crypto")}"
+                                        else "${tr(lang, "cat_crypto")} → ${tr(lang, "cat_fiat")}",
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                                Text(tr(lang, "source"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Box(modifier = Modifier.fillMaxWidth()) {
+                                    OutlinedButton(
+                                        onClick = { srcDropOpen = true },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Text(list.firstOrNull { it.id == curId }?.name ?: curId, modifier = Modifier.weight(1f))
+                                        Icon(Icons.Default.ArrowDropDown, null)
+                                    }
+                                    DropdownMenu(
+                                        expanded = srcDropOpen,
+                                        onDismissRequest = { srcDropOpen = false },
+                                        containerColor = opaqueSurface,
+                                        tonalElevation = 0.dp,
+                                    ) {
+                                        list.forEach { p ->
+                                            DropdownMenuItem(
+                                                text = { Text(p.name) },
+                                                onClick = {
+                                                    srcDropOpen = false
+                                                    val next = if (settings.sourceView == "fiat") {
+                                                        settings.copy(fiatSource = p.id)
+                                                    } else {
+                                                        settings.copy(cryptoSource = p.id)
+                                                    }
+                                                    chartSourceOverride = null
+                                                    persist(next)
+                                                    refresh(next)
+                                                    showCompactSourcesDialog = false
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { showCompactSourcesDialog = false }) { Text("OK") }
+                        },
+                    )
+                }
+
+                // Chart / Quotes sync prompt
+                pendingBottomChartSrc?.let { chosenSrc ->
+                    AlertDialog(
+                        onDismissRequest = { pendingBottomChartSrc = null },
+                        containerColor = opaqueSurface,
+                        title = { Text(tr(lang, "chart_sync_prompt_title")) },
+                        text = { Text(tr(lang, "chart_sync_prompt_body")) },
+                        confirmButton = {
+                            Button(
+                                onClick = {
+                                    pendingBottomChartSrc = null
+                                    val isCry = isCrypto(settings.currencies[0]) || isCrypto(settings.currencies[1])
+                                    chartSourceOverride = chosenSrc
+                                    val baseNext = settings.copy(chartSyncPrompted = true, chartSourceSync = "auto")
+                                    val next = if (isCry) baseNext.copy(cryptoSource = chosenSrc) else baseNext.copy(fiatSource = chosenSrc)
+                                    persist(next)
+                                    refresh(next)
+                                },
+                            ) { Text(tr(lang, "chart_sync_yes")) }
+                        },
+                        dismissButton = {
+                            TextButton(
+                                onClick = {
+                                    pendingBottomChartSrc = null
+                                    chartSourceOverride = chosenSrc
+                                    val next = settings.copy(
+                                        chartSyncPrompted = true,
+                                        chartSourceSync = "manual",
+                                        chartSource = chosenSrc,
+                                    )
+                                    persist(next)
+                                    refreshHistory(next)
+                                },
+                            ) { Text(tr(lang, "chart_sync_no")) }
+                        },
+                    )
+                }
+
+                // Help modal pop-up with collapsible Shortcuts
+                if (showHelpPopup) {
+                    var shortcutsOpen by remember { mutableStateOf(false) }
+                    AlertDialog(
+                        onDismissRequest = { showHelpPopup = false },
+                        containerColor = opaqueSurface,
+                        title = { Text(tr(lang, "help_tooltip")) },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(
+                                    onClick = { shortcutsOpen = !shortcutsOpen },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(tr(lang, "shortcuts"), modifier = Modifier.weight(1f))
+                                    Icon(
+                                        if (shortcutsOpen) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                        contentDescription = null,
+                                    )
+                                }
+                                AnimatedVisibility(visible = shortcutsOpen) {
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = cardBg,
+                                        border = BorderStroke(1.dp, cardBorder),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                                        ) {
+                                            Text(
+                                                "Ctrl+R • Ctrl+G • Ctrl+H • Ctrl+0 • Ctrl+S / Ctrl+, • Ctrl++ / Ctrl+-",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = accent,
+                                            )
+                                            Text(
+                                                tr(lang, "shortcuts_mobile_note"),
+                                                fontSize = 12.sp,
+                                                color = fgColor.copy(alpha = 0.85f),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { showHelpPopup = false }) { Text("OK") }
+                        },
+                    )
+                }
+
+                // Wise local tax explainer modal
+                showWiseTaxHelp?.let { meta ->
+                    val mdText = buildString {
+                        appendLine("## ${meta.shortTag}")
+                        appendLine("- **${tr(lang, "wise_tax_local_label")}:** ${meta.localName}")
+                        if (meta.translatedName.isNotEmpty()) {
+                            appendLine("- **${tr(lang, "wise_tax_translated_label")}:** ${meta.translatedName}")
+                        }
+                        appendLine()
+                        appendLine(meta.summary)
+                    }
+                    AlertDialog(
+                        onDismissRequest = { showWiseTaxHelp = null },
+                        containerColor = opaqueSurface,
+                        title = { Text(meta.acronym) },
+                        text = {
+                            Box(modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                                MarkdownBlockView(markdown = mdText)
+                            }
+                        },
+                        confirmButton = { TextButton(onClick = { showWiseTaxHelp = null }) { Text("OK") } },
+                    )
+                }
+
+                // Error & Crash Recovery Dialog (Formspree + External GitHub Issue + Nested Failure Prompt)
+                errorMsg?.let { msg ->
+                    val errCode = errorCode ?: "CC-ERR"
+                    var replyEmail by remember { mutableStateOf("") }
+                    var contextMsg by remember { mutableStateOf("") }
+                    var showContextInput by remember { mutableStateOf(false) }
+                    var sendingReport by remember { mutableStateOf(false) }
+                    var showFailIssuePrompt by remember { mutableStateOf(false) }
+
+                    fun buildCurrentReportBody(): String {
+                        val activeSrc = if (settings.sourceView == "crypto") settings.cryptoSource else settings.fiatSource
+                        val summary = if (errorIsCrash) tr(lang, "crash_dialog_title") else msg.lineSequence().firstOrNull().orEmpty()
+                        val fullDetails = listOf(msg, errorExtraLogs).filter { it.isNotBlank() }.joinToString("\n\n")
+                        return buildErrorReportBody(
+                            code = errCode,
+                            summary = summary,
+                            details = fullDetails,
+                            source = activeSrc,
+                            currencies = settings.currencies.joinToString(", "),
+                            userContext = contextMsg,
+                            replyEmail = replyEmail,
+                        )
+                    }
+
+                    AlertDialog(
+                        onDismissRequest = { if (!sendingReport) errorMsg = null },
+                        containerColor = opaqueSurface,
+                        title = {
+                            Text(
+                                if (errorIsCrash) "${tr(lang, "crash_dialog_title")} ($errCode)"
+                                else "${tr(lang, "error_title")} ($errCode)",
+                            )
+                        },
+                        text = {
+                            Column(
+                                modifier = Modifier.verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
                                 Text(msg)
                                 OutlinedTextField(
                                     value = replyEmail,
                                     onValueChange = { replyEmail = it },
                                     label = { Text(tr(lang, "reply_hint")) },
                                     singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
+                                TextButton(
+                                    onClick = { showContextInput = !showContextInput },
+                                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                                ) {
+                                    Icon(
+                                        if (showContextInput) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(tr(lang, "error_write_context"), fontSize = 12.sp)
+                                }
+                                AnimatedVisibility(visible = showContextInput) {
+                                    OutlinedTextField(
+                                        value = contextMsg,
+                                        onValueChange = { contextMsg = it },
+                                        placeholder = { Text(tr(lang, "error_context_placeholder")) },
+                                        minLines = 3,
+                                        maxLines = 5,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                             }
                         },
                         confirmButton = {
-                            Button(
-                                onClick = {
-                                    val cleanReply = replyEmail.replace(Regex("[\r\n]"), "").trim().take(120)
-                                    val body = "App: CoinCalc v0.5.1 (Android Kotlin)\n" +
-                                        (if (cleanReply.isNotEmpty()) "Resposta: $cleanReply\n" else "") +
-                                        "Código: ${errorCode ?: "-"}\nErro: $msg\n\nLog:\n${SessionLogger.recent()}"
-                                    val uri = Uri.parse(
-                                        "mailto:36236888+TebaldiMaster@users.noreply.github.com?subject=${Uri.encode("[CoinCalc v0.5.1] ${errorCode ?: "ERR"}")}&body=${Uri.encode(body)}",
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                TextButton(
+                                    enabled = !sendingReport,
+                                    onClick = { errorMsg = null },
+                                ) { Text("OK") }
+                                OutlinedButton(
+                                    enabled = !sendingReport,
+                                    onClick = {
+                                        val subj = errorSubjectLine(errCode)
+                                        val body = buildCurrentReportBody()
+                                        openExternalGithubIssue(ctx, subj, body, "report bug")
+                                        errorMsg = null
+                                    },
+                                ) { Text(tr(lang, "error_open_github_issue"), fontSize = 12.sp) }
+                                Button(
+                                    enabled = !sendingReport,
+                                    onClick = {
+                                        sendingReport = true
+                                        val subj = errorSubjectLine(errCode)
+                                        val body = buildCurrentReportBody()
+                                        scope.launch {
+                                            val (ok, _) = sendFormspreeReport(
+                                                reportType = "Bug / Error",
+                                                subject = subj,
+                                                messageBody = body,
+                                                replyEmail = replyEmail,
+                                            )
+                                            sendingReport = false
+                                            if (ok) {
+                                                errorMsg = null
+                                                showBottomToast(tr(lang, "feedback_sent"))
+                                            } else {
+                                                showFailIssuePrompt = true
+                                            }
+                                        }
+                                    },
+                                ) {
+                                    Text(
+                                        if (sendingReport) tr(lang, "feedback_sending")
+                                        else tr(lang, "error_send_report"),
                                     )
-                                    ctx.startActivity(Intent(Intent.ACTION_SENDTO, uri))
-                                    errorMsg = null
-                                },
-                            ) { Text(tr(lang, "report_error")) }
+                                }
+                            }
                         },
-                        dismissButton = { TextButton(onClick = { errorMsg = null }) { Text("OK") } },
                     )
+
+                    if (showFailIssuePrompt) {
+                        AlertDialog(
+                            onDismissRequest = {
+                                showFailIssuePrompt = false
+                                errorMsg = null
+                            },
+                            containerColor = opaqueSurface,
+                            title = { Text(tr(lang, "error_title")) },
+                            text = { Text(tr(lang, "feedback_send_failed_body")) },
+                            confirmButton = {
+                                Button(
+                                    onClick = {
+                                        val subj = errorSubjectLine(errCode)
+                                        openExternalGithubIssue(ctx, subj, buildCurrentReportBody(), "report bug")
+                                        showFailIssuePrompt = false
+                                        errorMsg = null
+                                    },
+                                ) { Text(tr(lang, "yes_btn")) }
+                            },
+                            dismissButton = {
+                                TextButton(
+                                    onClick = {
+                                        showFailIssuePrompt = false
+                                        errorMsg = null
+                                    },
+                                ) { Text(tr(lang, "update_cancel")) }
+                            },
+                        )
+                    }
                 }
 
-                // Startup Update Available popup
+                // Startup Update Available popup (formatted diff preview + collapsible "Ver tudo", adaptive actions, NO Warnings)
                 showUpdatePopup?.let { upd ->
-                    val summary = upd.summary.ifEmpty { tr(lang, "update_summary_fallback") }
+                    val fullDiff = remember(upd.latestVersion, lang) {
+                        extractVersionDiffMarkdown(trChangelogText(lang), ANDROID_APP_VERSION, upd.latestVersion, upd.summary)
+                    }
+                    val (previewMd, hasMore) = remember(fullDiff) { splitUpdatePreviewAndFull(fullDiff, 7) }
+                    var expandedAll by remember(upd.latestVersion) { mutableStateOf(false) }
+
                     AlertDialog(
                         onDismissRequest = { showUpdatePopup = null },
+                        containerColor = opaqueSurface,
                         title = { Text(tr(lang, "update_popup_title")) },
-                        text = { Text("${tr(lang, "update_popup_body")} v0.5.1 → ${upd.latestVersion}\n\n$summary") },
-                        confirmButton = {
-                            Button(
-                                onClick = {
-                                    showUpdatePopup = null
-                                    startApkUpdateInstall(upd)
-                                },
-                            ) { Text(tr(lang, "update_now")) }
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    "${tr(lang, "update_popup_body")} v$ANDROID_APP_VERSION → ${upd.latestVersion}",
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 260.dp)
+                                        .verticalScroll(rememberScrollState()),
+                                ) {
+                                    MarkdownBlockView(markdown = if (expandedAll || !hasMore) fullDiff else previewMd)
+                                }
+                                if (hasMore) {
+                                    TextButton(
+                                        onClick = { expandedAll = !expandedAll },
+                                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                                    ) {
+                                        Text(tr(lang, if (expandedAll) "update_see_less" else "update_see_all"))
+                                    }
+                                }
+                            }
                         },
-                        dismissButton = {
-                            Row {
+                        confirmButton = {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
                                 TextButton(
                                     onClick = {
                                         persist(settings.copy(dismissedUpdateVersion = upd.latestVersion))
@@ -1145,6 +1773,12 @@ fun CoinCalcScreen() {
                                         showUpdatePopup = null
                                     },
                                 ) { Text(tr(lang, "update_remind_later")) }
+                                Button(
+                                    onClick = {
+                                        showUpdatePopup = null
+                                        startApkUpdateInstall(upd)
+                                    },
+                                ) { Text(tr(lang, "update_now")) }
                             }
                         },
                     )

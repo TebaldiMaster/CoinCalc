@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'services/logger.dart';
 import 'services/settings_service.dart';
@@ -7,7 +8,20 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = AppSettings();
   await settings.load();
-  await SessionLogger.init(settings.persistLogs);
+  await SessionLogger.init(settings.persistLogs, deleteAfter7d: settings.deleteLogsAfter7Days);
+
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    SessionLogger.recordCrashReport(
+      details.exception.runtimeType.toString(),
+      '${details.exceptionAsString()}\n${details.stack ?? ''}',
+    );
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    SessionLogger.recordCrashReport(error.runtimeType.toString(), '$error\n$stack');
+    return false;
+  };
+
   runApp(CoinCalcApp(settings: settings));
 }
 
@@ -36,23 +50,50 @@ class _CoinCalcAppState extends State<CoinCalcApp> {
     final seed = Color(widget.settings.accentColor);
     final customBg = widget.settings.bgColorMode == 'custom' ? Color(widget.settings.bgColor) : null;
     final customFg = widget.settings.fontColorMode == 'custom' ? Color(widget.settings.fontColor) : null;
+    final autoContrast = widget.settings.autoContrast;
+
+    final effectiveMode = (autoContrast && customBg != null)
+        ? (customBg.computeLuminance() > 0.42 ? ThemeMode.light : ThemeMode.dark)
+        : _themeMode;
+
     final lightScheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.light);
     final darkScheme = ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark);
 
     ThemeData buildTheme(ColorScheme scheme) {
-      var adjustedScheme = customBg != null ? scheme.copyWith(surface: customBg) : scheme;
-      if (customFg != null) {
+      final isDarkBg = customBg != null ? customBg.computeLuminance() <= 0.42 : scheme.brightness == Brightness.dark;
+      final bgRef = customBg ?? scheme.surface;
+      Color? effectiveFg = customFg;
+      if (autoContrast && customBg != null) {
+        final contrastColor = isDarkBg ? const Color(0xFFF8FAFC) : const Color(0xFF16181D);
+        if (effectiveFg == null) {
+          effectiveFg = contrastColor;
+        } else {
+          final l1 = effectiveFg.computeLuminance();
+          final l2 = bgRef.computeLuminance();
+          final ratio = (l1 > l2 ? l1 + 0.05 : l2 + 0.05) / (l1 > l2 ? l2 + 0.05 : l1 + 0.05);
+          if (ratio < 4.2) effectiveFg = contrastColor;
+        }
+      }
+      final cardSurface = customBg != null
+          ? Color.lerp(customBg, isDarkBg ? Colors.white : Colors.white, isDarkBg ? (autoContrast ? 0.08 : 0.04) : (autoContrast ? 0.55 : 0.12))!
+          : scheme.surfaceContainerLow;
+      var adjustedScheme = customBg != null
+          ? scheme.copyWith(surface: customBg, surfaceContainerLow: cardSurface)
+          : scheme;
+      if (effectiveFg != null) {
         adjustedScheme = adjustedScheme.copyWith(
-          onSurface: customFg,
-          onPrimaryContainer: customFg,
+          onSurface: effectiveFg,
+          onPrimaryContainer: effectiveFg,
+          outline: effectiveFg.withValues(alpha: autoContrast ? 0.34 : 0.22),
         );
       }
       final base = ThemeData(useMaterial3: true, colorScheme: adjustedScheme);
       return base.copyWith(
         scaffoldBackgroundColor: customBg ?? base.scaffoldBackgroundColor,
-        iconTheme: customFg != null ? base.iconTheme.copyWith(color: customFg) : base.iconTheme,
-        textTheme: customFg != null
-            ? base.textTheme.apply(bodyColor: customFg, displayColor: customFg)
+        cardColor: cardSurface,
+        iconTheme: effectiveFg != null ? base.iconTheme.copyWith(color: effectiveFg) : base.iconTheme,
+        textTheme: effectiveFg != null
+            ? base.textTheme.apply(bodyColor: effectiveFg, displayColor: effectiveFg)
             : base.textTheme,
       );
     }
@@ -60,7 +101,7 @@ class _CoinCalcAppState extends State<CoinCalcApp> {
     return MaterialApp(
       title: 'CoinCalc',
       debugShowCheckedModeBanner: false,
-      themeMode: _themeMode,
+      themeMode: effectiveMode,
       theme: buildTheme(lightScheme),
       darkTheme: buildTheme(darkScheme),
       home: MediaQuery(

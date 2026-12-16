@@ -4,10 +4,17 @@ import unittest
 
 from coincalc.calculator import evaluate_expression, format_amount, is_math_expression
 from coincalc.currencies import get_scale_factor, search_currencies
-from coincalc.errors import AppErrorReport, FEEDBACK_EMAIL, build_mailto_uri, format_error_email_body
+from coincalc.errors import (
+    ERROR_CATALOG,
+    AppErrorReport,
+    build_github_issue_url,
+    error_subject_line,
+    format_error_report_body,
+)
 from coincalc.i18n import LANGUAGES, TRANSLATIONS
 from coincalc.logger import log_event
-from coincalc.providers import PROVIDER_MAP
+from coincalc.providers import PROVIDER_MAP, HistoryPoint, resolve_chart_cascade, supported_periods_for_category
+from coincalc.taxes import get_wise_tax_info
 from coincalc.updater import check_for_updates
 
 
@@ -88,19 +95,60 @@ class TestProviders(unittest.TestCase):
 
 
 class TestErrorsAndUpdater(unittest.TestCase):
-    def test_mailto_uri_and_body(self) -> None:
+    def test_formspree_report_and_github_fallback(self) -> None:
         log_event("TEST", "Switched source to wise")
-        uri = build_mailto_uri("Test Subject", "Hello")
-        self.assertTrue(uri.startswith(f"mailto:{FEEDBACK_EMAIL}?"))
-        self.assertIn("subject=Test%20Subject", uri)
-        body = format_error_email_body(
+        subj = error_subject_line("CC-NET-001")
+        self.assertEqual(subj, "CC-NET-001 QUOTE_TIMEOUT")
+
+        body_anon = format_error_report_body(
             AppErrorReport("CC-NET-001", "Timeout", "details", "wise", "USD,BRL"),
-            reply_email="user@example.com",
+            reply_email="",
+            user_context="Happened after refresh",
         )
-        self.assertIn("CC-NET-001", body)
-        self.assertIn("wise", body)
-        self.assertIn("Switched source to wise", body)
-        self.assertIn("user@example.com", body)
+        self.assertIn("CC-NET-001 QUOTE_TIMEOUT", body_anon)
+        self.assertIn("Anônimo", body_anon)
+        self.assertIn("Happened after refresh", body_anon)
+        self.assertIn("Switched source to wise", body_anon)
+
+        issue_url = build_github_issue_url(
+            subj,
+            format_error_report_body(
+                AppErrorReport("CC-NET-001", "Timeout", "details", "wise", "USD,BRL"),
+                reply_email="secret_user@example.com",
+            ),
+        )
+        self.assertTrue(issue_url.startswith("https://github.com/TebaldiMaster/CoinCalc/issues/new?"))
+        self.assertNotIn("secret_user", issue_url)
+        self.assertIn("CC-CRASH-001", ERROR_CATALOG)
+
+    def test_wise_tax_and_chart_cascade(self) -> None:
+        t_brl = get_wise_tax_info("USD", "BRL", "pt_BR")
+        self.assertEqual(t_brl.short_tag, "IOF (imposto)")
+        t_eur = get_wise_tax_info("USD", "EUR", "en")
+        self.assertIn("(tax)", t_eur.short_tag)
+
+        fiat_union = supported_periods_for_category(False)
+        self.assertIn("30y", fiat_union)
+        self.assertIn("hour", fiat_union)
+
+        def fake_fetch(src: str, _b: str, _t: str, per: str, **_kw):
+            if src == "awesome" and per == "week":
+                return [HistoryPoint(1, "a", 5.0), HistoryPoint(2, "b", 5.1)]
+            if src == "bcb" and per == "30y":
+                return [HistoryPoint(1, "a", 1.0), HistoryPoint(2, "b", 5.0)]
+            return []
+
+        # User explicitly picks 30y while awesome is active -> resolves directly on BCB 30y
+        pts, used_s, used_p, err = resolve_chart_cascade(
+            "awesome", "30y", False, "USD", "BRL", user_selected_period=True, fetcher=fake_fetch
+        )
+        self.assertEqual((len(pts), used_s, used_p, err), (2, "bcb", "30y", None))
+
+        # Auto cascade on category switch (hour on awesome fails Year -> nearest neighbor week on awesome)
+        pts2, used_s2, used_p2, err2 = resolve_chart_cascade(
+            "awesome", "hour", False, "USD", "BRL", user_selected_period=False, fetcher=fake_fetch
+        )
+        self.assertEqual((len(pts2), used_s2, used_p2, err2), (2, "awesome", "week", None))
 
     def test_updater_not_configured(self) -> None:
         from unittest.mock import patch
@@ -125,15 +173,20 @@ class TestErrorsAndUpdater(unittest.TestCase):
         self.assertEqual(sanitize_hex_color("#AAbbCC"), "#aabbcc")
         self.assertEqual(sanitize_hex_color("#3584e4; window{background:red}"), "#3584e4")
 
-        # Mailto CRLF injection stripped
-        body = format_error_email_body(
+        # Header CRLF injection stripped + 10 fixed chart presets
+        from coincalc.ui.theme import CHART_COLOR_PRESETS
+        self.assertEqual(len(CHART_COLOR_PRESETS), 10)
+        body = format_error_report_body(
             AppErrorReport("CC-NET-001", "Err", "Det"),
             reply_email="foo@bar.com\nBcc: evil@attacker.com",
         )
         self.assertNotIn("\nBcc:", body)
 
-        # Default display mode, chart defaults, calc behavior, & date/time settings
+        # Default display mode, chart defaults, calc behavior, logs 7d retention & date/time settings
         defaults = AppSettings()
+        self.assertTrue(defaults.delete_logs_after_7_days)
+        self.assertEqual(defaults.chart_source_sync, "auto")
+        self.assertTrue(defaults.show_desktop_shortcut_btn)
         self.assertEqual(defaults.currency_display_mode, "code_name")
         self.assertEqual(defaults.bg_color_mode, "auto")
         self.assertEqual(defaults.chart_fallback_mode, "manual")
@@ -178,6 +231,98 @@ class TestErrorsAndUpdater(unittest.TestCase):
             extract_one_sentence_summary("## v0.4.3\n- **Security:** Hardened HTTP clients. More details."),
             "Security: Hardened HTTP clients.",
         )
+
+    def test_v052_features(self) -> None:
+        from datetime import datetime, timedelta
+        import tempfile
+        from pathlib import Path
+        from coincalc.taxes import get_wise_tax_info
+        from coincalc.changelog_utils import (
+            strip_warnings_and_header,
+            extract_version_diff_markdown,
+            extract_short_update_bullets,
+            split_update_preview_and_full,
+        )
+        from coincalc.errors import ERROR_CATALOG, error_subject_line, build_github_issue_url
+        import coincalc.logger as cc_logger
+
+        # Dynamic Wise local taxes across currency pairs and languages
+        brl_pt = get_wise_tax_info("USD", "BRL", "pt_BR")
+        self.assertEqual(brl_pt.acronym, "IOF")
+        self.assertIn("IOF", brl_pt.short_tag)
+        inr_en = get_wise_tax_info("USD", "INR", "en")
+        self.assertIn("GST", inr_en.acronym)
+        try_pt = get_wise_tax_info("EUR", "TRY", "pt_BR")
+        self.assertEqual(try_pt.acronym, "BSMV")
+        eur_en = get_wise_tax_info("USD", "EUR", "en")
+        self.assertEqual(eur_en.acronym, "Wise Fee")
+
+        # Changelog helpers strip Warnings for update popups & filter missed versions only
+        sample_md = (
+            "# Changelog\n\n## Warnings\n- Android APK warning\n\n"
+            "## [0.5.2] - 2026-12-16\n- Feature A\n- Feature B\n\n"
+            "## [0.5.1] - 2026-12-16\n- Old fix\n\n"
+            "## [0.5.0] - 2026-12-16\n- Base\n"
+        )
+        stripped = strip_warnings_and_header(sample_md)
+        self.assertFalse(stripped.startswith("## Warnings"))
+        self.assertTrue(stripped.startswith("## [0.5.2]"))
+        diff = extract_version_diff_markdown("en", "0.5.0", "0.5.2")
+        self.assertIn("## [0.5.2]", diff)
+        self.assertIn("## [0.5.1]", diff)
+        self.assertNotIn("## [0.5.0]", diff)
+        self.assertNotIn("macOS (`.dmg`) & Portable Windows", diff)
+        bullets = extract_short_update_bullets(sample_md, max_items=4)
+        self.assertEqual(bullets, ["Feature A", "Feature B", "Old fix", "Base"])
+        prev, full = split_update_preview_and_full("\n".join(f"- Line {i}" for i in range(12)), 7)
+        self.assertNotEqual(prev, full)
+        self.assertEqual(len(prev.splitlines()), 7)
+
+        # Unified error catalog & PII-scrubbed GitHub Issue builder
+        for required_code in ("CC-CRASH-001", "CC-NET-001", "CC-HIST-002", "CC-SRC-003", "CC-VAL-005", "CC-UPD-006", "CC-IO-007", "CC-CLIP-008"):
+            self.assertIn(required_code, ERROR_CATALOG)
+        self.assertIn("CC-NET-001", error_subject_line("CC-NET-001"))
+        gh_url = build_github_issue_url("CC-NET-001 Test", "Contact user@example.com or Bearer secret123")
+        self.assertTrue(gh_url.startswith("https://github.com/TebaldiMaster/CoinCalc/issues/new?"))
+        self.assertNotIn("user@example.com", gh_url)
+        self.assertNotIn("secret123", gh_url)
+
+        # Log sanitization, 7-day auto-pruning & crash persistence
+        sanitized = cc_logger.sanitize_log_text(f"{Path.home()}/secret\nnext")
+        self.assertNotIn(str(Path.home()), sanitized)
+        old_data_dir = cc_logger.DATA_DIR
+        old_log_file = cc_logger.PERSIST_LOG_FILE
+        old_crash_file = cc_logger.CRASH_FILE
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                tmp_path = Path(tmp)
+                cc_logger.DATA_DIR = tmp_path
+                cc_logger.PERSIST_LOG_FILE = tmp_path / "coincalc.log"
+                cc_logger.CRASH_FILE = tmp_path / "last_crash.json"
+                now_dt = datetime.now()
+                stale_ts = (now_dt - timedelta(days=9)).strftime("%Y-%m-%d %H:%M:%S")
+                fresh_ts = (now_dt - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
+                cc_logger.PERSIST_LOG_FILE.write_text(
+                    f"=== Session {stale_ts} ===\n[OLD] stale line\n"
+                    f"=== Session {fresh_ts} ===\n[NEW] fresh line\n",
+                    encoding="utf-8",
+                )
+                cc_logger.set_persist_logs(True, delete_after_7_days=True)
+                cc_logger.prune_old_logs(delete_after_7_days=True, now=now_dt)
+                log_contents = cc_logger.PERSIST_LOG_FILE.read_text(encoding="utf-8")
+                self.assertNotIn("stale line", log_contents)
+                self.assertIn("fresh line", log_contents)
+
+                cc_logger.record_crash_report("RuntimeError", "Boom at token=xyz123")
+                self.assertTrue(cc_logger.CRASH_FILE.exists())
+                crash = cc_logger.consume_pending_crash()
+                self.assertIsNotNone(crash)
+                self.assertEqual(crash["code"], "CC-CRASH-001")
+                self.assertFalse(cc_logger.CRASH_FILE.exists())
+        finally:
+            cc_logger.DATA_DIR = old_data_dir
+            cc_logger.PERSIST_LOG_FILE = old_log_file
+            cc_logger.CRASH_FILE = old_crash_file
 
 
 if __name__ == "__main__":

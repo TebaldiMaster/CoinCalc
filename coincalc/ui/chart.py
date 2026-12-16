@@ -19,7 +19,13 @@ from ..formatting import (
     validate_custom_date_range,
 )
 from ..i18n import tr
-from ..providers import PROVIDER_MAP, HistoryPoint
+from ..providers import (
+    CRYPTO_PROVIDERS,
+    PROVIDERS,
+    PROVIDER_MAP,
+    HistoryPoint,
+    supported_periods_for_category,
+)
 from .theme import parse_hex_rgb
 
 PERIOD_KEYS = ["hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "30y", "custom"]
@@ -185,6 +191,7 @@ class HistoryChartWidget(Gtk.Revealer):
         time_format: str = "auto",
         on_custom_dates_changed: Callable[[str, str], None] | None = None,
         on_switch_chart_source: Callable[[str, list[HistoryPoint]], None] | None = None,
+        on_bottom_source_changed: Callable[[str], None] | None = None,
     ) -> None:
         super().__init__(
             transition_type=Gtk.RevealerTransitionType.SLIDE_DOWN,
@@ -192,7 +199,7 @@ class HistoryChartWidget(Gtk.Revealer):
             reveal_child=False,
         )
         self.lang = lang
-        self.period = period if period in PERIOD_KEYS else "week"
+        self.period = period if period in PERIOD_KEYS else "year"
         self.accent_color = accent_color
         self.decimals = decimals
         self.date_format = date_format
@@ -200,6 +207,7 @@ class HistoryChartWidget(Gtk.Revealer):
         self._on_period_changed = on_period_changed
         self._on_custom_dates_changed = on_custom_dates_changed
         self._on_switch_chart_source = on_switch_chart_source
+        self._on_bottom_source_changed = on_bottom_source_changed
 
         def_start, def_end = default_custom_dates()
         self.custom_start = custom_start or def_start
@@ -208,6 +216,10 @@ class HistoryChartWidget(Gtk.Revealer):
         self._points: list[HistoryPoint] = []
         self._hover_idx: int | None = None
         self._source_id = "yahoo"
+        self._has_crypto = False
+        self._auto_mode = False
+        self._bottom_provider_ids: list[str] = []
+        self._syncing_bottom_src = False
         self._status_msg: str | None = None
         self._probe_options: list[tuple[str, list[HistoryPoint]]] = []
 
@@ -332,8 +344,33 @@ class HistoryChartWidget(Gtk.Revealer):
         self.stack.add_named(status_box, "status")
         card.append(self.stack)
 
+        # Chart bottom bar: external title + independent/sync chart source dropdown
+        bottom_src_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        bottom_src_row.set_margin_top(2)
+        self.bottom_source_lbl = Gtk.Label(xalign=0.0)
+        self.bottom_source_lbl.add_css_class("coincalc-rate-label")
+        bottom_src_row.append(self.bottom_source_lbl)
+        self.bottom_source_dropdown = Gtk.DropDown()
+        self.bottom_source_dropdown.connect("notify::selected", self._handle_bottom_source_selected)
+        bottom_src_row.append(self.bottom_source_dropdown)
+        card.append(bottom_src_row)
+
         self.set_child(card)
         self.update_translations(lang, date_format, time_format)
+
+    def _handle_bottom_source_selected(self, dropdown: Gtk.DropDown, _pspec) -> None:
+        if self._syncing_bottom_src:
+            return
+        idx = dropdown.get_selected()
+        if 0 <= idx < len(self._bottom_provider_ids) and self._on_bottom_source_changed:
+            self._on_bottom_source_changed(self._bottom_provider_ids[idx])
+
+    def sync_period_selection(self, pkey: str) -> None:
+        """Update displayed period after cascade resolution without firing _on_period_changed."""
+        if pkey in PERIOD_KEYS:
+            self.period = pkey
+            self.period_btn_label.set_text(tr(self.lang, f"period_{pkey}"))
+            self.custom_section.set_visible(pkey == "custom")
 
     def _build_period_popover(self) -> None:
         pop = Gtk.Popover()
@@ -352,7 +389,7 @@ class HistoryChartWidget(Gtk.Revealer):
             box.append(btn)
 
         pop.set_child(box)
-        pop.connect("show", lambda _p: self.update_source_support(self._source_id))
+        pop.connect("show", lambda _p: self.update_source_support(self._source_id, self._has_crypto, self._auto_mode))
         self.period_btn.set_popover(pop)
 
     def _select_period(self, pkey: str) -> None:
@@ -400,10 +437,22 @@ class HistoryChartWidget(Gtk.Revealer):
         if self._on_custom_dates_changed:
             self._on_custom_dates_changed(self.custom_start, self.custom_end)
 
-    def update_source_support(self, source_id: str) -> None:
+    def update_source_support(
+        self,
+        source_id: str,
+        has_crypto: bool | None = None,
+        auto_mode: bool | None = None,
+    ) -> None:
         self._source_id = source_id
-        info = PROVIDER_MAP.get(source_id)
-        supported = info.supported_periods if info else frozenset()
+        if has_crypto is not None:
+            self._has_crypto = has_crypto
+        if auto_mode is not None:
+            self._auto_mode = auto_mode
+        if self._auto_mode:
+            supported = supported_periods_for_category(self._has_crypto)
+        else:
+            info = PROVIDER_MAP.get(source_id)
+            supported = info.supported_periods if info else frozenset()
         for pkey, btn in self._period_buttons.items():
             is_ok = pkey in supported
             btn.set_sensitive(is_ok)
@@ -413,6 +462,19 @@ class HistoryChartWidget(Gtk.Revealer):
             else:
                 btn.add_css_class("dim-label")
             btn.set_tooltip_text("" if is_ok else tr(self.lang, "chart_no_support"))
+
+        group = CRYPTO_PROVIDERS if self._has_crypto else PROVIDERS
+        chart_provs = [p for p in group if p.supported_periods]
+        ids = [p.id for p in chart_provs]
+        self._syncing_bottom_src = True
+        try:
+            if ids != self._bottom_provider_ids:
+                self._bottom_provider_ids = ids
+                self.bottom_source_dropdown.set_model(Gtk.StringList.new([p.name for p in chart_provs]))
+            if source_id in self._bottom_provider_ids:
+                self.bottom_source_dropdown.set_selected(self._bottom_provider_ids.index(source_id))
+        finally:
+            self._syncing_bottom_src = False
 
     def update_translations(self, lang: str, date_format: str | None = None, time_format: str | None = None) -> None:
         self.lang = lang
@@ -427,10 +489,11 @@ class HistoryChartWidget(Gtk.Revealer):
         self.end_lbl.set_text(tr(lang, "custom_end_date"))
         self.apply_dates_btn.set_label(tr(lang, "custom_apply"))
         self.probe_apply_btn.set_label(tr(lang, "chart_apply_source"))
+        self.bottom_source_lbl.set_text(tr(lang, "chart_source_label"))
         self.start_picker.set_format(lang, self.date_format)
         self.end_picker.set_format(lang, self.date_format)
         self._validate_custom_dates_ui()
-        self.update_source_support(self._source_id)
+        self.update_source_support(self._source_id, self._has_crypto, self._auto_mode)
         self._refresh_stats()
         if self._status_msg:
             self.status_label.set_text(self._status_msg)
@@ -512,7 +575,7 @@ class HistoryChartWidget(Gtk.Revealer):
         info = PROVIDER_MAP.get(source_id)
         supported = info.supported_periods if info else frozenset()
 
-        if self.period not in supported:
+        if self.period not in (supported_periods_for_category(self._has_crypto) if self._auto_mode else supported):
             self._status_msg = tr(self.lang, "chart_no_support")
             self.stats_box.set_visible(False)
             self.probe_box.set_visible(False)

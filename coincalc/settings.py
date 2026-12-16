@@ -59,11 +59,18 @@ class AppSettings:
     auto_update: bool = False
     dismissed_update_version: str = ""
     persist_logs: bool = False
+    delete_logs_after_7_days: bool = True
     auto_fallback_source: bool = True
     chart_fallback_mode: str = "manual"  # manual | auto
+    chart_source_sync: str = "auto"      # auto | manual
+    chart_source: str = ""               # manual chart override provider id
+    chart_sync_prompted: bool = False
+    chart_line_colors: dict[str, str] = field(default_factory=dict)  # col idx -> fixed #hex
     date_format: str = "auto"            # auto | eu | us
     time_format: str = "auto"            # auto | 24h | 12h
     zoom_percent: int = 100
+    show_desktop_shortcut_btn: bool = True
+    desktop_shortcut_prompted: bool = False
 
     @classmethod
     def load(cls) -> "AppSettings":
@@ -87,11 +94,14 @@ class AppSettings:
                 obj.bg_color_mode = "auto"
             if obj.desktop_calc_behavior not in ("manual", "auto"):
                 obj.desktop_calc_behavior = "manual"
-                obj.bg_color_mode = "auto"
             if obj.font_color_mode not in ("auto", "custom"):
                 obj.font_color_mode = "auto"
             if obj.chart_fallback_mode not in ("manual", "auto"):
                 obj.chart_fallback_mode = "manual"
+            if obj.chart_source_sync not in ("auto", "manual"):
+                obj.chart_source_sync = "auto"
+            if not isinstance(obj.chart_line_colors, dict):
+                obj.chart_line_colors = {}
             if obj.date_format not in ("auto", "eu", "us"):
                 obj.date_format = "auto"
             if obj.time_format not in ("auto", "24h", "12h"):

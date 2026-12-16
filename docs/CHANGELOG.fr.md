@@ -7,6 +7,49 @@ Toutes les modifications notables de **CoinCalc** sont documentées dans ce fich
 Le format s'appuie sur [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 et ce projet respecte [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Avertissements (Warnings)
+
+> Limitations non implémentables liées aux systèmes d'exploitation, suivies dans `WARNINGS.md` :
+- **Android (`.apk`) :** Hors Google Play, Android bloque le remplacement silencieux de l'APK sans confirmation système ; à la 1re mise à jour, CoinCalc guide vers l'autorisation requise et lance directement l'installateur `.apk`.
+- **iOS (`.ipa` Sideload) :** Le sandbox Apple interdit l'installation programmatique d'`.ipa` hors App Store ; CoinCalc affiche un tutoriel guidé (`AltStore` / `SideStore` / `Sideloadly`, renouvellement tous les 7 jours pour comptes gratuits) vers GitHub Releases.
+- **macOS (`.dmg`) & Windows Portable (`.zip`) :** Ouvre GitHub Releases plutôt qu'un remplacement silencieux (`flatpak update` sous Linux Flatpak). Sur macOS au 1er lancement : Clic droit → **Ouvrir** (`xattr -cr /Applications/coincalc.app`).
+
+## [0.5.2] - 2026-12-16
+
+### Fonctionnalités Implémentées
+- **Toutes les Plateformes :**
+  - **Taxes Locales Dynamiques Wise & Double Déduction en Direct :** Sigles adaptés à la paire (`IOF`, `GST / TCS`, `BSMV`, `Frais/taxe Wise`), double déduction mise à jour automatiquement lors de la saisie ou inversion (`⇄`), retour à la ligne dynamique et bouton **`?`** explicatif.
+  - **3 Actions de Copie par Carte (Résultat, Formule `𝑓𝑥`, Résumé + Source) :** Bouton **`𝑓𝑥` Copier la formule** aux côtés de **Copier le résultat** et **Copier résumé + source**, avec messages toast sur mobile.
+  - **Sélecteur 10 Couleurs du Graphique dans la Carte :** Menu opaque **Personnaliser la couleur** dans la 2e carte (visible uniquement en mode Graphiques) avec 10 couleurs distinctes sans doublon, indépendant de la couleur d'accentuation globale.
+  - **Synchronisation Source Graphique & Cascade Automatique :** Passage au menu **Manuel / Automatique**, invite initiale pour **Synchroniser la source des graphiques avec les taux**, déblocage de l'union des périodes en mode Automatique et sélecteur **Source du graphique** en bas du panneau.
+  - **Fenêtre Modale d'Aide `?` & Grisement des Devises Déjà Ouvertes :** **`?`** ouvre un dialogue modal avec section repliable **Raccourcis** ; les devises déjà sélectionnées sont grisées dans les autres listes.
+  - **Suppression Auto des Journaux après 7 Jours & Envoi Formspree Direct :** Interrupteur dépendant **Supprimer les journaux après 7 jours** (actif par défaut) et migration complète de `mailto:` vers Formspree (`https://formspree.io/f/xbgykaap`).
+- **Ordinateur (Desktop) :**
+  - **Linux (GTK 4) :** Invite au 1er lancement pour **raccourci sur le bureau**, icône dynamique d'en-tête et option d'affichage dans Apparence (`desktop_shortcut.py`).
+  - **Windows (GTK 4 & Flutter) :** Détection et bouton dynamique de création de `.lnk` sur le Bureau, tout en conservant l'option dans l'installateur `.exe`.
+  - **macOS (Flutter) :** Gestion du raccourci `~/Desktop/CoinCalc.app` et lien symbolique `/Applications` dans le `.dmg`.
+- **Mobile :**
+  - **Tout Mobile :** **Grille appairée 2 colonnes** en mode paysage, défilement fluide automatique vers le graphique à l'ouverture et bouton compact **`Sources`** sur les écrans portrait étroits.
+  - **Android (Kotlin) :** Parité complète avec **sélecteur libre RVB/TSV** + contraste WCAG automatique, **raccourcis clavier physiques** (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+0`, `Ctrl+S`/`Ctrl+,`, `Ctrl++`/`Ctrl+-`) et **rapport après plantage** au redémarrage (`CC-CRASH-001`).
+  - **iOS (Flutter) :** **Sélecteur libre RVB/TSV** avec contraste automatique et capture globale des plantages.
+
+### Améliorations & UX
+- **Toutes les Plateformes :**
+  - Fenêtre de mise à jour avec **liens cliquables**, bouton **Voir tout** repliable et barre adaptative (sans `Warnings`) ; **Voir les changements** filtré aux versions manquées ; max. 4 puces courtes dans Paramètres ; libellé clarifié en PT-BR et ES.
+  - Déblocage correct des périodes disponibles en mode automatique de graphique.
+
+### Corrections de Bugs
+- **Toutes les Plateformes :**
+  - Corrigés le recalcul Wise après inversion `⇄`, la séparation couleur d'accent/graphique et la barre supérieure mobile étroite.
+
+### Sécurité & Confidentialité
+- **Toutes les Plateformes :**
+  - Catalogue unifié **`CC-*`**, nettoyage automatique des e-mails/jetons dans les logs, contexte utilisateur optionnel et bascule externe vers **GitHub Issues** en cas d'échec Formspree.
+
+### Documentation & CI/CD
+- **Toutes les Plateformes, Site Web & CI :**
+  - Création de `WARNINGS.md` et `ERRORS_GUIDE.md`, clôture des écarts dans `MISSING_FEATURES.md`, migration du site (`site/`) vers Formspree avec détection probable de code d'erreur et ajout du lien `/Applications` dans le `.dmg` macOS.
+
 ## [0.5.1] - 2026-12-16
 
 ### Fonctionnalités Implémentées

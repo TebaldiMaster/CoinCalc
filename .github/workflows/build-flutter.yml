@@ -39,7 +39,7 @@ jobs:
         shell: pwsh
         run: |
           $ver = "${{ github.ref_name }}".TrimStart("v")
-          if (-not $ver -or $ver -eq "main") { $ver = "0.4.3.2" }
+          if (-not $ver -or $ver -eq "main") { $ver = "0.5.2" }
           iscc "/DMyAppVersion=$ver" ..\packaging\windows\coincalc-flutter.iss
       - uses: actions/upload-artifact@v4
         with:
@@ -147,11 +147,15 @@ jobs:
           done
       - run: flutter pub get
       - run: flutter build macos --release
-      - name: Ad-hoc sign and package DMG
+      - name: Ad-hoc sign and package DMG with Applications symlink
         run: |
           APP_PATH=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n 1)
           codesign --force --deep --sign - "$APP_PATH"
-          hdiutil create -volname "CoinCalc" -srcfolder "$APP_PATH" -ov -format UDZO CoinCalc-macOS.dmg
+          rm -rf dmg_stage CoinCalc-macOS.dmg
+          mkdir -p dmg_stage
+          cp -R "$APP_PATH" dmg_stage/
+          ln -s /Applications dmg_stage/Applications
+          hdiutil create -volname "CoinCalc" -srcfolder dmg_stage -ov -format UDZO CoinCalc-macOS.dmg
       - uses: actions/upload-artifact@v4
         with:
           name: CoinCalc-macos-dmg
