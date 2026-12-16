@@ -60,7 +60,7 @@ val kOrderedChartPeriods: List<String> = listOf(
 )
 
 fun supportedPeriodsForCategory(hasCrypto: Boolean): Set<String> =
-    (if (hasCrypto) kCryptoProviders else kProviders).flatMapTo(mutableSetOf()) { it.supportedPeriods }
+    (if (hasCrypto) kCryptoProviders else kFiatProviders).flatMapTo(mutableSetOf()) { it.supportedPeriods }
 
 private fun nearestPeriodsFrom(period: String): List<String> {
     val seq = kOrderedChartPeriods.filter { it != "custom" }

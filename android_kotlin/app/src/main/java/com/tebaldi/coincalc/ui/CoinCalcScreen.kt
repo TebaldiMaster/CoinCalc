@@ -881,7 +881,7 @@ fun CoinCalcScreen() {
                                             val isUsedElsewhere = colHex in takenColors
                                             DropdownMenuItem(
                                                 enabled = !isUsedElsewhere,
-                                                leadingContent = {
+                                                leadingIcon = {
                                                     Box(
                                                         modifier = Modifier
                                                             .size(14.dp)
@@ -1725,7 +1725,8 @@ fun CoinCalcScreen() {
                     val fullDiff = remember(upd.latestVersion, lang) {
                         extractVersionDiffMarkdown(trChangelogText(lang), ANDROID_APP_VERSION, upd.latestVersion, upd.summary)
                     }
-                    val (previewMd, hasMore) = remember(fullDiff) { splitUpdatePreviewAndFull(fullDiff, 7) }
+                    val (previewMd, cleanedFull) = remember(fullDiff) { splitUpdatePreviewAndFull(fullDiff, 7) }
+                    val hasMore = previewMd != cleanedFull
                     var expandedAll by remember(upd.latestVersion) { mutableStateOf(false) }
 
                     AlertDialog(
@@ -1744,7 +1745,7 @@ fun CoinCalcScreen() {
                                         .heightIn(max = 260.dp)
                                         .verticalScroll(rememberScrollState()),
                                 ) {
-                                    MarkdownBlockView(markdown = if (expandedAll || !hasMore) fullDiff else previewMd)
+                                    MarkdownBlockView(markdown = if (expandedAll || !hasMore) cleanedFull else previewMd)
                                 }
                                 if (hasMore) {
                                     TextButton(
