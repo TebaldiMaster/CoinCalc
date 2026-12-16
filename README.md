@@ -20,7 +20,7 @@
 
 ## Purpose
 
-**CoinCalc** is designed to feel like a built-in Zorin OS / GNOME application for fast, accurate currency conversions and historical exchange-rate analysis. Whether you are comparing live commercial rates, estimating real-world transfer costs on **Wise** (with fees and taxes), or checking multi-year currency trends, CoinCalc keeps everything lightweight, offline-capable, and customizable.
+**CoinCalc** is designed to feel like a built-in Zorin OS / GNOME application for fast, accurate currency conversions and historical exchange-rate analysis. Whether you are comparing live commercial rates, estimating real-world transfer costs on **Wise** (with fees and taxes), or checking multi-decade currency trends (up to 30 years), CoinCalc keeps everything lightweight, offline-capable, and customizable.
 
 ## Features
 
@@ -33,15 +33,14 @@
 - **Built-in Math Calculator:** Type arithmetic expressions (`150 + 45`, `200 * 1.15`, `500 / 2`, `%`) directly into any currency field, open via the in-field calculator icon on Desktop (or **Automatic** open-on-focus mode in Settings) with a bottom **Collapse ↑** button, or press `Ctrl+T`.
 - **Simple & Charts Modes (`Ctrl+G`):**
   - **Simple Mode:** Clean, compact converter. Automatically restores your original window size when switching back from Charts Mode.
-  - **Charts Mode:** Interactive **Cairo** historical chart (default **Year**; dropdown for **1h**, **24h**, **Week**, **15 days**, **Month**, **Quarter**, **Semester**, **Year**, **Decade**, **15y**, **20y**, **30y** [true 1996–2026 on BCB PTAX], and **Custom range**; unsupported timeframes are dimmed/disabled per source) with Min, Max, Variation (`%`), and hover tooltips.
+  - **Charts Mode:** Interactive **Cairo** historical chart (default **Year**; dropdown for **1h**, **24h**, **Week**, **15 days**, **Month**, **Quarter**, **Semester**, **Year**, **Decade**, **15y**, **20y**, **30y** [true 1996–2026 on BCB PTAX], and **Custom range** with synced desktop calendar / native mobile pickers & strict `Start < End` validation; unsupported timeframes dimmed/disabled per source) with **Manual/Auto chart source fallback + smart available-source dropdown**, Min, Max, Variation (`%`), and hover tooltips.
 - **Retractable Help (`?` / `Ctrl+H`):** Quick header shortcut between Charts and Settings expanding an inline **Shortcuts** drawer.
 - **Auto-Refresh & Offline Cache:** Fetches live rates on startup, supports manual refresh (`Ctrl+R`), and saves an offline cache with last-updated timestamp and an offline indicator.
 - **Deep Customization, Zoom & Updates (`Ctrl+,` / `Ctrl+S`):**
   - **2 to 10 decimal places**, **Auto-switch source**, and split **Auto-check** / **Auto-update** toggles.
   - **Interface Zoom (`75%–150%`):** `Ctrl + Scroll`, `Ctrl+0` reset, custom percentage in Appearance, and dynamic window-size scaling.
-  - **System / Light / Dark** (and **Glassmorphism** default on Android) + accent color presets, custom **font & background colors**, configurable **`Code — Name`** currency labels, mobile **internal calculator vs. numeric symbol keyboard** toggle, and startup/Settings **update notifications & recovery**.
-  - **6 languages:** English, Português (Brasil), Español, Deutsch, Français, 日本語 (with unified **Settings → Help** menu featuring clickable **About**, **Shortcuts**, **Send feedback**, **Check for updates**, **License**, and **Changelog**).
-- **Multi-Platform Ports:** Native **Linux (GTK 4 + Libadwaita)**, **Flutter (`flutter_app/`)** for Windows/iOS/macOS, and **Android Native (`android_kotlin/`)** in Kotlin + Jetpack Compose (unified app icon, Glassmorphism UI, interactive Canvas charts, OWASP security hardening).
+  - **System / Light / Dark** (and **Glassmorphism** default on Android) + accent color presets, custom **font & background colors**, **Keep automatic contrast (`WCAG >= 4.2:1`)**, locale-aware **Date & Time formatting** (`Auto / EU / US`, `Auto / 24h / 12h`), configurable **`Code — Name`** currency labels, mobile **internal calculator vs. numeric symbol keyboard** toggle, and startup/Settings **update notifications & recovery**.
+  - **6 languages & Reorganized Settings:** English, Português (Brasil), Español, Deutsch, Français, 日本語 — structured into **General** (*App behavior*, *Sources and Charts*, *Updates and diagnostics*) and **Appearance** (*Display behavior*, *Colors and themes*), plus unified **Help** (**About** with Official Website & dynamic **Other platforms**, **Shortcuts**, **Send feedback**, **Check for updates**, **License**, and Linux-standardized **Changelog**).
 - **Diagnostics & Feedback:** Structured error codes (`CC-NET-001`, etc.), optional persistent session logs, and 1-click email error reporting / feedback.
 
 ## Tech Stack & Languages
@@ -54,48 +53,94 @@
 - **HTML5, CSS3 & Vanilla JavaScript (`site/`)** — Official multi-language GitHub Pages website and release showcase
 - **CSS, SVG / PNG / ICO & Packaging** — Dynamic theming, unified application icon across all platforms, `.deb`, `.flatpak`, **Inno Setup** (`.exe`), `.ipa`, `.dmg`, and **GitHub Actions CI/CD**
 
-## Installation on Linux
+## Compatibility & System Requirements
 
-### Option 1: Pre-built Packages / Binaries (Recommended)
+| Platform | Supported OS & Version | Architecture | Package Formats, Source & UI Edition | Runtime Dependencies & Security | Disk Space & Offline Support |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Linux** | Zorin OS 18+, Ubuntu, Debian, Fedora, Arch (X11 / Wayland) | `x86_64` / `arm64` | `.deb`, `.flatpak`, portable `.tar.gz`, source (`coincalc/` — **Native GTK 4 + Libadwaita**, Cairo charts, unified icon) | `.flatpak`: GNOME Platform 47 runtime included; `.deb`/source: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo` · OWASP hardening (`0o600` logs, `#RRGGBB` / AST guards) | ~25 MB · Full offline rate cache (`rates_cache.json`) |
+| **Windows** | Windows 10 / 11 (64-bit) | `x86_64` | Installer (`-setup.exe`) & Portable (`.zip`) in **Zorin OS Layout (GTK 4)** or **Material You (Flutter `flutter_app/`)**, unified icon | None (GTK 4/Cairo or Flutter engine bundled; per-user install, no admin password; OWASP HTTPS/guards) | ~30 MB (Flutter) to ~65 MB (GTK 4) · Offline cache |
+| **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | Signed `.apk` (`android_kotlin/` — **Kotlin + Jetpack Compose Glassmorphism**, interactive Canvas charts, unified icon) | None (zero telemetry & zero Google Play Services; minimal permissions: Internet + package install on updates; R8, `allowBackup=false`) | ~10 MB · Local offline cache |
+| **iOS** | iOS 12+ (iPhone & iPad) | 64-bit (`arm64`) | Unsigned `.ipa` via **Sideload** (`flutter_app/` — **Flutter Material 3**, unified icon) | **AltStore**, **SideStore**, or **Sideloadly** (free Apple ID, 7-day renewal; `ITSAppUsesNonExemptEncryption = false`) | ~20 MB · Local offline cache |
+| **macOS** | macOS (Apple Silicon & Intel) | `arm64` (M1–M4) & `x86_64` | Ad-hoc signed `.dmg` (`flutter_app/` — **Flutter Material 3**, unified icon) | None (Flutter engine bundled; bypass Gatekeeper on first launch) | ~45 MB · Local offline cache |
 
-When available on **GitHub Releases**, **APT**, or **Flathub**:
+## Installation
+
+> Download pre-built installers and packages from the [**Official Website**](https://tebaldimaster.github.io/CoinCalc/#downloads) or [**GitHub Releases**](https://github.com/TebaldiMaster/CoinCalc/releases).
+
+### 1. Linux (`.deb` / `.flatpak` / Portable `.tar.gz` / Source)
 
 - **Ubuntu / Zorin OS / Debian (`.deb`):**
-  Download the `.deb` package from Releases and install it:
+  Download `CoinCalc-linux-all.deb` from GitHub Releases and install:
   ```bash
-  sudo apt install ./coincalc_0.2.0_all.deb
+  sudo apt install ./CoinCalc-linux-all.deb
   ```
-- **Flatpak (All Linux distributions):**
+- **Flatpak (Universal Linux bundle):**
+  Download `CoinCalc-linux-x86_64.flatpak` from GitHub Releases and install locally *(official **Flathub** listing `com.tebaldi.CoinCalc` is scheduled for `v0.6`)*:
   ```bash
-  flatpak install flathub com.tebaldi.CoinCalc
+  flatpak install ./CoinCalc-linux-x86_64.flatpak
   ```
-
-### Option 2: Install & Run from Source
-
-1. **Install system dependencies:**
-   - **Ubuntu / Zorin OS / Debian:**
+- **Portable Archive (`.tar.gz`):**
+  Download `CoinCalc-linux-x86_64.tar.gz`, extract, and run:
+  ```bash
+  tar -xzf CoinCalc-linux-x86_64.tar.gz && python3 CoinCalc-linux/main.py
+  ```
+- **Run from Source:**
+  1. **Install system dependencies:**
+     - **Ubuntu / Zorin OS / Debian:**
+       ```bash
+       sudo apt update
+       sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1
+       ```
+     - **Fedora:**
+       ```bash
+       sudo dnf install -y git python3 python3-gobject python3-cairo gtk4 libadwaita
+       ```
+     - **Arch Linux:**
+       ```bash
+       sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita
+       ```
+  2. **Clone and run:**
      ```bash
-     sudo apt update
-     sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1
+     git clone https://github.com/TebaldiMaster/CoinCalc.git ~/.CoinCalc
+     cd ~/.CoinCalc
+     python3 main.py
      ```
-   - **Fedora:**
+  3. *(Optional)* **Add to your Application Menu** *(the `.deb` installer adds the menu entry automatically; for source installs, run this command once so paths resolve without `$HOME` issues)*:
      ```bash
-     sudo dnf install -y git python3 python3-gobject python3-cairo gtk4 libadwaita
-     ```
-   - **Arch Linux:**
-     ```bash
-     sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita
+     cat << EOF > ~/.local/share/applications/com.tebaldi.CoinCalc.desktop
+     [Desktop Entry]
+     Type=Application
+     Name=CoinCalc
+     Exec=/usr/bin/python3 $HOME/.CoinCalc/main.py
+     Icon=$HOME/.CoinCalc/assets/coincalc.svg
+     Terminal=false
+     Categories=Utility;Finance;Calculator;
+     EOF
      ```
 
-2. **Clone the repository and run:**
+### 2. Windows (`-setup.exe` / Portable `.zip`)
+
+1. Download **`CoinCalc-windows-x86_64-setup.exe`** (Zorin OS GTK 4 look) or **`CoinCalc-flutter-windows-setup.exe`** (Material You Flutter look) — or the matching portable `.zip`.
+2. Run the `.exe` installer (no administrator password required). For portable `.zip`, extract and launch `CoinCalc.exe` (`coincalc.exe`).
+3. If Windows Defender SmartScreen displays a warning (*"Windows protected your PC"*), click **More info** → **Run anyway**.
+
+### 3. Android (`.apk`)
+
+1. Download **`CoinCalc-android-kotlin.apk`** directly from GitHub Releases or the Official Website on your phone and tap the file to open it.
+2. If prompted on first install, tap **Settings** → allow installing apps from unknown sources for your browser/file manager, then confirm **Install**. Future updates inside the app guide you through the installer automatically.
+
+### 4. iOS (`CoinCalc-iOS-unsigned.ipa` Sideload)
+
+1. Download **`CoinCalc-iOS-unsigned.ipa`** and sideload it using **AltStore**, **SideStore**, or **Sideloadly** with your Apple ID.
+2. On first launch, go to **Settings → General → VPN & Device Management → Trust** for your developer profile. *(Free Apple IDs require refreshing the signature every 7 days via AltStore/SideStore.)*
+
+### 5. macOS (`CoinCalc-macOS.dmg`)
+
+1. Download **`CoinCalc-macOS.dmg`**, open it, and drag **CoinCalc** into **Applications**.
+2. If macOS Gatekeeper blocks the first launch because the build is ad-hoc signed, Right-click → **Open** (or run in Terminal):
    ```bash
-   git clone https://github.com/YOUR_USER/CoinCalc.git ~/.CoinCalc
-   cd ~/.CoinCalc
-   python3 main.py
+   xattr -cr /Applications/coincalc.app
    ```
-
-3. *(Optional)* **Add to your Application Menu:**
-   Create `~/.local/share/applications/com.tebaldi.CoinCalc.desktop` pointing `Exec=/usr/bin/python3 /home/YOUR_USER/.CoinCalc/main.py` and `Icon=/home/YOUR_USER/.CoinCalc/assets/coincalc.svg`.
 
 ## Keyboard Shortcuts
 
@@ -137,6 +182,5 @@ The **only** data ever gathered is for **error/crash reports and user feedback**
 ## Planned Features (Roadmap)
 
 > The items below are **planned updates** (not yet implemented):
-- **v0.6:** First expand the simultaneous currency limit up to **6 currencies**, followed by a **top-left 3-mode chart switch** toggling **Multi-source mode** (locked to 2 currencies, auto-closing extra columns, selectable line colors across same/different time windows), **Multi-currency mode** (unlocks 2–6 currencies anchored to the 1st currency with customizable colors defaulting to distinct predominant flag colors), and **Wicks / Candlestick (OHLC) mode** (also locked to 2 currencies), plus **Windows visual design presets** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**, and classic themes).
-- **v0.7:** Centered **Exchange ↔ Ultra Calculator** mode switch below the main header bar, featuring 3 initial currency+amount operand boxes joined by math operator fields to compute cross-currency expressions, plus an inner **"Free Type"** flip switch supporting currency-function syntax like `BTC(1) + USD(20)` using official currency codes.
-- **v0.8:** Interactive **in-app tutorials** inside the top-bar **`?` Help** drawer guiding users through converter workflows, charts, providers, calculator modes, and customization.
+- **v0.6:** First expand the simultaneous currency limit up to **10 currencies**, followed by a **top-left 3-mode chart switch** toggling **Multi-source mode** (locked to 2 currencies, auto-closing extra columns, selectable line colors across same/different time windows), **Multi-currency mode** (unlocks 2–10 currencies anchored to the 1st currency with customizable colors defaulting to distinct predominant flag colors), and **Wicks / Candlestick (OHLC) mode** (also locked to 2 currencies); adaptive **50/50 split-screen Charts mode** automatically triggered on **iPad/Tablets** (currencies left / chart right, swappable & toggleable) and **open Foldables (Android Fold & foldable iPhone)** (auto-enabled on unfold across both halves); **Windows visual design presets** (**Windows 11**, **Windows 7 / Vista Frutiger Aero**, and classic themes); plus **official Flathub submission** (`com.tebaldi.CoinCalc`).
+- **v0.7:** Centered **Exchange ↔ Ultra Calculator** mode switch below the main header bar (with 3 initial currency+amount operand boxes joined by math operator fields plus an inner **"Free Type"** flip switch supporting currency-function syntax like `BTC(1) + USD(20)` using official currency codes), **and** adding interactive **in-app tutorials** inside the existing **`?` Help** area (which currently houses Shortcuts) guiding users through converter workflows, charts, providers, calculator modes, and customization.

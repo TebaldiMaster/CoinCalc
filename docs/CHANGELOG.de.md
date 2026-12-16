@@ -9,95 +9,204 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [0.5.1] - 2026-12-16
 
-### Behoben & Hinzugefügt (Alle Plattformen: Linux GTK 4, Flutter & Android Kotlin)
-- **Echte Korrektur für 30 Jahre (`30y`):** Verlaufsabfragen von **BCB PTAX** werden in maximal `10`-Jahres-Fenstern mit `$select=cotacaoVenda,dataHoraCotacao` unter `2 MB` gehalten und liefern echte **30 Jahre (1996–2026)**; nicht unterstützte `30y`-Einträge bei **Yahoo Finance** und **Yahoo Crypto** (Daten erst ab Nov. 2003) wurden entfernt, sodass `30 Jahre` unter Option B sauber abgeblendet/deaktiviert wird.
-- **Neue Zeiträume (`15d`, `3m`, `6m`) & Startstandard `Jahr`:** **15 Tage**, **Quartal (`3m`)** und **Halbjahr (`6m`)** in allen unterstützten Quellen und 6 Sprachen hinzugefügt (`1h → 24h → Woche → 15 Tage → Monat → Quartal → Halbjahr → Jahr → Jahrzehnt → 15J → 20J → 30J → Benutzerdefiniert`); Erststart-Standard von `Woche` auf **`Jahr` (`year`)** umgestellt.
-- **Einheitliches Diagrammsymbol (`Ctrl+G`) & Einklappbare Hilfe (`?` / `Ctrl+H`):** Textschalter *„Einfach / Erweitert“* durch das **Diagrammsymbol** mit Tooltip *„Diagramme anzeigen“* (`Ctrl+G` auf Desktop; Modus in allen 6 Sprachen zu **Diagramme** umbenannt) ersetzt; **`?`-Hilfe-Button** zwischen Diagramme und Einstellungen (`„Hilfe“`-Tooltip, `Ctrl+H` auf Desktop) öffnet darunter ein einklappbares **Tastenkürzel**-Feld. *(Interaktive Tutorials folgen in `v0.8.0`.)*
-- **Einheitliches Rechner-Verhalten & Desktop-Feldsymbol:** Option *„Rechner-Verhalten“* unter **Einstellungen → Allgemein → App-Verhalten** vereinheitlicht; auf Desktop (GTK 4 & Flutter) Kopfleisten-Symbol entfernt, Rechnersymbol **im** fokussierten Eingabefeld platziert (`Manuell` Standard öffnet bei Klick/`Ctrl+T`; `Automatisch` öffnet bei Fokus und klappt außerhalb ein) sowie **`Einklappen ↑`**-Button darunter ergänzt.
-- **Neu Gegliederte Einstellungen & Klare Beschriftungen:** **Allgemein** in **App-Verhalten**, **Quellen und Diagramme** und **Updates und Diagnose** unterteilt; **Erscheinungsbild** in **Anzeigeverhalten** (*Sprache → Datumsformat → Zeitformat → Standard-Anzeigemodus → Währungsanzeige → Dezimalstellen → Zoom %*) und **Farben und Designs** gegliedert (doppelte Bezeichnung *„Benutzerdefinierte Farbe“* in **Benutzerdefinierte Akzentfarbe** und **Benutzerdefinierte Schriftfarbe** getrennt).
-- **Linux-Changelog-Standard in 6 Sprachen:** Englisches `CHANGELOG.md` als 1:1-Strukturvorlage etabliert (`coincalc-linux-changelog-standard`), Web-Leiste (`🌐 [...]`) und rohe relative Links im Linux-GTK-4-Viewer (und Flutter) entfernt, alle 5 übersetzten Changelogs strukturell angeglichen und das In-App-Changelog unter Android Kotlin 6-sprachig lokalisiert.
+### Implementierte Funktionen
+- **Alle Plattformen:**
+  - **Neue Diagramm-Zeiträume (`15d`, `3m`, `6m`):** **15 Tage**, **Quartal (`3m`)** und **Halbjahr (`6m`)** über alle unterstützten Quellen und 6 Sprachen hinzugefügt (`1h → 24h → Woche → 15 Tage → Monat → Quartal → Halbjahr → Jahr → Jahrzehnt → 15J → 20J → 30J → Benutzerdefiniert`).
+  - **Einheitliches Diagrammsymbol & Einklappbare `?`-Hilfe:** Textschalter *„Einfach / Erweitert“* durch das Android-**Diagrammsymbol** mit Tooltip *„Diagramme anzeigen“* ersetzt (Modus in allen 6 Sprachen in **Diagramme** umbenannt) und **`?`-Hilfe**-Button zwischen Diagramme und Einstellungen ergänzt, um darunter ein einklappbares **Tastenkürzel**-Feld zu öffnen. *(Interaktive Tutorials auf der Roadmap.)*
+- **Desktop:**
+  - **Linux (GTK 4) & Windows / macOS (Flutter Desktop):**
+    - Desktop-Kürzel `Ctrl+G` (Diagramme) und `Ctrl+H` (`?` Hilfe) hinzugefügt.
+    - Rechner-Symbol aus der oberen Leiste entfernt und **im** fokussierten Betragsfeld platziert (`Manuell` Standard öffnet per Feldsymbol-Klick oder `Ctrl+T`; `Automatisch` öffnet bei Fokus und klappt außerhalb ein) sowie **`Einklappen ↑`**-Button unter dem Tastenfeld ergänzt.
+
+### Verbesserungen & UX
+- **Alle Plattformen:**
+  - **Erststart-Standard `Jahr` & Einheitliches Rechner-Verhalten:** Erststart-Standardzeitraum von `Woche` auf **`Jahr` (`year`)** umgestellt und *„Rechner-Verhalten“* unter **Einstellungen → Allgemein → App-Verhalten** plattformübergreifend vereinheitlicht.
+  - **Neu Strukturierte Einstellungen & Eindeutige Beschriftungen:** **Allgemein** in **App-Verhalten**, **Quellen und Diagramme** und **Updates und Diagnose** gegliedert; **Erscheinungsbild** in **Anzeigeverhalten** (*Sprache → Datumsformat → Zeitformat → Standard-Anzeigemodus → Währungsanzeige → Dezimalstellen → Zoom %*) und **Farben und Designs** aufgeteilt (doppelte Bezeichnung *„Benutzerdefinierte Farbe“* in **Benutzerdefinierte Akzentfarbe** und **Benutzerdefinierte Schriftfarbe** getrennt).
+  - **Standardisierte Changelogs in 6 Sprachen:** Alle 5 übersetzten Changelogs (`pt_BR`, `es`, `de`, `fr`, `ja`) 1:1 an die englische Vorlage angeglichen (`coincalc-linux-changelog-standard`) und den Android-In-App-Changelog in 6 Sprachen lokalisiert.
+- **Desktop:**
+  - **Linux (GTK 4) & Windows / macOS (Flutter):** Web-Sprachleiste (`🌐 [...]`) und rohe relative Markdown-Links im Offline-Betrachter entfernt.
+
+### Fehlerbehebungen
+- **Alle Plattformen:**
+  - **Korrektes 30-Jahre-Limit bei Yahoo (`30y`):** Nicht unterstütztes `30y` bei **Yahoo Finance** und **Yahoo Crypto** entfernt (Datenreihe erst ab Nov. 2003), sodass `30 Jahre` unter Option B sauber abgeblendet/deaktiviert bleibt.
+
+### Leistung (Performance)
+- **Alle Plattformen:**
+  - **Echte 30-Jahre-Stückelung bei BCB PTAX (`30y`):** Abfragen von **BCB PTAX** in `<= 10`-Jahres-Fenster mit `$select=cotacaoVenda,dataHoraCotacao` unterteilt, um jede Antwort unter `2 MB` zu halten und echte **30 Jahre (1996–2026)** darzustellen.
 
 ## [0.5.0] - 2026-12-16
 
-### Hinzugefügt & Verbessert (Alle Plattformen: Linux GTK 4, Flutter & Android Kotlin)
-- **Langfristige Zeiträume (`15y`, `20y`, `30y`) & Benutzerdefinierter Zeitraum:** **15 Jahre**, **20 Jahre**, **30 Jahre** und **Benutzerdefiniert** über Yahoo Finance, Yahoo Crypto, Frankfurter (seit 1999), BCB PTAX (`$top=15000`), Bank of Canada und Binance bei Beibehaltung der Wise-Diagramme; nicht unterstützte Zeiträume bleiben abgeblendet und deaktiviert (Option B).
-- **Plattformspezifische Datumsauswahl & Strikte Prüfung:** Desktop bietet maskierte Felder mit gezeichneten `/` (`TT/MM/JJJJ` / `MM/TT/JJJJ`) plus Kalender-Popover; Mobilgeräte öffnen native System-Datumsdialoge. Bei `Startdatum >= Enddatum` erscheint ein roter Hinweis mit dünnem Rahmen passend zum Theme.
-- **Manueller/Automatischer Diagramm-Quellenwechsel & Smartes Menü:** Option **Automatischer Diagramm-Quellenwechsel** in **Allgemein** (Standard: **Manuell**); im manuellen Modus werden kostenlose Quellen geprüft und in einem blickdichten Dropdown angeboten (Wise-Konvertierung bleibt erhalten).
-- **Globales Datums- & Zeitformat:** Zeitstempel, X-Achse/Tooltips, Picker und Protokolle richten sich nach Sprache sowie **Erscheinungsbild** (**Datumsformat**: `Auto`, `Europäisch`, `Amerikanisch`; **Zeitformat**: `Auto`, `24 Std.`, `12 Std. AM/PM`).
-- **Reihenfolge unter Erscheinungsbild:** **Währungsanzeige** auf allen Plattformen an die **1. Stelle** verschoben.
+### Implementierte Funktionen
+- **Alle Plattformen:**
+  - **Langfristige Zeiträume (`15y`, `20y`, `30y`) & Benutzerdefiniert:** **15 Jahre**, **20 Jahre**, **30 Jahre** und **Benutzerdefiniert** bei Yahoo Finance, Yahoo Crypto, Frankfurter (seit 1999), BCB PTAX (`$top=15000`), Bank of Canada und Binance ergänzt; Wise-Diagramme erhalten, nicht unterstützte Zeiträume abgeblendet/deaktiviert (Option B).
+  - **Manueller/Automatischer Diagramm-Quellenwechsel & Smart-Menü:** Option **Automatischer Diagramm-Quellenwechsel** unter **Einstellungen → Allgemein** (Standard: **Manuell**); fehlen im manuellen Modus Daten, sucht CoinCalc kostenlose Quellen und zeigt ein blickdichtes Dropdown nur mit verfügbaren Quellen (Wise-Kurse/Gebühren bleiben unverändert).
+  - **Globale Sprachabhängige Datums- & Zeitformatierung:** Status-Zeitstempel, Diagrammachsen/Tooltips, Datumsauswahl und Sitzungslogs passen sich dynamisch an Sprache und neue **Erscheinungsbild**-Optionen an (**Datumsformat**: `Auto`, `Europäisch TT/MM/JJJJ`, `Amerikanisch MM/TT/JJJJ`; **Zeitformat**: `Auto`, `24 Stunden`, `12 Stunden AM/PM`).
+- **Desktop:**
+  - **Linux (GTK 4), Windows & macOS (Flutter):** Maskierte Eingabefelder mit gezeichneten `/` (`TT/MM/JJJJ` / `MM/TT/JJJJ`) synchronisiert mit integriertem Kalender-Popover.
+- **Mobil (Mobile):**
+  - **Android (Kotlin) & iOS (Flutter):** Native System-Datumsauswahldialoge für benutzerdefinierte Bereiche.
+
+### Verbesserungen & UX
+- **Alle Plattformen:**
+  - **Strikte Datumsprüfung & Sortierung im Erscheinungsbild:** Bei `Startdatum >= Enddatum` erscheint ein roter Hinweis mit dünnem Rahmen passend zum Theme; `auto_fallback_source` auf Kurswerte beschränkt; **Währungsanzeige** als **1. Option** in **Erscheinungsbild** unter GTK 4, Flutter und Android Kotlin platziert.
 
 ## [0.4.4.1] - 2026-12-15 (Android)
 
-### Behoben & Verbessert (Nur Android Kotlin)
-- **Alle Dropdown-Menüs 100% Blickdicht:** `opaqueSurface` für `surfaceContainer*` im Glass-Theme sowie explizites opakes `containerColor` (`tonalElevation = 0.dp`) für alle 9 Android-`DropdownMenu`-Popups gesetzt, während Karten ihren Glaseffekt behalten.
-- **Abgerundete „Über“-Schaltflächen im Zorin-/Libadwaita-Stil:** Zeilen im Dialog **Über** (*Offizielle Website*, *GitHub*, *Flathub*, *Weitere Plattformen*) als gruppierte, abgerundete Boxen (`16.dp` außen / `6.dp` innen) mit sauberem Kontrast gestaltet. *(Linux & iOS bleiben auf `0.4.4`; Windows & macOS auf `0.4.3.2`.)*
+### Verbesserungen & UX
+- **Mobil (Mobile):**
+  - **Android (Kotlin):** **Über**-Pop-up-Links (`Offizielle Website`, `GitHub`, `Flathub`, einklappbar `Weitere Plattformen`) als dicht gruppierte abgerundete Boxen im Libadwaita/Zorin-Stil neu gestaltet (`16.dp` außen / `6.dp` innen, `3.dp` Abstand) mit klar abgesetzter Oberfläche (`#242A38` dunkel / `#E7ECF5` hell). *(Linux & iOS bleiben auf `0.4.4`; Windows & macOS auf `0.4.3.2`.)*
 
-## [0.4.4] - 2026-12-15
+### Fehlerbehebungen
+- **Mobil (Mobile):**
+  - **Android (Kotlin):** `opaqueSurface` für alle Glass-`surfaceContainer*`-Tokens und explizit blickdichte `containerColor` (`tonalElevation = 0.dp`) auf allen 9 Android-`DropdownMenu`-Popups (Zeitraum, Kopfzeilenquelle, Einstellungen) gesetzt, während Glass-Karten transparent bleiben.
 
-### Hinzugefügt & Behoben (Linux GTK 4, Android Kotlin & iOS)
-- **Adaptiver Auto-Kontrast (Linux GTK 4 & Android):** Option **Automatischen Kontrast beibehalten** unter **Erscheinungsbild** (standardmäßig aktiv) passt Text, Rahmen und Karten (`WCAG >= 4.2:1`) bei eigenem Hintergrund automatisch an.
-- **Markdown-Changelog, nicht vorausgewählte Lizenz & neutrales Über-Menü (Linux GTK 4):** Rendert Überschriften, Listen, Fett-/Code-Formatierung und Links per Pango; Lizenz ohne automatische Textauswahl; neutrales Farbverhalten unter **Weitere Plattformen**.
-- **Absturzfreies „Über“-Popup (Android) & Pfeil ↑ beim Einklappen (Android & iOS):** `AlertDialog` unter Android über PNG `R.drawable.ic_launcher_fg` wiederhergestellt; Einklapp-Pfeil zeigt auf Android und iOS nach oben (`↑`).
+## [0.4.4] - 2026-12-15 (Linux, Android & iOS)
+
+### Implementierte Funktionen
+- **Desktop:**
+  - **Linux (GTK 4):** Schalter **Automatischen Kontrast beibehalten** in **Erscheinungsbild** (Standard aktiv) hinzugefügt; passt Karten, Rahmen, gedimmten Text und Vordergrundkontrast (`WCAG >= 4.2:1`) automatisch für benutzerdefinierte helle/dunkle Hintergründe an.
+- **Mobil (Mobile):**
+  - **Android (Kotlin):** Schalter **Automatischen Kontrast beibehalten** in **Erscheinungsbild** (Standard aktiv) für `WCAG >= 4.2:1` Kontrast auf Glass-/eigenen Hintergründen hinzugefügt.
+
+### Verbesserungen & UX
+- **Desktop:**
+  - **Linux (GTK 4):** Changelog mit Pango-Markup (Überschriften, Fett/Kursiv, Inline-Code, Listen, Links) sauber gerendert, Lizenzansicht auf scrollbare `Gtk.TextView` ohne Vorab-Markierung umgestellt und blaue Akzentfärbung auf der Zeile **Weitere Plattformen** in Über entfernt.
+- **Mobil (Mobile):**
+  - **Android (Kotlin) & iOS (Flutter):** Pfeil des mobilen **Einklappen**-Buttons nach oben (`↑`) ausgerichtet. *(Isolierte `v0.4.4`-Releases für Linux, Android und iOS; Windows und macOS bleiben auf `0.4.3.2`.)*
+
+### Fehlerbehebungen
+- **Mobil (Mobile):**
+  - **Android (Kotlin):** Modales **Über**-`AlertDialog` (wie Lizenz & Changelog) mit Raster-PNG `R.drawable.ic_launcher_fg` wiederhergestellt, um Compose-Adaptive-Icon-XML-Absturz zu beheben.
 
 ## [0.4.3.2] - 2026-12-15
 
-### Behoben & Verbessert (Alle Plattformen)
-- **Klarere Übersetzung für Quellenwechsel (PT-BR & ES in GTK 4, Flutter & Android):** Portugiesisch und Spanisch präzisiert, um Verwechslungen mit Schriftfarben auszuschließen (Französisch unverändert).
-- **Dynamische Text-/Symbolfarben & 100% deckende Einstellungen:** `LocalContentColor` unter Android sowie `iconTheme`/`onSurface` in Flutter korrigiert; Einstellungen unter Android vollständig blickdicht.
-- **Sofortige Neuberechnung beim Tauschen (`⇄`) & Chart-Sync:** `getPairRate()` und Swap unter Android/Flutter sowie Chart-Aktualisierung unter GTK 4 korrigiert.
-- **Einklappbarer Rechner & Hintergrund-Tipp (Android & Flutter):** Button **Einklappen** und Schließen beim Antippen des Hintergrunds ergänzt.
-- **Eigene „Über“-Seite mit Zurück-Pfeil (Android & Flutter) & Update-Prüfung mit Web-Redirect-Fallback.**
+### Implementierte Funktionen
+- **Alle Plattformen:**
+  - **Aktuell-Benachrichtigung:** Explizite Meldung mit aktueller Versionsnummer, wenn keine neuere Version vorliegt.
+- **Mobil (Mobile):**
+  - **Android (Kotlin) & iOS (Flutter):** Unterer **Einklappen**-Button am Tastenfeld, Ausblenden beim Tippen außerhalb von Eingabefeldern und eigene In-App-**Über**-Seite mit Zurück-Pfeil (`←`) neben Website, GitHub, Flathub und weiteren Plattformen.
+
+### Verbesserungen & UX
+- **Alle Plattformen:**
+  - **Präzisere Quellenwechsel-Texte (PT-BR & ES):** `auto_fallback` in Portugiesisch auf *„Trocar fonte de cotação automaticamente“* und Spanisch auf *„Cambiar fuente de cotización automáticamente“* präzisiert (Französisch unverändert).
+  - **Robuste Update-Prüfung:** Direkter GitHub-Releases-Web-Redirect-Fallback gegen falsche API-Rate-Limit-Fehler.
+- **Desktop:**
+  - **Windows & macOS (Flutter):** `buildTheme` aktualisiert, sodass benutzerdefinierte Schriftfarben auch Symbole und Nebenbeschriftungen färben.
+- **Mobil (Mobile):**
+  - **Android (Kotlin):** `LocalContentColor` im Root-`Scaffold` gesetzt (Pfeil `⇄`, *„Mit Gebühren (Wise)“*, Topbar-Icons folgen Thema/Schriftfarbe) und Einstellungsdialoge **100 % blickdicht** gemacht.
+  - **iOS (Flutter):** Benutzerdefinierte Schriftfarbe auf Symbole und Sekundärtexte über `buildTheme` angewendet.
+
+### Fehlerbehebungen
+- **Desktop:**
+  - **Linux (GTK 4):** Währungstausch (`⇄`) aktualisiert jetzt auch das Diagramm im erweiterten Modus.
+  - **Windows & macOS (Flutter):** `getPairRate()` und Tausch (`⇄`) korrigiert: oberster Wert bleibt fest, Skalen werden getauscht, untere Felder sofort neu berechnet und Wise-Gebühren erneuert.
+- **Mobil (Mobile):**
+  - **Android (Kotlin) & iOS (Flutter):** `getPairRate()` und Tausch (`⇄`) korrigiert (oberster Betrag fix, Skalentausch, sofortige Neuberechnung & Wise-Aktualisierung).
 
 ## [0.4.3.1] - 2026-12-15
 
-### Hinzugefügt & Verbessert
-- **Offizielle Website & Einklappbares Menü „Weitere Plattformen“ unter Über (GTK 4, Flutter & Android Kotlin):** Link zur **Offiziellen Website** oberhalb von GitHub und dynamisches Untermenü für alle jeweils anderen Plattformen.
-- **Dynamischer Abstand & Größenanpassung unter GTK 4** beim Ein-/Ausklappen.
+### Implementierte Funktionen
+- **Alle Plattformen:**
+  - **Offizielle Website & Dynamisches Menü „Weitere Plattformen“ in Über:** Klickbarer **Website**-Link (`https://tebaldimaster.github.io/CoinCalc/`) über GitHub und einklappbares Menü **Weitere Plattformen**, das die aktive Plattform ausblendet und direkt auf Downloads verweist.
+
+### Verbesserungen & UX
+- **Desktop:**
+  - **Linux (GTK 4):** Zusätzlicher unterer Abstand und automatische dynamische Höhenanpassung beim Öffnen/Schließen von **Weitere Plattformen**.
 
 ## [0.4.3] - 2026-12-15
 
-### Hinzugefügt
-- **Einheitliches App-Icon auf allen Plattformen:** [`assets/coincalc.svg`](../assets/coincalc.svg) für Android Kotlin, Flutter und Windows GTK 4.
-- **Android-Kotlin-Parität & Glassmorphism-Design:** Glass-Theme, Tabs, interaktive `Canvas`-Diagramme, Suche, 28 Fiat- & 13 Krypto-Währungen und alle Anbieter.
-- **Mobile Eingabe & Sichtbare Rahmen:** Wahl zwischen **Internem Rechner (Standard)** und **Zifferntastatur**; sichtbare Rahmen um Währungsschaltflächen.
-- **Anzeigeformat `Kürzel — Name`, Hintergrundfarbe & Geführtes Update-Verfahren.**
+### Implementierte Funktionen
+- **Alle Plattformen:**
+  - **Einheitliches App-Icon, Format `Kürzel — Name` & Hintergrundfarbe:** Desktop-[`assets/coincalc.svg`](../assets/coincalc.svg) für alle Plattformen als `.png`, `.ico` und Android `mipmap-*` gerendert; Standardanzeige **`Kürzel — Name`** konfigurierbar (*Nur Kürzel*, *Kürzel & Name*, *Nur Name*) sowie **Hintergrundfarbe** (`Auto / Benutzerdefiniert`).
+  - **Start-Update-Popup & Fehlerwiederherstellung:** Start-Dialog (**Jetzt aktualisieren**, **Später erinnern**, **Abbrechen**), Einstellungsbanner (**aktuell → neu**, Kurzzusammenfassung, **Änderungen ansehen**) und Fehlerwiederherstellung (**Fehler melden**, **Erneut versuchen**).
+- **Desktop:**
+  - **Windows & macOS (Flutter):** Verlaufsdaten für `bcb`, `boc`, `kraken` und `yahoo_crypto` samt interaktiven Tooltips in Flutter ergänzt.
+- **Mobil (Mobile):**
+  - **Android (Kotlin):** **Glass**-Standarddesign (inspiriert von Semifusa Android Player mit Leuchteffekten, milchigen Karten und Reitern **Allgemein**, **Erscheinungsbild**, **Hilfe**), **Erweiterter Modus + Canvas-Diagramme** (`Min`/`Max`/`Var %`, deaktivierte Zeiträume), 28 Fiat + 13 Krypto mit Suche, Tausch, Kopien, Offline-Cache, Logs, Quellen (`Yahoo`, `AwesomeAPI`, `BCB`, `BoC`, `Kraken`), mobiler Umschalter **Interner Rechner vs. Ziffernblock**, deutliche Ränder an Währungsknöpfen und geführter APK-Installationsablauf.
+  - **iOS (Flutter):** Umschalter **Interner Rechner vs. Ziffernblock**, sichtbare Ränder an Währungsknöpfen, `bcb`/`boc`/`kraken`/`yahoo_crypto`-Diagramme und Sideload-Update-Anleitung.
 
-### Geändert & Sicherheit
-- **Nur Fiat beim `+`-Button** und **OWASP-Härtung** (`0o600`-Protokolle, `#RRGGBB`-Prüfung, AST-Limits, HTTPS- & 2-MB-Limits, CRLF-Schutz, Android R8/`allowBackup=false`) sowie Flutter-Chart-Parität & CI-Retries.
+### Verbesserungen & UX
+- **Alle Plattformen:**
+  - **Nur Fiat beim `+`-Hinzufügen:** `+` fügt nie automatisch Krypto hinzu und wechselt nicht berechenbare Fiat-Währungen sauber auf berechenbare.
+
+### Sicherheit & Datenschutz
+- **Alle Plattformen:**
+  - **OWASP-Härtung:** Private `0o600`-Logs (kein `/tmp`), strikte `#RRGGBB`-Prüfung, AST-Rekursions-/Exponentenlimits, HTTPS-Zwang + Redirect-/`2-MB`-Limits und CRLF-Bereinigung in `reply_email`.
+- **Mobil (Mobile):**
+  - **Android (Kotlin):** R8-Code-Schrumpfung, `allowBackup="false"`, `usesCleartextTraffic="false"` und `network_security_config.xml`.
+
+### Dokumentation & CI/CD
+- **Alle Plattformen, Web & CI:** `MISSING_FEATURES.md`-Paritätsliste und Wiederholungsschleifen bei Release-Asset-Uploads ergänzt.
 
 ## [0.4.2] - 2026-12-14
 
-### Behoben
-- **Krypto-Verlaufsdiagramme (CoinGecko, Binance, Kraken, Yahoo Crypto)** inkl. Fiat→Krypto-Invertierung, Kraken-OHLC und Nicht-USD-Brücken.
-- **Getrennte Diagrammfehler (`CC-HIST-002`), GTK-4-RAM-/Layout-Fix, konsistente Perioden & automatisches Einklappen bei `USD/USD`.**
-- **Wise-Kleinbetrags-Fix (`1000.0`-Fallback) & sichtbare Gebührenzeile, `1h`/`24h`-Zeiträume & `coincalc-verify`.**
+### Implementierte Funktionen
+- **Desktop:**
+  - **Linux (GTK 4) & Windows / macOS (Flutter):** **Kraken**-OHLC-Verläufe (`Tag`, `Woche`, `Monat`, `Jahr`) und Zeitraum **`Stunde (1h)`** integriert.
+  - **Linux (GTK 4):** Interne Core-Features-Checkliste, automatische Xvfb-Screenshots ([`tests/capture_screenshots.py`](../tests/capture_screenshots.py)) und `coincalc-verify`-Skill ergänzt.
+
+### Fehlerbehebungen
+- **Alle Plattformen:**
+  - **Wise Kleinbeträge & Abzugsanzeige:** Wiederholung mit `1000.0` pro Zielwährung unterhalb des Wise-Minimums (kein fälschliches `auto_fallback_source`), eigene Zeile **„Mit Gebühren“** mit Betrag & Prozent (`-Symbol Wert (-Pct%)`) sowie Operatorrangfolge in `fetch_combined_rates` korrigiert.
+- **Desktop:**
+  - **Linux (GTK 4) & Windows / macOS (Flutter):**
+    - **CoinGecko**- & **Binance**-Verläufe für **Fiat → Krypto** per automatischer Invertierung korrigiert, **Yahoo Finance (Crypto)** für Nicht-USD-Fiat über `{CRYPTO}-USD` + `USD{FIAT}=X` verbrückt und automatischen Diagramm-Fallback aktiviert (`PEARL -> BRL`).
+    - **`Tag (24h)`** mit `range=2d` und `1h`/`24h`-Schnitten am letzten Marktpunkt gegen `CC-HIST-002` außerhalb der Handelszeiten abgesichert; Krypto-Zeitstempelabgleich, Cairo-`NaN`-Schutz und Antworttypschutz in Binance/Kraken/CoinGecko.
+    - Diagrammfehler öffnen eigenes `CC-HIST-002`-Fenster bei fortlaufender Live-Umrechnung; konsistente Menü-Sperren ohne Flackern; Wechsel auf `USD → USD` im erweiterten Modus klappt sauber in den einfachen Modus zurück.
+  - **Linux (GTK 4):** GTK-4-Layout-/RAM-Schleife beim Zuklappen mit Krypto behoben (`NEVER`-Scrollpolicy, Ellipsis, Sofortkollaps, skalierte Basishöhe) und saubere Größenanpassung für Rechner (`Ctrl+T`) & Diagramm (`Ctrl+M`) sichergestellt.
 
 ## [0.4.1] - 2026-12-14
 
-### Hinzugefügt & Behoben
-- **Android Kotlin Native App (`android_kotlin/`)**, In-App-Changelog in 6 Sprachen, einheitliches **Hilfe**-Menü, getrennte Update-Schalter, **Auto-Switch**, Quellen-Pille und sauberes Währungswechseln.
+### Implementierte Funktionen
+- **Alle Plattformen:**
+  - **In-App-Changelog & Vereinte Hilfe (`Einstellungen → Hilfe`):** **Changelog** in 6 Sprachen, klickbares **Über** und gebündelte Hilfe (**Über**, **Tastenkürzel**, **Feedback senden**, **Nach Updates suchen**, **Lizenz**, **Changelog**).
+  - **Getrennte Update-Optionen & Auto-Quellenwechsel:** *Automatisch suchen* von *Automatisch aktualisieren* getrennt und `auto_fallback_source` standardmäßig aktiviert (z. B. CoinGecko für `PEARL`).
+- **Desktop:**
+  - **Linux (GTK 4) & Windows / macOS (Flutter):** `[Fiat | Krypto]`-Schalter und Quellenmenü in abgerundeter Pille vereint.
+- **Mobil (Mobile):**
+  - **Android (Kotlin):** Erste native **Android-Kotlin-Version** (Jetpack Compose / Material You mit dynamischen Systemfarben, `[Fiat | Krypto]`-Pille, 2–4 Währungen, Untereinheiten, Formelrechner und `mailto:`-Berichte).
+
+### Fehlerbehebungen
+- **Alle Plattformen:** Synchronisierte Quellenansicht beim Währungswechsel, Bereinigung veralteter Skalen, sofortige Neuberechnung und `CC-SRC-003`/`CC-NET-001`-Fehlerdialog.
+
+### Dokumentation & CI/CD
+- **Mobil, Web & CI:** `.github/workflows/build-android-kotlin.yml` für automatisierte APK-Builds eingerichtet.
 
 ## [0.4.0] - 2026-12-14
 
-### Hinzugefügt
-- **13 Kryptowährungen & Stablecoins + `PEARL`**, Untereinheiten-Skalen (`sat`, `Gwei`, `lamport`, `litoshi`), **Zoom (`Ctrl + Scroll` / `Ctrl+0`)** und dynamische Fensterskalierung.
+### Implementierte Funktionen
+- **Desktop:**
+  - **Linux (GTK 4) & Windows (Flutter):** 12 etablierte Kryptowährungen & Stablecoins + **Pearl (`PEARL`)**, parallele Krypto-Anbieter (**CoinGecko**, **Binance**, **Kraken**, **Yahoo Crypto**), Spaltenschalter **Fiat | Krypto**, Untereinheiten (`sat`, `Gwei`, `lamport`, `litoshi`), `Ctrl + Scroll`-Zoom (`75%–150%`), `Ctrl+0`, dynamische Fensterskalierung und ~4–5 pt größere Live-Formelvorschau.
 
 ## [0.3.1] - 2026-12-14
 
-### Hinzugefügt & Behoben
-- **Banco Central do Brasil (PTAX)** & **Bank of Canada (`boc`)**, Links unter **Über** und stabiles Referenzverhalten bei Wise *„Mit Gebühr“*.
+### Implementierte Funktionen
+- **Desktop (Linux GTK 4 & Windows Flutter):** Umbennung zu **Banco Central do Brasil (PTAX)**, neuer **Bank of Canada** (`boc`) Anbieter über Valet API (`Woche`, `Monat`, `Jahr`, `Jahrzehnt`), klickbarer **Tebaldi**-Link zu GitHub und sichtbare **GitHub**-, **Flathub**- sowie **Mobile**-Einträge.
+
+### Fehlerbehebungen
+- **Desktop (Linux GTK 4 & Windows Flutter):** Umschalten von Wise **Mit Gebühren** hält das 1. Feld fest und berechnet nur Felder 2 bis N neu.
 
 ## [0.3.0] - 2026-12-14
 
-### Hinzugefügt
-- **Flutter-Multiplattform-App (`flutter_app/` für Android, iOS, Windows)**, MIT-Lizenz, 6-sprachige Dokumentation, Datenschutzhinweis und CI-Workflows.
+### Implementierte Funktionen
+- **Alle Plattformen:** MIT-[LICENSE](../LICENSE), interaktiver **Lizenz**-Betrachter in **Hilfe** und **Datenschutz**-Hinweis (keine Hintergrund-Telemetrie).
+- **Desktop (Windows) & Mobil (Android & iOS):** Plattformübergreifende **Flutter**-App (`flutter_app/`, Material 3) mit voller Parität (2–4 Währungen, 6 Quellen inkl. Wise, Rechner, `fl_chart`-Diagramme, 6 Sprachen, Offline-Cache, `mailto:`-Bericht, Logs).
+
+### Verbesserungen & UX
+- **Desktop (Linux GTK 4 & Windows):** `coincalc/logger.py` auf `tempfile.gettempdir()` umgestellt.
+
+### Dokumentation & CI/CD
+- **Alle Plattformen, Web & CI:** 6-sprachige READMEs/Changelogs und Workflows `build-windows.yml` / `build-flutter.yml`.
 
 ## [0.2.0] - 2026-12-14
 
-### Hinzugefügt
-- **Fehlerberichterstattung (`CC-NET-001`..`CC-UI-004`, `mailto:`), optionale Sitzungsprotokolle (`persist_logs`), Feedback, Updater (`updater.py`), 6 Sprachen und Unit-Tests.**
+### Implementierte Funktionen
+- **Desktop (Linux GTK 4):**
+  - Strukturierte Fehlercodes (`CC-NET-001`, `CC-HIST-002`, `CC-SRC-003`, `CC-UI-004`), Dialog **Fehler melden** mit optionaler Antwort-E-Mail und `mailto:`-Protokollanhang.
+  - Temporäre & dauerhafte Logs (`/tmp/coincalc-session.log`, `data/coincalc.log`, `persist_logs`, `sys.excepthook`-Crash-Erfassung), **Feedback senden**, **Nach Updates suchen** (`updater.py` für Releases, `.deb`, Flathub), `auto_update`, 6 Sprachen und Unit-Tests.
 
 ## [0.1.0] - 2026-12-14
 
-### Hinzugefügt
-- **Native GTK 4 + Libadwaita Oberfläche** für Zorin OS / GNOME mit 2–4 Währungen, 6 Quellen, integriertem Rechner (`Ctrl+T`), **Cairo**-Diagrammen (`Ctrl+M`), Themen/Farben, 6 Sprachen und `.desktop`-Startern.
+### Implementierte Funktionen
+- **Desktop (Linux GTK 4 + Libadwaita):**
+  - Native Zorin-OS-/GNOME-Oberfläche mit Start-Aktualisierung (`Ctrl+R`), JSON-Offline-Cache, 2–4 Spalten (`+`/`×`, Suche mit Flaggen, Tausch `⇄`, 1-Klick-Kopieren), 6 Fiat-Quellen (inkl. Wise mit IOF/Gebühren), sicherer AST-Mathematikrechner (`Ctrl+T`), **Einfacher** & **Erweiterter Modus** (`Ctrl+M`, Cairo-Diagramme mit `Min`/`Max`/`Var %` & Tooltips), **Einstellungen** (`Ctrl+,` / `Ctrl+S`), `coincalc.svg`-Icon und `.desktop`-Starter.

@@ -1,0 +1,97 @@
+<div align="center">
+
+🌐 [English](../README.md) | [Português (Brasil)](README.pt-BR.md) | [Español](README.es.md) | [Deutsch](README.de.md) | [Français](README.fr.md) | **日本語**
+
+<sub>Changelog: [English](../CHANGELOG.md) | [Português (Brasil)](CHANGELOG.pt-BR.md) | [Español](CHANGELOG.es.md) | [Deutsch](CHANGELOG.de.md) | [Français](CHANGELOG.fr.md) | [日本語](CHANGELOG.ja.md)</sub>
+
+# CoinCalc
+
+**Linux向け GTK 4 & Libadwaita ネイティブ通貨計算・為替チャートアプリ**
+
+[![バージョン](https://img.shields.io/badge/version-0.5.1-blue.svg)](CHANGELOG.ja.md)
+[![ライセンス: MIT](https://img.shields.io/badge/License-MIT-green.svg)](../LICENSE)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
+[![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
+[![Libadwaita](https://img.shields.io/badge/Libadwaita-1.5%2B-3584E4.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
+
+</div>
+
+---
+
+## 目的
+
+**CoinCalc** は Zorin OS / GNOME 環境に自然に調和する高速・高精度な通貨換算アプリです。リアルタイム為替レート、**Wise** の手数料・税金シミュレーション、過去30年までの為替チャートを1つの軽量アプリで利用できます。
+
+## 主な機能
+
+- **マルチ通貨比較 (2〜4列):** 最大4通貨を同時表示 (`+` / `×`)、双方向入力、隣接通貨の入れ替え (`⇄`)、前回通貨の自動記憶。
+- **同時取得元 (法定通貨 + 暗号資産):** **CoinGecko**・**Binance**・**Kraken**・**Yahoo Finance (Crypto)**（主要12銘柄 + **Pearl (`PEARL`)**、単位スケール、自動切替）、**Bank of Canada**、**ズーム (`Ctrl + Scroll` / `Ctrl+0`)**、**Flutter** & **Android Kotlin / Jetpack Compose** 対応。
+- **複数のレート取得元:** **Wise**（手数料・税込み切替対応）、**Yahoo Finance**、**AwesomeAPI**、**Frankfurter (ECB)**、**Banco Central do Brasil (PTAX)**、**Open ExchangeRate-API**。
+- **電卓機能:** 入力欄での数式計算 (`150 + 45`, `200 * 1.15`, `%`)、デスクトップ入力欄内アイコン（**手動** / **自動**切替）および下部 **「閉じる ↑」** ボタン付きキーパッド (`Ctrl+T`)。
+- **シンプル / チャートモード (`Ctrl+G`)・ヘルプ (`?` / `Ctrl+H`):** **Cairo** 推移グラフ（**1h**・**24h**・**1週間**・**15日**・**1ヶ月**・**四半期**・**半期**・**1年**[既定]・**10年**・**15年**・**20年**・**30年**[BCB PTAX 1996–2026対応]・**カスタム**[デスクトップカレンダー / モバイル標準ピッカー・`開始 < 終了`検証]）、**チャート取得元の手動/自動切替とスマート一覧**、最安・最高・変動率 (`%`)、ホバー表示。
+- **カスタマイズ (`Ctrl+,` / `Ctrl+S`):** 小数点2〜10桁、**Glass**標準(Android)/システム/ライト/ダークテーマ、アクセント・文字・背景色、**自動コントラスト維持 (`WCAG >= 4.2:1`)**、言語連動の **日付・時刻形式**、既定表示 **`通貨コード — 名称`**、モバイル入力切替（**内蔵電卓 vs 記号付きテンキー**）、再構成された **一般 / 外観** 設定、**アプリについて**（公式サイト・動的他プラットフォーム）、6言語履歴・更新ガイド対応。
+- **診断とフィードバック:** エラーコード表示 (`CC-NET-001`)、オプションのセッションログ保存、ワンクリックのメール報告。
+
+## 使用技術
+
+- **Python 3・GTK 4 & Libadwaita (`PyGObject`)・Cairo (`pycairo`)・CSS・SVG:** Linux ネイティブ版および Windows GTK 4 版 (`PyInstaller`)
+- **Dart & Flutter (`flutter_app/`):** **Windows**・**iOS**・**macOS** 向け **Material You (Material 3)** ビルド（`fl_chart`・`http`・`shared_preferences`・`url_launcher`）
+- **Kotlin & Jetpack Compose (`android_kotlin/`):** **Glassmorphism** デザイン・`Canvas` グラフ・`FileProvider`・R8/ProGuard 対応の Android ネイティブ版 (`Gradle`)
+- **HTML5・CSS3・JavaScript (`site/`):** GitHub Pages 公式サイト
+- **パッケージング & CI/CD:** `.deb`・`.flatpak`・**Inno Setup** (`.exe`)・`.ipa`・`.dmg`・SVG/PNG/ICO・**GitHub Actions**
+
+## Linux へのインストール
+
+### 方法 1: パッケージ / バイナリからインストール
+- **Ubuntu / Zorin OS / Debian (`.deb`):** `sudo apt install ./coincalc_0.2.0_all.deb`
+- **Flatpak:** `flatpak install flathub com.tebaldi.CoinCalc`
+
+### 方法 2: ソースコードから実行
+1. **依存パッケージのインストール:**
+   - Ubuntu/Debian/Zorin: `sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1`
+   - Fedora: `sudo dnf install -y git python3 python3-gobject python3-cairo gtk4 libadwaita`
+   - Arch: `sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita`
+2. **クローンして起動:**
+   ```bash
+   git clone https://github.com/YOUR_USER/CoinCalc.git ~/.CoinCalc
+   cd ~/.CoinCalc && python3 main.py
+   ```
+
+## キーボードショートカット
+
+| ショートカット | 動作 |
+| :--- | :--- |
+| `Ctrl+R` | レートを更新 |
+| `Ctrl+G` | シンプル / チャートを切り替え |
+| `Ctrl+H` | ヘルプ（ショートカット）を表示 / 非表示 |
+| `Ctrl+T` | 電卓を表示 / 非表示 |
+| `Ctrl + Scroll` / `Ctrl+0` | ズーム (+ / - / 100%) |
+| `Ctrl+,` / `Ctrl+S` | 設定を開く |
+
+## フィードバック・不具合報告
+
+ご意見やバグ報告は [GitHub Issues を作成](https://github.com/TebaldiMaster/CoinCalc/issues/new)（[一覧を見る](https://github.com/TebaldiMaster/CoinCalc/issues)）、[tebaldimaster.github.io/CoinCalc](https://tebaldimaster.github.io/CoinCalc/) のフィードバック欄、またはアプリ内の **設定 → ヘルプ → フィードバックを送信** / **エラーを報告** ボタンからお送りください。
+
+## プライバシーについて
+
+**CoinCalc** はバックグラウンドでの自動テレメトリーや個人データの収集を一切行いません。
+収集される**唯一**のデータは **エラー・クラッシュ報告およびフィードバック** のみであり、**それも完全に任意**です。ユーザーが **エラーを報告** または **フィードバックを送信** を明示的にクリックした場合にのみメール作成画面 (`mailto:`) が開き、返信用メールアドレスの入力も任意です。
+
+## Missing Features (プラットフォーム間の差異)
+
+> [`MISSING_FEATURES.md`](../MISSING_FEATURES.md) で管理 — Desktop Linux (GTK 4) と比較した非デスクトップ版の制限事項:
+- **Android ネイティブ (`android_kotlin/`):**
+  - Google Play 外の `.apk` 更新では OS のインストール確認ダイアログを省略した完全自動置換が Android 仕様上制限されます（CoinCalc が権限設定を案内し `.apk` インストーラを直接起動します）。
+  - 自由選択式 RGBA カラーホイール (`ColorWheel`): 視認性の高いプリセット配色を使用します。
+  - 物理キーボードショートカット (`Ctrl+R`, `Ctrl+G`, `Ctrl+H`, `Ctrl+T`, `Ctrl+0`, `Ctrl+Scroll`): モバイルでは上部ボタンと設定のズームスライダーを使用します。
+- **Flutter (`flutter_app/` — iOS, macOS, Windows):**
+  - **iOS:** サンドボックス制限によりアプリ内から `.ipa` を直接インストールできないため、`SideStore`/`AltStore`/`Sideloadly` を使う手順ポップアップを表示します。
+  - **macOS / Windows ポータブル版:** サイレント置換の代わりに GitHub Releases を開いて `.dmg` / `.exe` / `.zip` を取得します。
+  - 自由選択式 RGBA カラーホイールと GTK 固有の操作ジェスチャー。
+- **Linux ネイティブ (`coincalc/` — GTK 4):** 不足している機能はありません（Flatpak 版は `flatpak update` を自動実行）。
+
+## 今後の実装予定 (Roadmap)
+
+> 以下は**計画中の機能**です（未実装）：
+- **v0.6:** まず同時比較の上限を**最大10通貨**まで拡張し、続いて**グラフ左上の3モード切替スイッチ**（**複数ソースモード**〔2通貨固定・余分な列を自動で閉じ、同一/別時間帯の色分け重ね合わせ〕・**複数通貨モード**〔第1通貨基準で2〜10通貨を解放し、国旗の主要色から重複なしのデフォルト色を自動設定〕・**ヒゲ足 / Candlestick (OHLC) モード**〔同様に2通貨固定〕）、**iPad/タブレット**（左側に通貨・右側にグラフの50/50自動分割表示＋左右入替・無効化設定）および**折りたたみ端末展開時 (Android Fold・折りたたみ iPhone)** の自動分割グラフ表示、ならびに **Windows デザインプリセット**（**Windows 11**・**Windows 7 / Vista Frutiger Aero**）を追加。
+- **v0.7:** メインバー下中央に**為替モード ↔ ウルトラ計算機モード**切替スイッチを追加（初期3枠の通貨・暗号資産入力と演算子ボックスによる計算結果表示、さらに `BTC(1) + USD(20)` のような公式通貨コード関数を直接入力できる**「自由入力」**サブスイッチを搭載）し、あわせて **`?` ヘルプ** 内に換算・チャート・取得元・電卓・カスタマイズを案内する**インタラクティブチュートリアル**を収録。

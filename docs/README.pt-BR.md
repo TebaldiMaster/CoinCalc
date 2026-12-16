@@ -20,7 +20,7 @@
 
 ## Propósito
 
-O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / GNOME, oferecendo conversões de moedas rápidas e precisas com análise histórica de câmbio. Seja para comparar taxas comerciais em tempo real, simular o valor final com tarifas e IOF na **Wise**, ou acompanhar tendências de até uma década, o CoinCalc é leve, funciona com cache offline e é altamente personalizável.
+O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / GNOME, oferecendo conversões de moedas rápidas e precisas com análise histórica de câmbio. Seja para comparar taxas comerciais em tempo real, simular o valor final com tarifas e IOF na **Wise**, ou acompanhar tendências históricas de até 30 anos, o CoinCalc é leve, funciona com cache offline e é altamente personalizável.
 
 ## Funcionalidades
 
@@ -33,15 +33,14 @@ O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / 
 - **Calculadora Integrada:** Aceita expressões matemáticas (`150 + 45`, `200 * 1.15`, `500 / 2`, `%`) diretamente nos campos de valor, com ícone da calculadora dentro do campo focado no Desktop (modos **Manual** e **Automático** em Configurações) e botão **`Recolher ↑`** abaixo do teclado (`Ctrl+T`).
 - **Modos Simples e Gráficos (`Ctrl+G`):**
   - **Modo Simples:** Foco total na conversão rápida. Ao voltar do Modo Gráficos, a janela retorna ao tamanho original.
-  - **Modo Gráficos:** Gráfico histórico em **Cairo** (padrão **Ano**; menu com **1h**, **24h**, **Semana**, **15 dias**, **Mês**, **Trimestre**, **Semestre**, **Ano**, **Década**, **15a**, **20a**, **30a** [1996–2026 no BCB PTAX] e **Tempo customizado**; períodos não suportados ficam esmaecidos) com Mínima, Máxima, Variação (`%`) e tooltip interativo.
+  - **Modo Gráficos:** Gráfico histórico em **Cairo** (padrão **Ano**; menu com **1h**, **24h**, **Semana**, **15 dias**, **Mês**, **Trimestre**, **Semestre**, **Ano**, **Década**, **15a**, **20a**, **30a** [1996–2026 no BCB PTAX] e **Tempo customizado** com calendário no Desktop / seletores nativos no Mobile e validação estrita `Início < Término`; prazos não suportados ficam esmaecidos) com **troca Manual/Automática de fonte + dropdown inteligente de fontes disponíveis**, Mínima, Máxima, Variação (`%`) e tooltip interativo.
 - **Botão Retrátil Ajuda (`?` / `Ctrl+H`):** Acesso rápido aos **Atalhos** no topo entre Gráficos e Configurações.
 - **Atualização Automática e Cache Offline:** Atualiza ao abrir, possui botão manual (`Ctrl+R`) e exibe a data/hora da última atualização com aviso visual quando offline.
 - **Personalização, Zoom e Atualizações (`Ctrl+,` / `Ctrl+S`):**
   - **2 a 10 casas decimais**, **Trocar fonte automaticamente**, e opções separadas de **Verificar atualizações automaticamente** / **Atualizar automaticamente**.
   - **Zoom (`75%–150%`):** `Ctrl + Scroll`, `Ctrl+0` para resetar, porcentagem em Aparência e escala dinâmica ao redimensionar/maximizar a janela.
-  - Tema **Sistema / Claro / Escuro** (e **Glassmorphism** padrão no Android) + paleta e seletor livre de **cor de destaque**, **cor da fonte** e **cor de fundo**, rótulo padrão **`Sigla — Nome`** configurável, entrada mobile (**calculadora interna vs teclado numérico com símbolos**) e fluxo completo de **atualização e recuperação de erros**.
-  - **6 idiomas:** Português (Brasil), English, Español, Deutsch, Français, 日本語 (com menu unificado **Configurações → Ajuda** reunindo **Sobre** clicável, **Atalhos**, **Enviar feedback**, **Verificar atualizações**, **Licença** e **Changelog**).
-- **Portes Multiplataforma:** **Linux nativo (GTK 4 + Libadwaita)**, **Flutter (`flutter_app/`)** para Windows/iOS/macOS e **Android nativo (`android_kotlin/`)** em Kotlin + Jetpack Compose (ícone unificado, tema Glassmorphism, gráficos interativos em `Canvas` e hardening OWASP).
+  - Tema **Sistema / Claro / Escuro** (e **Glassmorphism** padrão no Android) + paleta e seletor de **cor de destaque**, **cor da fonte**, **cor de fundo**, **Manter contraste automático (`WCAG >= 4.2:1`)**, **Formato de Data e Hora** por idioma (`Auto / EU / US`, `Auto / 24h / 12h`), rótulo padrão **`Sigla — Nome`**, entrada mobile (**calculadora interna vs teclado numérico com símbolos**) e fluxo completo de **atualização e recuperação de erros**.
+  - **6 idiomas e Configurações Reorganizadas:** Português (Brasil), English, Español, Deutsch, Français, 日本語 — organizadas em **Geral** (*Comportamento do App*, *Fontes de cotação e gráficos*, *Atualizações e diagnóstico*) e **Aparência** (*Comportamento de Exibição*, *Cores e temas*), além de **Ajuda** unificada (**Sobre** com Site oficial e **Outras plataformas** dinâmico, **Atalhos**, **Enviar feedback**, **Verificar atualizações**, **Licença** e **Changelog** padronizado).
 - **Diagnóstico e Feedback:** Códigos de erro estruturados (`CC-NET-001`, etc.), log de sessão opcional entre execuções e envio de relatório/feedback por e-mail em 1 clique.
 
 ## Tecnologias e Linguagens Utilizadas
@@ -54,47 +53,94 @@ O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / 
 - **HTML5, CSS3 & JavaScript Puro (`site/`)** — Site oficial multilíngue no GitHub Pages
 - **CSS, SVG / PNG / ICO & Empacotamento** — Temas dinâmicos, ícone unificado em todas as plataformas, `.deb`, `.flatpak`, **Inno Setup** (`.exe`), `.ipa`, `.dmg` e **GitHub Actions CI/CD**
 
-## Instalação no Linux
+## Compatibilidade e Requisitos do Sistema
 
-### Opção 1: Pacotes / Binários Prontos (Recomendado)
+| Plataforma | Sistema Operacional e Versão | Arquitetura | Formatos de Pacote, Código e Interface | Dependências e Segurança | Espaço em Disco e Uso Offline |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Linux** | Zorin OS 18+, Ubuntu, Debian, Fedora, Arch (X11 / Wayland) | `x86_64` / `arm64` | `.deb`, `.flatpak`, `.tar.gz` portátil, fonte (`coincalc/` — **GTK 4 + Libadwaita nativo**, gráficos Cairo, ícone unificado) | `.flatpak`: runtime GNOME Platform 47 incluso; `.deb`/fonte: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo` · Hardening OWASP (`0o600`, travas `#RRGGBB` / AST) | ~25 MB · Cache offline completo (`rates_cache.json`) |
+| **Windows** | Windows 10 / 11 (64 bits) | `x86_64` | Instalador (`-setup.exe`) e Portátil (`.zip`) em **Layout Zorin OS (GTK 4)** ou **Material You (Flutter `flutter_app/`)**, ícone unificado | Nenhuma (GTK 4/Cairo ou motor Flutter embutidos; instalação simples por usuário sem senha de admin; travas OWASP HTTPS) | ~30 MB (Flutter) a ~65 MB (GTK 4) · Cache offline |
+| **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | `.apk` assinado (`android_kotlin/` — **Kotlin + Jetpack Compose Glassmorphism**, gráficos `Canvas`, ícone unificado) | Nenhuma (zero telemetria e sem Google Play Services; permissões mínimas: Internet + instalar pacote ao atualizar; R8, `allowBackup=false`) | ~10 MB · Cache offline local |
+| **iOS** | iOS 12+ (iPhone e iPad) | 64 bits (`arm64`) | `.ipa` sem assinatura via **Sideload** (`flutter_app/` — **Flutter Material 3**, ícone unificado) | **AltStore**, **SideStore** ou **Sideloadly** (Apple ID gratuito, renovação a cada 7 dias; `ITSAppUsesNonExemptEncryption = false`) | ~20 MB · Cache offline local |
+| **macOS** | macOS (Apple Silicon e Intel) | `arm64` (M1–M4) e `x86_64` | `.dmg` assinado ad-hoc (`flutter_app/` — **Flutter Material 3**, ícone unificado) | Nenhuma (motor Flutter embutido; liberar no Gatekeeper na 1ª abertura) | ~45 MB · Cache offline local |
 
-Quando disponíveis no **GitHub Releases**, **APT** ou **Flathub**:
+## Instalação em Todas as Plataformas
+
+> Baixe os instaladores e pacotes prontos pelo [**Site Oficial**](https://tebaldimaster.github.io/CoinCalc/#downloads) ou nas [**GitHub Releases**](https://github.com/TebaldiMaster/CoinCalc/releases).
+
+### 1. Linux (`.deb` / `.flatpak` / `.tar.gz` Portátil / Código-Fonte)
 
 - **Ubuntu / Zorin OS / Debian (`.deb`):**
+  Baixe `CoinCalc-linux-all.deb` nas Releases e instale:
   ```bash
-  sudo apt install ./coincalc_0.2.0_all.deb
+  sudo apt install ./CoinCalc-linux-all.deb
   ```
-- **Flatpak (Todas as distros Linux):**
+- **Flatpak (Universal Linux):**
+  Baixe `CoinCalc-linux-x86_64.flatpak` nas Releases e instale localmente *(a publicação oficial no **Flathub** como `com.tebaldi.CoinCalc` está planejada para a `v0.6`)*:
   ```bash
-  flatpak install flathub com.tebaldi.CoinCalc
+  flatpak install ./CoinCalc-linux-x86_64.flatpak
   ```
-
-### Opção 2: Instalar e Executar pelo Código-Fonte
-
-1. **Instale as dependências do sistema:**
-   - **Ubuntu / Zorin OS / Debian:**
+- **Arquivo Portátil (`.tar.gz`):**
+  Baixe `CoinCalc-linux-x86_64.tar.gz`, extraia e execute:
+  ```bash
+  tar -xzf CoinCalc-linux-x86_64.tar.gz && python3 CoinCalc-linux/main.py
+  ```
+- **Executar pelo Código-Fonte:**
+  1. **Instale as dependências do sistema:**
+     - **Ubuntu / Zorin OS / Debian:**
+       ```bash
+       sudo apt update
+       sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1
+       ```
+     - **Fedora:**
+       ```bash
+       sudo dnf install -y git python3 python3-gobject python3-cairo gtk4 libadwaita
+       ```
+     - **Arch Linux:**
+       ```bash
+       sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita
+       ```
+  2. **Clone o repositório e execute:**
      ```bash
-     sudo apt update
-     sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1
+     git clone https://github.com/TebaldiMaster/CoinCalc.git ~/.CoinCalc
+     cd ~/.CoinCalc
+     python3 main.py
      ```
-   - **Fedora:**
+  3. *(Opcional)* **Adicionar ao menu de aplicativos** *(o pacote `.deb` já cria automaticamente; na execução pela fonte, rode este comando para gravar caminhos absolutos sem depender de `$HOME`)*:
      ```bash
-     sudo dnf install -y git python3 python3-gobject python3-cairo gtk4 libadwaita
-     ```
-   - **Arch Linux:**
-     ```bash
-     sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita
+     cat << EOF > ~/.local/share/applications/com.tebaldi.CoinCalc.desktop
+     [Desktop Entry]
+     Type=Application
+     Name=CoinCalc
+     Exec=/usr/bin/python3 $HOME/.CoinCalc/main.py
+     Icon=$HOME/.CoinCalc/assets/coincalc.svg
+     Terminal=false
+     Categories=Utility;Finance;Calculator;
+     EOF
      ```
 
-2. **Clone o repositório e execute:**
+### 2. Windows (`-setup.exe` / `.zip` Portátil)
+
+1. Baixe **`CoinCalc-windows-x86_64-setup.exe`** (visual Zorin OS GTK 4) ou **`CoinCalc-flutter-windows-setup.exe`** (visual Material You Flutter) — ou o `.zip` portátil correspondente.
+2. Execute o instalador `.exe` (não pede senha de administrador). No `.zip` portátil, extraia e abra o executável `CoinCalc.exe` (`coincalc.exe`).
+3. Caso o Windows Defender SmartScreen exiba o aviso *"O Windows protegeu o computador"*, clique em **Mais informações** → **Executar assim mesmo**.
+
+### 3. Android (`.apk`)
+
+1. Baixe **`CoinCalc-android-kotlin.apk`** no celular pelas Releases ou Site Oficial e toque no arquivo para abrir.
+2. Na 1ª instalação, toque em **Configurações** → permita **Instalar apps desconhecidos** para o navegador/gerenciador e confirme **Instalar**. Nas atualizações seguintes, o próprio app guia o fluxo.
+
+### 4. iOS (`CoinCalc-iOS-unsigned.ipa` Sideload)
+
+1. Baixe **`CoinCalc-iOS-unsigned.ipa`** e instale via **AltStore**, **SideStore** ou **Sideloadly** com seu Apple ID.
+2. Ao abrir pela 1ª vez, acesse **Ajustes → Geral → VPN e Gerenciamento de Dispositivos → Confiar**. *(Contas gratuitas exigem renovação a cada 7 dias pelo AltStore/SideStore.)*
+
+### 5. macOS (`CoinCalc-macOS.dmg`)
+
+1. Baixe **`CoinCalc-macOS.dmg`**, abra o arquivo e arraste o **CoinCalc** para a pasta **Aplicativos**.
+2. Se o Gatekeeper bloquear a 1ª abertura (assinatura ad-hoc), clique com o **Botão Direito → Abrir** (ou execute no Terminal):
    ```bash
-   git clone https://github.com/SEU_USUARIO/CoinCalc.git ~/.CoinCalc
-   cd ~/.CoinCalc
-   python3 main.py
+   xattr -cr /Applications/coincalc.app
    ```
-
-3. *(Opcional)* **Adicionar ao menu de aplicativos:**
-   Crie `~/.local/share/applications/com.tebaldi.CoinCalc.desktop` apontando `Exec=/usr/bin/python3 /home/SEU_USUARIO/.CoinCalc/main.py` e `Icon=/home/SEU_USUARIO/.CoinCalc/assets/coincalc.svg`.
 
 ## Atalhos de Teclado
 
@@ -136,6 +182,5 @@ Os **únicos** dados reunidos são exclusivamente para **reporte de erros/travam
 ## Funcionalidades Planejadas (Roadmap)
 
 > Os itens abaixo são **atualizações planejadas** (ainda não implementadas):
-- **v0.6:** Primeiro ampliar o limite para até **6 moedas simultâneas**; em seguida, **seletor de 3 modos no topo esquerdo do gráfico** alternando entre **Modo Multi-Fonte** (travado em 2 moedas fechando colunas extras, cores por linha no mesmo período ou tempos diferentes), **Modo Multi-Moeda** (libera 2 a 6 moedas usando a 1ª como referência, com cores personalizáveis e padrão automático distinto pela cor predominante da bandeira) e **Modo Pavios / Candlestick (OHLC)** (também travado em 2 moedas), além de **estilos visuais do Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero** e temas clássicos).
-- **v0.7:** Switch centralizado **Modo Câmbio ↔ Modo Ultra Calculadora** abaixo da linha principal, com 3 caixas iniciais de moeda/cripto + valor intercaladas por operações matemáticas até o resultado final, e um sub-switch **"Digitar livre"** aceitando funções com siglas oficiais como `BTC(1) + USD(20)`.
-- **v0.8:** **Tutoriais interativos** dentro do menu retrátil do botão **`?` Ajuda** guiando o usuário pelo conversor, gráficos, fontes, calculadora e personalização.
+- **v0.6:** Primeiro ampliar o limite para até **10 moedas simultâneas**; em seguida, **seletor de 3 modos no topo esquerdo do gráfico** alternando entre **Modo Multi-Fonte** (travado em 2 moedas fechando colunas extras, cores por linha no mesmo período ou tempos diferentes), **Modo Multi-Moeda** (libera 2 a 10 moedas usando a 1ª como referência, com cores personalizáveis e padrão automático distinto pela cor predominante da bandeira) e **Modo Pavios / Candlestick (OHLC)** (também travado em 2 moedas); **modo Gráficos automático em tela dividida 50% / 50%** para **iPad/Tablets** (moedas à esquerda e gráfico à direita, com botão de inversão e opção para desativar) e **dobráveis abertos (Android Fold e iPhone dobrável)** dividindo entre as duas metades; **estilos visuais do Windows** (**Windows 11**, **Windows 7 / Vista Frutiger Aero** e temas clássicos); e **envio oficial do pacote para o Flathub** (`com.tebaldi.CoinCalc`).
+- **v0.7:** Switch centralizado **Modo Câmbio ↔ Modo Ultra Calculadora** abaixo da linha principal (com 3 caixas iniciais de moeda/cripto + valor intercaladas por operações matemáticas até o resultado final, e um sub-switch **"Digitar livre"** aceitando funções com siglas oficiais como `BTC(1) + USD(20)`), **junto com a adição de Tutoriais interativos dentro da área de Ajuda (`?`)** já existente no app (que hoje exibe Atalhos) guiando o usuário pelo conversor, gráficos, fontes, calculadora e personalização.
