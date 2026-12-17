@@ -37,7 +37,7 @@ def detect_install_type() -> str:
 
 
 def _parse_version(ver: str) -> tuple[int, ...]:
-    cleaned = ver.strip()
+    cleaned = re.sub(r"-r([0-9]+)$", r".\1", ver.strip())
     for pref in ("windows-v", "linux-v", "linux-V", "v", "V"):
         if cleaned.startswith(pref):
             cleaned = cleaned[len(pref):]
@@ -148,7 +148,7 @@ def select_release(items, channel, install_type, platform=None):
         if not isinstance(item, dict) or item.get("draft"):
             continue
         tag = str(item.get("tag_name") or "")
-        if not re.fullmatch(rf"(?:v|{prefix})[0-9]+(?:[.][0-9]+)+", tag):
+        if not re.fullmatch(rf"(?:v|{prefix})[0-9]+(?:[.][0-9]+)+(?:-r[0-9]+)?", tag):
             continue
         exp = bool(item.get("prerelease"))
         if channel != "both" and exp != (channel == "exp"):
@@ -157,7 +157,8 @@ def select_release(items, channel, install_type, platform=None):
         if not url.startswith(f"https://github.com/{GITHUB_REPO}/releases/"):
             continue
         version = _parse_version(tag)
-        if version <= _parse_version(__version__):
+        current = __version__ + ("-r2" if prefix == "windows-v" and __version__ == "0.5.2.1" else "")
+        if version <= _parse_version(current):
             continue
         if exp in newest and version <= _parse_version(newest[exp].latest_version):
             continue
