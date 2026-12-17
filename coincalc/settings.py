@@ -45,6 +45,9 @@ class AppSettings:
     source: str = "wise"
     crypto_source: str = "coingecko"
     source_view: str = "fiat"      # fiat | crypto (UI toggle only; both run simultaneously)
+    paying: bool = False
+    cards: dict[str, dict[str, str]] = field(default_factory=dict)
+    update_channel: str = "both"
     wise_with_tax: bool = False
     keypad_visible: bool = False
     chart_period: str = "year"     # hour | day | week | 15d | month | 3m | 6m | year | decade | 15y | 20y | 30y | custom
@@ -102,6 +105,12 @@ class AppSettings:
                 obj.chart_source_sync = "auto"
             if not isinstance(obj.chart_line_colors, dict):
                 obj.chart_line_colors = {}
+            obj.active_column = 0
+            if not isinstance(obj.cards, dict):
+                obj.cards = {}
+            obj.cards = {k:v for k,v in obj.cards.items() if isinstance(v,dict)}
+            if obj.update_channel not in ("both","stable","exp"):
+                obj.update_channel = "both"
             if obj.date_format not in ("auto", "eu", "us"):
                 obj.date_format = "auto"
             if obj.time_format not in ("auto", "24h", "12h"):

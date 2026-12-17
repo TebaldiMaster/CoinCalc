@@ -248,6 +248,9 @@ def apply_theme(
         min-height: 24px;
         padding: 2px 8px;
     }}
+    .coincalc-source-pill .coincalc-mini-toggle {{
+        min-height: 30px;
+    }}
     .coincalc-source-pill {{
         background-color: alpha(@window_fg_color, 0.06);
         border: 1px solid alpha(@window_fg_color, 0.14);

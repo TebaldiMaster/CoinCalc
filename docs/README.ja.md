@@ -8,13 +8,29 @@
 
 **Linux向け GTK 4 & Libadwaita ネイティブ通貨計算・為替チャートアプリ**
 
-[![バージョン](https://img.shields.io/badge/version-0.5.2-blue.svg)](CHANGELOG.ja.md)
+[![バージョン](https://img.shields.io/badge/version-0.5.2.1-blue.svg)](CHANGELOG.ja.md)
 [![ライセンス: MIT](https://img.shields.io/badge/License-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
 [![Libadwaita](https://img.shields.io/badge/Libadwaita-1.5%2B-3584E4.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
 
 </div>
+
+## CoinCalc 0.5.2.1
+
+| プラットフォーム | 0.5.2.1 |
+| --- | --- |
+| Linux · GTK | 個人テスト中 |
+| Android · Kotlin | 個人テスト中 |
+| Windows · GTK + Flutter | 実験版 |
+| macOS · Flutter | 実験版 |
+| iOS · Flutter | 実験版 |
+
+すべてのレート提供元で両替と支払いを同じ形のボタンで切り替えられます。両替時の費用控除は Wise のみです。請求通貨ごとにブランド、発行国、発行会社を選べます。 ヘルプからアプリ情報を開けます。小計の場合は費用の内訳を確認し、不明な手数料を入力してください。更新は安定版、実験版、または両方から選べます。
+
+別の通貨の金額を編集すると元の価格が再計算されます。途中の通貨を削除してもグラフの色は変わりません。 モバイルのキーボードショートカット一覧はすぐに開きます。
+
+[発行会社の調査は38通貨、62市場が対象です。手数料は商品により異なります。実験版のファイルはプラットフォームごとに分かれています。](issuers.md) · Android 0.4.4 (実験版) → 0.4.4.1 (安定版)
 
 ---
 

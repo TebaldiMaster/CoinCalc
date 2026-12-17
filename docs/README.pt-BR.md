@@ -8,13 +8,29 @@
 
 **Calculadora de moedas e gráficos de câmbio nativa em GTK 4 & Libadwaita para Linux.**
 
-[![Versão](https://img.shields.io/badge/versão-0.5.2-blue.svg)](CHANGELOG.pt-BR.md)
+[![Versão](https://img.shields.io/badge/versão-0.5.2.1-blue.svg)](CHANGELOG.pt-BR.md)
 [![Licença: MIT](https://img.shields.io/badge/Licença-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
 [![Libadwaita](https://img.shields.io/badge/Libadwaita-1.5%2B-3584E4.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
 
 </div>
+
+## CoinCalc 0.5.2.1
+
+| Plataforma | 0.5.2.1 |
+| --- | --- |
+| Linux · GTK | Em validação pessoal |
+| Android · Kotlin | Em validação pessoal |
+| Windows · GTK + Flutter | Experimental |
+| macOS · Flutter | Experimental |
+| iOS · Flutter | Experimental |
+
+Câmbio e Pagar compartilham um seletor compacto em todas as fontes. Só a Wise oferece deduções em Câmbio. Em Pagar, compare as moedas da fatura por bandeira, país de emissão e emissor. Abra Sobre pela Ajuda. Consulte os custos e preencha as taxas ausentes quando aparecer um subtotal. Escolha atualizações estáveis, experimentais ou ambas.
+
+Editar uma alternativa recalcula o preço original. Ao remover uma moeda intermediária, as demais mantêm as cores do gráfico. Os atalhos de teclado abrem imediatamente no celular.
+
+[A pesquisa de emissores cobre 38 moedas e 62 mercados](issuers.md) · Android 0.4.4 (Experimental) → 0.4.4.1 (Estável)
 
 ---
 

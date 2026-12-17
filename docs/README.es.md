@@ -8,13 +8,29 @@
 
 **Calculadora de divisas y gráficos de tipo de cambio nativa en GTK 4 & Libadwaita para Linux.**
 
-[![Versión](https://img.shields.io/badge/versión-0.5.2-blue.svg)](CHANGELOG.es.md)
+[![Versión](https://img.shields.io/badge/versión-0.5.2.1-blue.svg)](CHANGELOG.es.md)
 [![Licencia: MIT](https://img.shields.io/badge/Licencia-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
 [![Libadwaita](https://img.shields.io/badge/Libadwaita-1.5%2B-3584E4.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
 
 </div>
+
+## CoinCalc 0.5.2.1
+
+| Plataforma | 0.5.2.1 |
+| --- | --- |
+| Linux · GTK | En pruebas personales |
+| Android · Kotlin | En pruebas personales |
+| Windows · GTK + Flutter | Experimental |
+| macOS · Flutter | Experimental |
+| iOS · Flutter | Experimental |
+
+Cambio y pago comparten un selector compacto en todas las fuentes. Solo Wise ofrece deducciones en el cambio. Compare cada moneda de facturación por red, país de emisión y emisor. Abra Acerca de desde Ayuda. Revise los costes y complete las comisiones si aparece un subtotal. Elija actualizaciones estables, experimentales o ambas.
+
+Editar una alternativa recalcula el precio original. Al quitar una moneda intermedia, las demás conservan sus colores. Los atajos de teclado se abren al instante en el móvil.
+
+[El estudio de emisores abarca 38 monedas y 62 mercados](issuers.md) · Android 0.4.4 (Experimental) → 0.4.4.1 (Estable)
 
 ---
 

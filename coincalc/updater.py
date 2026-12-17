@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 import json
+import sys
 from pathlib import Path
 import re
 import subprocess
@@ -23,6 +24,8 @@ class UpdateCheckResult:
     error_detail: str = ""
     summary: str = ""
     changelog_body: str = ""
+    experimental: bool = False
+    alternate: "UpdateCheckResult | None" = None
 
 
 def detect_install_type() -> str:
@@ -35,7 +38,7 @@ def detect_install_type() -> str:
 
 def _parse_version(ver: str) -> tuple[int, ...]:
     cleaned = ver.strip()
-    for pref in ("linux-v", "linux-V", "v", "V"):
+    for pref in ("windows-v", "linux-v", "linux-V", "v", "V"):
         if cleaned.startswith(pref):
             cleaned = cleaned[len(pref):]
             break
@@ -86,12 +89,12 @@ def _fallback_latest_from_web(install_type: str) -> UpdateCheckResult | None:
         )
 
 
-def check_for_updates() -> UpdateCheckResult:
+def check_for_updates(channel="stable") -> UpdateCheckResult:
     install_type = detect_install_type()
     if not GITHUB_REPO:
         return UpdateCheckResult(status="not_configured", install_type=install_type)
 
-    url = f"https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=15"
+    url = f"https://api.github.com/repos/{GITHUB_REPO}/releases?per_page=30"
     try:
         req = urllib.request.Request(
             url,
@@ -105,45 +108,10 @@ def check_for_updates() -> UpdateCheckResult:
                 raise ValueError("Update metadata exceeds 2 MB limit")
             payload = json.loads(raw.decode("utf-8"))
         candidates = payload if isinstance(payload, list) else [payload]
-        best = None
-        best_ver: tuple[int, ...] = ()
-        for item in candidates:
-            if not isinstance(item, dict) or item.get("draft"):
-                continue
-            t = str(item.get("tag_name") or "").strip()
-            is_main = bool(re.match(r"^v[0-9]+\.[0-9]+", t)) and not item.get("prerelease")
-            is_linux = t.lower().startswith("linux-v")
-            if not is_main and not is_linux:
-                continue
-            v = _parse_version(t)
-            if best is None or v > best_ver:
-                best = item
-                best_ver = v
-        data = best or {}
-        tag = str(data.get("tag_name") or "")
-        html_url = str(data.get("html_url") or "")
-        body = str(data.get("body") or "")
-        summary = extract_one_sentence_summary(body)
-        if tag and _parse_version(tag) > _parse_version(__version__):
-            return UpdateCheckResult(
-                status="update_available",
-                latest_version=tag,
-                release_url=html_url,
-                install_type=install_type,
-                summary=summary,
-                changelog_body=body,
-            )
-        return UpdateCheckResult(
-            status="up_to_date",
-            latest_version=tag or __version__,
-            release_url=html_url,
-            install_type=install_type,
-            summary=summary,
-            changelog_body=body,
-        )
+        return select_release(candidates, channel, install_type)
     except Exception as exc:
         try:
-            fallback = _fallback_latest_from_web(install_type)
+            fallback = _fallback_latest_from_web(install_type) if channel != "exp" else None
             if fallback is not None:
                 return fallback
         except Exception:
@@ -171,3 +139,31 @@ def attempt_auto_update(res: UpdateCheckResult) -> tuple[bool, str]:
         except Exception as exc:
             return False, str(exc)
     return False, f"Automatic in-place update is unavailable for '{res.install_type}' installs; manual download from Release required."
+
+def select_release(items, channel, install_type, platform=None):
+    """Select the highest matching tag independently for each release channel."""
+    prefix = (platform or ("windows" if sys.platform == "win32" else "linux")) + "-v"
+    newest = {}
+    for item in items:
+        if not isinstance(item, dict) or item.get("draft"):
+            continue
+        tag = str(item.get("tag_name") or "")
+        if not re.fullmatch(rf"(?:v|{prefix})[0-9]+(?:[.][0-9]+)+", tag):
+            continue
+        exp = bool(item.get("prerelease"))
+        if channel != "both" and exp != (channel == "exp"):
+            continue
+        url = str(item.get("html_url") or "")
+        if not url.startswith(f"https://github.com/{GITHUB_REPO}/releases/"):
+            continue
+        version = _parse_version(tag)
+        if version <= _parse_version(__version__):
+            continue
+        if exp in newest and version <= _parse_version(newest[exp].latest_version):
+            continue
+        body = str(item.get("body") or "")
+        newest[exp] = UpdateCheckResult("update_available", tag, url, install_type,
+            summary=extract_one_sentence_summary(body), changelog_body=body, experimental=exp)
+    if len(newest)==2:
+        newest[False].alternate = newest[True]
+    return newest.get(False) or newest.get(True) or UpdateCheckResult("up_to_date", __version__, install_type=install_type)

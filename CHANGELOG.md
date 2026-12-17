@@ -12,6 +12,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **iOS (`.ipa` Sideload):** Apple's sandbox prohibits programmatic `.ipa` installation outside the App Store; CoinCalc displays a guided sideload tutorial (`AltStore` / `SideStore` / `Sideloadly`, with 7-day re-signing for free accounts) pointing to GitHub Releases.
 - **macOS (`.dmg`) & Portable Windows (`.zip`):** Opens GitHub Releases for manual download rather than silent background package replacement (`flatpak update` on Linux Flatpak). Bypass Gatekeeper on first macOS launch via Right-click → **Open** (`xattr -cr /Applications/coincalc.app`).
 
+## [0.5.2.1] - 2026-12-17 (Experimental)
+
+### Features Implemented
+- **All Platforms**
+  - Exchange and Pay share a compact selector across sources. Only Wise offers deductions in Exchange. In Pay, compare individual billing currencies by network, issuing country and issuer.
+
+### Improvements & UX
+- **All Platforms**
+  - Open About from Help. Check the cost breakdown and fill in missing fees when the result is a subtotal. Choose stable updates, experimental updates or both.
+
+### Bug Fixes
+- **All Platforms**
+  - Editing a second amount recalculates the original price. Chart colors follow currencies when a middle card is removed.
+
+### Security & Privacy
+- **All Platforms**
+  - Only pricing preferences are needed. Never enter your card number.
+
+### Performance
+- **Android · iOS**
+  - Mobile keyboard shortcuts expand immediately.
+
+### Documentation & CI/CD
+- **All Platforms**
+  - Issuer research covers 38 currencies and 62 markets. Availability and fees depend on the product. Each experimental platform has its own build artifacts.
+
 ## [0.5.2] - 2026-12-16
 
 ### Features Implemented

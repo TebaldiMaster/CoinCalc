@@ -8,13 +8,29 @@
 
 **Calculatrice de devises et suivi des taux de change natif en GTK 4 & Libadwaita pour Linux.**
 
-[![Version](https://img.shields.io/badge/version-0.5.2-blue.svg)](CHANGELOG.fr.md)
+[![Version](https://img.shields.io/badge/version-0.5.2.1-blue.svg)](CHANGELOG.fr.md)
 [![Licence : MIT](https://img.shields.io/badge/Licence-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
 [![Libadwaita](https://img.shields.io/badge/Libadwaita-1.5%2B-3584E4.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
 
 </div>
+
+## CoinCalc 0.5.2.1
+
+| Plateforme | 0.5.2.1 |
+| --- | --- |
+| Linux · GTK | En test personnel |
+| Android · Kotlin | En test personnel |
+| Windows · GTK + Flutter | Expérimental |
+| macOS · Flutter | Expérimental |
+| iOS · Flutter | Expérimental |
+
+Un sélecteur compact permet de changer ou de payer avec chaque source. Seule Wise propose les déductions de change. Comparez les devises de facturation par réseau, pays et émetteur. Ouvrez À propos depuis l’aide. Consultez les coûts et complétez les frais manquants en cas de sous-total. Choisissez les mises à jour stables, expérimentales ou les deux.
+
+Modifier une autre devise recalcule le prix initial. Supprimer une devise intermédiaire conserve les couleurs du graphique. Sur mobile, la liste des raccourcis clavier s’ouvre immédiatement.
+
+[L’étude couvre 38 devises et 62 marchés](issuers.md) · Android 0.4.4 (Expérimental) → 0.4.4.1 (Stable)
 
 ---
 

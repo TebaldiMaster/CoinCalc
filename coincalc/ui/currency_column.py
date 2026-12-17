@@ -75,7 +75,7 @@ class CurrencyColumn(Gtk.Box):
         self.add_css_class("coincalc-card")
         self.set_hexpand(True)
         self.set_vexpand(True)
-        self.set_size_request(210, -1)
+        self.set_size_request(250, -1)
 
         # Category switch row (Fiat | Crypto) + Remove button
         cat_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
@@ -112,7 +112,8 @@ class CurrencyColumn(Gtk.Box):
         self.selector_btn.set_hexpand(True)
 
         self._selector_label = Gtk.Label(xalign=0.0)
-        self._selector_label.set_ellipsize(3)  # PANGO_ELLIPSIZE_END
+        self._selector_label.set_wrap(True)
+        self._selector_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
         arrow = Gtk.Image.new_from_icon_name("pan-down-symbolic")
         btn_inner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         btn_inner.append(self._selector_label)
@@ -159,7 +160,7 @@ class CurrencyColumn(Gtk.Box):
         self.tax_label.set_hexpand(True)
         self.tax_box.append(self.tax_label)
 
-        self.tax_help_btn = Gtk.Button.new_from_icon_name("dialog-question-symbolic")
+        self.tax_help_btn = Gtk.Button(label="?")
         self.tax_help_btn.add_css_class("flat")
         self.tax_help_btn.add_css_class("circular")
         self.tax_help_btn.set_valign(Gtk.Align.START)
@@ -172,8 +173,10 @@ class CurrencyColumn(Gtk.Box):
         self.rate_label = Gtk.Label(xalign=0.0)
         self.rate_label.add_css_class("coincalc-rate-label")
         self.rate_label.set_hexpand(True)
-        self.rate_label.set_ellipsize(3)  # PANGO_ELLIPSIZE_END; avoid wrap oscillation in ScrolledWindow
-        bottom_box.append(self.rate_label)
+        self.rate_label.set_wrap(True)
+        self.rate_label.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        self.append(self.rate_label)
+        bottom_box.set_halign(Gtk.Align.END)
 
         self.copy_val_btn = Gtk.Button.new_from_icon_name("edit-copy-symbolic")
         self.copy_val_btn.add_css_class("flat")
@@ -495,7 +498,7 @@ class CurrencyColumn(Gtk.Box):
         if is_math_expression(raw):
             val = evaluate_expression(raw)
             if val is not None:
-                self._copy_text(f"{raw} = {val:.6f}".rstrip("0").rstrip("."))
+                self._copy_text(f"{raw} = {val:.6f}".rstrip("0").rstrip(".") + f" {self.code}")
                 return
         self._copy_text(f"{raw} {self.code}")
 

@@ -43,7 +43,9 @@ from .chart import HistoryChartWidget
 from .currency_column import CurrencyColumn
 from .keypad import CalculatorKeypad
 from .markdown_view import populate_markdown_box, show_markdown_modal
-from .settings_dialog import SettingsDialog
+from .settings_dialog import SettingsDialog, choose_channel
+from .payment_editor import PaymentEditor
+from ..payments import card_cost, MARKETS
 from .theme import CHART_COLOR_PRESETS, ZOOM_STEPS, apply_theme
 
 DEFAULT_EXTRA_CURRENCIES = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "USD", "BRL"]
@@ -112,6 +114,21 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         if self.settings.auto_check_updates:
             GLib.idle_add(self._start_startup_update_check)
 
+    @staticmethod
+    def _selector():
+        frame = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        frame.add_css_class("coincalc-source-pill")
+        frame.set_halign(Gtk.Align.START)
+        pair = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        pair.add_css_class("linked")
+        first = Gtk.ToggleButton()
+        second = Gtk.ToggleButton(group=first)
+        for button in (first, second):
+            button.add_css_class("coincalc-mini-toggle")
+            pair.append(button)
+        frame.append(pair)
+        return frame, first, second
+
     def _build_ui(self) -> None:
         self._toast_overlay = Adw.ToastOverlay()
         self.set_content(self._toast_overlay)
@@ -123,22 +140,11 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         toolbar_view.add_top_bar(header)
 
         # Grouped source pill: [Fiat | Crypto] + active source dropdown
-        self.source_pill = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        self.source_pill.add_css_class("coincalc-source-pill")
-
-        src_view_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
-        src_view_box.add_css_class("linked")
-        self.src_fiat_btn = Gtk.ToggleButton()
-        self.src_fiat_btn.add_css_class("coincalc-mini-toggle")
-        self.src_crypto_btn = Gtk.ToggleButton(group=self.src_fiat_btn)
-        self.src_crypto_btn.add_css_class("coincalc-mini-toggle")
+        self.source_pill, self.src_fiat_btn, self.src_crypto_btn = self._selector()
         self.src_fiat_btn.set_active(self.settings.source_view != "crypto")
         self.src_crypto_btn.set_active(self.settings.source_view == "crypto")
         self.src_fiat_btn.connect("toggled", self._on_source_view_toggled, "fiat")
         self.src_crypto_btn.connect("toggled", self._on_source_view_toggled, "crypto")
-        src_view_box.append(self.src_fiat_btn)
-        src_view_box.append(self.src_crypto_btn)
-        self.source_pill.append(src_view_box)
 
         # Fiat source selector
         self.source_dropdown = Gtk.DropDown.new_from_strings([p.name for p in PROVIDERS])
@@ -165,14 +171,14 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self.tax_check = Gtk.CheckButton()
         self.tax_check.set_active(self.settings.wise_with_tax)
         self.tax_check.connect("toggled", self._on_tax_toggled)
-        header.pack_start(self.tax_check)
+
 
         # Right header controls (packed right-to-left: Settings at corner, Help, Chart, Desktop Shortcut, Refresh)
         self.settings_btn = Gtk.Button.new_from_icon_name("emblem-system-symbolic")
         self.settings_btn.connect("clicked", lambda _b: self.open_settings())
         header.pack_end(self.settings_btn)
 
-        self.help_btn = Gtk.Button.new_from_icon_name("dialog-question-symbolic")
+        self.help_btn = Gtk.Button(label="?")
         self.help_btn.connect("clicked", lambda _b: self.toggle_help())
         header.pack_end(self.help_btn)
 
@@ -209,6 +215,13 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         outside_click.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
         outside_click.connect("pressed", self._on_window_click_capture)
         self.add_controller(outside_click)
+
+        bar, self.exchange_btn, self.pay_btn = self._selector()
+        for btn, mode in ((self.exchange_btn, False), (self.pay_btn, True)):
+            btn.set_active(mode == self.settings.paying)
+            btn.connect("toggled", self._select_payment, mode)
+        bar.append(self.tax_check)
+        main_box.append(bar)
 
         # Columns container + Add button
         cols_outer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -403,6 +416,13 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 chart_color=self._get_chart_color_for_col(idx) if idx >= 1 else CHART_COLOR_PRESETS[0][1],
                 disabled_currencies=set(currencies) - {code},
             )
+            lang = self.settings.language
+            title = tr(lang, "target_cc" if self.settings.paying == (idx == 0) else "origin_cc")
+            heading = Gtk.Label(label=title+(f" {idx}" if idx else ""), wrap=True, xalign=0)
+            heading.add_css_class("heading")
+            col.prepend(heading)
+            if idx and self.settings.paying and code in MARKETS and currencies[0] in MARKETS:
+                col.insert_child_after(PaymentEditor(self.settings, code, self._recalculate_all), col.expr_label)
             col.set_removable(n > 2)
             col.set_active(idx == self.settings.active_column)
             self._columns.append(col)
@@ -429,11 +449,9 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 swap_btn.connect("clicked", lambda _b, i=idx: self._swap_adjacent(i))
                 self.columns_box.append(swap_btn)
 
-        active_idx = self.settings.active_column
-        if 0 <= active_idx < len(self._columns):
-            self._columns[active_idx].set_value_text(self.settings.last_amount)
-            self._recalculate_all()
-
+        self._columns[0].set_value_text(self.settings.last_amount)
+        self._recalculate_all()
+        self._update_window_geometry()
         self._update_tax_visibility()
         self._sync_column_constraints()
         self._refresh_chart()
@@ -446,7 +464,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._compact_fiat_dd.set_visible(is_fiat_view)
             self._compact_crypto_dd.set_visible(not is_fiat_view)
         info = PROVIDER_MAP.get(self.settings.source)
-        self.tax_check.set_visible(is_fiat_view and bool(info and info.supports_tax_option))
+        self.tax_check.set_visible(not self.settings.paying and is_fiat_view and bool(info and info.supports_tax_option))
 
     def _update_translations(self) -> None:
         lang = self.settings.language
@@ -457,7 +475,9 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._compact_fiat_btn.set_label(tr(lang, "cat_fiat"))
         self._compact_crypto_btn.set_label(tr(lang, "cat_crypto"))
         self._compact_src_title.set_text(tr(lang, "source"))
-        self.tax_check.set_label(tr(lang, "with_tax"))
+        self.exchange_btn.set_label(tr(lang, "exchange_mode"))
+        self.pay_btn.set_label(tr(lang, "pay_mode"))
+        self.tax_check.set_label(tr(lang, "wise_costs"))
         self.tax_check.set_tooltip_text(tr(lang, "with_tax_tooltip"))
         self.refresh_btn.set_tooltip_text(f"{tr(lang, 'refresh')} (Ctrl+R)")
         self.shortcut_btn.set_tooltip_text(tr(lang, "desktop_shortcut_btn_tooltip"))
@@ -503,7 +523,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         custom_h = 56 if (self.settings.mode == "advanced" and self.settings.chart_period == "custom") else 0
         chart_h = 330 if self.settings.mode == "advanced" else 0
         extra_h = (285 if self.settings.keypad_visible else 0) + chart_h + custom_h
-        target_w = max(760, base_w)
+        base_h = max(base_h, 402) + 70 + (336 if self.settings.paying else 0)
+        target_w = max(760, base_w, len(self.settings.currencies)*(325 if self.settings.paying else 275))
         target_h = max(340, base_h + extra_h)
         self._programmatic_resize = True
         self.set_default_size(target_w, target_h)
@@ -699,6 +720,9 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         lb = Gtk.ListBox()
         lb.add_css_class("boxed-list")
         lb.set_selection_mode(Gtk.SelectionMode.NONE)
+        about = Adw.ActionRow(title=tr(lang, "help_about"), icon_name="help-about-symbolic", activatable=True)
+        about.connect("activated", lambda _: SettingsDialog.show_about(win, lang))
+        lb.append(about)
         shortcuts_exp = Adw.ExpanderRow(
             title=tr(lang, "help_shortcuts"),
             subtitle=tr(lang, "settings_shortcuts"),
@@ -775,15 +799,14 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         if idx == self.settings.active_column:
             return
         self.settings.active_column = idx
-        self.settings.last_amount = self._columns[idx].get_value_text()
-        self.settings.save()
         for i, col in enumerate(self._columns):
             col.set_active(i == idx)
-        if self.settings.source == "wise":
-            self.refresh_rates()
 
     def _on_col_currency_changed(self, idx: int, code: str) -> None:
         self.settings.currencies[idx] = code
+        self._wise_fees = {}
+        if self.settings.paying:
+            self._rebuild_columns(False)
         self.settings.column_scales.pop(str(idx), None)
         self._chart_source_override = None
         if is_crypto(code):
@@ -816,13 +839,12 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
     def _on_col_value_changed(self, idx: int, text: str) -> None:
         self.settings.active_column = idx
-        self.settings.last_amount = text
-        self.settings.save()
         for i, col in enumerate(self._columns):
             col.set_active(i == idx)
-        self._recalculate_all()
-
-        if self.settings.source == "wise" and self.settings.wise_with_tax:
+        self._recalculate_all(edited=idx)
+        self.settings.last_amount = self._columns[0].get_value_text()
+        self.settings.save()
+        if self._use_wise():
             if self._wise_debounce_id:
                 GLib.source_remove(self._wise_debounce_id)
             self._wise_debounce_id = GLib.timeout_add(450, self._debounced_wise_refresh)
@@ -858,6 +880,11 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         if len(self.settings.currencies) <= 2:
             return
         self.settings.currencies.pop(idx)
+        self.settings.active_column = 0
+        for mapping in (self.settings.chart_line_colors, self.settings.column_scales):
+            remapped = {str(int(k)-(int(k)>idx)):v for k,v in mapping.items() if k.isdigit() and int(k)!=idx}
+            mapping.clear()
+            mapping.update(remapped)
         if self.settings.active_column >= len(self.settings.currencies):
             self.settings.active_column = 0
         self.settings.save()
@@ -983,107 +1010,96 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             return self._rates[tgt] / self._rates[src]
         return None
 
-    def _recalculate_all(self) -> None:
-        active_idx = self.settings.active_column
-        if not (0 <= active_idx < len(self._columns)):
+    def _select_payment(self, button, enabled):
+        if not button.get_active() or self.settings.paying == enabled:
             return
-        active_col = self._columns[active_idx]
-        active_code = active_col.code
-        active_scale = get_scale_factor(active_code, active_col.scale_name)
-        raw_amount = evaluate_expression(active_col.get_value_text())
-        amount = (raw_amount * active_scale) if raw_amount is not None else None
-        decimals = self.settings.decimals
+        s = self.settings
+        s.paying = enabled
+        s.active_column = 0
+        s.last_amount = self._columns[0].get_value_text()
+        self._wise_fees = {}
+        s.save()
+        self._rebuild_columns(False)
+        self._update_window_geometry()
+        self.refresh_rates()
 
-        for idx, col in enumerate(self._columns):
-            col_scale = get_scale_factor(col.code, col.scale_name)
-            if idx == active_idx:
-                col.set_tax_info("")
-                # Show direct -> inverse rate with first neighbor
-                other_idx = 1 if idx == 0 else 0
-                if other_idx < len(self._columns):
-                    other_code = self._columns[other_idx].code
-                    r = self._get_pair_rate(active_code, other_code)
-                    if r:
-                        col.set_rate_info(f"1 {active_code} = {r:.{decimals}f} {other_code}")
+    def _use_wise(self):
+        s = self.settings
+        return not s.paying and s.source == "wise" and s.wise_with_tax and s.source_view == "fiat"
+
+    def _direction(self, code):
+        s = self.settings
+        src = s.currencies[0]
+        rate = self._get_pair_rate(src, code)
+        if s.paying:
+            quote = card_cost(src, code, rate, s.cards.get(code, {}))
+            return (quote.factor if quote else None), quote
+        if self._use_wise() and self._base_currency == src and not (is_crypto(src) or is_crypto(code)):
+            fee = self._wise_fees.get(code)
+            if fee and fee.get("effective_rate", 0) > 0:
+                return fee["effective_rate"], fee
+        return rate, None
+
+    def _recalculate_all(self, edited=0):
+        if len(self._columns) < 2:
+            return
+        s = self.settings
+        lang = s.language
+        first = self._columns[0]
+        base = first.code
+        raw = evaluate_expression(self._columns[edited].get_value_text())
+        scale = get_scale_factor(base, first.scale_name)
+        amount = raw * scale if raw is not None else None
+        if edited:
+            field = self._columns[edited]
+            factor, _ = self._direction(field.code)
+            if raw is not None and not factor:
+                field.set_tax_info(tr(lang, "card_missing"))
+                return
+            amount = raw * get_scale_factor(field.code, field.scale_name) / factor if raw is not None else None
+            first.set_value_text(format_amount(amount / scale, s.decimals) if amount is not None else "")
+        self._cost_help = {}
+        first.set_tax_info("")
+        for i, col in enumerate(self._columns):
+            code = col.code
+            other = base if i else self._columns[1].code
+            unit = self._get_pair_rate(code, other)
+            if s.paying:
+                quoted = card_cost(base, code if i else other, self._get_pair_rate(base, code if i else other),
+                                   s.cards.get(code if i else other, {}))
+                unit = (1 / quoted.rate if i else quoted.rate) if quoted else None
+            col.set_rate_info(f"1 {code} = {unit:.{s.decimals}f} {other}" if unit else "")
+            if not i:
+                continue
+            rate = self._get_pair_rate(base, code)
+            factor, cost = self._direction(code)
+            if i != edited:
+                value = format_amount(amount * factor / get_scale_factor(code, col.scale_name), s.decimals) if amount is not None and factor else ("—" if amount is not None else "")
+                col.set_value_text(value)
+            note = detail = ""
+            if s.paying and (is_crypto(base) or is_crypto(code)):
+                note = tr(lang, "card_unavailable")
+            elif amount is not None and factor:
+                if s.paying and cost:
+                    note, detail = cost.explain(amount, code, lang, f"{s.source} · {self._updated_at}")
+                elif self._use_wise() and not (is_crypto(base) or is_crypto(code)):
+                    if cost and rate:
+                        pct = max(0, (1 - factor / rate) * 100)
+                        info = get_wise_tax_info(base, code, lang)
+                        note = f"Wise · −{amount*pct/100:.2f} {base} / −{amount*(rate-factor):.2f} {code} ({pct:.2f}%)"
+                        detail = f"{tr(lang, 'wise_aggregate')}\n\n{info.local_name}\n\n{note}\n\n{tr(lang, 'card_net')} · {amount*factor:.2f} {code}"
+                        if cost.get("send") != amount:
+                            note = tr(lang, "card_total") + " · " + note
                     else:
-                        col.set_rate_info("")
-                continue
-
-            if amount is None:
-                col.set_value_text("")
-                col.set_rate_info("")
-                col.set_tax_info("")
-                continue
-
-            rate = self._get_pair_rate(active_code, col.code)
-            if rate is None:
-                col.set_value_text("—")
-                col.set_rate_info("")
-                col.set_tax_info("")
-                continue
-
-            converted = (amount * rate) / col_scale
-            tax_note = ""
-            tax_tip = ""
-            if self.settings.source == "wise" and self.settings.wise_with_tax and self._wise_fees:
-                wf = None
-                fee_pct = 0.0
-                if col.code in self._wise_fees and active_code == self._base_currency:
-                    wf = self._wise_fees[col.code]
-                elif active_code in self._wise_fees and col.code == self._base_currency:
-                    wf = self._wise_fees[active_code]
-                elif col.code in self._wise_fees:
-                    wf = self._wise_fees[col.code]
-                elif self._wise_fees:
-                    wf = next(iter(self._wise_fees.values()))
-
-                if wf:
-                    eff = wf.get("effective_rate", rate)
-                    fee_pct = float(wf.get("fee_pct") or 0.0)
-                    if fee_pct <= 0 and rate > 0 and active_code == self._base_currency:
-                        fee_pct = max(0.0, (1.0 - (eff / rate)) * 100.0)
-                    if active_code == self._base_currency and col.code in self._wise_fees:
-                        converted = (amount * eff) / col_scale
-                    elif fee_pct > 0:
-                        converted = converted * max(0.0, 1.0 - fee_pct / 100.0)
-
-                    fee_val = float(wf.get("fee") or 0.0)
-                    if active_code != self._base_currency or wf.get("send") != amount or fee_val <= 0:
-                        fee_val = amount * (fee_pct / 100.0)
-                    conv_fee = fee_val * rate
-                    if fee_val > 0 or fee_pct > 0:
-                        orig_cur = get_currency(active_code)
-                        tgt_cur = get_currency(col.code)
-                        tinfo = get_wise_tax_info(active_code, col.code, self.settings.language)
-                        tax_note = (
-                            f"{tinfo.short_tag}: "
-                            f"-{orig_cur.symbol}{fee_val:.{min(decimals, 4)}f} / "
-                            f"-{tgt_cur.symbol}{conv_fee:.{min(decimals, 4)}f} (-{fee_pct:.2f}%)"
-                        )
-                        tax_tip = tinfo.summary
-
-            col.set_value_text(format_amount(converted, decimals))
-            inv = (1.0 / rate) if rate > 0 else 0.0
-            col.set_rate_info(f"1 {col.code} = {inv:.{decimals}f} {active_code}")
-            col.set_tax_info(tax_note, tooltip=tax_tip)
+                        note = tr(lang, "card_partial")
+                        detail = tr(lang, "wise_costs")+" · "+tr(lang, "card_missing")
+            if note:
+                self._cost_help[i] = f"{base} → {code}\n\n{detail or note}"
+            col.set_tax_info(note, tooltip=detail or note)
 
     def _on_wise_tax_help(self, idx: int) -> None:
-        if not (0 <= idx < len(self._columns)):
-            return
-        active_idx = self.settings.active_column
-        base_code = self._columns[active_idx].code if 0 <= active_idx < len(self._columns) else self.settings.currencies[0]
-        tgt_code = self._columns[idx].code
-        lang = self.settings.language
-        tinfo = get_wise_tax_info(base_code, tgt_code, lang)
-        md_lines = [
-            f"# {tinfo.short_tag}",
-            "",
-            f"- **{tr(lang, 'wise_tax_local_label')}:** {tinfo.local_name}",
-        ]
-        if tinfo.translated_name:
-            md_lines.append(f"- **{tr(lang, 'wise_tax_translated_label')}:** {tinfo.translated_name}")
-        md_lines.extend(["", tinfo.summary])
-        show_markdown_modal(self, tinfo.short_tag, "\n".join(md_lines))
+        if idx in self._cost_help:
+            show_markdown_modal(self, tr(self.settings.language, "card_costs"), self._cost_help[idx])
 
     def _format_column_summary(self, idx: int) -> str:
         active_idx = self.settings.active_column
@@ -1097,13 +1113,13 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         seq = self._fetch_seq
         source = self.settings.source
         crypto_source = self.settings.crypto_source
-        active_idx = self.settings.active_column
+        active_idx = 0
         base = self.settings.currencies[active_idx]
         currencies = list(self.settings.currencies)
         amt = evaluate_expression(self._columns[active_idx].get_value_text()) if self._columns else 1000.0
         scale = get_scale_factor(base, self._columns[active_idx].scale_name) if self._columns else 1.0
         send_amt = (amt * scale) if (amt is not None and amt > 0) else 1000.0
-        with_tax = self.settings.wise_with_tax
+        with_tax = self._use_wise()
 
         auto_fallback = self.settings.auto_fallback_source
 
@@ -1282,6 +1298,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         lang = self.settings.language
         ok, info = create_desktop_shortcut()
         if ok:
+            if hasattr(desktop_shortcut_exists, "cache_clear"):
+                desktop_shortcut_exists.cache_clear()
             self._sync_shortcut_button()
             self._toast_overlay.add_toast(Adw.Toast.new(tr(lang, "desktop_shortcut_created")))
         else:
@@ -1591,12 +1609,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
     def _start_startup_update_check(self) -> bool:
         def _worker() -> None:
-            res = check_for_updates()
+            res = check_for_updates(self.settings.update_channel)
             auto_err = ""
-            if res.status == "update_available" and self.settings.auto_update:
-                ok, err = attempt_auto_update(res)
-                if not ok:
-                    auto_err = err
             GLib.idle_add(self._on_startup_update_checked, res, auto_err)
 
         threading.Thread(target=_worker, daemon=True).start()
@@ -1604,6 +1618,9 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
     def _on_startup_update_checked(self, res: UpdateCheckResult, auto_err: str) -> bool:
         if res.status != "update_available":
+            return False
+        if res.alternate:
+            choose_channel(self, self.settings.language, res, lambda r: self._on_startup_update_checked(r, ""))
             return False
         self._pending_update = res
         self._auto_update_error = auto_err
@@ -1633,7 +1650,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         root_box.append(Adw.HeaderBar())
 
         header_info = Gtk.Label(
-            label=f"{tr(lang, 'update_popup_body')} v{__version__} → {res.latest_version}",
+            label=f"{tr(lang, 'update_popup_body')} v{__version__} → {res.latest_version} · {tr(lang,'channel_exp' if res.experimental else 'channel_stable')}",
             xalign=0.0,
             wrap=True,
         )
@@ -1742,8 +1759,16 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         elif response == "retry":
             self._trigger_update_action(res)
 
-    def _trigger_update_action(self, res: UpdateCheckResult) -> None:
-        if res.install_type == "flatpak":
+    def _trigger_update_action(self, res: UpdateCheckResult, confirmed=False) -> None:
+        if res.experimental and not confirmed:
+            lang = self.settings.language
+            prompt = Adw.MessageDialog(transient_for=self, heading=tr(lang, "channel_exp"), body=tr(lang, "channel_warn"))
+            prompt.add_response("cancel", tr(lang, "cancel_btn"))
+            prompt.add_response("yes", tr(lang, "yes_btn"))
+            prompt.connect("response", lambda _, key: self._trigger_update_action(res, True) if key=="yes" else None)
+            prompt.present()
+            return
+        if res.install_type == "flatpak" and not res.experimental and self.settings.auto_update:
             def _worker() -> None:
                 ok, err = attempt_auto_update(res)
                 if not ok:
@@ -1772,6 +1797,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         if self.settings.chart_source_sync == "auto":
             self._chart_source_override = None
         self._sync_shortcut_button()
+        self._rebuild_columns(False)
         self._sync_column_constraints()
         self._update_translations()
         self._sync_mode_ui()

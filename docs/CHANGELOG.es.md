@@ -14,6 +14,32 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **iOS (`.ipa` Sideload):** El sandbox de Apple prohíbe instalar `.ipa` programáticamente fuera de App Store; CoinCalc muestra un tutorial paso a paso (`AltStore` / `SideStore` / `Sideloadly`, con renovación cada 7 días para cuentas gratuitas) enlazando a GitHub Releases.
 - **macOS (`.dmg`) y Windows Portátil (`.zip`):** Abre GitHub Releases para descargar en lugar de reemplazo silencioso (`flatpak update` en Linux Flatpak). En macOS, si Gatekeeper bloquea la 1.ª apertura, haz clic derecho → **Abrir** (`xattr -cr /Applications/coincalc.app`).
 
+## [0.5.2.1] - 2026-12-17 (Experimental)
+
+### Funciones implementadas
+- **Todas las plataformas**
+  - Cambio y pago comparten un selector compacto en todas las fuentes. Solo Wise ofrece deducciones en el cambio. Compare cada moneda de facturación por red, país de emisión y emisor.
+
+### Mejoras de uso
+- **Todas las plataformas**
+  - Abra Acerca de desde Ayuda. Revise los costes y complete las comisiones si aparece un subtotal. Elija actualizaciones estables, experimentales o ambas.
+
+### Correcciones
+- **Todas las plataformas**
+  - Editar una alternativa recalcula el precio original. Al quitar una moneda intermedia, las demás conservan sus colores.
+
+### Seguridad y privacidad
+- **Todas las plataformas**
+  - Solo se necesitan preferencias de cálculo. Nunca introduzca el número de tarjeta.
+
+### Rendimiento
+- **Android · iOS**
+  - Los atajos de teclado se abren al instante en el móvil.
+
+### Documentación y CI/CD
+- **Todas las plataformas**
+  - El estudio de emisores abarca 38 monedas y 62 mercados. La disponibilidad y las tarifas dependen del producto. Cada plataforma experimental tiene paquetes propios.
+
 ## [0.5.2] - 2026-12-16
 
 ### Funciones Implementadas

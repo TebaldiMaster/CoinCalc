@@ -8,13 +8,29 @@
 
 **Nativer GTK 4 & Libadwaita Währungsrechner und Wechselkurs-Tracker für Linux.**
 
-[![Version](https://img.shields.io/badge/Version-0.5.2-blue.svg)](CHANGELOG.de.md)
+[![Version](https://img.shields.io/badge/Version-0.5.2.1-blue.svg)](CHANGELOG.de.md)
 [![Lizenz: MIT](https://img.shields.io/badge/Lizenz-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
 [![Libadwaita](https://img.shields.io/badge/Libadwaita-1.5%2B-3584E4.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
 
 </div>
+
+## CoinCalc 0.5.2.1
+
+| Plattform | 0.5.2.1 |
+| --- | --- |
+| Linux · GTK | Im persönlichen Test |
+| Android · Kotlin | Im persönlichen Test |
+| Windows · GTK + Flutter | Experimentell |
+| macOS · Flutter | Experimentell |
+| iOS · Flutter | Experimentell |
+
+Ein kompakter Schalter wechselt bei allen Quellen zwischen Umtausch und Zahlung. Nur Wise bietet Abzüge beim Umtausch. Jede Abrechnungswährung hat eigene Einstellungen für Kartennetz, Land und Herausgeber. Die Hilfe enthält die App-Informationen. Prüfen Sie die Kosten und ergänzen Sie fehlende Gebühren bei einer Zwischensumme. Wählen Sie stabile oder experimentelle Updates oder beide.
+
+Beim Bearbeiten einer Alternative wird der ursprüngliche Preis neu berechnet. Beim Entfernen einer mittleren Währung bleiben die Diagrammfarben erhalten. Tastenkürzel öffnen sich auf Mobilgeräten sofort.
+
+[Die Recherche umfasst 38 Währungen und 62 Märkte](issuers.md) · Android 0.4.4 (Experimentell) → 0.4.4.1 (Stabil)
 
 ---
 

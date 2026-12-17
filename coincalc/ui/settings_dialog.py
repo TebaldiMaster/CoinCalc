@@ -10,6 +10,8 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
+from .payment_editor import PaymentEditor
+from ..markets import MARKETS
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from .. import APP_NAME, __version__
@@ -75,7 +77,7 @@ class SettingsDialog(Adw.PreferencesWindow):
 
     def _build_ui(self) -> None:
         lang = self.settings.language
-        self.set_title(tr(lang, "settings"))
+        self.set_title(f"{tr(lang, 'settings')} · v{__version__} ({tr(lang, 'channel_exp')})")
 
         # Page 1: General
         self._general_page = Adw.PreferencesPage(
@@ -98,6 +100,12 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._calc_behavior_row.set_selected(1 if self.settings.desktop_calc_behavior == "auto" else 0)
         self._calc_behavior_row.connect("notify::selected", self._on_calc_behavior_changed)
         app_behavior_group.add(self._calc_behavior_row)
+
+        for code in self.settings.currencies[1:]:
+            if code in MARKETS:
+                row = Adw.ExpanderRow(title=f"{tr(lang, 'pay_mode')} · {code}")
+                row.add_row(PaymentEditor(self.settings, code, self._on_changed))
+                app_behavior_group.add(row)
 
         # Group 2: Sources and Charts
         sources_group = Adw.PreferencesGroup(title=tr(lang, "settings_group_sources_charts"))
@@ -144,6 +152,17 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._general_page.add(updates_group)
 
         # Auto-check updates switch
+        channels = ["both", "stable", "exp"]
+        channel = Adw.ComboRow(title=tr(lang, "update_channel"))
+        channel.set_model(Gtk.StringList.new([tr(lang, "channel_"+k) for k in channels]))
+        channel.set_selected(channels.index(self.settings.update_channel))
+        def change_channel(row, _):
+            self.settings.update_channel = channels[row.get_selected()]
+            self.settings.save()
+            self._pending_update = None
+            self._sync_update_banner()
+        channel.connect("notify::selected", change_channel)
+        updates_group.add(channel)
         self._auto_check_row = Adw.SwitchRow(
             title=tr(lang, "settings_auto_check"),
             subtitle=tr(lang, "settings_auto_check_sub"),
@@ -694,7 +713,7 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._updates_row.set_subtitle(tr(lang, "checking_updates"))
 
         def _worker() -> None:
-            res = check_for_updates()
+            res = check_for_updates(self.settings.update_channel)
             GLib.idle_add(self._on_updates_checked, res)
 
         threading.Thread(target=_worker, daemon=True).start()
@@ -707,7 +726,7 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._update_changes_row.set_visible(has_upd)
         if has_upd and res is not None:
             latest = res.latest_version.lstrip("vV")
-            sub = f"v{__version__} → v{latest}"
+            sub = f"v{__version__} → {res.latest_version} · {tr(lang, 'channel_exp' if res.experimental else 'channel_stable')}"
             if self._auto_update_error:
                 sub = f"{sub} · {tr(lang, 'update_auto_failed_title')}"
             self._update_invite_row.set_subtitle(sub)
@@ -739,6 +758,9 @@ class SettingsDialog(Adw.PreferencesWindow):
     def _on_updates_checked(self, res: UpdateCheckResult) -> bool:
         lang = self.settings.language
         self._check_updates_btn.set_sensitive(True)
+        if res.alternate:
+            choose_channel(self, lang, res, self._on_updates_checked)
+            return False
         if res.status == "not_configured":
             self._updates_row.set_subtitle(tr(lang, "updates_not_configured"))
         elif res.status == "up_to_date":
@@ -755,10 +777,13 @@ class SettingsDialog(Adw.PreferencesWindow):
         return False
 
     def _on_open_about(self, _row: Adw.ActionRow) -> None:
-        lang = self.settings.language
+        self.show_about(self, self.settings.language)
+
+    @staticmethod
+    def show_about(parent, lang):
         base_w, base_h = 450, 515
         win = Adw.Window(
-            transient_for=self,
+            transient_for=parent,
             modal=True,
             title=tr(lang, "help_about"),
             default_width=base_w,
@@ -783,7 +808,7 @@ class SettingsDialog(Adw.PreferencesWindow):
         name_lbl.add_css_class("title-2")
         box.append(name_lbl)
 
-        ver_lbl = Gtk.Label(label=tr(lang, "about_version"))
+        ver_lbl = Gtk.Label(label=f"{tr(lang, 'about_version')} · {tr(lang,'channel_exp')}")
         ver_lbl.add_css_class("dim-label")
         box.append(ver_lbl)
 
@@ -958,3 +983,13 @@ class SettingsDialog(Adw.PreferencesWindow):
         except Exception:
             text = "CHANGELOG file not found."
         self._show_markdown_window(tr(lang, "help_changelog"), text)
+
+def choose_channel(parent, lang, result, selected):
+    prompt = Adw.MessageDialog(transient_for=parent, heading=tr(lang, "update_channel"))
+    exp, result.alternate = result.alternate, None
+    choices = {"stable":result, "exp":exp}
+    for channel, option in choices.items():
+        prompt.add_response(channel, f"{tr(lang, 'channel_'+channel)} · {option.latest_version}")
+    prompt.add_response("cancel", tr(lang, "cancel_btn"))
+    prompt.connect("response", lambda _, key: selected(choices[key]) if key in choices else None)
+    prompt.present()

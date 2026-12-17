@@ -8,13 +8,29 @@
 
 **A native GTK 4 & Libadwaita currency calculator and exchange rate tracker for Linux.**
 
-[![Version](https://img.shields.io/badge/version-0.5.2-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.5.2.1-blue.svg)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
 [![Libadwaita](https://img.shields.io/badge/Libadwaita-1.5%2B-3584E4.svg)](https://gnome.pages.gitlab.gnome.org/libadwaita/)
 
 </div>
+
+## CoinCalc 0.5.2.1
+
+| Platform | 0.5.2.1 |
+| --- | --- |
+| Linux · GTK | In personal testing |
+| Android · Kotlin | In personal testing |
+| Windows · GTK + Flutter | Experimental |
+| macOS · Flutter | Experimental |
+| iOS · Flutter | Experimental |
+
+Exchange and Pay share a compact selector across sources. Only Wise offers deductions in Exchange. In Pay, compare individual billing currencies by network, issuing country and issuer. Open About from Help. Check the cost breakdown and fill in missing fees when the result is a subtotal. Choose stable updates, experimental updates or both.
+
+Editing a second amount recalculates the original price. Chart colors follow currencies when a middle card is removed. Mobile keyboard shortcuts expand immediately.
+
+[Issuer research covers 38 currencies and 62 markets](docs/issuers.md) · Android 0.4.4 (Experimental) → 0.4.4.1 (Stable)
 
 ---
 
