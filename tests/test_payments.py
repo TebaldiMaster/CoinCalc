@@ -38,6 +38,10 @@ class PaymentTest(unittest.TestCase):
         def item(tag, exp):
             return dict(tag_name=tag, prerelease=exp, html_url="https://github.com/TebaldiMaster/CoinCalc/releases/tag/"+tag)
         releases = [item("windows-v9.0", True), item("ios-v10.0", False), item("v2.0", False)]
+        current = [item("windows-v0.5.2.1-r2", True)]
+        self.assertEqual(select_release(current, "both", "source", "windows").status, "up_to_date")
+        current.append(item("windows-v0.5.2.1-r3", True))
+        self.assertEqual(select_release(current, "both", "source", "windows").latest_version, "windows-v0.5.2.1-r3")
         both = select_release(releases, "both", "source", "windows")
         self.assertEqual(both.latest_version, "v2.0")
         self.assertEqual(both.alternate.latest_version, "windows-v9.0")

@@ -513,13 +513,12 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             return
         base_w, base_h = self._simple_size
         has_scales = any(col.scale_box.get_visible() for col in self._columns)
-        has_tax_row = self.settings.source == "wise" and self.settings.wise_with_tax
-        if has_scales and has_tax_row:
-            base_h = max(base_h, 436)
+        has_tax_row = self._use_wise()
+        # A wrapped cost line plus the copy actions need their own space.
+        if has_tax_row:
+            base_h = max(base_h, 462 + (34 if has_scales else 0))
         elif has_scales:
-            base_h = max(base_h, 416)
-        elif has_tax_row:
-            base_h = max(base_h, 404)
+            base_h = max(base_h, 438)
         custom_h = 56 if (self.settings.mode == "advanced" and self.settings.chart_period == "custom") else 0
         chart_h = 330 if self.settings.mode == "advanced" else 0
         extra_h = (285 if self.settings.keypad_visible else 0) + chart_h + custom_h
@@ -573,6 +572,11 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._syncing_header_sources = False
         self.settings.save()
         self._update_tax_visibility()
+        if self._columns:
+            self._recalculate_all()
+            self._update_window_geometry()
+            if self._use_wise():
+                self.refresh_rates()
 
     def _on_source_changed(self, dropdown: Gtk.DropDown, _pspec) -> None:
         idx = dropdown.get_selected()
@@ -591,7 +595,10 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             log_event("SOURCE", f"Changed fiat source to {self.settings.source}")
             self.settings.save()
             self._update_tax_visibility()
+            self._wise_fees = {}
             self._load_cached_rates()
+            self._recalculate_all()
+            self._update_window_geometry()
             self.refresh_rates()
             self._refresh_chart()
 
@@ -805,9 +812,9 @@ class CoinCalcWindow(Adw.ApplicationWindow):
     def _on_col_currency_changed(self, idx: int, code: str) -> None:
         self.settings.currencies[idx] = code
         self._wise_fees = {}
+        self.settings.column_scales.pop(str(idx), None)
         if self.settings.paying:
             self._rebuild_columns(False)
-        self.settings.column_scales.pop(str(idx), None)
         self._chart_source_override = None
         if is_crypto(code):
             self.settings.source_view = "crypto"
@@ -879,6 +886,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
     def _on_col_remove(self, idx: int) -> None:
         if len(self.settings.currencies) <= 2:
             return
+        if idx == 0:
+            self.settings.last_amount = self._columns[1].get_value_text()
         self.settings.currencies.pop(idx)
         self.settings.active_column = 0
         for mapping in (self.settings.chart_line_colors, self.settings.column_scales):
