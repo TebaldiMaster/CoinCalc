@@ -8,7 +8,7 @@
   <meta name="description" content="CoinCalc — Conversor de moedas fiduciárias e criptomoedas com calculadora integrada, Wise com IOF, gráficos históricos e total privacidade.">
   <meta property="og:title" content="CoinCalc — Conversor Multiplataforma de Moedas &amp; Cripto">
   <meta property="og:description" content="Linux GTK 4, Windows, Android, iOS e macOS. Código aberto (MIT), cache offline e zero telemetria.">
-  <meta property="og:image" content="assets/screenshots/04_advanced_chart.png">
+  <meta property="og:image" content="assets/screenshots/linux-hero.png">
   <link rel="icon" type="image/svg+xml" href="assets/coincalc.svg">
   <title>CoinCalc — Multi-Platform Currency &amp; Crypto Calculator</title>
   <link rel="stylesheet" href="styles.css">
@@ -24,7 +24,7 @@
       <nav class="nav-links" aria-label="Navegação principal">
         <a href="#features" data-i18n="nav_features">Recursos</a>
         <a href="#downloads" data-i18n="nav_downloads">Downloads</a>
-        <a href="#screenshots" data-i18n="nav_screenshots">Screenshots</a>
+        <a href="#screenshots" data-i18n="nav_screenshots">Demonstrações</a>
         <a href="#feedback" data-i18n="nav_feedback">Feedback</a>
       </nav>
       <div class="nav-actions">
@@ -52,7 +52,10 @@
           <p class="hero-sub" data-i18n="hero_sub">Compare até 4 moedas simultaneamente com motores fiduciários e cripto ao mesmo tempo, Wise com IOF/tarifa detalhada, expressões matemáticas e gráficos históricos em Cairo e Flutter.</p>
           <div class="hero-cta">
             <a id="smart-os-cta" class="btn btn-primary" href="#downloads">
-              <span data-i18n="hero_cta_os">Baixar para seu sistema</span>
+              <span data-i18n="hero_cta_os">Baixar versão estável</span>
+            </a>
+            <a id="smart-os-exp-cta" class="btn btn-outline btn-sm" href="#downloads">
+              <span data-i18n="hero_cta_exp">Baixar experimental</span>
             </a>
             <a class="btn btn-outline" href="https://github.com/TebaldiMaster/CoinCalc" target="_blank" rel="noopener noreferrer" data-i18n="hero_cta_repo">Ver no GitHub</a>
             <a class="btn btn-ghost" href="https://github.com/TebaldiMaster/CoinCalc/releases" target="_blank" rel="noopener noreferrer" data-i18n="hero_cta_releases">Todas as Releases</a>
@@ -61,7 +64,9 @@
         </div>
         <div class="hero-visual">
           <div class="window-frame">
-            <img src="assets/screenshots/04_advanced_chart.png" alt="CoinCalc Modo Avançado com Gráfico Histórico" loading="eager">
+            <a class="demo-link" href="assets/screenshots/linux-hero.png">
+              <img src="assets/screenshots/linux-hero.png" width="1000" height="755" alt="CoinCalc no Linux com dólar, real e gráfico anual" data-i18n-alt="shot_hero" fetchpriority="high" loading="eager">
+            </a>
           </div>
         </div>
       </div>
@@ -97,7 +102,7 @@
         <div class="downloads-head">
           <div>
             <h2 class="section-title" data-i18n="dl_title">Downloads &amp; Releases</h2>
-            <p class="section-sub" id="release-status-text" data-i18n="dl_sub">Pacotes oficiais gerados via GitHub Actions para todas as plataformas.</p>
+            <p class="section-sub" id="release-status-text" data-i18n="dl_sub">Para o dia a dia, escolha a versão estável. A experimental traz novidades em teste e pode apresentar falhas.</p>
           </div>
           <a id="release-tag-link" class="btn btn-outline" href="https://github.com/TebaldiMaster/CoinCalc/releases/latest" target="_blank" rel="noopener noreferrer">
             <span data-i18n="dl_release_btn">Release mais recente</span>
@@ -332,26 +337,127 @@
 
     <section id="screenshots" class="section">
       <div class="container">
-        <h2 class="section-title" data-i18n="shots_title">Interface em Ação</h2>
-        <p class="section-sub" data-i18n="shots_sub">Capturas reais do CoinCalc em GTK 4 + Libadwaita.</p>
-        <div class="shots-grid">
-          <figure class="card shot-card">
-            <img src="assets/screenshots/01_simple_fiat.png" alt="Wise com imposto e dedução detalhada" loading="lazy">
-            <figcaption data-i18n="shot_1">Modo Simples · Wise com IOF/tarifa detalhada</figcaption>
-          </figure>
-          <figure class="card shot-card">
-            <img src="assets/screenshots/02_simple_crypto.png" alt="Conversão USD para Bitcoin com escalas" loading="lazy">
-            <figcaption data-i18n="shot_2">Modo Simples · Criptomoedas e escalas (BTC / mBTC / sat)</figcaption>
-          </figure>
-          <figure class="card shot-card">
-            <img src="assets/screenshots/03_keypad_open.png" alt="Teclado da calculadora integrado" loading="lazy">
-            <figcaption data-i18n="shot_3">Calculadora integrada e teclado retrátil</figcaption>
-          </figure>
-          <figure class="card shot-card">
-            <img src="assets/screenshots/04_advanced_chart.png" alt="Modo Avançado com gráfico histórico" loading="lazy">
-            <figcaption data-i18n="shot_4">Modo Gráficos · Gráficos históricos interativos (Ctrl+G)</figcaption>
-          </figure>
+        <h2 class="section-title" data-i18n="shots_title">Demonstrações</h2>
+        <p class="section-sub" data-i18n="shots_sub">Escolha a plataforma e toque em uma imagem para ampliar. Capturas reais do CoinCalc v0.5.2.</p>
+        <div class="demo-switch" hidden>
+          <button type="button" data-platform="linux" aria-controls="demo-linux">Linux</button>
+          <button type="button" data-platform="android" aria-controls="demo-android">Android</button>
         </div>
+        <div id="demo-linux">
+          <h3 class="sr-only">Linux</h3>
+          <div class="shots-grid">
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_tax">Confira as deduções da Wise</figcaption>
+              <a class="demo-link" href="assets/screenshots/linux-taxa.png">
+                <img src="assets/screenshots/linux-taxa.png" width="1000" height="784" alt="Confira as deduções da Wise" data-i18n-alt="shot_tax" loading="lazy" decoding="async">
+              </a>
+            </figure>
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_calc">Calcule sem sair da conversão</figcaption>
+              <a class="demo-link" href="assets/screenshots/linux-calc.png">
+                <img src="assets/screenshots/linux-calc.png" width="956" height="676" alt="Calcule sem sair da conversão" data-i18n-alt="shot_calc" loading="lazy" decoding="async">
+              </a>
+            </figure>
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_three">Compare três moedas</figcaption>
+              <a class="demo-link" href="assets/screenshots/linux-tres.png">
+                <img src="assets/screenshots/linux-tres.png" width="1180" height="385" alt="Compare três moedas" data-i18n-alt="shot_three" loading="lazy" decoding="async">
+              </a>
+            </figure>
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_four">Veja quatro moedas de uma vez</figcaption>
+              <a class="demo-link" href="assets/screenshots/linux-quatro.png">
+                <img src="assets/screenshots/linux-quatro.png" width="1340" height="385" alt="Veja quatro moedas de uma vez" data-i18n-alt="shot_four" loading="lazy" decoding="async">
+              </a>
+            </figure>
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_quotes">Escolha a fonte da cotação</figcaption>
+              <a class="demo-link" href="assets/screenshots/linux-fontes.png">
+                <img src="assets/screenshots/linux-fontes.png" width="1010" height="765" alt="Escolha a fonte da cotação" data-i18n-alt="shot_quotes" loading="lazy" decoding="async">
+              </a>
+            </figure>
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_history">Troque a fonte do gráfico</figcaption>
+              <a class="demo-link" href="assets/screenshots/linux-historico.png">
+                <img src="assets/screenshots/linux-historico.png" width="1010" height="765" alt="Troque a fonte do gráfico" data-i18n-alt="shot_history" loading="lazy" decoding="async">
+              </a>
+            </figure>
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_light">Veja o tema claro</figcaption>
+              <a class="demo-link" href="assets/screenshots/linux-claro.png">
+                <img src="assets/screenshots/linux-claro.png" width="1000" height="755" alt="Veja o tema claro" data-i18n-alt="shot_light" loading="lazy" decoding="async">
+              </a>
+            </figure>
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_color">Personalize as cores do gráfico</figcaption>
+              <a class="demo-link" href="assets/screenshots/linux-verde.png">
+                <img src="assets/screenshots/linux-verde.png" width="1000" height="755" alt="Personalize as cores do gráfico" data-i18n-alt="shot_color" loading="lazy" decoding="async">
+              </a>
+            </figure>
+          </div>
+        </div>
+        <div id="demo-android">
+          <h3 class="sr-only">Android</h3>
+          <div class="shots-grid">
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_glass">Converta no tema Glass</figcaption>
+              <a class="demo-link" href="assets/screenshots/android-glass.webp">
+                <img src="assets/screenshots/android-glass.webp" width="1080" height="2400" alt="Converta no tema Glass" data-i18n-alt="shot_glass" loading="lazy" decoding="async">
+              </a>
+            </figure>
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_calc">Calcule sem sair da conversão</figcaption>
+              <a class="demo-link" href="assets/screenshots/android-calc.webp">
+                <img src="assets/screenshots/android-calc.webp" width="1080" height="2400" alt="Calcule sem sair da conversão" data-i18n-alt="shot_calc" loading="lazy" decoding="async">
+              </a>
+            </figure>
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_three">Compare três moedas</figcaption>
+              <a class="demo-link" href="assets/screenshots/android-tres.webp">
+                <img src="assets/screenshots/android-tres.webp" width="1080" height="2400" alt="Compare três moedas" data-i18n-alt="shot_three" loading="lazy" decoding="async">
+              </a>
+            </figure>
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_four">Veja quatro moedas de uma vez</figcaption>
+              <a class="demo-link" href="assets/screenshots/android-quatro.webp">
+                <img src="assets/screenshots/android-quatro.webp" width="1080" height="2400" alt="Veja quatro moedas de uma vez" data-i18n-alt="shot_four" loading="lazy" decoding="async">
+              </a>
+            </figure>
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_quotes">Escolha a fonte da cotação</figcaption>
+              <a class="demo-link" href="assets/screenshots/android-fontes.webp">
+                <img src="assets/screenshots/android-fontes.webp" width="1080" height="2400" alt="Escolha a fonte da cotação" data-i18n-alt="shot_quotes" loading="lazy" decoding="async">
+              </a>
+            </figure>
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_history">Troque a fonte do gráfico</figcaption>
+              <a class="demo-link" href="assets/screenshots/android-historico.webp">
+                <img src="assets/screenshots/android-historico.webp" width="1080" height="2400" alt="Troque a fonte do gráfico" data-i18n-alt="shot_history" loading="lazy" decoding="async">
+              </a>
+            </figure>
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_light">Veja o tema claro</figcaption>
+              <a class="demo-link" href="assets/screenshots/android-claro.webp">
+                <img src="assets/screenshots/android-claro.webp" width="1080" height="2400" alt="Veja o tema claro" data-i18n-alt="shot_light" loading="lazy" decoding="async">
+              </a>
+            </figure>
+            <figure class="card shot-card">
+              <figcaption data-i18n="shot_color">Personalize as cores do gráfico</figcaption>
+              <a class="demo-link" href="assets/screenshots/android-verde.webp">
+                <img src="assets/screenshots/android-verde.webp" width="1080" height="2400" alt="Personalize as cores do gráfico" data-i18n-alt="shot_color" loading="lazy" decoding="async">
+              </a>
+            </figure>
+          </div>
+        </div>
+        <dialog id="demo-viewer" aria-labelledby="demo-title">
+          <form class="demo-controls" method="dialog">
+            <span id="demo-title" aria-live="polite"></span>
+            <button class="icon-btn" type="button" id="demo-previous" data-i18n-title="shot_previous" aria-label="Imagem anterior">←</button>
+            <button class="icon-btn" type="button" id="demo-next" data-i18n-title="shot_next" aria-label="Próxima imagem">→</button>
+            <button class="icon-btn" type="submit" data-i18n-title="shot_close" aria-label="Fechar imagem" autofocus>×</button>
+          </form>
+          <img alt="">
+        </dialog>
       </div>
     </section>
 

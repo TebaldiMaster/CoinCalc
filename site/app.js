@@ -69,13 +69,14 @@
     pt_BR: {
       nav_features: 'Recursos',
       nav_downloads: 'Downloads',
-      nav_screenshots: 'Screenshots',
+      nav_screenshots: 'Demonstrações',
       nav_feedback: 'Feedback',
       nav_github: 'GitHub',
       hero_badge: 'MIT Open Source · Zero Telemetria · Cache Offline',
       hero_title: 'Conversor de Moedas, Criptomoedas e Calculadora Multiplataforma',
       hero_sub: 'Compare até 4 moedas simultaneamente com fontes fiduciárias e cripto ao mesmo tempo, Wise com IOF/tarifa detalhada, expressões matemáticas e gráficos históricos.',
-      hero_cta_os: 'Baixar para seu sistema',
+      hero_cta_os: 'Baixar versão estável',
+      hero_cta_exp: 'Baixar experimental',
       hero_cta_repo: 'Ver no GitHub',
       hero_cta_releases: 'Todas as Releases',
       features_title: 'Principais Recursos',
@@ -89,7 +90,7 @@
       f4_title: 'Gráficos Históricos & Cache Offline',
       f4_desc: 'Períodos de 1h, 24h, Semana, Mês, Ano e Década com mínima, máxima, variação % e tooltip interativo. Cache local funciona mesmo sem internet.',
       dl_title: 'Downloads & Releases',
-      dl_sub: 'Pacotes oficiais gerados via GitHub Actions para todas as plataformas.',
+      dl_sub: 'Para o dia a dia, escolha a versão estável. A experimental traz novidades em teste e pode apresentar falhas.',
       dl_release_btn: 'Release mais recente',
       dl_linux_desc: 'Interface nativa Zorin OS / GNOME com atalhos de teclado e alto desempenho.',
       dl_win_desc: 'Escolha entre instalador (.exe) ou portátil (.zip) com visual inspirado no Layout Zorin OS (GTK 4) ou Layout Material You (Flutter).',
@@ -135,12 +136,21 @@
       inst_ios_trust: '2. Se o iOS exibir aviso de desenvolvedor não confiável ao abrir, acesse Ajustes → Geral → VPN e Gerenciamento de Dispositivos → Confiar. Contas gratuitas exigem renovação a cada 7 dias.',
       inst_macos_p: '1. Baixe e abra CoinCalc-macOS.dmg, depois arraste o CoinCalc para a pasta Aplicativos.',
       inst_macos_gate: '2. Se o Gatekeeper bloquear a 1ª abertura, clique com o Botão Direito → Abrir (ou execute no Terminal):',
-      shots_title: 'Interface em Ação',
-      shots_sub: 'Capturas reais do CoinCalc em GTK 4 + Libadwaita.',
-      shot_1: 'Modo Simples · Wise com IOF/tarifa detalhada',
-      shot_2: 'Modo Simples · Criptomoedas e escalas (BTC / mBTC / sat)',
-      shot_3: 'Calculadora integrada e teclado retrátil',
-      shot_4: 'Modo Gráficos · Gráficos históricos interativos (Ctrl+G)',
+      shots_title: 'Demonstrações',
+      shots_sub: 'Escolha a plataforma e toque em uma imagem para ampliar. Capturas reais do CoinCalc v0.5.2.',
+      shot_hero: 'CoinCalc no Linux com dólar, real e gráfico anual',
+      shot_quotes: 'Escolha a fonte da cotação',
+      shot_history: 'Troque a fonte do gráfico',
+      shot_three: 'Compare três moedas',
+      shot_four: 'Veja quatro moedas de uma vez',
+      shot_tax: 'Confira as deduções da Wise',
+      shot_calc: 'Calcule sem sair da conversão',
+      shot_light: 'Veja o tema claro',
+      shot_color: 'Personalize as cores do gráfico',
+      shot_glass: 'Converta no tema Glass',
+      shot_previous: 'Imagem anterior',
+      shot_next: 'Próxima imagem',
+      shot_close: 'Fechar imagem',
       fb_title: 'Feedback & Suporte',
       fb_sub: 'Escolha enviar uma mensagem por e-mail diretamente pelo formulário abaixo ou abrir uma issue pública no GitHub.',
       fb_email_tab: 'Enviar Feedback por E-mail (direto na página)',
@@ -184,13 +194,14 @@
     en: {
       nav_features: 'Features',
       nav_downloads: 'Downloads',
-      nav_screenshots: 'Screenshots',
+      nav_screenshots: 'Demos',
       nav_feedback: 'Feedback',
       nav_github: 'GitHub',
       hero_badge: 'MIT Open Source · Zero Telemetry · Offline Cache',
       hero_title: 'Multi-Platform Currency, Crypto Converter & Financial Calculator',
       hero_sub: 'Compare up to 4 currencies simultaneously with fiat and crypto providers running together, Wise fee/tax breakdown, math expressions, and historical charts.',
-      hero_cta_os: 'Download for your OS',
+      hero_cta_os: 'Download stable',
+      hero_cta_exp: 'Download experimental',
       hero_cta_repo: 'View on GitHub',
       hero_cta_releases: 'All Releases',
       features_title: 'Core Features',
@@ -204,7 +215,7 @@
       f4_title: 'Interactive Charts & Offline Cache',
       f4_desc: '1h, 24h, Week, Month, Year, and Decade timeframes with min/max/variation % stats and hover tooltips. Local JSON cache works offline.',
       dl_title: 'Downloads & Releases',
-      dl_sub: 'Official builds published via GitHub Actions for all platforms.',
+      dl_sub: 'Choose the stable version for everyday use. The experimental version includes new features under testing and may have bugs.',
       dl_release_btn: 'Latest Release',
       dl_linux_desc: 'Native Zorin OS / GNOME GTK 4 + Libadwaita app with keyboard shortcuts.',
       dl_win_desc: 'Choose between the installer (.exe) or portable package (.zip) styled with Zorin OS Layout (GTK 4) or Material You Layout (Flutter).',
@@ -250,12 +261,21 @@
       inst_ios_trust: '2. If iOS shows an Untrusted Developer prompt, open Settings → General → VPN & Device Management → Trust. Free Apple accounts require re-signing every 7 days.',
       inst_macos_p: '1. Download and open CoinCalc-macOS.dmg, then drag CoinCalc into Applications.',
       inst_macos_gate: '2. If Gatekeeper blocks first launch, Right-click → Open (or run in Terminal):',
-      shots_title: 'Interface in Action',
-      shots_sub: 'Real screenshots of CoinCalc running on GTK 4 + Libadwaita.',
-      shot_1: 'Simple Mode · Wise with fee & tax deduction details',
-      shot_2: 'Simple Mode · Cryptocurrencies and sub-unit scales',
-      shot_3: 'Built-in math calculator and collapsible keypad',
-      shot_4: 'Charts Mode · Interactive historical charts (Ctrl+G)',
+      shots_title: 'Demos',
+      shots_sub: 'Choose a platform and select an image to enlarge it. Actual screenshots from CoinCalc v0.5.2.',
+      shot_hero: 'CoinCalc on Linux with USD, BRL and a one-year chart',
+      shot_quotes: 'Choose an exchange rate provider',
+      shot_history: 'Switch chart data providers',
+      shot_three: 'Compare three currencies',
+      shot_four: 'See four currencies at once',
+      shot_tax: 'Check Wise deductions',
+      shot_calc: 'Calculate while converting',
+      shot_light: 'Try the light theme',
+      shot_color: 'Customize chart colors',
+      shot_glass: 'Convert with the Glass theme',
+      shot_previous: 'Previous image',
+      shot_next: 'Next image',
+      shot_close: 'Close image',
       fb_title: 'Feedback & Support',
       fb_sub: 'Send an email message directly from the form below or open a public issue on GitHub.',
       fb_email_tab: 'Send Feedback by Email (directly on page)',
@@ -299,13 +319,14 @@
     es: {
       nav_features: 'Funciones',
       nav_downloads: 'Descargas',
-      nav_screenshots: 'Capturas',
+      nav_screenshots: 'Demostraciones',
       nav_feedback: 'Comentarios',
       nav_github: 'GitHub',
       hero_badge: 'MIT Open Source · Cero Telemetría · Caché Offline',
       hero_title: 'Conversor de Divisas, Cripto y Calculadora Multiplataforma',
       hero_sub: 'Compara hasta 4 divisas con fuentes fiduciarias y cripto simultáneas, desglose de impuestos en Wise, expresiones matemáticas y gráficos históricos.',
-      hero_cta_os: 'Descargar para tu sistema',
+      hero_cta_os: 'Descargar versión estable',
+      hero_cta_exp: 'Descargar experimental',
       hero_cta_repo: 'Ver en GitHub',
       hero_cta_releases: 'Todas las Releases',
       features_title: 'Funciones Principales',
@@ -319,7 +340,7 @@
       f4_title: 'Gráficos Históricos y Caché Offline',
       f4_desc: 'Períodos de 1h, 24h, Semana, Mes, Año y Década con mínima, máxima, variación % y tooltip interactivo. La caché JSON funciona sin conexión.',
       dl_title: 'Descargas y Releases',
-      dl_sub: 'Paquetes oficiales compilados mediante GitHub Actions para todas las plataformas.',
+      dl_sub: 'Elige la versión estable para el uso diario. La experimental incluye novedades en pruebas y puede tener errores.',
       dl_release_btn: 'Última Release',
       dl_linux_desc: 'Interfaz nativa Zorin OS / GNOME GTK 4 + Libadwaita con atajos de teclado.',
       dl_win_desc: 'Elige entre instalador (.exe) o portátil (.zip) con Layout Zorin OS (GTK 4) o Layout Material You (Flutter).',
@@ -365,12 +386,21 @@
       inst_ios_trust: '2. Si iOS muestra "Desarrollador no confiable", ve a Ajustes → General → VPN y gestión de dispositivos → Confiar. Las cuentas gratuitas requieren renovar cada 7 días.',
       inst_macos_p: '1. Descarga y abre CoinCalc-macOS.dmg, y arrastra CoinCalc a la carpeta Aplicaciones.',
       inst_macos_gate: '2. Si Gatekeeper bloquea la apertura inicial, haz Clic derecho → Abrir (o ejecuta en Terminal):',
-      shots_title: 'Interfaz en Acción',
-      shots_sub: 'Capturas reales de CoinCalc en GTK 4 + Libadwaita.',
-      shot_1: 'Modo Simple · Wise con desglose de tarifa e impuesto',
-      shot_2: 'Modo Simple · Criptomonedas y escalas de subunidades',
-      shot_3: 'Calculadora matemática integrada y teclado retráctil',
-      shot_4: 'Modo Gráficos · Gráficos históricos interactivos (Ctrl+G)',
+      shots_title: 'Demostraciones',
+      shots_sub: 'Elige una plataforma y toca una imagen para ampliarla. Capturas reales de CoinCalc v0.5.2.',
+      shot_hero: 'CoinCalc en Linux con dólares, reales y un gráfico anual',
+      shot_quotes: 'Elige la fuente del tipo de cambio',
+      shot_history: 'Cambia la fuente del gráfico',
+      shot_three: 'Compara tres monedas',
+      shot_four: 'Consulta cuatro monedas a la vez',
+      shot_tax: 'Consulta las deducciones de Wise',
+      shot_calc: 'Calcula sin salir de la conversión',
+      shot_light: 'Prueba el tema claro',
+      shot_color: 'Personaliza los colores del gráfico',
+      shot_glass: 'Convierte con el tema Glass',
+      shot_previous: 'Imagen anterior',
+      shot_next: 'Imagen siguiente',
+      shot_close: 'Cerrar imagen',
       fb_title: 'Comentarios y Soporte',
       fb_sub: 'Envía un correo directamente desde el formulario o abre un issue público en GitHub.',
       fb_email_tab: 'Enviar comentarios por correo (en esta página)',
@@ -414,13 +444,14 @@
     de: {
       nav_features: 'Funktionen',
       nav_downloads: 'Downloads',
-      nav_screenshots: 'Screenshots',
+      nav_screenshots: 'Demos',
       nav_feedback: 'Feedback',
       nav_github: 'GitHub',
       hero_badge: 'MIT Open Source · Keine Telemetrie · Offline-Cache',
       hero_title: 'Plattformübergreifender Währungs-, Krypto-Umrechner & Rechner',
       hero_sub: 'Vergleichen Sie bis zu 4 Währungen gleichzeitig mit Fiat- & Krypto-Quellen, Wise-Gebührenübersicht, Mathe-Ausdrücken und Verlaufsdiagrammen.',
-      hero_cta_os: 'Für Ihr System laden',
+      hero_cta_os: 'Stabile Version laden',
+      hero_cta_exp: 'Testversion laden',
       hero_cta_repo: 'Auf GitHub ansehen',
       hero_cta_releases: 'Alle Releases',
       features_title: 'Hauptfunktionen',
@@ -434,7 +465,7 @@
       f4_title: 'Interaktive Diagramme & Offline-Cache',
       f4_desc: 'Zeiträume 1h, 24h, Woche, Monat, Jahr und Jahrzehnt mit Min/Max/Änderung % und Tooltip. Lokaler JSON-Cache funktioniert auch offline.',
       dl_title: 'Downloads & Releases',
-      dl_sub: 'Offizielle Pakete über GitHub Actions für alle Plattformen.',
+      dl_sub: 'Die stabile Version ist für den Alltag empfohlen. Die experimentelle Version enthält neue Funktionen im Test und kann Fehler aufweisen.',
       dl_release_btn: 'Neuestes Release',
       dl_linux_desc: 'Natives Zorin OS / GNOME GTK 4 + Libadwaita Design mit Tastenkürzeln.',
       dl_win_desc: 'Wählen Sie Installer (.exe) oder portables Paket (.zip) mit Zorin OS Layout (GTK 4) oder Material You Layout (Flutter).',
@@ -480,12 +511,21 @@
       inst_ios_trust: '2. Bei „Nicht vertrauenswürdiger Entwickler“ öffnen Sie Einstellungen → Allgemein → VPN & Geräteverwaltung → Vertrauen. Kostenlose Konten erfordern eine Erneuerung alle 7 Tage.',
       inst_macos_p: '1. Laden und öffnen Sie CoinCalc-macOS.dmg und ziehen Sie CoinCalc in „Programme“.',
       inst_macos_gate: '2. Falls Gatekeeper beim ersten Start blockiert: Rechtsklick → Öffnen (oder im Terminal ausführen):',
-      shots_title: 'Oberfläche in Aktion',
-      shots_sub: 'Echte Screenshots von CoinCalc mit GTK 4 + Libadwaita.',
-      shot_1: 'Einfacher Modus · Wise mit Gebühren- & Steueraufschlüsselung',
-      shot_2: 'Einfacher Modus · Kryptowährungen & Untereinheiten',
-      shot_3: 'Integrierter Rechner & ausklappbares Tastenfeld',
-      shot_4: 'Diagramm-Modus · Interaktive Verlaufsdiagramme (Ctrl+G)',
+      shots_title: 'Demos',
+      shots_sub: 'Plattform auswählen und zum Vergrößern auf ein Bild klicken. Originalaufnahmen von CoinCalc v0.5.2.',
+      shot_hero: 'CoinCalc unter Linux mit US-Dollar, Real und Jahreschart',
+      shot_quotes: 'Kursquelle auswählen',
+      shot_history: 'Datenquelle des Diagramms wechseln',
+      shot_three: 'Drei Währungen vergleichen',
+      shot_four: 'Vier Währungen auf einen Blick',
+      shot_tax: 'Abzüge bei Wise prüfen',
+      shot_calc: 'Beim Umrechnen direkt rechnen',
+      shot_light: 'Helles Design ansehen',
+      shot_color: 'Diagrammfarben anpassen',
+      shot_glass: 'Umrechnen im Glass-Design',
+      shot_previous: 'Vorheriges Bild',
+      shot_next: 'Nächstes Bild',
+      shot_close: 'Bild schließen',
       fb_title: 'Feedback & Support',
       fb_sub: 'Senden Sie eine E-Mail direkt über das Formular oder eröffnen Sie ein öffentliches Issue auf GitHub.',
       fb_email_tab: 'Feedback per E-Mail senden (direkt hier)',
@@ -529,13 +569,14 @@
     fr: {
       nav_features: 'Fonctionnalités',
       nav_downloads: 'Téléchargements',
-      nav_screenshots: 'Captures',
+      nav_screenshots: 'Démonstrations',
       nav_feedback: 'Avis',
       nav_github: 'GitHub',
       hero_badge: 'MIT Open Source · Zéro Télémétrie · Cache Hors Ligne',
       hero_title: 'Convertisseur de Devises, Crypto et Calculatrice Multiplateforme',
       hero_sub: 'Comparez jusqu’à 4 devises simultanément avec sources fiat et crypto, détail des frais Wise, expressions mathématiques et graphiques historiques.',
-      hero_cta_os: 'Télécharger pour votre système',
+      hero_cta_os: 'Télécharger la version stable',
+      hero_cta_exp: 'Version expérimentale',
       hero_cta_repo: 'Voir sur GitHub',
       hero_cta_releases: 'Toutes les Releases',
       features_title: 'Fonctionnalités Principales',
@@ -549,7 +590,7 @@
       f4_title: 'Graphiques Interactifs & Cache Hors Ligne',
       f4_desc: 'Périodes 1h, 24h, Semaine, Mois, Année et Décennie avec min/max/variation % et infobulles. Cache JSON local utilisable hors ligne.',
       dl_title: 'Téléchargements & Releases',
-      dl_sub: 'Paquets officiels compilés via GitHub Actions pour toutes les plateformes.',
+      dl_sub: 'Choisissez la version stable pour un usage quotidien. La version expérimentale propose des nouveautés en cours de test et peut contenir des erreurs.',
       dl_release_btn: 'Dernière Release',
       dl_linux_desc: 'Interface native Zorin OS / GNOME GTK 4 + Libadwaita avec raccourcis clavier.',
       dl_win_desc: 'Choisissez l’installateur (.exe) ou la version portable (.zip) en Layout Zorin OS (GTK 4) ou Layout Material You (Flutter).',
@@ -595,12 +636,21 @@
       inst_ios_trust: '2. Si iOS indique « Développeur non approuvé », ouvrez Réglages → Général → VPN et gestion de l’appareil → Faire confiance (renouvellement tous les 7 jours avec un compte gratuit).',
       inst_macos_p: '1. Téléchargez et ouvrez CoinCalc-macOS.dmg, puis glissez CoinCalc dans Applications.',
       inst_macos_gate: '2. Si Gatekeeper bloque au premier lancement, faites Clic droit → Ouvrir (ou lancez dans le Terminal) :',
-      shots_title: 'Interface en Action',
-      shots_sub: 'Captures réelles de CoinCalc sous GTK 4 + Libadwaita.',
-      shot_1: 'Mode Simple · Wise avec détail des frais et taxes',
-      shot_2: 'Mode Simple · Cryptomonnaies et échelles de sous-unités',
-      shot_3: 'Calculatrice intégrée et pavé rétractable',
-      shot_4: 'Mode Graphiques · Graphiques historiques interactifs (Ctrl+G)',
+      shots_title: 'Démonstrations',
+      shots_sub: 'Choisissez une plateforme et touchez une image pour l’agrandir. Captures réelles de CoinCalc v0.5.2.',
+      shot_hero: 'CoinCalc sous Linux avec dollar, réal et graphique annuel',
+      shot_quotes: 'Choisir la source du taux de change',
+      shot_history: 'Changer la source du graphique',
+      shot_three: 'Comparer trois devises',
+      shot_four: 'Afficher quatre devises à la fois',
+      shot_tax: 'Consulter les déductions de Wise',
+      shot_calc: 'Calculer pendant la conversion',
+      shot_light: 'Découvrir le thème clair',
+      shot_color: 'Personnaliser les couleurs du graphique',
+      shot_glass: 'Convertir avec le thème Glass',
+      shot_previous: 'Image précédente',
+      shot_next: 'Image suivante',
+      shot_close: 'Fermer l’image',
       fb_title: 'Avis & Support',
       fb_sub: 'Envoyez un e-mail directement depuis le formulaire ci-dessous ou ouvrez une issue publique sur GitHub.',
       fb_email_tab: 'Envoyer un avis par e-mail (sur cette page)',
@@ -644,13 +694,14 @@
     ja: {
       nav_features: '機能',
       nav_downloads: 'ダウンロード',
-      nav_screenshots: 'スクリーンショット',
+      nav_screenshots: 'デモ',
       nav_feedback: 'フィードバック',
       nav_github: 'GitHub',
       hero_badge: 'MIT オープンソース · テレメトリーなし · オフライン対応',
       hero_title: 'マルチプラットフォーム対応 通貨・暗号資産コンバーター＆電卓',
       hero_sub: '最大4通貨の同時比較、法定通貨・暗号資産の同時取得、Wise 手数料表示、数式入力、履歴チャートに対応。',
-      hero_cta_os: 'お使いの OS 向けにダウンロード',
+      hero_cta_os: '安定版をダウンロード',
+      hero_cta_exp: '実験版をダウンロード',
       hero_cta_repo: 'GitHub で見る',
       hero_cta_releases: 'すべてのリリース',
       features_title: '主な機能',
@@ -664,7 +715,7 @@
       f4_title: '対話式チャート＆オフラインキャッシュ',
       f4_desc: '1時間・24時間・週間・月間・年間・10年グラフ（最小/最大/変動率・ツールチップ付き）。オフライン時もローカルキャッシュで動作。',
       dl_title: 'ダウンロード＆リリース',
-      dl_sub: 'GitHub Actions でビルドされた全プラットフォーム向け公式パッケージ。',
+      dl_sub: '普段使いには安定版がおすすめです。実験版ではテスト中の新機能を試せますが、不具合が生じることがあります。',
       dl_release_btn: '最新リリース',
       dl_linux_desc: 'Zorin OS / GNOME ネイティブの GTK 4 + Libadwaita UI とショートカット対応。',
       dl_win_desc: 'Zorin OS 風レイアウト（GTK 4）または Material You 風レイアウト（Flutter）のインストーラ（.exe）/ ポータブル版（.zip）。',
@@ -710,12 +761,21 @@
       inst_ios_trust: '2. 起動時に信頼確認が出た場合は「設定 → 一般 → VPNとデバイス管理 → 信頼」を許可します（無料アカウントは7日ごとの再署名が必要です）。',
       inst_macos_p: '1. CoinCalc-macOS.dmg を開いて CoinCalc を「アプリケーション」フォルダへドラッグします。',
       inst_macos_gate: '2. 初回起動が Gatekeeper に止められた場合は右クリック →「開く」（または端末で以下を実行）:',
-      shots_title: '画面イメージ',
-      shots_sub: 'GTK 4 + Libadwaita 上で動作する CoinCalc の実際のスクリーンショット。',
-      shot_1: 'シンプルモード · Wise 手数料・税額の詳細表示',
-      shot_2: 'シンプルモード · 暗号資産と最小単位スケール',
-      shot_3: '内蔵数式電卓＆折りたたみキーパッド',
-      shot_4: 'グラフモード · 対話式履歴チャート（Ctrl+G）',
+      shots_title: 'デモ',
+      shots_sub: 'プラットフォームを選び、画像をタップすると拡大できます。CoinCalc v0.5.2 の実際の画面です。',
+      shot_hero: 'Linux 版 CoinCalc の米ドル・ブラジルレアル換算と年間チャート',
+      shot_quotes: '為替レートの取得元を選択',
+      shot_history: 'チャートのデータ提供元を変更',
+      shot_three: '3 通貨を比較',
+      shot_four: '4 通貨を一度に表示',
+      shot_tax: 'Wise の控除額を確認',
+      shot_calc: '換算中に電卓を使用',
+      shot_light: 'ライトテーマで表示',
+      shot_color: 'チャートの色を変更',
+      shot_glass: 'Glass テーマで換算',
+      shot_previous: '前の画像',
+      shot_next: '次の画像',
+      shot_close: '画像を閉じる',
       fb_title: 'フィードバック＆サポート',
       fb_sub: '下のフォームからメール送信するか、GitHub で公開 Issue を作成できます。',
       fb_email_tab: 'このページからメールで送信',
@@ -772,6 +832,9 @@
       const val = t(key);
       if (val) el.textContent = val;
     });
+    document.querySelectorAll('[data-i18n-alt]').forEach((el) => {
+      el.alt = t(el.dataset.i18nAlt);
+    });
     document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
       const key = el.getAttribute('data-i18n-placeholder');
       const val = t(key);
@@ -790,33 +853,95 @@
 
   function detectOs() {
     const ua = navigator.userAgent || '';
-    if (/Android/i.test(ua)) return { id: 'android', label: 'Android (.apk)', asset: 'CoinCalc-android-kotlin.apk' };
-    if (/iPhone|iPad|iPod/i.test(ua)) return { id: 'apple', label: 'iOS (.ipa)', asset: 'CoinCalc-iOS-unsigned.ipa' };
-    if (/Macintosh|Mac OS X/i.test(ua)) return { id: 'apple', label: 'macOS (.dmg)', asset: 'CoinCalc-macOS.dmg' };
-    if (/Windows/i.test(ua)) return { id: 'windows', label: 'Windows (.exe)', asset: 'CoinCalc-windows-x86_64-setup.exe' };
-    return { id: 'linux', label: 'Linux (.deb / .flatpak)', asset: 'CoinCalc-linux-all.deb' };
+    const platform = navigator.userAgentData?.platform || navigator.platform || '';
+    const system = `${platform} ${ua}`;
+    if (/Android/i.test(system)) return { id: 'android', label: 'Android (.apk)', asset: 'CoinCalc-android-kotlin.apk' };
+    // iPadOS can request the desktop site and identify itself as a Mac.
+    if (/iPhone|iPad|iPod/i.test(system) || (/Mac/i.test(platform) && navigator.maxTouchPoints > 1)) {
+      return { id: 'apple', label: 'iOS (.ipa)', asset: 'CoinCalc-iOS-unsigned.ipa' };
+    }
+    if (/Macintosh|Mac OS X|MacIntel|macOS/i.test(system)) return { id: 'apple', label: 'macOS (.dmg)', asset: 'CoinCalc-macOS.dmg' };
+    if (/Windows|Win32|Win64/i.test(system)) return { id: 'windows', label: 'Windows (.exe)', asset: 'CoinCalc-windows-x86_64-setup.exe' };
+    if (/Linux/i.test(system)) return { id: 'linux', label: 'Linux (.deb / .flatpak)', asset: 'CoinCalc-linux-all.deb' };
+    return null;
+  }
+
+  function prioritizePlatform(os) {
+    if (!os) return;
+    // Move the existing elements so keyboard navigation follows the visual order.
+    document.querySelectorAll('.downloads-grid, .compat-grid').forEach((grid) => {
+      const card = grid.querySelector(`[data-os="${os.id}"]`);
+      if (card && card !== grid.firstElementChild) grid.prepend(card);
+    });
+    document.querySelector(`.dl-card[data-os="${os.id}"]`)?.classList.add('highlighted');
   }
 
   function updateDetectedOsHint() {
     const os = detectOs();
+    if (!os) return;
     const hint = document.getElementById('detected-os-hint');
-    if (hint) {
-      hint.textContent = `${t('detected_prefix')} ${os.label}`;
+    if (hint) hint.textContent = `${t('detected_prefix')} ${os.label}`;
+    for (const [channel, id] of [['stable', 'smart-os-cta'], ['experimental', 'smart-os-exp-cta']]) {
+      const button = document.getElementById(id);
+      const matched = document.querySelector(`[data-asset="${os.asset}"][data-channel="${channel}"]`);
+      if (!button || !matched?.getAttribute('href')) continue;
+      button.href = matched.href;
+      button.target = '_blank';
+      button.rel = 'noopener noreferrer';
     }
-    document.querySelectorAll('.dl-card').forEach((card) => {
-      card.classList.toggle('highlighted', card.getAttribute('data-os') === os.id);
+  }
+
+  function setupDemos(os) {
+    const picker = document.querySelector('.demo-switch');
+    const buttons = picker.querySelectorAll('button');
+    function selectPlatform(selected) {
+      buttons.forEach((button) => {
+        const active = selected === button;
+        button.setAttribute('aria-pressed', String(active));
+        document.getElementById(button.getAttribute('aria-controls')).hidden = !active;
+      });
+    }
+    buttons.forEach((button) => button.addEventListener('click', () => selectPlatform(button)));
+    selectPlatform(picker.querySelector(`[data-platform="${os?.id}"]`) || buttons[0]);
+    picker.hidden = false;
+
+    // Keep the original full-resolution links usable without dialog support.
+    const viewer = document.getElementById('demo-viewer');
+    if (!viewer.showModal) return;
+    const image = viewer.querySelector('img');
+    const title = document.getElementById('demo-title');
+    const previous = document.getElementById('demo-previous');
+    const next = document.getElementById('demo-next');
+    let slides;
+    let index;
+    function showSlide(number) {
+      index = (number + slides.length) % slides.length;
+      const slide = slides[index];
+      image.src = slide.href;
+      image.alt = slide.querySelector('img').alt;
+      title.textContent = image.alt;
+      previous.hidden = next.hidden = slides.length < 2;
+    }
+    document.querySelectorAll('.demo-link').forEach((link) => {
+      link.addEventListener('click', (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        const group = link.closest('.shots-grid');
+        slides = group ? Array.from(group.querySelectorAll('.demo-link')) : [link];
+        showSlide(slides.indexOf(link));
+        viewer.showModal();
+      });
     });
-    const smartCta = document.getElementById('smart-os-cta');
-    if (smartCta) {
-      const matched =
-        document.querySelector(`[data-asset="${os.asset}"][data-channel="stable"]`) ||
-        document.querySelector(`[data-asset="${os.asset}"]`);
-      if (matched && matched.getAttribute('href')) {
-        smartCta.setAttribute('href', matched.getAttribute('href'));
-        smartCta.setAttribute('target', '_blank');
-        smartCta.setAttribute('rel', 'noopener noreferrer');
-      }
-    }
+    previous.addEventListener('click', () => showSlide(index - 1));
+    next.addEventListener('click', () => showSlide(index + 1));
+    viewer.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft') showSlide(index - 1);
+      if (event.key === 'ArrowRight') showSlide(index + 1);
+    });
+    viewer.addEventListener('click', (event) => {
+      if (event.target === viewer) viewer.close();
+    });
+    viewer.addEventListener('close', () => image.removeAttribute('src'));
   }
 
   function formatApproxSize(bytes) {
@@ -1033,7 +1158,10 @@
       langSel.value = initialLang;
       langSel.addEventListener('change', () => applyLanguage(langSel.value));
     }
+    const os = detectOs();
+    prioritizePlatform(os);
     applyLanguage(initialLang);
+    setupDemos(os);
     setupThemeToggle();
     setupFeedbackForm();
     hydrateLatestRelease();
