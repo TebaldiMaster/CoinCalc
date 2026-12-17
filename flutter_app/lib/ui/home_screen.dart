@@ -203,7 +203,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadCacheAndRefresh() async {
-    final cached = await widget.settings.loadCachedRates(widget.settings.source);
+    final source = widget.settings.source;
+    final id = ++_requestId;
+    _wiseFees = {};
+    _recalculateAll();
+    final cached = await widget.settings.loadCachedRates(source);
+    if (!mounted || id != _requestId || widget.settings.source != source) return;
     if (cached != null) {
       _baseCurrency = (cached['base'] as String?) ?? 'USD';
       final raw = (cached['rates'] as Map<String, dynamic>?) ?? {};
@@ -286,6 +291,13 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                     child: child,
                   );
+
+  void _switchSourceView(String view) {
+    widget.settings.sourceView = view;
+    widget.settings.save();
+    _recalculateAll();
+    if (_wise) _refreshRates();
+  }
 
   Widget _operationBar(){
     final s=widget.settings;
@@ -1027,10 +1039,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
                 selected: {s.sourceView},
                 onSelectionChanged: (sel) {
-                  s.sourceView = sel.first;
-                  s.save();
+                  _switchSourceView(sel.first);
                   setDlg(() {});
-                  setState(() {});
                 },
               ),
               const SizedBox(height: 12),
@@ -1158,9 +1168,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           ],
                           selected: {s.sourceView},
                           onSelectionChanged: (sel) {
-                            s.sourceView = sel.first;
-                            s.save();
-                            setState(() {});
+                            _switchSourceView(sel.first);
                           },
                         ),
                         const SizedBox(width: 8),
@@ -1688,11 +1696,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       return const SizedBox.shrink();
                     }
                     final otherCode = s.currencies[neighborIdx];
-                    final unitRate = _getPairRate(cur.code, otherCode);
+                    final paymentRate = s.paying ? _quote(idx == 0 ? otherCode : cur.code)?.rate : null;
+                    final unitRate = !s.paying ? _getPairRate(cur.code, otherCode)
+                        : paymentRate == null ? null : idx == 0 ? paymentRate : 1 / paymentRate;
                     if (unitRate == null) return const SizedBox.shrink();
                     return Text(
                       '1 ${cur.code} = ${MathEvaluator.formatAmount(unitRate, s.decimals)} $otherCode',
-                      overflow: TextOverflow.ellipsis,
+                      softWrap: true,
                       style: Theme.of(context).textTheme.bodySmall,
                     );
                   }),

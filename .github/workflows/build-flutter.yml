@@ -27,7 +27,7 @@ jobs:
       - shell: pwsh
         run: Copy-Item ..\assets\coincalc.ico windows\runner\resources\app_icon.ico -Force
       - run: flutter pub get
-      - run: flutter test test/calculator_test.dart test/payments_test.dart
+      - run: flutter test test/calculator_test.dart test/payments_test.dart test/payment_editor_test.dart
       - run: flutter build windows --release
       - name: Package Windows ZIP
         shell: pwsh
@@ -45,7 +45,7 @@ jobs:
             flutter_app/CoinCalc-flutter-windows-setup.exe
 
   build-ios:
-    runs-on: macos-latest
+    runs-on: macos-26-intel
     defaults:
       run:
         working-directory: flutter_app
@@ -65,7 +65,7 @@ jobs:
             fi
           done
       - run: flutter pub get
-      - run: flutter build ios --build-name=0.5.2 --build-number=13 --config-only --release --no-codesign
+      - run: flutter build ios --build-name=0.5.2 --build-number=14 --config-only --release --no-codesign
       - name: Build unsigned iOS Runner.app via Xcode
         run: |
           xcodebuild -workspace ios/Runner.xcworkspace \
@@ -110,7 +110,7 @@ jobs:
             fi
           done
       - run: flutter pub get
-      - run: flutter build macos --release --build-name=0.5.2 --build-number=13
+      - run: flutter build macos --release --build-name=0.5.2 --build-number=14
       - name: Ad-hoc sign and package DMG with Applications symlink
         run: |
           APP_PATH=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n 1)

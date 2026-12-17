@@ -873,6 +873,7 @@ String extractOneSentenceSummary(String body) {
 int compareSemVer(String a, String b) {
   List<int> parse(String s) => s
       .replaceAll(RegExp(r'^[vV]'), '')
+      .replaceFirst('-r', '.')
       .split('.')
       .map((p) => int.tryParse(p.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
       .toList();
@@ -915,7 +916,9 @@ Future<ReleaseUpdateInfo> checkLatestGitHubRelease(String currentVersion, {Strin
         final url = (best['html_url'] ?? 'https://github.com/TebaldiMaster/CoinCalc/releases/latest').toString();
         final body = (best['body'] ?? '').toString();
         final summary = extractOneSentenceSummary(body);
-        if (compareSemVer(bestTag, currentVersion) > 0) {
+        final installed = currentVersion == '0.5.2.1' && (Platform.isMacOS || Platform.isWindows)
+            ? '0.5.2.1-r2' : currentVersion;
+        if (compareSemVer(bestTag, installed) > 0) {
           return ReleaseUpdateInfo(
             status: 'update_available',
             latestVersion: rawTag,

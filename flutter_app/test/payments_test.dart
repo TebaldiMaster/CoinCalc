@@ -2,7 +2,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coincalc/services/payments.dart';
 import 'package:coincalc/services/markets.dart';
 
+import 'package:coincalc/services/providers.dart' show compareSemVer;
+
 void main() {
+  test('Release revisions stay within their parent version', () {
+    expect(compareSemVer('v0.5.2.1-r2', '0.5.2.1'), greaterThan(0));
+    expect(compareSemVer('v0.5.2.1-r2', '0.5.2.2'), lessThan(0));
+  });
   test('Country and issuer applicability', () {
     expect(markets.length, 38);
     expect(markets.values.fold<int>(0, (a, v) => a + v.length), 62);
