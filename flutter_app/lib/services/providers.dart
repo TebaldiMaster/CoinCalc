@@ -150,7 +150,7 @@ Future<dynamic> _getJson(String url) async {
     throw Exception('Only HTTPS URLs are allowed');
   }
   final res = await http
-      .get(uri, headers: const {'User-Agent': 'CoinCalc/0.5.2', 'Accept': 'application/json'})
+      .get(uri, headers: const {'User-Agent': 'CoinCalc/0.5.2.1', 'Accept': 'application/json'})
       .timeout(const Duration(seconds: 10));
   if (res.statusCode < 200 || res.statusCode >= 300) {
     throw Exception('HTTP ${res.statusCode}');
@@ -835,6 +835,7 @@ Future<List<(String, List<HistoryPoint>)>> probeAvailableChartSources({
 }
 
 class ReleaseUpdateInfo {
+  final bool experimental;
   final String status; // up_to_date | update_available | error
   final String latestVersion;
   final String releaseUrl;
@@ -843,6 +844,7 @@ class ReleaseUpdateInfo {
   final String errorDetail;
 
   const ReleaseUpdateInfo({
+    this.experimental=false,
     required this.status,
     this.latestVersion = '',
     this.releaseUrl = '',
@@ -885,12 +887,12 @@ int compareSemVer(String a, String b) {
   return 0;
 }
 
-Future<ReleaseUpdateInfo> checkLatestGitHubRelease(String currentVersion) async {
+Future<ReleaseUpdateInfo> checkLatestGitHubRelease(String currentVersion, {String channel="stable"}) async {
   final osTagPrefix = Platform.isIOS
       ? 'ios-v'
       : (Platform.isMacOS ? 'macos-v' : (Platform.isWindows ? 'windows-v' : 'android-v'));
   try {
-    final raw = await _getJson('https://api.github.com/repos/TebaldiMaster/CoinCalc/releases?per_page=15');
+    final raw = await _getJson('https://api.github.com/repos/TebaldiMaster/CoinCalc/releases?per_page=30');
     if (raw is List) {
       Map<String, dynamic>? best;
       String bestTag = '';
@@ -898,7 +900,8 @@ Future<ReleaseUpdateInfo> checkLatestGitHubRelease(String currentVersion) async 
         if (entry is! Map<String, dynamic>) continue;
         if (entry['draft'] == true) continue;
         final t = (entry['tag_name'] ?? '').toString().trim();
-        final isMain = RegExp(r'^v[0-9]+\.[0-9]+').hasMatch(t) && entry['prerelease'] != true;
+        final isMain = RegExp(r'^v[0-9]+\.[0-9]+').hasMatch(t);
+        if ((entry['prerelease'] == true) != (channel == 'exp')) continue;
         final isPlat = t.toLowerCase().startsWith(osTagPrefix);
         if (!isMain && !isPlat) continue;
         final clean = isPlat ? t.substring(osTagPrefix.length - 1) : t;
@@ -916,6 +919,7 @@ Future<ReleaseUpdateInfo> checkLatestGitHubRelease(String currentVersion) async 
           return ReleaseUpdateInfo(
             status: 'update_available',
             latestVersion: rawTag,
+            experimental: best["prerelease"]==true,
             releaseUrl: url,
             summary: summary,
             changelogBody: body,
@@ -930,15 +934,16 @@ Future<ReleaseUpdateInfo> checkLatestGitHubRelease(String currentVersion) async 
         );
       }
     }
-    throw Exception('Empty release list');
+    return const ReleaseUpdateInfo(status:'up_to_date');
   } catch (e) {
+    if (channel=='exp') return ReleaseUpdateInfo(status:'error',errorDetail:e.toString());
     // Web redirect fallback avoids GitHub API rate-limit false errors
     try {
       final client = http.Client();
       try {
         final req = http.Request('GET', Uri.parse('https://github.com/TebaldiMaster/CoinCalc/releases/latest'))
           ..followRedirects = false
-          ..headers['User-Agent'] = 'CoinCalc/0.5.2';
+          ..headers['User-Agent'] = 'CoinCalc/0.5.2.1';
         final streamed = await client.send(req).timeout(const Duration(seconds: 10));
         final loc = streamed.headers['location'] ?? '';
         final locUri = Uri.tryParse(loc);

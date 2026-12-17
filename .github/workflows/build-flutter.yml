@@ -2,17 +2,14 @@ name: Build Flutter (Windows, iOS, macOS)
 
 on:
   push:
-    tags:
-      - "v*"
-      - "ios-v*"
+    branches: ["experimental/v*"]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows:
-    if: "!startsWith(github.ref, 'refs/tags/ios-v')"
     runs-on: windows-latest
     defaults:
       run:
@@ -30,7 +27,7 @@ jobs:
       - shell: pwsh
         run: Copy-Item ..\assets\coincalc.ico windows\runner\resources\app_icon.ico -Force
       - run: flutter pub get
-      - run: flutter test test/calculator_test.dart
+      - run: flutter test test/calculator_test.dart test/payments_test.dart
       - run: flutter build windows --release
       - name: Package Windows ZIP
         shell: pwsh
@@ -38,8 +35,7 @@ jobs:
       - name: Build Windows Installer (.exe) via Inno Setup
         shell: pwsh
         run: |
-          $ver = "${{ github.ref_name }}".TrimStart("v")
-          if (-not $ver -or $ver -eq "main") { $ver = "0.5.2" }
+          $ver = "0.5.2.1"
           iscc "/DMyAppVersion=$ver" ..\packaging\windows\coincalc-flutter.iss
       - uses: actions/upload-artifact@v4
         with:
@@ -47,23 +43,6 @@ jobs:
           path: |
             flutter_app/CoinCalc-flutter-windows.zip
             flutter_app/CoinCalc-flutter-windows-setup.exe
-      - name: Attach Windows Flutter to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $tag = "${{ github.ref_name }}"
-          for ($i = 1; $i -le 6; $i++) {
-            gh release view $tag 2>$null
-            if ($LASTEXITCODE -ne 0) {
-              gh release create $tag --title "CoinCalc $tag" --generate-notes 2>$null
-            }
-            gh release upload $tag CoinCalc-flutter-windows.zip CoinCalc-flutter-windows-setup.exe --clobber
-            if ($LASTEXITCODE -eq 0) { break }
-            Start-Sleep -Seconds (4 * $i)
-          }
-          if ($LASTEXITCODE -ne 0) { exit 1 }
 
   build-ios:
     runs-on: macos-latest
@@ -86,7 +65,7 @@ jobs:
             fi
           done
       - run: flutter pub get
-      - run: flutter build ios --config-only --release --no-codesign
+      - run: flutter build ios --build-name=0.5.2 --build-number=13 --config-only --release --no-codesign
       - name: Build unsigned iOS Runner.app via Xcode
         run: |
           xcodebuild -workspace ios/Runner.xcworkspace \
@@ -108,23 +87,8 @@ jobs:
         with:
           name: CoinCalc-ios-ipa
           path: flutter_app/CoinCalc-iOS-unsigned.ipa
-      - name: Attach iOS IPA to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/ios-v')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="${{ github.ref_name }}"
-          PRERELEASE_FLAG=""
-          if [[ "$TAG" == ios-v* ]]; then PRERELEASE_FLAG="--prerelease"; fi
-          for i in 1 2 3 4 5 6; do
-            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" $PRERELEASE_FLAG --title "CoinCalc $TAG" --generate-notes || true
-            if gh release upload "$TAG" CoinCalc-iOS-unsigned.ipa --clobber; then exit 0; fi
-            sleep $((i * 4))
-          done
-          exit 1
 
   build-macos:
-    if: "!startsWith(github.ref, 'refs/tags/ios-v')"
     runs-on: macos-latest
     defaults:
       run:
@@ -146,7 +110,7 @@ jobs:
             fi
           done
       - run: flutter pub get
-      - run: flutter build macos --release
+      - run: flutter build macos --release --build-name=0.5.2 --build-number=13
       - name: Ad-hoc sign and package DMG with Applications symlink
         run: |
           APP_PATH=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n 1)
@@ -160,15 +124,3 @@ jobs:
         with:
           name: CoinCalc-macos-dmg
           path: flutter_app/CoinCalc-macOS.dmg
-      - name: Attach macOS DMG to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="${{ github.ref_name }}"
-          for i in 1 2 3 4 5 6; do
-            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "CoinCalc $TAG" --generate-notes || true
-            if gh release upload "$TAG" CoinCalc-macOS.dmg --clobber; then exit 0; fi
-            sleep $((i * 4))
-          done
-          exit 1

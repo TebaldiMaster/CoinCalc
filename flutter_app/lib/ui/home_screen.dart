@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'payment_editor.dart';
+import '../services/payments.dart';
 import 'dart:io' show Platform;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -55,6 +58,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _scrollCtrl.dispose();
     for (final fn in _focusNodes) {
       fn.dispose();
@@ -192,7 +196,7 @@ class _HomeScreenState extends State<HomeScreen> {
     while (_focusNodes.length > widget.settings.currencies.length) {
       _focusNodes.removeLast().dispose();
     }
-    final active = widget.settings.activeColumn;
+    const active = 0;
     if (active < _controllers.length) {
       _controllers[active].text = widget.settings.lastAmount;
     }
@@ -221,40 +225,131 @@ class _HomeScreenState extends State<HomeScreen> {
     return null;
   }
 
-  void _recalculateAll() {
+  int _requestId = 0;
+  bool get _wise {
     final s = widget.settings;
-    final active = s.activeColumn;
-    final activeCode = s.currencies[active];
-    final activeScale = getScaleFactor(activeCode, s.columnScales['$active']);
-    final rawAmount = MathEvaluator.evaluate(_controllers[active].text);
-    final amount = rawAmount != null ? rawAmount * activeScale : null;
+    return !s.paying && s.sourceView == 'fiat' && s.source == 'wise' && s.wiseWithTax;
+  }
 
-    for (var i = 0; i < s.currencies.length; i++) {
-      if (i == active) continue;
-      if (amount == null) {
-        _controllers[i].text = '';
-        continue;
-      }
-      final rate = _getPairRate(activeCode, s.currencies[i]);
-      if (rate == null) {
-        _controllers[i].text = '—';
-        continue;
-      }
-      final colScale = getScaleFactor(s.currencies[i], s.columnScales['$i']);
-      var converted = (amount * rate) / colScale;
-      if (s.source == 'wise' && s.wiseWithTax && _wiseFees.containsKey(s.currencies[i]) && activeCode == _baseCurrency) {
-        converted = (amount * _wiseFees[s.currencies[i]]!.effectiveRate) / colScale;
-      }
-      _controllers[i].text = MathEvaluator.formatAmount(converted, s.decimals);
+  CardQuote? _quote(String code) {
+    final s = widget.settings;
+    return cardQuote(s.currencies.first, code, _getPairRate(s.currencies.first,code),s.cards[code]??{});
+  }
+
+  double? _factor(String code) {
+    final base=widget.settings.currencies.first;
+    if(widget.settings.paying) return _quote(code)?.factor;
+    if(_wise && _baseCurrency==base && !isCrypto(base) && !isCrypto(code)){
+      final net=_wiseFees[code]?.effectiveRate;
+      if(net!=null && net>0)return net;
     }
-    if (mounted) setState(() {});
+    return _getPairRate(base,code);
+  }
+
+  void _recalculateAll([int edited=0]) {
+    final s=widget.settings;
+    if (_controllers.length != s.currencies.length) return;
+    final raw=MathEvaluator.evaluate(_controllers[edited].text);
+    final base=s.currencies.first;
+    final scale=getScaleFactor(base,s.columnScales['0']);
+    double? amount=raw==null?null:raw*scale;
+    if(edited!=0){
+      final factor=_factor(s.currencies[edited]);
+      if(factor==null||factor<=0)return;
+      amount=raw==null?null:raw*getScaleFactor(s.currencies[edited],s.columnScales['$edited'])/factor;
+      _controllers.first.text=amount==null?'':MathEvaluator.formatAmount(amount/scale,s.decimals);
+    }
+    for(int i=1;i<s.currencies.length;i++){
+      if(i==edited)continue;
+      final code=s.currencies[i];
+      final factor=_factor(code);
+      _controllers[i].text=amount==null?'':factor==null?'—':MathEvaluator.formatAmount(amount*factor/getScaleFactor(code,s.columnScales['$i']),s.decimals);
+    }
+    if(mounted)setState((){});
+  }
+
+  Timer? _debounce;
+  void _edited(int idx){
+    _recalculateAll(idx);
+    widget.settings.lastAmount=_controllers.first.text;
+    widget.settings.save();
+    _debounce?.cancel();
+    if(_wise) _debounce=Timer(const Duration(milliseconds:450),(){if(mounted && _wise)_refreshRates();});
+  }
+
+  Widget _selectorFrame({required Widget child}) => Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Theme.of(context).dividerColor),
+                    ),
+                    child: child,
+                  );
+
+  Widget _operationBar(){
+    final s=widget.settings;
+    void switchMode(bool paying,bool fees){
+      s.paying=paying;
+      s.wiseWithTax=fees;
+      s.activeColumn=0;
+      s.lastAmount=_controllers.first.text;
+      _wiseFees={};
+      s.save();
+      _recalculateAll();
+      _refreshRates();
+    }
+    return Align(alignment:AlignmentDirectional.centerStart,child:_selectorFrame(child:Wrap(
+      spacing:8,crossAxisAlignment:WrapCrossAlignment.center,children:[
+        SegmentedButton<bool>(showSelectedIcon:false,
+          segments:[ButtonSegment(value:false,label:Text(tr(s.language,'exchange_mode'))),ButtonSegment(value:true,label:Text(tr(s.language,'pay_mode')))],
+          selected:{s.paying},onSelectionChanged:(v)=>switchMode(v.first,s.wiseWithTax)),
+        if(!s.paying&&s.sourceView=='fiat'&&s.source=='wise')
+          Row(mainAxisSize:MainAxisSize.min,children:[
+            Checkbox(value:s.wiseWithTax,onChanged:(v)=>switchMode(false,v??false)),
+            Flexible(child:Text(tr(s.language,'wise_costs')))
+          ]),
+    ])));
+  }
+
+  Widget _costHelp(int idx){
+    final s=widget.settings;
+    final base=s.currencies.first,code=s.currencies[idx];
+    String t(String key)=>tr(s.language,key);
+    if(isCrypto(base)||isCrypto(code))return s.paying?Text(t('card_unavailable')):const SizedBox.shrink();
+    final amount=MathEvaluator.evaluate(_controllers.first.text);
+    if(amount==null)return const SizedBox.shrink();
+    String label=t('card_partial'),detail=t('card_missing');
+    if(s.paying){
+      final q=_quote(code);
+      if(q!=null){
+        label='${t(q.partial?"card_partial":"card_total")} · ${_controllers[idx].text} $code';
+        detail=q.explanation(s.language,code,amount,'${s.source} · $_updatedAt');
+      }
+    }else if(_wise){
+      final rate=_getPairRate(base,code);
+      final fee=_baseCurrency==base?_wiseFees[code]:null;
+      if(fee!=null&&rate!=null&&rate>0){
+        final pct=(1-fee.effectiveRate/rate).clamp(0,1)*100;
+        label='Wise · −${(amount*pct/100).toStringAsFixed(2)} $base / −${(amount*rate*pct/100).toStringAsFixed(2)} $code (${pct.toStringAsFixed(2)}%)';
+        detail='${t("wise_aggregate")}\n\n${getWiseTaxMeta(base,code,s.language).localName}\n\n$label\n\n${t("card_net")} · ${_controllers[idx].text} $code';
+      }
+    }else{return const SizedBox.shrink();}
+    return Row(children:[
+      Expanded(child:Text(label,style:TextStyle(color:Theme.of(context).colorScheme.primary))),
+      IconButton(icon:const Icon(Icons.help_outline),tooltip:t('card_costs'),onPressed:()=>showDialog(
+        context:context,builder:(dlg)=>AlertDialog(title:Text('$base → $code'),
+          content:SingleChildScrollView(child:Text(detail)),
+          actions:[TextButton(onPressed:()=>Navigator.pop(dlg),child:const Text('OK'))]))),
+    ]);
   }
 
   Future<void> _refreshRates() async {
     final s = widget.settings;
-    final base = s.currencies[s.activeColumn];
-    final rawAmt = MathEvaluator.evaluate(_controllers[s.activeColumn].text) ?? 1000.0;
-    final amt = rawAmt * getScaleFactor(base, s.columnScales['${s.activeColumn}']);
+    final request=++_requestId;
+    final base=s.currencies.first;
+    final rawAmt=MathEvaluator.evaluate(_controllers.first.text)??1000.0;
+    final amt=rawAmt*getScaleFactor(base,s.columnScales['0']);
 
     setState(() => _loading = true);
     await SessionLogger.log('FETCH', 'fiat=${s.source} crypto=${s.cryptoSource} base=$base');
@@ -265,9 +360,10 @@ class _HomeScreenState extends State<HomeScreen> {
         currencies: s.currencies,
         activeCode: base,
         sendAmount: amt,
-        withTax: s.wiseWithTax,
+        withTax: _wise,
         autoFallback: s.autoFallbackSource,
       );
+      if (!mounted || request!=_requestId) return;
       if (res.usedFiatSource != null && res.usedFiatSource != s.source) {
         s.source = res.usedFiatSource!;
         await s.save();
@@ -310,6 +406,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await s.saveCachedRates(s.source, res.base, res.rates, res.updatedAt);
       _recalculateAll();
     } catch (e) {
+      if (!mounted || request!=_requestId) return;
       await SessionLogger.log('FETCH_ERR', e.toString());
       _offline = true;
       _lastError = ErrorReport(
@@ -321,8 +418,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       if (mounted) WidgetsBinding.instance.addPostFrameCallback((_) => _showErrorDialog());
     } finally {
-      if (mounted) setState(() => _loading = false);
-      _refreshHistory();
+      if (mounted && request==_requestId){setState(() => _loading = false);_refreshHistory();}
     }
   }
 
@@ -669,10 +765,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _checkUpdatesStartup() async {
-    final res = await checkLatestGitHubRelease(kAppVersion);
+    final res = await chooseRelease(context,kAppVersion,widget.settings.updateChannel,widget.settings.language);
     if (!mounted || res.status != 'update_available') return;
     setState(() => _pendingUpdate = res);
-    if (widget.settings.autoUpdate) {
+    if (widget.settings.autoUpdate && !res.experimental) {
       final errDetail =
           'Automatic silent install is unavailable on ${Platform.operatingSystem}. Open Release to update.';
       setState(() => _autoUpdateError = errDetail);
@@ -716,7 +812,7 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          title: Text(tr(lang, 'update_popup_title')),
+          title: Text('${tr(lang, 'update_popup_title')} · ${tr(lang,res.experimental?'channel_exp':'channel_stable')}'),
           content: SizedBox(
             width: 500,
             child: Column(
@@ -816,7 +912,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _triggerUpdateFlow(ReleaseUpdateInfo res) {
+  void _triggerUpdateFlow(ReleaseUpdateInfo res) async {
+    if(res.experimental && !await confirmExperimental(context, widget.settings.language))return;
+    if(!mounted)return;
     final lang = widget.settings.language;
     final url = res.releaseUrl.isNotEmpty
         ? res.releaseUrl
@@ -857,8 +955,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       ctrl.text += token;
     }
-    widget.settings.lastAmount = ctrl.text;
-    _recalculateAll();
+    _edited(idx);
   }
 
   void _showHelpPopup() {
@@ -871,11 +968,15 @@ class _HomeScreenState extends State<HomeScreen> {
         content: SizedBox(
           width: 420,
           child: SingleChildScrollView(
-            child: ExpansionTile(
+            child: Column(mainAxisSize:MainAxisSize.min,children:[
+              ListTile(leading:const Icon(Icons.info_outline),title:Text(tr(lang,'about')),onTap:(){Navigator.pop(ctx);openCoinCalcAbout(context,lang);}),
+              ExpansionTile(
+              expansionAnimationStyle:AnimationStyle.noAnimation,
               leading: const Icon(Icons.keyboard),
               title: Text(tr(lang, 'shortcuts')),
               initiallyExpanded: false,
               children: [
+                if (_isMobilePlatform) ListTile(title:Text(tr(lang,"physical_keyboard"))),
                 for (final row in [
                   (tr(lang, 'shortcut_refresh'), 'Ctrl+R'),
                   (tr(lang, 'shortcut_mode'), 'Ctrl+G'),
@@ -896,7 +997,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
               ],
-            ),
+            )]),
           ),
         ),
         actions: [
@@ -974,12 +1075,32 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final s = widget.settings;
     final lang = s.language;
-    final providerInfo = getProvider(s.source);
+
     final screenW = MediaQuery.sizeOf(context).width;
     final isNarrowHeader = screenW < 580;
 
+    Future<void> openSettings() async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => SettingsScreen(
+                        settings: s,
+                        pendingUpdate: _pendingUpdate,
+                        autoUpdateError: _autoUpdateError,
+                        onTriggerUpdate: _triggerUpdateFlow,
+                        onChanged: () {
+                          widget.onThemeChanged();
+                          _recalculateAll();
+                          setState(() {});
+                        },
+                      ),
+                    ),
+                  );
+    }
     return CallbackShortcuts(
       bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyS,control:true):openSettings,
+        const SingleActivator(LogicalKeyboardKey.comma,control:true):openSettings,
         const SingleActivator(LogicalKeyboardKey.keyR, control: true): _refreshRates,
         const SingleActivator(LogicalKeyboardKey.keyG, control: true): () {
           s.mode = s.mode == 'simple' ? 'advanced' : 'simple';
@@ -1025,13 +1146,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: const Icon(Icons.tune, size: 18),
                     label: Text(tr(lang, 'sources_btn')),
                   )
-                : Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Theme.of(context).dividerColor),
-                    ),
+                : _selectorFrame(
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -1090,26 +1205,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
             actions: [
-              if (providerInfo.supportsTaxOption)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Checkbox(
-                      value: s.wiseWithTax,
-                      onChanged: (v) {
-                        s.wiseWithTax = v ?? false;
-                        s.activeColumn = 0;
-                        if (_controllers.isNotEmpty) {
-                          s.lastAmount = _controllers[0].text;
-                        }
-                        s.save();
-                        _recalculateAll();
-                        _refreshRates();
-                      },
-                    ),
-                    Text(tr(lang, 'with_tax'), style: Theme.of(context).textTheme.bodySmall),
-                  ],
-                ),
               IconButton(icon: const Icon(Icons.refresh), tooltip: _isDesktopPlatform ? '${tr(lang, 'refresh')} (Ctrl+R)' : tr(lang, 'refresh'), onPressed: _refreshRates),
               if (_isDesktopPlatform && s.showDesktopShortcutBtn && !desktopShortcutExists())
                 IconButton(
@@ -1147,22 +1242,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: const Icon(Icons.settings),
                 tooltip: _isDesktopPlatform ? '${tr(lang, 'settings')} (Ctrl+, / Ctrl+S)' : tr(lang, 'settings'),
                 onPressed: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => SettingsScreen(
-                        settings: s,
-                        pendingUpdate: _pendingUpdate,
-                        autoUpdateError: _autoUpdateError,
-                        onTriggerUpdate: _triggerUpdateFlow,
-                        onChanged: () {
-                          widget.onThemeChanged();
-                          _recalculateAll();
-                          setState(() {});
-                        },
-                      ),
-                    ),
-                  );
+                  await openSettings();
                 },
               ),
             ],
@@ -1188,6 +1268,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      _operationBar(),
                       isWide
                           ? _buildWideColumns()
                           : (isLandscapePairs
@@ -1409,10 +1490,8 @@ class _HomeScreenState extends State<HomeScreen> {
       s.chartLineColors['${left + 1}'] = colA;
     }
 
-    s.activeColumn = left;
-    if (left < _controllers.length) {
-      s.lastAmount = _controllers[left].text;
-    }
+    s.activeColumn = 0;
+    s.lastAmount = _controllers.first.text;
     s.save();
     _recalculateAll();
     _refreshHistory();
@@ -1423,6 +1502,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = widget.settings;
     final cur = getCurrency(s.currencies[idx]);
     final isActive = s.activeColumn == idx;
+    final heading=tr(s.language,s.paying==(idx==0)?'target_cc':'origin_cc');
 
     return Card(
       elevation: isActive ? 3 : 1,
@@ -1437,6 +1517,7 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Text(idx==0?heading:'$heading $idx',style:Theme.of(context).textTheme.titleSmall),
             Row(
               children: [
                 SegmentedButton<String>(
@@ -1468,10 +1549,20 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: const Icon(Icons.close, size: 18),
                     onPressed: () {
                       s.currencies.removeAt(idx);
+                      for(int i=idx;i<s.currencies.length;i++){
+                        final color=s.chartLineColors['${i+1}'];
+                        if(color!=null){s.chartLineColors['$i']=color;}else{s.chartLineColors.remove('$i');}
+                        final scale=s.columnScales['${i+1}'];
+                        if(scale!=null){s.columnScales['$i']=scale;}else{s.columnScales.remove('$i');}
+                      }
+                      s.chartLineColors.remove('${s.currencies.length}');
+                      s.columnScales.remove('${s.currencies.length}');
+                      s.activeColumn=0;
                       if (s.activeColumn >= s.currencies.length) s.activeColumn = 0;
                       _syncControllers();
                       s.save();
                       _recalculateAll();
+                      _refreshRates();
                     },
                   ),
               ],
@@ -1557,9 +1648,7 @@ class _HomeScreenState extends State<HomeScreen> {
               },
               onChanged: (val) {
                 s.activeColumn = idx;
-                s.lastAmount = val;
-                s.save();
-                _recalculateAll();
+                _edited(idx);
               },
             ),
             if (_isMobilePlatform && s.mobileInputMode == 'keyboard' && isActive)
@@ -1587,55 +1676,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             const SizedBox(height: 6),
-            if (s.source == 'wise' && s.wiseWithTax && idx != s.activeColumn && _wiseFees.isNotEmpty)
-              Builder(builder: (_) {
-                final activeCode = s.currencies[s.activeColumn];
-                final wf = _wiseFees[s.currencies[idx]] ?? _wiseFees[activeCode] ?? _wiseFees.values.first;
-                final activeAmt = (MathEvaluator.evaluate(_controllers[s.activeColumn].text) ?? 0.0) *
-                    getScaleFactor(activeCode, s.columnScales['${s.activeColumn}']);
-                final pairRate = _getPairRate(activeCode, cur.code) ?? 1.0;
-                final feeVal = (activeCode == _baseCurrency && wf.send == activeAmt && wf.fee > 0)
-                    ? wf.fee
-                    : (activeAmt * (wf.feePct / 100.0));
-                if (feeVal <= 0 && wf.feePct <= 0) return const SizedBox.shrink();
-                final convFee = feeVal * pairRate;
-                final origSym = getCurrency(activeCode).symbol;
-                final tgtSym = cur.symbol;
-                final taxMeta = getWiseTaxMeta(activeCode, cur.code, s.language);
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${taxMeta.shortTag}: -$origSym${feeVal.toStringAsFixed(2)} / -$tgtSym${convFee.toStringAsFixed(2)} (-${wf.feePct.toStringAsFixed(2)}%)',
-                          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary),
-                        ),
-                      ),
-                      IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                        iconSize: 16,
-                        icon: const Icon(Icons.help_outline),
-                        tooltip: tr(s.language, 'wise_tax_help_tooltip'),
-                        onPressed: () {
-                          final md = [
-                            '# ${taxMeta.shortTag}',
-                            '',
-                            '- **${tr(s.language, 'wise_tax_local_label')}:** ${taxMeta.localName}',
-                            if (taxMeta.translatedName.isNotEmpty)
-                              '- **${tr(s.language, 'wise_tax_translated_label')}:** ${taxMeta.translatedName}',
-                            '',
-                            taxMeta.summary,
-                          ].join('\n');
-                          showFormattedMarkdownModal(context, title: taxMeta.shortTag, markdown: md);
-                        },
-                      ),
-                    ],
-                  ),
-                );
-              }),
+            if(idx>0 && s.paying && !isCrypto(s.currencies.first))
+              PaymentEditor(s,cur.code,()=>_recalculateAll(),key:ValueKey(cur.code)),
+            if(idx>0)_costHelp(idx),
             Row(
               children: [
                 Expanded(
@@ -1676,7 +1719,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   onPressed: () {
                     final raw = _controllers[idx].text.trim();
                     final evalVal = MathEvaluator.evaluate(raw);
-                    final txt = evalVal != null ? '$raw = ${MathEvaluator.formatAmount(evalVal, s.decimals)}' : '$raw ${cur.code}';
+                    final txt = evalVal != null ? '$raw = ${MathEvaluator.formatAmount(evalVal, s.decimals)} ${cur.code}' : '$raw ${cur.code}';
                     Clipboard.setData(ClipboardData(text: txt));
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(tr(s.language, 'copied_formula_toast')), duration: const Duration(seconds: 1)),

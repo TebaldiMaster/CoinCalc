@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'date_time_format.dart';
 
-const String kAppVersion = '0.5.2';
+const String kAppVersion = '0.5.2.1';
 const String kFormspreeEndpoint = 'https://formspree.io/f/xbgykaap';
 const String kGithubIssuesNewUrl = 'https://github.com/TebaldiMaster/CoinCalc/issues/new';
 

@@ -18,6 +18,9 @@ class AppSettings {
   String source = 'wise';
   String cryptoSource = 'coingecko';
   String sourceView = 'fiat';
+  bool paying = false;
+  Map<String,Map<String,String>> cards = {};
+  String updateChannel = 'both';
   bool wiseWithTax = false;
   bool keypadVisible = false;
   String chartPeriod = 'year';
@@ -65,6 +68,12 @@ class AppSettings {
     source = prefs.getString('source') ?? 'wise';
     cryptoSource = prefs.getString('cryptoSource') ?? 'coingecko';
     sourceView = prefs.getString('sourceView') ?? 'fiat';
+    paying = prefs.getBool('paying') ?? false;
+    updateChannel = prefs.getString('updateChannel') ?? 'both';
+    try {
+      final raw = jsonDecode(prefs.getString('cards')??'{}') as Map;
+      cards = raw.map((k,v)=>MapEntry(k.toString(), Map<String,String>.from(v)));
+    } catch (_) {cards = {};}
     wiseWithTax = prefs.getBool('wiseWithTax') ?? false;
     keypadVisible = prefs.getBool('keypadVisible') ?? false;
     chartPeriod = prefs.getString('chartPeriod') ?? 'year';
@@ -126,7 +135,10 @@ class AppSettings {
     await prefs.setString('source', source);
     await prefs.setString('cryptoSource', cryptoSource);
     await prefs.setString('sourceView', sourceView);
-    await prefs.setBool('wiseWithTax', wiseWithTax);
+    await prefs.setBool('paying', paying);
+    await prefs.setString('updateChannel',updateChannel);
+    await prefs.setString('cards',jsonEncode(cards));
+    await prefs.setBool('wiseWithTax' , wiseWithTax);
     await prefs.setBool('keypadVisible', keypadVisible);
     await prefs.setString('chartPeriod', chartPeriod);
     await prefs.setString('chartCustomStart', chartCustomStart);
