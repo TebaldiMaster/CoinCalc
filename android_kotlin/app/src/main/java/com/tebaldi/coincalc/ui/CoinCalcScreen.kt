@@ -12,6 +12,9 @@ import android.os.Build
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,6 +47,7 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -168,10 +172,10 @@ fun CoinCalcScreen() {
             LocalContentColor provides fgColor,
         ) {
             val lang = settings.language
-            val values = remember(settings.currencies.size) {
+            val values = remember {
                 mutableStateListOf<String>().apply {
                     repeat(settings.currencies.size) { i ->
-                        add(if (i == settings.activeColumn) settings.lastAmount else "")
+                        add(if (i == 0) settings.lastAmount else "")
                     }
                 }
             }
@@ -196,7 +200,12 @@ fun CoinCalcScreen() {
             var lastAddedFiat by remember { mutableStateOf<String?>(null) }
             var userSelectedChartPeriod by remember { mutableStateOf(false) }
             var pendingBottomChartSrc by remember { mutableStateOf<String?>(null) }
-            var showWiseTaxHelp by remember { mutableStateOf<WiseTaxMeta?>(null) }
+            var costHelp by remember { mutableStateOf<String?>(null) }
+            var about by remember { mutableStateOf(false) }
+            var scrollToChart by remember { mutableStateOf(false) }
+            var requestId by remember { mutableIntStateOf(0) }
+            var historyId by remember { mutableIntStateOf(0) }
+            var feeBase by remember { mutableStateOf("") }
             var showCompactSourcesDialog by remember { mutableStateOf(false) }
             val scrollState = rememberScrollState()
             val snackbarHostState = remember { SnackbarHostState() }
@@ -263,38 +272,39 @@ fun CoinCalcScreen() {
                 return if (rs != null && rt != null && rs > 0.0) rt / rs else null
             }
 
-            fun recalculate(curSettings: AndroidAppSettings = settings, rMap: Map<String, Double> = rates) {
-                if (values.size != curSettings.currencies.size) {
-                    values.clear()
-                    repeat(curSettings.currencies.size) { i ->
-                        values.add(if (i == curSettings.activeColumn) curSettings.lastAmount else "")
-                    }
+            fun recalculate(curSettings: AndroidAppSettings = settings, rMap: Map<String, Double> = rates, edited: Int = 0) {
+                val codes = curSettings.currencies
+                while (values.size > codes.size) values.removeAt(values.lastIndex)
+                while (values.size < codes.size) values.add("")
+                val base = codes.first()
+                fun scale(i: Int) = getScaleFactor(codes[i], curSettings.columnScales[i])
+                fun factor(i: Int): Double? {
+                    val code = codes[i]
+                    val raw = getPairRate(base, code, rMap)
+                    if (curSettings.paying) return cardQuote(base, code, raw, curSettings.cards[code].orEmpty())?.factor
+                    if (curSettings.useWise() && feeBase == base && !isCrypto(base) && !isCrypto(code))
+                        return effectiveRates[code]?.takeIf { it > 0 } ?: raw
+                    return raw
                 }
-                val active = curSettings.activeColumn.coerceIn(0, curSettings.currencies.lastIndex)
-                val activeCode = curSettings.currencies[active]
-                val activeScale = getScaleFactor(activeCode, curSettings.columnScales[active])
-                val rawAmt = MathEvaluator.evaluate(values[active])
-                val amount = rawAmt?.times(activeScale)
-                for (i in curSettings.currencies.indices) {
-                    if (i == active) continue
-                    if (amount == null) {
-                        values[i] = ""
-                        continue
+                val value = MathEvaluator.evaluate(values[edited])?.times(scale(edited))
+                val amount = if (edited == 0 || value == null) value else {
+                    val ratio = factor(edited)?.takeIf { it > 0 } ?: return
+                    value / ratio
+                }
+                if (edited != 0) values[0] = amount?.let { MathEvaluator.formatAmount(it / scale(0), curSettings.decimals) }.orEmpty()
+                for (i in 1 until codes.size) {
+                    if (i == edited) continue
+                    val r = factor(i)
+                    values[i] = when {
+                        amount == null -> ""
+                        r == null -> "—"
+                        else -> MathEvaluator.formatAmount(amount * r / scale(i), curSettings.decimals)
                     }
-                    val r = getPairRate(activeCode, curSettings.currencies[i], rMap)
-                    if (r == null) {
-                        values[i] = "—"
-                        continue
-                    }
-                    val colScale = getScaleFactor(curSettings.currencies[i], curSettings.columnScales[i])
-                    val usedRate = if (curSettings.fiatSource == "wise" && curSettings.wiseWithTax) {
-                        effectiveRates[curSettings.currencies[i]] ?: r
-                    } else r
-                    values[i] = MathEvaluator.formatAmount((amount * usedRate) / colScale, curSettings.decimals)
                 }
             }
 
             fun refreshHistory(curSettings: AndroidAppSettings = settings) {
+                val id = ++historyId
                 if (curSettings.mode != "advanced" || curSettings.currencies.size > 2) return
                 val base = curSettings.currencies[0]
                 val target = curSettings.currencies[1]
@@ -336,6 +346,7 @@ fun CoinCalcScreen() {
                                 customEnd = curSettings.chartCustomEnd,
                                 excludeSource = src,
                             )
+                            if (id != historyId) return@launch
                             probingChart = false
                             probeOptions = opts
                             return@launch
@@ -344,6 +355,7 @@ fun CoinCalcScreen() {
                         val pts = runCatching {
                             fetchHistory(src, base, target, curSettings.chartPeriod, curSettings.chartCustomStart, curSettings.chartCustomEnd)
                         }.onFailure { lastErr = it.message }.getOrNull()
+                        if (id != historyId) return@launch
                         if (pts != null && pts.size >= 2) {
                             history = pts
                             probingChart = false
@@ -361,6 +373,7 @@ fun CoinCalcScreen() {
                             customEnd = curSettings.chartCustomEnd,
                             excludeSource = src,
                         )
+                        if (id != historyId) return@launch
                         probingChart = false
                         probeOptions = opts
                         if (opts.isEmpty() && lastErr != null) {
@@ -379,6 +392,7 @@ fun CoinCalcScreen() {
                         customEnd = curSettings.chartCustomEnd,
                         userSelectedPeriod = periodChangedByUser,
                     )
+                    if (id != historyId) return@launch
                     if (cascade.points.size >= 2) {
                         history = cascade.points
                         probingChart = false
@@ -387,7 +401,7 @@ fun CoinCalcScreen() {
                             chartSourceOverride = cascade.usedSource
                         }
                         if (cascade.resolvedPeriod != curSettings.chartPeriod) {
-                            persist(curSettings.copy(chartPeriod = cascade.resolvedPeriod))
+                            persist(settings.copy(chartPeriod = cascade.resolvedPeriod))
                         }
                         return@launch
                     }
@@ -410,11 +424,17 @@ fun CoinCalcScreen() {
             }
 
             fun refresh(curSettings: AndroidAppSettings = settings) {
+                val id = ++requestId
+                if (curSettings.fiatSource != "wise" || !curSettings.useWise() || feeBase != curSettings.currencies.first()) {
+                    feeBase = ""
+                    effectiveRates = emptyMap()
+                    wiseFees = emptyMap()
+                }
                 scope.launch {
                     loading = true
                     SessionLogger.log("FETCH", "fiat=${curSettings.fiatSource} crypto=${curSettings.cryptoSource}")
                     try {
-                        val active = curSettings.activeColumn.coerceIn(0, curSettings.currencies.lastIndex)
+                        val active = 0
                         val base = curSettings.currencies[active]
                         val amt = (MathEvaluator.evaluate(values.getOrNull(active) ?: "1000") ?: 1000.0) *
                             getScaleFactor(base, curSettings.columnScales[active])
@@ -424,10 +444,11 @@ fun CoinCalcScreen() {
                             curSettings.currencies,
                             base,
                             amt,
-                            curSettings.wiseWithTax,
+                            curSettings.useWise(),
                             curSettings.autoFallbackSource,
                         )
-                        var updatedSettings = curSettings
+                        if (id != requestId) return@launch
+                        var updatedSettings = settings
                         res.usedFiatSource?.let { if (it != updatedSettings.fiatSource) updatedSettings = updatedSettings.copy(fiatSource = it) }
                         res.usedCryptoSource?.let { if (it != updatedSettings.cryptoSource) updatedSettings = updatedSettings.copy(cryptoSource = it) }
 
@@ -446,6 +467,7 @@ fun CoinCalcScreen() {
                         if (updatedSettings != settings) persist(updatedSettings)
 
                         rates = res.rates
+                        feeBase = base
                         effectiveRates = res.effectiveRates
                         wiseFees = res.wiseFees
                         updatedAt = res.updatedAt
@@ -460,17 +482,34 @@ fun CoinCalcScreen() {
                             errorMsg = null
                         }
                     } catch (e: Exception) {
+                        if (id != requestId) return@launch
                         SessionLogger.log("FETCH_ERR", e.message ?: "Network failure")
                         isOffline = true
                         errorCode = "CC-NET-001"
                         errorMsg = e.message ?: "Falha de conexão"
                     } finally {
-                        loading = false
-                        refreshHistory()
+                        if (id == requestId) { loading = false; refreshHistory() }
                     }
                 }
             }
 
+            fun switchMode(next: AndroidAppSettings) {
+                feeBase = ""
+                effectiveRates = emptyMap()
+                wiseFees = emptyMap()
+                persist(next)
+                recalculate(next)
+                refresh(next)
+            }
+
+            LaunchedEffect(settings.lastAmount, settings.useWise()) {
+                if (settings.useWise() && settings.lastAmount.isNotBlank()) {
+                    kotlinx.coroutines.delay(500)
+                    refresh()
+                }
+            }
+
+            var confirmExperimental by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
             fun startApkUpdateInstall(upd: ReleaseUpdateInfo) {
                 val hasPerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
                     ctx.packageManager.canRequestPackageInstalls()
@@ -509,10 +548,10 @@ fun CoinCalcScreen() {
                 }
                 refresh(settings)
                 if (settings.autoCheckUpdates) {
-                    val upd = checkLatestGitHubRelease(ANDROID_APP_VERSION)
+                    val upd = checkLatestGitHubRelease(ANDROID_APP_VERSION, settings.updateChannel)
                     if (upd.status == "update_available") {
                         pendingUpdate = upd
-                        if (settings.autoUpdate) {
+                        if (settings.autoUpdate && !upd.experimental && upd.alternate == null) {
                             val hasPerm = Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
                                 ctx.packageManager.canRequestPackageInstalls()
                             if (hasPerm && upd.apkDownloadUrl.isNotEmpty()) {
@@ -542,8 +581,8 @@ fun CoinCalcScreen() {
                     else -> curTxt + token
                 }
                 values[active] = nextTxt
-                persist(settings.copy(lastAmount = nextTxt))
-                recalculate()
+                recalculate(edited = active)
+                persist(settings.copy(lastAmount = values.first()))
             }
 
             fun formatCurrencyButton(cur: CurrencyInfo): String {
@@ -573,6 +612,8 @@ fun CoinCalcScreen() {
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        val role = if (settings.paying == (idx == 0)) "target_cc" else "origin_cc"
+                        Text(tr(lang, role) + if (idx == 0) "" else " $idx", fontWeight = FontWeight.SemiBold)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             FilterChip(
                                 selected = !isCrypto(code),
@@ -618,14 +659,17 @@ fun CoinCalcScreen() {
                                 IconButton(
                                     onClick = {
                                         val newList = settings.currencies.toMutableList().apply { removeAt(idx) }
-                                        val newActive = settings.activeColumn.coerceIn(0, newList.lastIndex)
+                                        val newActive = 0
+                                        values.removeAt(idx)
                                         val nextColors = settings.chartLineColors
                                             .filterKeys { it != idx }
-                                            .mapKeys { (k, _) -> if (k > idx) k - 1 else k }
+                                            .mapKeys { (k, _) -> if (k > idx) k - 1 else k }.filterKeys { it > 0 }
                                         val next = settings.copy(
                                             currencies = newList,
                                             activeColumn = newActive,
                                             chartLineColors = nextColors,
+                                            lastAmount = values.first(),
+                                            columnScales = settings.columnScales.filterKeys { it != idx }.mapKeys { if (it.key > idx) it.key - 1 else it.key },
                                         )
                                         persist(next)
                                         recalculate(next)
@@ -683,7 +727,7 @@ fun CoinCalcScreen() {
                                 if (inter is PressInteraction.Release) {
                                     val switched = settings.activeColumn != idx
                                     if (switched) {
-                                        persist(settings.copy(activeColumn = idx, lastAmount = values.getOrNull(idx) ?: ""))
+                                        persist(settings.copy(activeColumn = idx))
                                     }
                                     if (useInternalCalc) {
                                         keyboardCtrl?.hide()
@@ -701,9 +745,8 @@ fun CoinCalcScreen() {
                                 onValueChange = { txt ->
                                     if (!useInternalCalc) {
                                         values[idx] = txt
-                                        val next = settings.copy(activeColumn = idx, lastAmount = txt)
-                                        persist(next)
-                                        recalculate(next)
+                                        recalculate(edited = idx)
+                                        persist(settings.copy(activeColumn = idx, lastAmount = values.first()))
                                     }
                                 },
                                 readOnly = useInternalCalc,
@@ -742,36 +785,52 @@ fun CoinCalcScreen() {
                             }
                         }
 
-                        val wf = wiseFees[cur.code]
-                        if (settings.fiatSource == "wise" && settings.wiseWithTax && idx != settings.activeColumn && wf != null && (wf.fee > 0 || wf.feePct > 0)) {
-                            val activeCur = getCurrency(settings.currencies[settings.activeColumn])
-                            val activeAmt = (MathEvaluator.evaluate(values.getOrNull(settings.activeColumn) ?: "0") ?: 0.0) *
-                                getScaleFactor(activeCur.code, settings.columnScales[settings.activeColumn])
-                            val feeValOrig = if (wf.send == activeAmt && wf.fee > 0) wf.fee else activeAmt * (wf.feePct / 100.0)
-                            val pairR = getPairRate(activeCur.code, cur.code) ?: 1.0
-                            val feeValTarget = feeValOrig * pairR
-                            val taxMeta = getWiseTaxMeta(activeCur.code, cur.code, lang)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    text = "${taxMeta.shortTag}: -${activeCur.symbol}${MathEvaluator.formatAmount(feeValOrig, 2)} / -${cur.symbol}${MathEvaluator.formatAmount(feeValTarget, 2)} (-${MathEvaluator.formatAmount(wf.feePct, 2)}%)",
-                                    fontSize = 12.sp,
-                                    color = accent,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                IconButton(
-                                    onClick = { showWiseTaxHelp = taxMeta },
-                                    modifier = Modifier.size(28.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Default.HelpOutline,
-                                        contentDescription = tr(lang, "wise_tax_help_tooltip"),
-                                        tint = accent,
-                                        modifier = Modifier.size(16.dp),
-                                    )
+                        val base = settings.currencies.first()
+                        val amount = MathEvaluator.evaluate(values.first())?.times(getScaleFactor(base,settings.columnScales[0]))
+                        if (idx > 0 && settings.paying && base in markets && code in markets) {
+                            PaymentEditor(settings, code) { next -> persist(next); recalculate(next) }
+                        }
+                        if (idx > 0 && (settings.paying || settings.useWise()) && amount != null) {
+                            val rate = getPairRate(base, code)
+                            fun fmt(v: Double) = MathEvaluator.formatAmount(v, settings.decimals)
+                            val lines = mutableListOf("${fmt(amount)} $base → $code")
+                            var note = ""
+                            if (settings.paying) {
+                                val q = cardQuote(base, code, rate, settings.cards[code].orEmpty())
+                                if (q == null) note = tr(lang, if (base in markets && code in markets) "card_missing" else "card_unavailable")
+                                else {
+                                    val gross = amount * q.rate
+                                    fun cost(key: String, pct: Double?, n: Double) = tr(lang,key) + " · " +
+                                        if (pct == null) tr(lang,"card_missing") else "$pct% · ${fmt(n * pct / 100)} $code"
+                                    lines += q.provider
+                                    lines += tr(lang, if (q.manual) "card_manual" else "card_reference") + " · ${q.rate} · ${fmt(gross)} $code"
+                                    if (!q.manual) lines += "${settings.fiatSource} · $updatedAt"
+                                    lines += cost("card_spread", q.spread, gross)
+                                    lines += cost("card_tax", q.tax, gross * (1 + (q.spread ?: 0.0) / 100))
+                                    note = tr(lang, if (q.partial) "card_partial" else "card_total") + " · ${fmt(amount * q.factor)} $code"
+                                    lines += tr(lang,"card_updated")
+                                }
+                            } else if (!isCrypto(base) && !isCrypto(code)) {
+                                val effective = effectiveRates[code]
+                                if (feeBase == base && effective != null && rate != null && rate > 0) {
+                                    val deduction = (1 - effective / rate).coerceAtLeast(0.0)
+                                    val meta = getWiseTaxMeta(base, code, lang)
+                                    note = "Wise · −${fmt(amount * deduction)} $base / −${fmt(amount * deduction * rate)} $code (${fmt(deduction * 100)}%)"
+                                    if (wiseFees[code]?.send != amount) note = tr(lang,"card_total") + " · " + note
+                                    lines += tr(lang,"wise_aggregate")
+                                    lines += meta.localName
+                                    lines += tr(lang,"card_net") + " · ${fmt(amount * effective)} $code"
+                                } else {
+                                    note = tr(lang,"card_partial")
+                                    lines += tr(lang,"wise_costs")+" · "+tr(lang,"card_missing")
+                                }
+                            }
+                            if (note.isNotEmpty()) {
+                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                    Text(note, fontSize = 12.sp, modifier = Modifier.weight(1f), color = accent)
+                                    IconButton(onClick = { costHelp = (lines + note).joinToString("\n\n") }) {
+                                        Icon(Icons.Default.HelpOutline, tr(lang,"card_costs"), tint = accent)
+                                    }
                                 }
                             }
                         }
@@ -779,7 +838,10 @@ fun CoinCalcScreen() {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             val neighborIdx = if (idx == 0) 1 else 0
                             val neighborCode = settings.currencies.getOrNull(neighborIdx)
-                            val unitRate = neighborCode?.let { getPairRate(code, it) }
+                            val unitRate = if (settings.paying) {
+                                val target = settings.currencies[if (idx == 0) 1 else idx]
+                                cardQuote(base, target, getPairRate(base, target), settings.cards[target].orEmpty())?.rate?.let { if (idx == 0) it else 1 / it }
+                            } else neighborCode?.let { getPairRate(code, it) }
                             Text(
                                 text = if (unitRate != null && neighborCode != null && code != neighborCode) {
                                     "1 $code = ${MathEvaluator.formatAmount(unitRate, settings.decimals)} $neighborCode"
@@ -803,7 +865,9 @@ fun CoinCalcScreen() {
                             }
                             IconButton(
                                 onClick = {
-                                    val formulaTxt = values.getOrNull(idx) ?: ""
+                                    val raw = values.getOrNull(idx).orEmpty()
+                                    val answer = MathEvaluator.evaluate(raw)?.let { MathEvaluator.formatAmount(it, settings.decimals) }
+                                    val formulaTxt = if (answer != null) "$raw = $answer $code" else "$raw $code"
                                     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     cm.setPrimaryClip(ClipData.newPlainText("formula", formulaTxt))
                                     showBottomToast(tr(lang, "copied_formula_toast"))
@@ -821,8 +885,8 @@ fun CoinCalcScreen() {
                             }
                             IconButton(
                                 onClick = {
-                                    val activeCode = settings.currencies[settings.activeColumn]
-                                    val srcVal = values.getOrNull(settings.activeColumn) ?: ""
+                                    val activeCode = settings.currencies.first()
+                                    val srcVal = values.first()
                                     val tgtVal = values.getOrNull(idx) ?: ""
                                     val pName = getProviderInfo(if (isCrypto(code)) settings.cryptoSource else settings.fiatSource).name
                                     val summary = "$srcVal $activeCode = $tgtVal $code ($pName)"
@@ -921,12 +985,14 @@ fun CoinCalcScreen() {
                 val sb = newScales[j]
                 if (sb != null) newScales[i] = sb else newScales.remove(i)
                 if (sa != null) newScales[j] = sa else newScales.remove(j)
-                val keptAmount = values.getOrNull(i) ?: settings.lastAmount
+                val keptAmount = values.first()
                 val next = settings.copy(
                     currencies = list,
                     columnScales = newScales,
                     activeColumn = i,
                     lastAmount = keptAmount,
+                    chartLineColors = if (i == 0) settings.chartLineColors else settings.chartLineColors +
+                        mapOf(i to getChartColorForCol(j), j to getChartColorForCol(i)),
                 )
                 persist(next)
                 recalculate(next)
@@ -934,6 +1000,8 @@ fun CoinCalcScreen() {
                 refreshHistory(next)
             }
 
+            val shortcutFocus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { shortcutFocus.requestFocus() }
             val cfg = LocalConfiguration.current
             val isCompactBar = cfg.screenWidthDp < 440
             val isLandscapeTwoCol = cfg.orientation == Configuration.ORIENTATION_LANDSCAPE && cfg.screenWidthDp >= 480
@@ -942,6 +1010,7 @@ fun CoinCalcScreen() {
                 modifier = Modifier
                     .fillMaxSize()
                     .background(bgBase)
+                    .focusRequester(shortcutFocus)
                     .onPreviewKeyEvent { ev ->
                         if (ev.type == KeyEventType.KeyDown && ev.isCtrlPressed) {
                             when (ev.key) {
@@ -951,9 +1020,7 @@ fun CoinCalcScreen() {
                                     val next = settings.copy(mode = nextMode)
                                     persist(next)
                                     refreshHistory(next)
-                                    if (nextMode == "advanced") {
-                                        scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
-                                    }
+                                    scrollToChart = nextMode == "advanced"
                                     true
                                 }
                                 Key.H -> { showHelpPopup = !showHelpPopup; true }
@@ -971,6 +1038,7 @@ fun CoinCalcScreen() {
                             }
                         } else false
                     }
+                    .focusable()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -1043,17 +1111,10 @@ fun CoinCalcScreen() {
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                         ) {
-                                            FilterChip(
-                                                selected = settings.sourceView == "fiat",
-                                                onClick = { persist(settings.copy(sourceView = "fiat")) },
-                                                label = { Text(tr(lang, "cat_fiat"), fontSize = 11.sp) },
-                                            )
-                                            Spacer(Modifier.width(4.dp))
-                                            FilterChip(
-                                                selected = settings.sourceView == "crypto",
-                                                onClick = { persist(settings.copy(sourceView = "crypto")) },
-                                                label = { Text(tr(lang, "cat_crypto"), fontSize = 11.sp) },
-                                            )
+                                            SelectorPair(listOf(tr(lang,"cat_fiat"), tr(lang,"cat_crypto")),
+                                                if (settings.sourceView == "fiat") 0 else 1) {
+                                                switchMode(settings.copy(sourceView = if (it == 0) "fiat" else "crypto"))
+                                            }
                                             var expanded by remember { mutableStateOf(false) }
                                             val list = if (settings.sourceView == "fiat") kFiatProviders else kCryptoProviders
                                             val currentId = if (settings.sourceView == "fiat") settings.fiatSource else settings.cryptoSource
@@ -1106,9 +1167,7 @@ fun CoinCalcScreen() {
                                         val next = settings.copy(mode = nextMode)
                                         persist(next)
                                         refreshHistory(next)
-                                        if (nextMode == "advanced") {
-                                            scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
-                                        }
+                                        scrollToChart = nextMode == "advanced"
                                     },
                                 ) {
                                     Icon(
@@ -1137,18 +1196,24 @@ fun CoinCalcScreen() {
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
 
-                        if (settings.sourceView == "fiat" && settings.fiatSource == "wise") {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(
-                                    checked = settings.wiseWithTax,
-                                    onCheckedChange = { checked ->
-                                        val next = settings.copy(wiseWithTax = checked, activeColumn = 0)
-                                        persist(next)
-                                        recalculate(next)
-                                        refresh(next)
-                                    },
-                                )
-                                Text(tr(lang, "with_tax"), color = fgColor)
+                        Surface(shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, cardBorder),
+                            color = cardBg, contentColor = fgColor) {
+                            FlowRow(modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                SelectorPair(listOf(tr(lang,"exchange_mode"), tr(lang,"pay_mode")),
+                                    if (settings.paying) 1 else 0) {
+                                    switchMode(settings.copy(paying = it == 1, activeColumn = 0))
+                                }
+                                if (!settings.paying && settings.sourceView == "fiat" && settings.fiatSource == "wise") {
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable {
+                                        switchMode(settings.copy(wiseWithTax = !settings.wiseWithTax))
+                                    }.heightIn(min = 48.dp)) {
+                                        Checkbox(checked = settings.wiseWithTax, onCheckedChange = {
+                                            switchMode(settings.copy(wiseWithTax = it))
+                                        })
+                                        Text(tr(lang, "wise_costs"), fontSize = 12.sp)
+                                    }
+                                }
                             }
                         }
 
@@ -1270,6 +1335,26 @@ fun CoinCalcScreen() {
                             val effInfo = getProviderInfo(effSrc)
                             val chartColor = Color(getChartColorForCol(1))
 
+                            // Wait for the actual card and the scroll viewport to finish layout.
+                            // A second measurement follows when the history replaces the loading view.
+                            var chartHeight by remember { mutableIntStateOf(0) }
+                            LaunchedEffect(scrollToChart, chartHeight, scrollState.maxValue, history.size) {
+                                if (scrollToChart && chartHeight > 0) {
+                                    withFrameNanos { }
+                                    scrollState.scrollTo(scrollState.maxValue)
+                                    if (history.size > 1 || settings.currencies.size > 2 || probeOptions.isNotEmpty()) {
+                                        scrollToChart = false
+                                    }
+                                }
+                            }
+                            LaunchedEffect(scrollToChart) {
+                                if (scrollToChart) {
+                                    scrollState.interactionSource.interactions.collect {
+                                        if (it is androidx.compose.foundation.interaction.DragInteraction.Start) scrollToChart = false
+                                    }
+                                }
+                            }
+                            Box(Modifier.fillMaxWidth().onSizeChanged { chartHeight = it.height }) {
                             HistoryChartCard(
                                 baseCode = b,
                                 targetCode = t,
@@ -1324,6 +1409,7 @@ fun CoinCalcScreen() {
                                     }
                                 },
                             )
+                            }
                         }
                     }
                 }
@@ -1397,19 +1483,9 @@ fun CoinCalcScreen() {
                         title = { Text(tr(lang, "sources_popup_title")) },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                OutlinedButton(
-                                    onClick = {
-                                        val nextCat = if (settings.sourceView == "fiat") "crypto" else "fiat"
-                                        persist(settings.copy(sourceView = nextCat))
-                                    },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(
-                                        if (settings.sourceView == "fiat") "${tr(lang, "cat_fiat")} → ${tr(lang, "cat_crypto")}"
-                                        else "${tr(lang, "cat_crypto")} → ${tr(lang, "cat_fiat")}",
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
+                                SelectorPair(listOf(tr(lang,"cat_fiat"), tr(lang,"cat_crypto")),
+                                    if (settings.sourceView == "fiat") 0 else 1) {
+                                    switchMode(settings.copy(sourceView = if (it == 0) "fiat" else "crypto"))
                                 }
                                 Text(tr(lang, "source"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Box(modifier = Modifier.fillMaxWidth()) {
@@ -1500,7 +1576,10 @@ fun CoinCalcScreen() {
                         containerColor = opaqueSurface,
                         title = { Text(tr(lang, "help_tooltip")) },
                         text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                OutlinedButton(onClick = { showHelpPopup = false; about = true }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(tr(lang, "about"))
+                                }
                                 OutlinedButton(
                                     onClick = { shortcutsOpen = !shortcutsOpen },
                                     shape = RoundedCornerShape(12.dp),
@@ -1512,7 +1591,8 @@ fun CoinCalcScreen() {
                                         contentDescription = null,
                                     )
                                 }
-                                AnimatedVisibility(visible = shortcutsOpen) {
+                                if (shortcutsOpen) {
+                                    Text(tr(lang, "physical_keyboard"), style = MaterialTheme.typography.bodySmall)
                                     Surface(
                                         shape = RoundedCornerShape(12.dp),
                                         color = cardBg,
@@ -1545,28 +1625,12 @@ fun CoinCalcScreen() {
                     )
                 }
 
-                // Wise local tax explainer modal
-                showWiseTaxHelp?.let { meta ->
-                    val mdText = buildString {
-                        appendLine("## ${meta.shortTag}")
-                        appendLine("- **${tr(lang, "wise_tax_local_label")}:** ${meta.localName}")
-                        if (meta.translatedName.isNotEmpty()) {
-                            appendLine("- **${tr(lang, "wise_tax_translated_label")}:** ${meta.translatedName}")
-                        }
-                        appendLine()
-                        appendLine(meta.summary)
-                    }
-                    AlertDialog(
-                        onDismissRequest = { showWiseTaxHelp = null },
-                        containerColor = opaqueSurface,
-                        title = { Text(meta.acronym) },
-                        text = {
-                            Box(modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                                MarkdownBlockView(markdown = mdText)
-                            }
-                        },
-                        confirmButton = { TextButton(onClick = { showWiseTaxHelp = null }) { Text("OK") } },
-                    )
+                if (about) AppAbout(lang) { about = false }
+                costHelp?.let { description ->
+                    AlertDialog(onDismissRequest = { costHelp = null }, containerColor = opaqueSurface,
+                        title = { Text(tr(lang, "card_costs")) },
+                        text = { Text(description, Modifier.verticalScroll(rememberScrollState())) },
+                        confirmButton = { TextButton(onClick = { costHelp = null }) { Text("OK") } })
                 }
 
                 // Error & Crash Recovery Dialog (Formspree + External GitHub Issue + Nested Failure Prompt)
@@ -1721,6 +1785,15 @@ fun CoinCalcScreen() {
                 }
 
                 // Startup Update Available popup (formatted diff preview + collapsible "Ver tudo", adaptive actions, NO Warnings)
+                confirmExperimental?.let { release ->
+                    AlertDialog(onDismissRequest = { confirmExperimental = null },
+                        title = { Text(release.latestVersion) }, text = { Text(tr(lang, "channel_warn")) },
+                        confirmButton = { TextButton(onClick = { confirmExperimental = null; startApkUpdateInstall(release) }) {
+                            Text(tr(lang, "update_now"))
+                        } }, dismissButton = { TextButton(onClick = { confirmExperimental = null }) {
+                            Text(tr(lang, "update_cancel"))
+                        } })
+                }
                 showUpdatePopup?.let { upd ->
                     val fullDiff = remember(upd.latestVersion, lang) {
                         extractVersionDiffMarkdown(trChangelogText(lang), ANDROID_APP_VERSION, upd.latestVersion, upd.summary)
@@ -1732,9 +1805,14 @@ fun CoinCalcScreen() {
                     AlertDialog(
                         onDismissRequest = { showUpdatePopup = null },
                         containerColor = opaqueSurface,
-                        title = { Text(tr(lang, "update_popup_title")) },
+                        title = { Text(tr(lang, "update_popup_title")+" · "+tr(lang, if (upd.experimental) "channel_exp" else "channel_stable")) },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                upd.alternate?.let { alt ->
+                                    TextButton(onClick = { showUpdatePopup = alt.copy(alternate = upd.copy(alternate = null)) }) {
+                                        Text(tr(lang, if (alt.experimental) "channel_exp" else "channel_stable")+" · "+alt.latestVersion)
+                                    }
+                                }
                                 Text(
                                     "${tr(lang, "update_popup_body")} v$ANDROID_APP_VERSION → ${upd.latestVersion}",
                                     fontWeight = FontWeight.SemiBold,
@@ -1777,7 +1855,7 @@ fun CoinCalcScreen() {
                                 Button(
                                     onClick = {
                                         showUpdatePopup = null
-                                        startApkUpdateInstall(upd)
+                                        if (upd.experimental) confirmExperimental = upd else startApkUpdateInstall(upd)
                                     },
                                 ) { Text(tr(lang, "update_now")) }
                             }
@@ -1795,7 +1873,7 @@ fun CoinCalcScreen() {
                             Button(
                                 onClick = {
                                     showAutoUpdateFailPopup = null
-                                    startApkUpdateInstall(upd)
+                                    if (upd.experimental) confirmExperimental = upd else startApkUpdateInstall(upd)
                                 },
                             ) { Text(tr(lang, "update_retry")) }
                         },
@@ -1864,7 +1942,7 @@ fun CoinCalcScreen() {
                             if (needRefresh) refresh(next)
                             else if (needHistory) refreshHistory(next)
                         },
-                        onTriggerUpdate = { upd -> startApkUpdateInstall(upd) },
+                        onTriggerUpdate = { upd -> if (upd.experimental || upd.alternate != null) showUpdatePopup = upd else startApkUpdateInstall(upd) },
                         onClose = { showSettings = false },
                     )
                 }

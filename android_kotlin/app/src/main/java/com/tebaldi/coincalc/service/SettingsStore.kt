@@ -13,7 +13,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.util.Date
 
-const val ANDROID_APP_VERSION = "0.5.2"
+const val ANDROID_APP_VERSION = "0.5.2.1"
 const val FORMSPREE_ENDPOINT = "https://formspree.io/f/xbgykaap"
 const val GITHUB_ISSUES_NEW_URL = "https://github.com/TebaldiMaster/CoinCalc/issues/new"
 private val EMAIL_RE = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
@@ -61,6 +61,9 @@ data class AndroidAppSettings(
     val fiatSource: String = "wise",
     val cryptoSource: String = "coingecko",
     val sourceView: String = "fiat",
+    val paying: Boolean = false,
+    val cards: Map<String, Map<String, String>> = emptyMap(),
+    val updateChannel: String = "both",
     val wiseWithTax: Boolean = false,
     val chartPeriod: String = "year",
     val chartCustomStart: String = "",
@@ -386,6 +389,15 @@ class SettingsStore(context: Context) {
             fiatSource = prefs.getString("fiatSource", "wise") ?: "wise",
             cryptoSource = prefs.getString("cryptoSource", "coingecko") ?: "coingecko",
             sourceView = prefs.getString("sourceView", "fiat") ?: "fiat",
+            paying = prefs.getBoolean("paying", false),
+            updateChannel = prefs.getString("updateChannel", "both") ?: "both",
+            cards = runCatching {
+                val obj = JSONObject(prefs.getString("cards", "{}") ?: "{}")
+                obj.keys().asSequence().associateWith { code ->
+                    val fields = obj.getJSONObject(code)
+                    fields.keys().asSequence().associateWith { fields.getString(it) }
+                }
+            }.getOrDefault(emptyMap()),
             wiseWithTax = prefs.getBoolean("wiseWithTax", false),
             chartPeriod = prefs.getString("chartPeriod", "year") ?: "year",
             chartCustomStart = prefs.getString("chartCustomStart", "") ?: "",
@@ -433,6 +445,9 @@ class SettingsStore(context: Context) {
             .putString("fiatSource", s.fiatSource)
             .putString("cryptoSource", s.cryptoSource)
             .putString("sourceView", s.sourceView)
+            .putBoolean("paying", s.paying)
+            .putString("cards", JSONObject(s.cards).toString())
+            .putString("updateChannel", s.updateChannel)
             .putBoolean("wiseWithTax", s.wiseWithTax)
             .putString("chartPeriod", s.chartPeriod)
             .putString("chartCustomStart", s.chartCustomStart)

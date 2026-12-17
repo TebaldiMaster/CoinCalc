@@ -10,10 +10,11 @@ android {
 
     defaultConfig {
         applicationId = "com.tebaldi.coincalc"
+        manifestPlaceholders["appLabel"] = "CoinCalc"
         minSdk = 24
         targetSdk = 35
-        versionCode = 16
-        versionName = "0.5.2"
+        versionCode = 17
+        versionName = "0.5.2.1"
     }
 
     signingConfigs {
@@ -29,6 +30,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".preview"
+            manifestPlaceholders["appLabel"] = "CoinCalc Preview"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -54,6 +59,7 @@ android {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
     implementation(composeBom)
     implementation("androidx.core:core-ktx:1.15.0")

@@ -1,6 +1,7 @@
 """Cross-platform Desktop shortcut detection and creation (Linux, Windows, macOS)."""
 
 import os
+from functools import lru_cache
 from pathlib import Path
 import platform
 import shutil
@@ -38,16 +39,21 @@ def _desktop_shortcut_path() -> Path:
     return desktop / "coincalc.desktop"
 
 
+@lru_cache(maxsize=1)
 def desktop_shortcut_exists() -> bool:
-    """Return True if a CoinCalc Desktop shortcut already exists on the host OS."""
-    sys_name = platform.system().lower()
-    if "linux" in sys_name and not _resolve_desktop_dir().exists():
-        # Headless/container environments without a Desktop directory shouldn't spam prompts
-        return False
-    p = _desktop_shortcut_path()
-    if "linux" in sys_name:
-        return p.exists() or (_resolve_desktop_dir() / "com.tebaldi.CoinCalc.desktop").exists()
-    return p.exists() or p.is_symlink()
+    if platform.system().lower() != "linux":
+        path = _desktop_shortcut_path()
+        return path.exists() or path.is_symlink()
+    folders = [_resolve_desktop_dir(), Path(os.environ.get("XDG_DATA_HOME", Path.home()/".local/share"))/"applications"]
+    folders.extend(Path(p)/"applications" for p in os.environ.get("XDG_DATA_DIRS", "/usr/local/share:/usr/share").split(":") if p)
+    for folder in folders:
+        try:
+            for path in folder.iterdir():
+                if path.name.casefold() in {"coincalc.desktop", "com.tebaldi.coincalc.desktop"} and path.is_file():
+                    return True
+        except OSError:
+            continue
+    return False
 
 
 def create_desktop_shortcut() -> tuple[bool, str]:

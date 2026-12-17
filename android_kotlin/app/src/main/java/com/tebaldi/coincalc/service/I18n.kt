@@ -11,6 +11,39 @@ val kLanguages = listOf(
 
 private val kTranslations: Map<String, Map<String, String>> = mapOf(
     "pt_BR" to mapOf(
+        "exchange_mode" to "Câmbio",
+        "pay_mode" to "Pagar",
+        "origin_cc" to "Moeda de origem",
+        "target_cc" to "Moeda de destino",
+        "wise_costs" to "Imposto + tarifa Wise",
+        "card_brand" to "Bandeira",
+        "issuing_country" to "País de emissão",
+        "card_bank" to "Emissor",
+        "card_other" to "Outro emissor",
+        "card_unknown" to "Não sei",
+        "card_adjust" to "Ajustar custos",
+        "card_rate" to "Cotação por unidade",
+        "card_spread" to "Acréscimo (%)",
+        "card_tax" to "Imposto (%)",
+        "card_tip" to "Informe apenas custos adicionais. Use 0 se já estiverem incluídos. Campos vazios usam a referência disponível.",
+        "card_net" to "Valor líquido",
+        "card_total" to "Total estimado",
+        "card_partial" to "Subtotal · dados incompletos",
+        "card_missing" to "Não informado",
+        "card_reference" to "Cotação de referência",
+        "card_manual" to "Cotação informada",
+        "card_costs" to "Custos da operação",
+        "card_unavailable" to "Cartão indisponível para este par",
+        "card_nu" to "Nubank comum · PTAX de venda",
+        "card_product" to "Produto",
+        "card_updated" to "Verifique as condições do seu cartão.",
+        "wise_aggregate" to "Dedução total informada pela Wise. A cotação pode agrupar tarifa e tributos aplicáveis.",
+        "physical_keyboard" to "Para usar estes atalhos, conecte um teclado físico.",
+        "update_channel" to "Receber atualizações",
+        "channel_both" to "Sempre",
+        "channel_stable" to "Estável",
+        "channel_exp" to "Experimental",
+        "channel_warn" to "Esta versão experimental pode conter bugs. Deseja instalar mesmo assim?",
         "cat_fiat" to "Fiduciária",
         "cat_crypto" to "Cripto",
         "with_tax" to "Com imposto (Wise)",
@@ -73,7 +106,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "Teclado numérico c/ símbolos",
         "zoom" to "Zoom da interface (%)",
         "about" to "Sobre",
-        "about_version" to "Versão 0.5.2",
+        "about_version" to "Versão 0.5.2.1",
         "about_dev" to "Desenvolvedor:",
         "about_assist" to "Com o auxílio de Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Enviar feedback",
@@ -183,6 +216,39 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "update_see_less" to "Recolher",
     ),
     "en" to mapOf(
+        "exchange_mode" to "Exchange",
+        "pay_mode" to "Pay",
+        "origin_cc" to "Source currency",
+        "target_cc" to "Target currency",
+        "wise_costs" to "Tax + Wise fee",
+        "card_brand" to "Card network",
+        "issuing_country" to "Issuing country",
+        "card_bank" to "Issuer",
+        "card_other" to "Other issuer",
+        "card_unknown" to "Not sure",
+        "card_adjust" to "Adjust costs",
+        "card_rate" to "Rate per unit",
+        "card_spread" to "Markup (%)",
+        "card_tax" to "Tax (%)",
+        "card_tip" to "Enter extra costs only. Use 0 for included costs. Empty fields use available reference values.",
+        "card_net" to "Net amount",
+        "card_total" to "Estimated total",
+        "card_partial" to "Subtotal · missing data",
+        "card_missing" to "Unknown",
+        "card_reference" to "Reference rate",
+        "card_manual" to "Entered rate",
+        "card_costs" to "Transaction costs",
+        "card_unavailable" to "Card unavailable for this pair",
+        "card_nu" to "Standard Nubank · PTAX selling rate",
+        "card_product" to "Product",
+        "card_updated" to "Check your card terms.",
+        "wise_aggregate" to "Total deduction reported by Wise. Fees and applicable taxes may be combined.",
+        "physical_keyboard" to "Connect a physical keyboard to use these shortcuts.",
+        "update_channel" to "Receive updates",
+        "channel_both" to "Both channels",
+        "channel_stable" to "Stable",
+        "channel_exp" to "Experimental",
+        "channel_warn" to "This experimental version may contain bugs. Install anyway?",
         "cat_fiat" to "Fiat",
         "cat_crypto" to "Crypto",
         "with_tax" to "With tax (Wise)",
@@ -245,7 +311,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "Numeric keyboard w/ symbols",
         "zoom" to "Interface zoom (%)",
         "about" to "About",
-        "about_version" to "Version 0.5.2",
+        "about_version" to "Version 0.5.2.1",
         "about_dev" to "Developer:",
         "about_assist" to "Built with Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Send feedback",
@@ -355,6 +421,39 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "update_see_less" to "Collapse",
     ),
     "es" to mapOf(
+        "exchange_mode" to "Cambio",
+        "pay_mode" to "Pagar",
+        "origin_cc" to "Moneda de origen",
+        "target_cc" to "Moneda de destino",
+        "wise_costs" to "Impuesto + comisión Wise",
+        "card_brand" to "Red de tarjeta",
+        "issuing_country" to "País de emisión",
+        "card_bank" to "Emisor",
+        "card_other" to "Otro emisor",
+        "card_unknown" to "No lo sé",
+        "card_adjust" to "Ajustar costes",
+        "card_rate" to "Cambio por unidad",
+        "card_spread" to "Recargo (%)",
+        "card_tax" to "Impuesto (%)",
+        "card_tip" to "Indica solo costes adicionales. Usa 0 si ya están incluidos. Los campos vacíos usan la referencia disponible.",
+        "card_net" to "Importe neto",
+        "card_total" to "Total estimado",
+        "card_partial" to "Subtotal · datos incompletos",
+        "card_missing" to "Sin datos",
+        "card_reference" to "Cambio de referencia",
+        "card_manual" to "Cambio indicado",
+        "card_costs" to "Costes de la operación",
+        "card_unavailable" to "Tarjeta no disponible para este par",
+        "card_nu" to "Nubank estándar · PTAX venta",
+        "card_product" to "Producto",
+        "card_updated" to "Consulta las condiciones de tu tarjeta.",
+        "wise_aggregate" to "Deducción total de Wise. Puede incluir comisión e impuestos.",
+        "physical_keyboard" to "Conecta un teclado físico para usar estos atajos.",
+        "update_channel" to "Recibir actualizaciones",
+        "channel_both" to "Siempre",
+        "channel_stable" to "Estable",
+        "channel_exp" to "Experimental",
+        "channel_warn" to "Esta versión experimental puede contener errores. ¿Quieres instalarla?",
         "cat_fiat" to "Fiduciaria",
         "cat_crypto" to "Cripto",
         "with_tax" to "Con impuesto (Wise)",
@@ -417,7 +516,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "Teclado numérico con símbolos",
         "zoom" to "Zoom de la interfaz (%)",
         "about" to "Acerca de",
-        "about_version" to "Versión 0.5.2",
+        "about_version" to "Versión 0.5.2.1",
         "about_dev" to "Desarrollador:",
         "about_assist" to "Con ayuda de Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Enviar comentarios",
@@ -527,6 +626,39 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "update_see_less" to "Contraer",
     ),
     "de" to mapOf(
+        "exchange_mode" to "Wechsel",
+        "pay_mode" to "Zahlen",
+        "origin_cc" to "Ausgangswährung",
+        "target_cc" to "Zielwährung",
+        "wise_costs" to "Steuer + Wise-Gebühr",
+        "card_brand" to "Kartennetzwerk",
+        "issuing_country" to "Ausgabeland",
+        "card_bank" to "Kartenaussteller",
+        "card_other" to "Anderer Anbieter",
+        "card_unknown" to "Unbekannt",
+        "card_adjust" to "Kosten anpassen",
+        "card_rate" to "Kurs je Einheit",
+        "card_spread" to "Aufschlag (%)",
+        "card_tax" to "Steuer (%)",
+        "card_tip" to "Nur Zusatzkosten eingeben. Für enthaltene Kosten 0 eingeben. Leere Felder verwenden verfügbare Richtwerte.",
+        "card_net" to "Nettobetrag",
+        "card_total" to "Geschätzte Summe",
+        "card_partial" to "Zwischensumme · Daten fehlen",
+        "card_missing" to "Unbekannt",
+        "card_reference" to "Referenzkurs",
+        "card_manual" to "Eingegebener Kurs",
+        "card_costs" to "Transaktionskosten",
+        "card_unavailable" to "Keine Kartenzahlung für dieses Paar",
+        "card_nu" to "Nubank Standard · PTAX Verkauf",
+        "card_product" to "Produkt",
+        "card_updated" to "Kartenbedingungen prüfen.",
+        "wise_aggregate" to "Gesamtabzug von Wise. Gebühren und Steuern können zusammengefasst sein.",
+        "physical_keyboard" to "Für diese Kürzel wird eine physische Tastatur benötigt.",
+        "update_channel" to "Updates erhalten",
+        "channel_both" to "Beide Kanäle",
+        "channel_stable" to "Stabil",
+        "channel_exp" to "Experimentell",
+        "channel_warn" to "Diese Testversion kann Fehler enthalten. Trotzdem installieren?",
         "cat_fiat" to "Fiat",
         "cat_crypto" to "Krypto",
         "with_tax" to "Mit Gebühr (Wise)",
@@ -589,7 +721,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "Zifferntastatur m. Symbolen",
         "zoom" to "Oberflächen-Zoom (%)",
         "about" to "Über",
-        "about_version" to "Version 0.5.2",
+        "about_version" to "Version 0.5.2.1",
         "about_dev" to "Entwickler:",
         "about_assist" to "Mit Hilfe von Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Feedback senden",
@@ -699,6 +831,39 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "update_see_less" to "Einklappen",
     ),
     "fr" to mapOf(
+        "exchange_mode" to "Change",
+        "pay_mode" to "Payer",
+        "origin_cc" to "Devise de départ",
+        "target_cc" to "Devise de destination",
+        "wise_costs" to "Taxe + frais Wise",
+        "card_brand" to "Réseau",
+        "issuing_country" to "Pays d’émission",
+        "card_bank" to "Émetteur",
+        "card_other" to "Autre émetteur",
+        "card_unknown" to "Je ne sais pas",
+        "card_adjust" to "Ajuster les frais",
+        "card_rate" to "Taux par unité",
+        "card_spread" to "Majoration (%)",
+        "card_tax" to "Taxe (%)",
+        "card_tip" to "Indiquez les frais en plus. Saisissez 0 si inclus. Les champs vides utilisent la référence disponible.",
+        "card_net" to "Montant net",
+        "card_total" to "Total estimé",
+        "card_partial" to "Sous-total · données manquantes",
+        "card_missing" to "Non renseigné",
+        "card_reference" to "Taux indicatif",
+        "card_manual" to "Taux saisi",
+        "card_costs" to "Frais de transaction",
+        "card_unavailable" to "Carte indisponible pour cette paire",
+        "card_nu" to "Nubank classique · PTAX vente",
+        "card_product" to "Produit",
+        "card_updated" to "Vérifiez les conditions de votre carte.",
+        "wise_aggregate" to "Déduction totale indiquée par Wise. Elle peut regrouper frais et taxes.",
+        "physical_keyboard" to "Connectez un clavier physique pour utiliser ces raccourcis.",
+        "update_channel" to "Recevoir les mises à jour",
+        "channel_both" to "Les deux canaux",
+        "channel_stable" to "Stable",
+        "channel_exp" to "Expérimentale",
+        "channel_warn" to "Cette version expérimentale peut contenir des erreurs. L’installer quand même ?",
         "cat_fiat" to "Fiduciaire",
         "cat_crypto" to "Crypto",
         "with_tax" to "Avec taxe (Wise)",
@@ -761,7 +926,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "Clavier numérique av. symboles",
         "zoom" to "Zoom de l'interface (%)",
         "about" to "À propos",
-        "about_version" to "Version 0.5.2",
+        "about_version" to "Version 0.5.2.1",
         "about_dev" to "Développeur :",
         "about_assist" to "Avec l'aide d'Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Envoyer des commentaires",
@@ -871,6 +1036,39 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "update_see_less" to "Réduire",
     ),
     "ja" to mapOf(
+        "exchange_mode" to "両替",
+        "pay_mode" to "支払",
+        "origin_cc" to "支払通貨",
+        "target_cc" to "受取通貨",
+        "wise_costs" to "税金と Wise 手数料",
+        "card_brand" to "国際ブランド",
+        "issuing_country" to "発行国",
+        "card_bank" to "発行会社",
+        "card_other" to "その他",
+        "card_unknown" to "不明",
+        "card_adjust" to "費用を調整",
+        "card_rate" to "単位レート",
+        "card_spread" to "上乗せ率 (%)",
+        "card_tax" to "税率 (%)",
+        "card_tip" to "追加分のみ入力。込みの場合は 0、空欄は利用可能な参考値を使用。",
+        "card_net" to "受取額",
+        "card_total" to "推定合計",
+        "card_partial" to "小計・データ不足",
+        "card_missing" to "未確認",
+        "card_reference" to "参考レート",
+        "card_manual" to "入力レート",
+        "card_costs" to "取引費用",
+        "card_unavailable" to "この通貨ペアでカードは利用できません",
+        "card_nu" to "Nubank 標準・PTAX 売値",
+        "card_product" to "商品",
+        "card_updated" to "カードの条件をご確認ください。",
+        "wise_aggregate" to "Wise の控除総額です。手数料と税が含まれる場合があります。",
+        "physical_keyboard" to "ショートカットには外付けキーボードが必要です。",
+        "update_channel" to "更新の受信",
+        "channel_both" to "両方",
+        "channel_stable" to "安定版",
+        "channel_exp" to "実験版",
+        "channel_warn" to "実験版には不具合がある可能性があります。インストールしますか？",
         "cat_fiat" to "法定通貨",
         "cat_crypto" to "暗号資産",
         "with_tax" to "手数料・税込み (Wise)",
@@ -933,7 +1131,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "記号付きテンキー",
         "zoom" to "画面ズーム (%)",
         "about" to "アプリについて",
-        "about_version" to "バージョン 0.5.2",
+        "about_version" to "バージョン 0.5.2.1",
         "about_dev" to "開発者:",
         "about_assist" to "Antigravity (Gemini 4 Hydrogen) の支援で構築",
         "send_feedback" to "フィードバック送信",
@@ -1051,6 +1249,32 @@ fun trChangelogText(lang: String): String = when (lang) {
     "pt_BR" -> """
 > **Avisos (Limites Inevitáveis do Sistema):** No Android (APK fora da Google Play), as atualizações exigem permissão de fontes desconhecidas e confirmação no instalador do sistema; no iOS/macOS e Windows portátil abrem o [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
+## [v0.5.2.1] - 2026-12-17 (Experimental)
+
+### Funcionalidades implementadas
+- **Todas as plataformas**
+  - Câmbio e Pagar compartilham um seletor compacto em todas as fontes. Só a Wise oferece deduções em Câmbio. Em Pagar, compare as moedas da fatura por bandeira, país de emissão e emissor.
+
+### Melhorias e experiência de uso
+- **Todas as plataformas**
+  - Abra Sobre pela Ajuda. Consulte os custos e preencha as taxas ausentes quando aparecer um subtotal. Escolha atualizações estáveis, experimentais ou ambas.
+
+### Correções de bugs
+- **Todas as plataformas**
+  - Editar uma alternativa recalcula o preço original. Ao remover uma moeda intermediária, as demais mantêm as cores do gráfico.
+
+### Segurança e privacidade
+- **Todas as plataformas**
+  - Bastam as preferências de cálculo. Nunca digite o número do cartão.
+
+### Desempenho
+- **Android · iOS**
+  - Os atalhos de teclado abrem imediatamente no celular.
+
+### Documentação e CI/CD
+- **Todas as plataformas**
+  - A pesquisa de emissores cobre 38 moedas e 62 mercados. Disponibilidade e tarifas variam por produto. Cada plataforma experimental tem seus próprios pacotes.
+
 ## [v0.5.2] - 2026-12-16
 ### Funcionalidades Implementadas
 - **Todos:** Envio direto via Formspree, fallback para [GitHub Issues](https://github.com/TebaldiMaster/CoinCalc/issues/new), recuperação de crash, retenção de logs de 7 dias, cor exclusiva do gráfico dentro do card (10 cores), explicador dinâmico de imposto Wise, sincronização de fontes e cascata de período, 3 botões de cópia (`Copiar resultado`, `Copiar fórmula`, `Copiar resumo + fonte`) e links clicáveis.
@@ -1068,6 +1292,32 @@ fun trChangelogText(lang: String): String = when (lang) {
     "es" -> """
 > **Avisos (Límites del Sistema):** En Android (APK), las actualizaciones requieren permiso de orígenes desconocidos e instalador del sistema; en iOS/macOS y Windows portátil abren [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
+## [v0.5.2.1] - 2026-12-17 (Experimental)
+
+### Funciones implementadas
+- **Todas las plataformas**
+  - Cambio y pago comparten un selector compacto en todas las fuentes. Solo Wise ofrece deducciones en el cambio. Compare cada moneda de facturación por red, país de emisión y emisor.
+
+### Mejoras de uso
+- **Todas las plataformas**
+  - Abra Acerca de desde Ayuda. Revise los costes y complete las comisiones si aparece un subtotal. Elija actualizaciones estables, experimentales o ambas.
+
+### Correcciones
+- **Todas las plataformas**
+  - Editar una alternativa recalcula el precio original. Al quitar una moneda intermedia, las demás conservan sus colores.
+
+### Seguridad y privacidad
+- **Todas las plataformas**
+  - Solo se necesitan preferencias de cálculo. Nunca introduzca el número de tarjeta.
+
+### Rendimiento
+- **Android · iOS**
+  - Los atajos de teclado se abren al instante en el móvil.
+
+### Documentación y CI/CD
+- **Todas las plataformas**
+  - El estudio de emisores abarca 38 monedas y 62 mercados. La disponibilidad y las tarifas dependen del producto. Cada plataforma experimental tiene paquetes propios.
+
 ## [v0.5.2] - 2026-12-16
 ### Funciones Implementadas
 - **Todos:** Envío directo Formspree, respaldo [GitHub Issues](https://github.com/TebaldiMaster/CoinCalc/issues/new), recuperación tras cierre inesperado, eliminación de logs tras 7 días, color de gráfico en tarjeta (10 colores), explicador dinámico Wise, sincronización de fuentes y cascada, 3 botones de copia (`Copiar resultado`, `Copiar fórmula`, `Copiar resumen + fuente`) y enlaces clicables.
@@ -1078,6 +1328,32 @@ fun trChangelogText(lang: String): String = when (lang) {
 """.trimIndent()
     "de" -> """
 > **Warnhinweise (Systemgrenzen):** Unter Android (APK) erfordern Updates die Berechtigung für unbekannte Quellen und das System-Installationsprogramm; auf iOS/macOS & Windows Portable öffnen sich [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
+
+## [v0.5.2.1] - 2026-12-17 (Experimentell)
+
+### Neue Funktionen
+- **Alle Plattformen**
+  - Ein kompakter Schalter wechselt bei allen Quellen zwischen Umtausch und Zahlung. Nur Wise bietet Abzüge beim Umtausch. Jede Abrechnungswährung hat eigene Einstellungen für Kartennetz, Land und Herausgeber.
+
+### Bedienung
+- **Alle Plattformen**
+  - Die Hilfe enthält die App-Informationen. Prüfen Sie die Kosten und ergänzen Sie fehlende Gebühren bei einer Zwischensumme. Wählen Sie stabile oder experimentelle Updates oder beide.
+
+### Fehlerbehebungen
+- **Alle Plattformen**
+  - Beim Bearbeiten einer Alternative wird der ursprüngliche Preis neu berechnet. Beim Entfernen einer mittleren Währung bleiben die Diagrammfarben erhalten.
+
+### Sicherheit und Datenschutz
+- **Alle Plattformen**
+  - Nur Berechnungseinstellungen sind nötig. Geben Sie niemals Kartennummern ein.
+
+### Leistung
+- **Android · iOS**
+  - Tastenkürzel öffnen sich auf Mobilgeräten sofort.
+
+### Dokumentation und CI/CD
+- **Alle Plattformen**
+  - Die Recherche umfasst 38 Währungen und 62 Märkte. Konditionen hängen vom Produkt ab. Jede experimentelle Plattform hat eigene Pakete.
 
 ## [v0.5.2] - 2026-12-16
 ### Implementierte Funktionen
@@ -1090,6 +1366,32 @@ fun trChangelogText(lang: String): String = when (lang) {
     "fr" -> """
 > **Avertissements (Limites OS) :** Sur Android (APK), les mises à jour exigent l'autorisation de sources inconnues et l'installeur système ; sur iOS/macOS et Windows portable, elles ouvrent [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
+## [v0.5.2.1] - 2026-12-17 (Expérimental)
+
+### Fonctionnalités
+- **Toutes les plateformes**
+  - Un sélecteur compact permet de changer ou de payer avec chaque source. Seule Wise propose les déductions de change. Comparez les devises de facturation par réseau, pays et émetteur.
+
+### Ergonomie
+- **Toutes les plateformes**
+  - Ouvrez À propos depuis l’aide. Consultez les coûts et complétez les frais manquants en cas de sous-total. Choisissez les mises à jour stables, expérimentales ou les deux.
+
+### Corrections
+- **Toutes les plateformes**
+  - Modifier une autre devise recalcule le prix initial. Supprimer une devise intermédiaire conserve les couleurs du graphique.
+
+### Sécurité et confidentialité
+- **Toutes les plateformes**
+  - Seuls les paramètres de calcul sont nécessaires. Ne saisissez jamais votre numéro de carte.
+
+### Performances
+- **Android · iOS**
+  - Sur mobile, la liste des raccourcis clavier s’ouvre immédiatement.
+
+### Documentation et CI/CD
+- **Toutes les plateformes**
+  - L’étude couvre 38 devises et 62 marchés. Les tarifs dépendent du produit. Chaque plateforme expérimentale dispose de ses propres fichiers.
+
 ## [v0.5.2] - 2026-12-16
 ### Fonctionnalités Implémentées
 - **Tous :** Envoi direct Formspree, repli [GitHub Issues](https://github.com/TebaldiMaster/CoinCalc/issues/new), reprise après crash, suppression des journaux après 7 jours, couleur graphique dans la carte (10 couleurs), aide fiscale Wise, synchro des sources, 3 boutons de copie (`Résultat`, `Formule`, `Résumé + source`) et liens cliquables.
@@ -1101,6 +1403,32 @@ fun trChangelogText(lang: String): String = when (lang) {
     "ja" -> """
 > **注意事項（OS上の制約）:** Android (APK) の更新には提供元不明アプリの許可とシステムインストーラーの確認が必要です。iOS / macOS / ポータブル版 Windows では [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases) を開きます。
 
+## [v0.5.2.1] - 2026-12-17 (実験版)
+
+### 新機能
+- **全プラットフォーム**
+  - すべてのレート提供元で両替と支払いを同じ形のボタンで切り替えられます。両替時の費用控除は Wise のみです。請求通貨ごとにブランド、発行国、発行会社を選べます。
+
+### 操作性の改善
+- **全プラットフォーム**
+  - ヘルプからアプリ情報を開けます。小計の場合は費用の内訳を確認し、不明な手数料を入力してください。更新は安定版、実験版、または両方から選べます。
+
+### 不具合の修正
+- **全プラットフォーム**
+  - 別の通貨の金額を編集すると元の価格が再計算されます。途中の通貨を削除してもグラフの色は変わりません。
+
+### セキュリティとプライバシー
+- **全プラットフォーム**
+  - 計算条件だけを使用します。カード番号は入力しないでください。
+
+### パフォーマンス
+- **Android · iOS**
+  - モバイルのキーボードショートカット一覧はすぐに開きます。
+
+### 文書と CI/CD
+- **全プラットフォーム**
+  - 発行会社の調査は38通貨、62市場が対象です。手数料は商品により異なります。実験版のファイルはプラットフォームごとに分かれています。
+
 ## [v0.5.2] - 2026-12-16
 ### 実装された機能
 - **全プラットフォーム:** Formspree 直接送信、[GitHub Issues](https://github.com/TebaldiMaster/CoinCalc/issues/new) フォールバック、クラッシュ復旧通知、7日間ログ自動削除、カード内グラフ色選択（10色固定）、Wise税制解説、取得元同期＆期間フォールバック、3種のコピーボタン（結果・数式・詳細+取得元）、クリック可能なリンク。
@@ -1111,6 +1439,32 @@ fun trChangelogText(lang: String): String = when (lang) {
 """.trimIndent()
     else -> """
 > **Warnings (OS Constraints):** On Android (APK), updates require unknown-sources permission and system installer confirmation; on iOS/macOS and portable Windows they open [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
+
+## [v0.5.2.1] - 2026-12-17 (Experimental)
+
+### Features Implemented
+- **All Platforms**
+  - Exchange and Pay share a compact selector across sources. Only Wise offers deductions in Exchange. In Pay, compare individual billing currencies by network, issuing country and issuer.
+
+### Improvements & UX
+- **All Platforms**
+  - Open About from Help. Check the cost breakdown and fill in missing fees when the result is a subtotal. Choose stable updates, experimental updates or both.
+
+### Bug Fixes
+- **All Platforms**
+  - Editing a second amount recalculates the original price. Chart colors follow currencies when a middle card is removed.
+
+### Security & Privacy
+- **All Platforms**
+  - Only pricing preferences are needed. Never enter your card number.
+
+### Performance
+- **Android · iOS**
+  - Mobile keyboard shortcuts expand immediately.
+
+### Documentation & CI/CD
+- **All Platforms**
+  - Issuer research covers 38 currencies and 62 markets. Availability and fees depend on the product. Each experimental platform has its own build artifacts.
 
 ## [v0.5.2] - 2026-12-16
 ### Features Implemented

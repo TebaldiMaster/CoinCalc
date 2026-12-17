@@ -126,7 +126,7 @@ fun SettingsScreenDialog(
                             titleContentColor = safeOnBg,
                             navigationIconContentColor = safeOnBg,
                         ),
-                        title = { Text("${tr(lang, "settings")} · v$ANDROID_APP_VERSION") },
+                        title = { Text("${tr(lang, "settings")} · v$ANDROID_APP_VERSION · ${tr(lang,"channel_exp")}") },
                         navigationIcon = {
                             IconButton(onClick = onClose) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -184,6 +184,14 @@ fun SettingsScreenDialog(
                                         }
                                     }
                                 }
+                            }
+
+                            settings.currencies.drop(1).filter { it in markets }.forEach { code ->
+                                var open by remember(code) { mutableStateOf(false) }
+                                OutlinedButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth()) {
+                                    Text(tr(lang,"pay_mode") + " · " + code + " · " + (settings.cards[code]?.get("brand") ?: brands.first()))
+                                }
+                                if (open) PaymentEditor(settings, code, onUpdateSettings)
                             }
 
                             Text(tr(lang, "group_sources_charts"), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
@@ -284,6 +292,13 @@ fun SettingsScreenDialog(
                                 colors = CardDefaults.cardColors(containerColor = opaqueCard),
                             ) {
                                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    CardMenu(tr(lang,"update_channel"), listOf("both","stable","exp").associateWith {
+                                        tr(lang,"channel_"+it)
+                                    }, settings.updateChannel) {
+                                        localPending = null
+                                        checkStatus = ""
+                                        onUpdateSettings(settings.copy(updateChannel = it))
+                                    }
                                     SwitchRow(
                                         label = tr(lang, "auto_check_updates"),
                                         checked = settings.autoCheckUpdates,
@@ -730,7 +745,7 @@ fun SettingsScreenDialog(
                                                 onClick = {
                                                     scope.launch {
                                                         checkStatus = "..."
-                                                        val res = checkLatestGitHubRelease(ANDROID_APP_VERSION)
+                                                        val res = checkLatestGitHubRelease(ANDROID_APP_VERSION, settings.updateChannel)
                                                         if (res.status == "update_available") {
                                                             localPending = res
                                                             checkStatus = "${tr(lang, "updates_available")} ${res.latestVersion}"
@@ -798,119 +813,7 @@ fun SettingsScreenDialog(
         }
     }
 
-    if (showAbout) {
-        var otherExpanded by remember { mutableStateOf(false) }
-        val dialogBg = if (isDarkBg) Color(0xFF161922) else Color(0xFFF6F7FB)
-        val rowBg = if (isDarkBg) Color(0xFF242A38) else Color(0xFFE7ECF5)
-        val rowBorder = if (isDarkBg) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)
-        val openLink = { url: String ->
-            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        }
-        AlertDialog(
-            onDismissRequest = { showAbout = false },
-            containerColor = dialogBg,
-            title = { Text(tr(lang, "about")) },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_launcher_fg),
-                        contentDescription = "CoinCalc",
-                        modifier = Modifier.size(64.dp),
-                    )
-                    Text("CoinCalc · ${tr(lang, "about_version")}", fontWeight = FontWeight.Bold)
-                    Row {
-                        Text("${tr(lang, "about_dev")} ")
-                        Text(
-                            "Tebaldi",
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable { openLink("https://github.com/TebaldiMaster") },
-                        )
-                    }
-                    Text(
-                        tr(lang, "about_assist"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = safeOnBg.copy(alpha = 0.72f),
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        AboutGroupRow(
-                            title = tr(lang, "link_website"),
-                            subtitle = "tebaldimaster.github.io/CoinCalc",
-                            trailing = "↗",
-                            isFirst = true,
-                            isLast = false,
-                            containerColor = rowBg,
-                            borderColor = rowBorder,
-                            titleColor = safeOnBg,
-                            subtitleColor = MaterialTheme.colorScheme.primary,
-                            onClick = { openLink("https://tebaldimaster.github.io/CoinCalc/") },
-                        )
-                        AboutGroupRow(
-                            title = "GitHub",
-                            subtitle = "TebaldiMaster/CoinCalc",
-                            trailing = "↗",
-                            isFirst = false,
-                            isLast = false,
-                            containerColor = rowBg,
-                            borderColor = rowBorder,
-                            titleColor = safeOnBg,
-                            subtitleColor = MaterialTheme.colorScheme.primary,
-                            onClick = { openLink("https://github.com/TebaldiMaster/CoinCalc") },
-                        )
-                        AboutGroupRow(
-                            title = tr(lang, "link_flathub"),
-                            subtitle = tr(lang, "coming_soon"),
-                            trailing = null,
-                            isFirst = false,
-                            isLast = false,
-                            containerColor = rowBg,
-                            borderColor = rowBorder,
-                            titleColor = safeOnBg,
-                            subtitleColor = safeOnBg.copy(alpha = 0.68f),
-                            onClick = null,
-                        )
-                        AboutGroupRow(
-                            title = tr(lang, "other_platforms"),
-                            subtitle = null,
-                            trailing = if (otherExpanded) "▲" else "▼",
-                            isFirst = false,
-                            isLast = !otherExpanded,
-                            containerColor = rowBg,
-                            borderColor = rowBorder,
-                            titleColor = safeOnBg,
-                            subtitleColor = safeOnBg.copy(alpha = 0.68f),
-                            onClick = { otherExpanded = !otherExpanded },
-                        )
-                        if (otherExpanded) {
-                            val others = listOf("Linux", "iOS", "macOS", "Windows")
-                            others.forEachIndexed { idx, platName ->
-                                AboutGroupRow(
-                                    title = "• $platName",
-                                    subtitle = null,
-                                    trailing = tr(lang, "link_website"),
-                                    isFirst = false,
-                                    isLast = idx == others.lastIndex,
-                                    containerColor = rowBg,
-                                    borderColor = rowBorder,
-                                    titleColor = safeOnBg,
-                                    subtitleColor = MaterialTheme.colorScheme.primary,
-                                    onClick = { openLink("https://tebaldimaster.github.io/CoinCalc/#downloads") },
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showAbout = false }) { Text("OK") } },
-        )
-    }
+    if (showAbout) AppAbout(lang) { showAbout = false }
 
     if (showLicense) {
         AlertDialog(
@@ -1032,6 +935,7 @@ private fun SwitchRow(
             modifier = Modifier.weight(1f),
             color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f),
         )
+        Spacer(Modifier.width(14.dp))
         Switch(checked = checked, enabled = enabled, onCheckedChange = onCheckedChange)
     }
 }
@@ -1109,3 +1013,121 @@ private fun AboutGroupRow(
         }
     }
 }
+
+@Composable
+fun AppAbout(lang: String, onClose: () -> Unit) {
+        val ctx = LocalContext.current
+        val isDarkBg = MaterialTheme.colorScheme.background.luminance() < 0.45f
+        val safeOnBg = MaterialTheme.colorScheme.onBackground
+        var otherExpanded by remember { mutableStateOf(false) }
+        val dialogBg = if (isDarkBg) Color(0xFF161922) else Color(0xFFF6F7FB)
+        val rowBg = if (isDarkBg) Color(0xFF242A38) else Color(0xFFE7ECF5)
+        val rowBorder = if (isDarkBg) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)
+        val openLink = { url: String ->
+            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
+        AlertDialog(
+            onDismissRequest = { onClose() },
+            containerColor = dialogBg,
+            title = { Text(tr(lang, "about")) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.ic_launcher_fg),
+                        contentDescription = "CoinCalc",
+                        modifier = Modifier.size(64.dp),
+                    )
+                    Text("CoinCalc · ${tr(lang, "about_version")} · ${tr(lang,"channel_exp")}", fontWeight = FontWeight.Bold)
+                    Row {
+                        Text("${tr(lang, "about_dev")} ")
+                        Text(
+                            "Tebaldi",
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable { openLink("https://github.com/TebaldiMaster") },
+                        )
+                    }
+                    Text(
+                        tr(lang, "about_assist"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = safeOnBg.copy(alpha = 0.72f),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        AboutGroupRow(
+                            title = tr(lang, "link_website"),
+                            subtitle = "tebaldimaster.github.io/CoinCalc",
+                            trailing = "↗",
+                            isFirst = true,
+                            isLast = false,
+                            containerColor = rowBg,
+                            borderColor = rowBorder,
+                            titleColor = safeOnBg,
+                            subtitleColor = MaterialTheme.colorScheme.primary,
+                            onClick = { openLink("https://tebaldimaster.github.io/CoinCalc/") },
+                        )
+                        AboutGroupRow(
+                            title = "GitHub",
+                            subtitle = "TebaldiMaster/CoinCalc",
+                            trailing = "↗",
+                            isFirst = false,
+                            isLast = false,
+                            containerColor = rowBg,
+                            borderColor = rowBorder,
+                            titleColor = safeOnBg,
+                            subtitleColor = MaterialTheme.colorScheme.primary,
+                            onClick = { openLink("https://github.com/TebaldiMaster/CoinCalc") },
+                        )
+                        AboutGroupRow(
+                            title = tr(lang, "link_flathub"),
+                            subtitle = tr(lang, "coming_soon"),
+                            trailing = null,
+                            isFirst = false,
+                            isLast = false,
+                            containerColor = rowBg,
+                            borderColor = rowBorder,
+                            titleColor = safeOnBg,
+                            subtitleColor = safeOnBg.copy(alpha = 0.68f),
+                            onClick = null,
+                        )
+                        AboutGroupRow(
+                            title = tr(lang, "other_platforms"),
+                            subtitle = null,
+                            trailing = if (otherExpanded) "▲" else "▼",
+                            isFirst = false,
+                            isLast = !otherExpanded,
+                            containerColor = rowBg,
+                            borderColor = rowBorder,
+                            titleColor = safeOnBg,
+                            subtitleColor = safeOnBg.copy(alpha = 0.68f),
+                            onClick = { otherExpanded = !otherExpanded },
+                        )
+                        if (otherExpanded) {
+                            val others = listOf("Linux", "iOS", "macOS", "Windows")
+                            others.forEachIndexed { idx, platName ->
+                                AboutGroupRow(
+                                    title = "• $platName",
+                                    subtitle = null,
+                                    trailing = tr(lang, "link_website"),
+                                    isFirst = false,
+                                    isLast = idx == others.lastIndex,
+                                    containerColor = rowBg,
+                                    borderColor = rowBorder,
+                                    titleColor = safeOnBg,
+                                    subtitleColor = MaterialTheme.colorScheme.primary,
+                                    onClick = { openLink("https://tebaldimaster.github.io/CoinCalc/#downloads") },
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { onClose() }) { Text("OK") } },
+        )
+    }
