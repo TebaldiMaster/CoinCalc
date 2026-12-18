@@ -29,8 +29,14 @@ jobs:
       - run: flutter create . --platforms=windows --org com.tebaldi
       - shell: pwsh
         run: Copy-Item ..\assets\coincalc.ico windows\runner\resources\app_icon.ico -Force
+      - name: Prepare the Windows core
+        shell: pwsh
+        run: ./scripts/windows-core.ps1
       - run: flutter pub get
-      - run: flutter test test/calculator_test.dart
+      - shell: pwsh
+        run: |
+          $env:COINCALC_CORE_LIBRARY = (Resolve-Path ../core/target/release/coincalc_core.dll).Path
+          flutter test
       - run: flutter build windows --release
       - name: Package Windows ZIP
         shell: pwsh
@@ -77,6 +83,7 @@ jobs:
           channel: stable
       - run: rm -f assets/* && cp ../LICENSE ../CHANGELOG.md ../docs/CHANGELOG.*.md assets/
       - run: flutter create . --platforms=ios --org com.tebaldi
+      - run: bash scripts/apple-core.sh ios
       - name: Apply unified CoinCalc iOS app icons
         run: |
           for png in ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do
@@ -137,6 +144,7 @@ jobs:
       - run: rm -f assets/* && cp ../LICENSE ../CHANGELOG.md ../docs/CHANGELOG.*.md assets/
       - run: flutter config --enable-macos-desktop
       - run: flutter create . --platforms=macos --org com.tebaldi
+      - run: bash scripts/apple-core.sh macos
       - name: Apply unified CoinCalc macOS app icons
         run: |
           for png in macos/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do

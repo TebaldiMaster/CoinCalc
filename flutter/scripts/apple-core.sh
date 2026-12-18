@@ -17,6 +17,18 @@ case "${1:?expected macos or ios}" in
             "$rust_lib/aarch64-apple-darwin/release/libcoincalc_core.dylib" \
             "$rust_lib/x86_64-apple-darwin/release/libcoincalc_core.dylib" \
             -output "$rust_lib/libcoincalc_core.dylib"
+        ruby -rxcodeproj - <<'RUBY'
+project = Xcodeproj::Project.open('macos/Runner.xcodeproj')
+runner = project.targets.find { |target| target.name == 'Runner' } or abort 'Missing Runner'
+name = 'Embed CoinCalc core'
+unless runner.copy_files_build_phases.any? { |phase| phase.name == name }
+  lib = project.main_group.new_file('../../core/target/libcoincalc_core.dylib')
+  phase = runner.new_copy_files_build_phase(name)
+  phase.symbol_dst_subfolder_spec = :frameworks
+  phase.add_file_reference(lib).settings = { 'ATTRIBUTES' => ['CodeSignOnCopy'] }
+  project.save
+end
+RUBY
         ;;
     ios)
         build_core aarch64-apple-ios
