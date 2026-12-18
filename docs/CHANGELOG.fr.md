@@ -14,6 +14,14 @@ et ce projet respecte [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **iOS (`.ipa` Sideload) :** Le sandbox Apple interdit l'installation programmatique d'`.ipa` hors App Store ; CoinCalc affiche un tutoriel guidé (`AltStore` / `SideStore` / `Sideloadly`, renouvellement tous les 7 jours pour comptes gratuits) vers GitHub Releases.
 - **macOS (`.dmg`) & Windows Portable (`.zip`) :** Ouvre GitHub Releases plutôt qu'un remplacement silencieux (`flatpak update` sous Linux Flatpak). Sur macOS au 1er lancement : Clic droit → **Ouvrir** (`xattr -cr /Applications/coincalc.app`).
 
+## [0.5.2.1] - 2026-12-18
+
+### Migration technique
+
+- Le noyau partagé en Rust expose l’ABI C versionnée 1.1. Linux utilise GTK et Python, Android Jetpack Compose et Kotlin. Windows, macOS et iOS utilisent Flutter et Dart. Les commandes de change et de paiement sont prévues pour la v0.5.3.
+- La recherche de mises à jour filtre selon le système, le canal et la compatibilité du paquet. Par défaut, elle recherche les versions stables. Les notes ouvrent un formulaire prérempli avec la plateforme, la version, la révision et le commit du paquet.
+- La distribution officielle de la v0.5.2.1 pour macOS et iOS est en attente. Pour la v0.5.2.1, les pages des versions indiquent les étapes d’installation et les sommes de contrôle SHA-256. [Linux](https://github.com/TebaldiMaster/CoinCalc/releases/tag/linux-v0.5.2.1-r1) · [Android](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.5.2.1-r1) · [Windows](https://github.com/TebaldiMaster/CoinCalc/releases/tag/windows-v0.5.2.1-r1).
+
 ## [0.5.2] - 2026-12-16
 
 ### Fonctionnalités Implémentées

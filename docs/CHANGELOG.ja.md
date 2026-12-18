@@ -14,6 +14,14 @@
 - **iOS (`.ipa` Sideload):** iOS サンドボックス制限によりアプリ内から直接 `.ipa` をインストールできないため、`AltStore` / `SideStore` / `Sideloadly` を使う手順（無料アカウントは7日ごとに再署名）と GitHub Releases を案内します。
 - **macOS (`.dmg`)・Windows ポータブル (`.zip`):** サイレント置換（Linux Flatpak の `flatpak update`）の代わりに GitHub Releases を開きます。macOS 初回起動でブロックされた場合は右クリック → **開く**（`xattr -cr /Applications/coincalc.app`）を実行してください。
 
+## [0.5.2.1] - 2026-12-18
+
+### 技術基盤の移行
+
+- 共有Rustコアはバージョン管理されたC ABI 1.1を提供します。LinuxはGTKとPython、AndroidはJetpack ComposeとKotlin、Windows、macOS、iOSはFlutterとDartを使用します。両替と支払いの画面操作はv0.5.3で追加予定です。
+- 更新確認では、OS、チャンネル、パッケージの互換性を確認します。既定では安定版を検索します。リリースノートから、プラットフォーム、バージョン、リビジョン、ビルドのコミットが入力済みの報告フォームを開けます。
+- macOSとiOS向けv0.5.2.1の正式配布は準備中です。v0.5.2.1のインストール手順とSHA-256チェックサムは、各リリースページをご覧ください。 [Linux](https://github.com/TebaldiMaster/CoinCalc/releases/tag/linux-v0.5.2.1-r1) · [Android](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.5.2.1-r1) · [Windows](https://github.com/TebaldiMaster/CoinCalc/releases/tag/windows-v0.5.2.1-r1).
+
 ## [0.5.2] - 2026-12-16
 
 ### 実装された機能
