@@ -20,7 +20,7 @@ static void expect(uint32_t op, const char *input, const char *expected) {
 }
 
 int main(void) {
-    assert(cc_abi_version() == 0x00010000);
+    assert(cc_abi_version() == 0x00010001);
     expect(CC_V1_CONVERT, "0.1\n0.2", "0.02");
     expect(CC_V1_CONVERT, "1000000000000\n0.00000001", "10000");
     expect(CC_V1_PAYMENT, "20\n5\n4\n3.5", "107.64\n100\n4\n3.64\n0");
@@ -50,6 +50,9 @@ int main(void) {
     expect(CC_V1_EXPRESSION, "1e-8 + 2e-8", "0.00000003");
     expect(CC_V1_HISTORY_CHANGE, "5\n4.75", "-5");
 
+    expect(CC_V1_SCALED_CONVERSION, "0.1 + 0.2\n1.5\n1\n1\n2", "0.45");
+    expect(CC_V1_SCALED_CONVERSION, "-2,5\n3e-3\n1000\n1\n2", "-7.50");
+    expect(CC_V1_SCALED_CONVERSION, "100\n0\n1\n1\n3", "0.000");
     uint8_t in_place[] = "0.1\n0.2";
     assert(cc_v1_run(CC_V1_CONVERT, in_place, 7, in_place, sizeof in_place) == 4);
     assert(strcmp((char *)in_place, "0.02") == 0);

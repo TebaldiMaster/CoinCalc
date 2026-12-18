@@ -5,7 +5,7 @@ Android/Kotlin and Flutter/Dart. It builds as a shared or static library.
 Platform adapters supply data fetched from quote providers or release sources
 and handle network I/O, credentials, caching, localization and installation.
 
-## ABI 1.0
+## ABI 1.1
 
 Include [coincalc_core.h](include/coincalc_core.h). The high and low halves of
 `cc_abi_version()` identify the major and minor versions. Existing `cc_v1_*`
@@ -31,6 +31,11 @@ untouched. The caller owns both buffers. Calls have no shared state.
 | UPDATE_AVAILABLE | Platform ID, installed version, candidate tag, allow experimental flag, candidate pre-release flag, candidate draft flag | Update flag for this candidate |
 | EXPRESSION | One arithmetic expression (256 characters maximum) | Result |
 | HISTORY_CHANGE | Positive starting quote, positive ending quote | Percentage change |
+| SCALED_CONVERSION (1.1) | Expression, rate, source scale, target scale, decimal places | Fixed-scale converted amount |
+
+Scaled conversion also accepts scientific notation for machine-provided rates
+and scales. A signed expression keeps its sign, and a zero effective rate
+yields zero received. The result is rounded once, after conversion and scaling.
 
 ## Calculation rules
 

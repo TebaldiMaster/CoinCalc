@@ -104,7 +104,35 @@ fn dispatch(op: u32, input: &str) -> Result<String> {
                 .ok_or(Error::Range)?;
             Ok(percent.normalize().to_string())
         }
+        (11, [input, rate, source_scale, target_scale, places]) => {
+            let amount = expression::evaluate(input)?;
+            let rate = money::nonnegative(wire_decimal(rate)?)?;
+            let source_scale = money::positive(wire_decimal(source_scale)?)?;
+            let target_scale = money::positive(wire_decimal(target_scale)?)?;
+            let places = places.parse().map_err(|_| Error::Invalid)?;
+            let converted = amount
+                .checked_mul(source_scale)
+                .and_then(|amount| amount.checked_mul(rate))
+                .and_then(|amount| amount.checked_div(target_scale))
+                .ok_or(Error::Range)?;
+            let rounded = money::round(converted, places)?;
+            Ok(format!(
+                "{rounded:.precision$}",
+                precision = places as usize
+            ))
+        }
         _ => Err(Error::Invalid),
+    }
+}
+
+fn wire_decimal(input: &str) -> Result<rust_decimal::Decimal> {
+    if let Some((mantissa, exponent)) = input.split_once(['e', 'E']) {
+        let mantissa = money::decimal(mantissa)?.normalize();
+        let exponent: i32 = exponent.parse().map_err(|_| Error::Invalid)?;
+        rust_decimal::Decimal::from_scientific(&format!("{mantissa}e{exponent}"))
+            .map_err(|_| Error::Range)
+    } else {
+        money::decimal(input)
     }
 }
 
@@ -118,7 +146,7 @@ fn identifier(text: &str) -> bool {
 
 #[no_mangle]
 pub extern "C" fn cc_abi_version() -> u32 {
-    1 << 16
+    (1 << 16) | 1
 }
 
 /// Evaluates a v1 request. See the C header for buffer and lifetime contracts.
