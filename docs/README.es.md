@@ -6,9 +6,9 @@
 
 # CoinCalc
 
-**Calculadora de divisas y gráficos de tipo de cambio nativa en GTK 4 & Libadwaita para Linux.**
+**Calculadora de divisas y gráficos de tipos de cambio para Linux, Android, Windows, macOS e iOS.**
 
-[![Versión](https://img.shields.io/badge/versión-0.5.2-blue.svg)](CHANGELOG.es.md)
+[![Versión](https://img.shields.io/badge/versión-0.5.2.1-blue.svg)](CHANGELOG.es.md)
 [![Licencia: MIT](https://img.shields.io/badge/Licencia-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -28,6 +28,22 @@
 - **Android (`.apk`):** Fuera de Google Play, Android restringe la sustitución silenciosa del APK sin confirmar en el instalador del sistema; CoinCalc guía el permiso de orígenes desconocidos y lanza el instalador `.apk`.
 - **iOS (`.ipa` Sideload):** El sandbox de Apple prohíbe instalar `.ipa` programáticamente fuera de App Store; CoinCalc muestra un tutorial guiado (`AltStore` / `SideStore` / `Sideloadly`, con renovación cada 7 días).
 - **macOS (`.dmg`) y Windows Portátil (`.zip`):** Abre GitHub Releases para descargar manualmente en lugar de reemplazo silencioso (`flatpak update` en Linux Flatpak).
+
+## Canales de distribución
+
+Las versiones estables se recomiendan para el uso diario. Las experimentales aparecen como «Pre-release» en GitHub y pueden contener errores. Cada plataforma tiene su propio canal.
+
+| Plataforma | Estable | Experimental |
+| --- | --- | --- |
+| Linux | [linux-v0.4.4](https://github.com/TebaldiMaster/CoinCalc/releases/tag/linux-v0.4.4) | [linux-v0.5.2.1-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/linux-v0.5.2.1-r1) |
+| Android | [android-v0.4.4.1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.4.4.1) | [android-v0.5.2.1-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.5.2.1-r1) |
+| Windows | [v0.4.3.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.4.3.2) | [windows-v0.5.2.1-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/windows-v0.5.2.1-r1) |
+| macOS | [v0.4.3.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.4.3.2) | [macos-v0.5.2.1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/macos-v0.5.2.1) |
+| iOS | [ios-v0.4.4](https://github.com/TebaldiMaster/CoinCalc/releases/tag/ios-v0.4.4) | [v0.5.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.5.2) |
+
+La tabla incluye paquetes históricos. La distribución oficial de la v0.5.2.1 para macOS e iOS está pendiente. Para la v0.5.2.1, consulta las instrucciones de instalación y las sumas SHA-256 en las páginas de cada versión.
+
+El núcleo compartido en Rust expone la ABI C 1.1 versionada. Linux usa GTK y Python, Android usa Jetpack Compose y Kotlin, y Windows, macOS e iOS usan Flutter y Dart. Los controles de cambio y pago están previstos para la v0.5.3. [Ramas de desarrollo y estructura del repositorio](../docs/repository-layout.md).
 
 ## Características
 

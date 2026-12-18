@@ -13,4 +13,10 @@ Runtime data and translations stay with their existing consumers during the move
 
 Start versioned branches from the approved stable base and apply shared changes through `core/v<VERSION>` and `flutter/v<VERSION>`. Use `platforms/<system>/v<VERSION>` for each system and `site/desenvolvimento` for the independent website. Branches can begin at the same commit. Keep subsequent platform-specific changes on the corresponding branch.
 
-The unfinished v0.5.2.1 work remains recoverable at `2e61980866fe88179d822c93c546f0dff63a1989` (Linux and Android) and `3dc423fc7e9ad19715f86dfbd8a9ddafae484a55` (Windows, macOS and iOS). Apply only the relevant changes when that work resumes. Tags and releases are handled separately from this directory migration.
+The feature work planned for v0.5.3 remains recoverable at `2e61980866fe88179d822c93c546f0dff63a1989` (Linux and Android) and `3dc423fc7e9ad19715f86dfbd8a9ddafae484a55` (Windows, macOS and iOS). Apply only the relevant changes when that work resumes. Tags and releases are handled separately from this directory migration.
+
+## Release checks
+
+Use a tag such as `linux-v0.5.2.1-r1` for each platform and build revision. Publish experimental builds as pre-releases from the exact tested commit. Record the provenance in `build.json`, publish SHA-256 checksums, and provide installation instructions, known limitations, and a link that fills the feedback form with build details.
+
+Verify the package, channel and tag on GitHub before updating the tables in all six READMEs. Promote a platform only after explicit approval and keep the verified files associated with its tag. The site follows its own development and deployment workflow.
