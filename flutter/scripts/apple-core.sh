@@ -43,6 +43,8 @@ project = Xcodeproj::Project.open('ios/Runner.xcodeproj')
 runner = project.targets.find { |target| target.name == 'Runner' } or abort 'Missing Runner'
 runner.build_configurations.each do |config|
   settings = config.build_settings
+  # Flutter's static FFI loader needs the global symbols in release builds.
+  settings['STRIP_STYLE'] = 'non-global'
   settings['COINCALC_CORE_LIBRARY[sdk=iphoneos*]'] =
     '$(SRCROOT)/../../core/target/aarch64-apple-ios/release/libcoincalc_core.a'
   settings['COINCALC_CORE_LIBRARY[sdk=iphonesimulator*]'] =
