@@ -211,7 +211,7 @@ e este projeto adere ao [Versionamento Semântico (SemVer)](https://semver.org/s
 ### Features Implementadas
 - **Desktop:**
   - **Linux (GTK 4):**
-    - **Diagnóstico e Reporte de Erros:** Códigos estruturados (`CC-NET-001`, `CC-HIST-002`, `CC-SRC-003`, `CC-UI-004`), botão **Reportar erro** com campo opcional de e-mail para resposta e rascunho automático `mailto:36236888+TebaldiMaster@users.noreply.github.com` contendo sistema, fontes/moedas e logs da sessão.
+    - **Diagnóstico e Reporte de Erros:** Códigos estruturados (`CC-NET-001`, `CC-HIST-002`, `CC-SRC-003`, `CC-UI-004`), botão **Reportar erro** com campo opcional de e-mail para resposta e rascunho automático por e-mail contendo sistema, fontes/moedas e logs da sessão.
     - **Logs Temporários e Persistentes:** Logger de sessão (`/tmp/coincalc-session.log` + ring buffer em memória) com captura de crash (`sys.excepthook` e `threading.excepthook`) e opção **Salvar logs após encerrar** (`persist_logs`) em `data/coincalc.log`.
     - **Feedback, Atualizador (`updater.py`), Traduções e Testes:** Formulário **Enviar feedback** (`mailto:`), **Verificar atualizações** (GitHub Releases, `.deb` e Flathub `/.flatpak-info`), opção **Atualizar automaticamente**, tradução completa nos 6 idiomas e testes unitários.
 
