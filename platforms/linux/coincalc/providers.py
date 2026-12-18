@@ -13,7 +13,7 @@ import urllib.request
 from .currencies import CURRENCIES, get_currency, is_crypto
 from .formatting import validate_custom_date_range
 
-USER_AGENT = "CoinCalc/0.5.2 (Zorin OS; +https://github.com/TebaldiMaster)"
+USER_AGENT = "CoinCalc/0.5.2.1 (Zorin OS; +https://github.com/TebaldiMaster)"
 TIMEOUT = 10
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 
