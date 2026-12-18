@@ -6,9 +6,9 @@
 
 # CoinCalc
 
-**Linux向け GTK 4 & Libadwaita ネイティブ通貨計算・為替チャートアプリ**
+**Linux、Android、Windows、macOS、iOS向けの通貨計算・為替チャートアプリ。**
 
-[![バージョン](https://img.shields.io/badge/version-0.5.2-blue.svg)](CHANGELOG.ja.md)
+[![バージョン](https://img.shields.io/badge/version-0.5.2.1-blue.svg)](CHANGELOG.ja.md)
 [![ライセンス: MIT](https://img.shields.io/badge/License-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -28,6 +28,22 @@
 - **Android (`.apk`):** Google Play 以外ではシステムの確認画面なしでのサイレント APK 更新が制限されます。初回更新時は不明なアプリのインストール許可画面へ案内し、`.apk` インストーラを直接起動します。
 - **iOS (`.ipa` Sideload):** iOS サンドボックス制限により直接インストールできないため、`AltStore` / `SideStore` / `Sideloadly` のガイド（無料アカウントは7日ごとに再署名）を表示します。
 - **macOS (`.dmg`)・Windows ポータブル (`.zip`):** サイレント置換の代わりに GitHub Releases を開きます。
+
+## 配布チャンネル
+
+普段の利用には安定版を推奨します。実験版にはGitHubで「Pre-release」と表示され、不具合が含まれることがあります。チャンネルはプラットフォームごとに設定されます。
+
+| プラットフォーム | 安定版 | 実験版 |
+| --- | --- | --- |
+| Linux | [linux-v0.4.4](https://github.com/TebaldiMaster/CoinCalc/releases/tag/linux-v0.4.4) | [linux-v0.5.2.1-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/linux-v0.5.2.1-r1) |
+| Android | [android-v0.4.4.1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.4.4.1) | [android-v0.5.2.1-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.5.2.1-r1) |
+| Windows | [v0.4.3.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.4.3.2) | [windows-v0.5.2.1-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/windows-v0.5.2.1-r1) |
+| macOS | [v0.4.3.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.4.3.2) | [macos-v0.5.2.1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/macos-v0.5.2.1) |
+| iOS | [ios-v0.4.4](https://github.com/TebaldiMaster/CoinCalc/releases/tag/ios-v0.4.4) | [v0.5.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.5.2) |
+
+表には過去のパッケージも含まれています。macOSとiOS向けv0.5.2.1の正式配布は準備中です。v0.5.2.1のインストール手順とSHA-256チェックサムは、各リリースページをご覧ください。
+
+共有Rustコアはバージョン管理されたC ABI 1.1を提供します。LinuxはGTKとPython、AndroidはJetpack ComposeとKotlin、Windows、macOS、iOSはFlutterとDartを使用します。両替と支払いの画面操作はv0.5.3で追加予定です。 [開発ブランチとリポジトリ構成](../docs/repository-layout.md).
 
 ## 主な機能
 
