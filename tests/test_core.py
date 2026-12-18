@@ -15,7 +15,35 @@ from coincalc.i18n import LANGUAGES, TRANSLATIONS
 from coincalc.logger import log_event
 from coincalc.providers import PROVIDER_MAP, HistoryPoint, resolve_chart_cascade, supported_periods_for_category
 from coincalc.taxes import get_wise_tax_info
-from coincalc.updater import check_for_updates
+from coincalc.updater import check_for_updates, select_linux_update
+
+
+class TestLinuxReleaseSelection(unittest.TestCase):
+    def test_filters_packages_channels_and_revisions(self):
+        def release(tag, name, *, experimental=False, draft=False, url=None):
+            return {
+                "tag_name": tag, "prerelease": experimental, "draft": draft,
+                "assets": [{"name": name, "browser_download_url": url or
+                            f"https://github.com/TebaldiMaster/CoinCalc/releases/download/{tag}/{name}"}],
+            }
+
+        deb = "CoinCalc-linux-0.5.2.1-amd64.deb"
+        releases = [
+            release("linux-v0.5.2.1-r1", deb, experimental=True),
+            release("linux-v0.5.2.1-r10", deb, experimental=True),
+            release("linux-v0.5.2.2-r20", deb, draft=True),
+            release("windows-v0.9.0-r1", deb),
+            release("v0.9.0", "CoinCalc-android-kotlin.apk"),
+            release("linux-v0.9.0", deb, url="https://example.org/linux.deb"),
+            release("linux-v0.4.4", "CoinCalc-linux-all.deb"),
+        ]
+        stable = select_linux_update(releases, "0.4.3", "deb")
+        self.assertEqual((stable.latest_version, stable.channel), ("linux-v0.4.4", "stable"))
+        preview = select_linux_update(releases, "0.5.2", "deb", include_experimental=True)
+        self.assertEqual((preview.latest_version, preview.status), ("linux-v0.5.2.1-r10", "update_available"))
+        installed = select_linux_update(releases, "0.5.2.1", "deb", include_experimental=True)
+        self.assertEqual(installed.status, "up_to_date")
+        self.assertEqual(select_linux_update(releases, "0.4.3", "flatpak").release_url, "")
 
 
 class TestCalculator(unittest.TestCase):
