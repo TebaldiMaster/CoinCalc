@@ -261,7 +261,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Funciones Implementadas
 - **Escritorio (Desktop):**
   - **Linux (GTK 4):**
-    - **Diagnóstico y Reporte de Errores:** Códigos (`CC-NET-001`, `CC-HIST-002`, `CC-SRC-003`, `CC-UI-004`), diálogo **Reportar error** con correo opcional para respuesta y `mailto:36236888+TebaldiMaster@users.noreply.github.com` con datos del sistema, divisas y registro de sesión.
+    - **Diagnóstico y Reporte de Errores:** Códigos (`CC-NET-001`, `CC-HIST-002`, `CC-SRC-003`, `CC-UI-004`), diálogo **Reportar error** con correo opcional para respuesta y borrador de correo con datos del sistema, divisas y registro de sesión.
     - **Registros Temporales y Persistentes:** Logger (`/tmp/coincalc-session.log` + buffer circular) con captura de fallos `sys.excepthook` y `threading.excepthook` + opción **Guardar registros al salir** (`persist_logs`) en `data/coincalc.log`.
     - **Feedback, Actualizador (`updater.py`), Traducciones y Pruebas:** Formulario **Enviar feedback**, **Buscar actualizaciones** (GitHub Releases, `.deb`, Flathub), **Actualizar automáticamente**, traducciones completas en 6 idiomas y pruebas unitarias.
 
