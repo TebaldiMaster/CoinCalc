@@ -1,3 +1,4 @@
+import 'native_core.dart';
 import 'dart:convert';
 import 'dart:io' show Platform;
 import 'package:http/http.dart' as http;
@@ -62,17 +63,6 @@ Set<String> supportedPeriodsForCategory(bool hasCrypto) {
   return out;
 }
 
-List<String> _nearestPeriodsFrom(String period) {
-  final seq = kOrderedPeriods.where((p) => p != 'custom').toList();
-  final idx = seq.indexOf(period);
-  if (idx < 0) return seq;
-  final out = <String>[];
-  for (var dist = 1; dist < seq.length; dist++) {
-    if (idx + dist < seq.length) out.add(seq[idx + dist]);
-    if (idx - dist >= 0) out.add(seq[idx - dist]);
-  }
-  return out;
-}
 
 String effectiveChartSource(String source, bool hasCrypto) {
   final info = getProvider(source);
@@ -969,60 +959,20 @@ Future<(List<HistoryPoint>, String, String, String?)> resolveChartCascade({
   String customEnd = '',
   bool userSelectedPeriod = false,
 }) async {
-  final pool = hasCrypto
-      ? const ['coingecko', 'yahoo_crypto', 'binance', 'kraken']
-      : const ['yahoo', 'frankfurter', 'awesome', 'bcb', 'boc'];
   String? lastErr;
-
-  Future<List<HistoryPoint>> attempt(String src, String per) async {
-    if (!getProvider(src).supportedPeriods.contains(per)) return const [];
+  final attempts = NativeCore.run(7, [
+    preferredSource, requestedPeriod, hasCrypto ? 1 : 0, userSelectedPeriod ? 1 : 0
+  ]);
+  for (final attempt in (attempts ?? '').split('\n').where((item) => item.isNotEmpty)) {
+    final fields = attempt.split('\t');
     try {
-      final pts = await fetchHistory(
-        source: src,
-        base: base,
-        target: target,
-        period: per,
-        customStart: customStart,
-        customEnd: customEnd,
+      final points = await fetchHistory(
+        source: fields[0], base: base, target: target, period: fields[1],
+        customStart: customStart, customEnd: customEnd,
       );
-      return pts.length >= 2 ? pts : const [];
-    } catch (e) {
-      lastErr = e.toString();
-      return const [];
-    }
-  }
-
-  final direct = await attempt(preferredSource, requestedPeriod);
-  if (direct.isNotEmpty) return (direct, preferredSource, requestedPeriod, null);
-
-  if (userSelectedPeriod) {
-    for (final cand in pool) {
-      if (cand == preferredSource) continue;
-      final pts = await attempt(cand, requestedPeriod);
-      if (pts.isNotEmpty) return (pts, cand, requestedPeriod, null);
-    }
-  }
-
-  final prefPeriods = <String>[];
-  if (requestedPeriod != 'year') prefPeriods.add('year');
-  for (final p in [..._nearestPeriodsFrom(requestedPeriod), ..._nearestPeriodsFrom('year')]) {
-    if (p != requestedPeriod && !prefPeriods.contains(p)) prefPeriods.add(p);
-  }
-  for (final per in prefPeriods) {
-    final pts = await attempt(preferredSource, per);
-    if (pts.isNotEmpty) return (pts, preferredSource, per, null);
-  }
-
-  final altPeriods = <String>['year'];
-  if (requestedPeriod != 'year') altPeriods.add(requestedPeriod);
-  for (final p in _nearestPeriodsFrom('year')) {
-    if (!altPeriods.contains(p)) altPeriods.add(p);
-  }
-  for (final cand in pool) {
-    if (cand == preferredSource) continue;
-    for (final per in altPeriods) {
-      final pts = await attempt(cand, per);
-      if (pts.isNotEmpty) return (pts, cand, per, null);
+      if (points.length >= 2) return (points, fields[0], fields[1], null);
+    } catch (error) {
+      lastErr = error.toString();
     }
   }
   return (const <HistoryPoint>[], preferredSource, requestedPeriod, lastErr ?? 'No chart history available');

@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+flutter_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "$flutter_dir"
+rust_lib="../core/target"
+build_core() {
+    rustup target add "$1"
+    cargo build --manifest-path ../core/Cargo.toml --release --locked --target "$1"
+}
+
+case "${1:?expected macos or ios}" in
+    macos)
+        build_core aarch64-apple-darwin
+        build_core x86_64-apple-darwin
+        lipo -create \
+            "$rust_lib/aarch64-apple-darwin/release/libcoincalc_core.dylib" \
+            "$rust_lib/x86_64-apple-darwin/release/libcoincalc_core.dylib" \
+            -output "$rust_lib/libcoincalc_core.dylib"
+        ;;
+    ios)
+        build_core aarch64-apple-ios
+        build_core aarch64-apple-ios-sim
+        build_core x86_64-apple-ios
+        lipo -create \
+            "$rust_lib/aarch64-apple-ios-sim/release/libcoincalc_core.a" \
+            "$rust_lib/x86_64-apple-ios/release/libcoincalc_core.a" \
+            -output "$rust_lib/libcoincalc_core-simulator.a"
+        for configuration in Debug Release; do
+            config="ios/Flutter/$configuration.xcconfig"
+            if ! grep -q 'CoinCalcCore.xcconfig' "$config"; then
+                printf '\n#include "CoinCalcCore.xcconfig"\n' >> "$config"
+            fi
+        done
+        cat > ios/Flutter/CoinCalcCore.xcconfig <<'CONFIG'
+COINCALC_CORE_LIBRARY[sdk=iphoneos*] = $(SRCROOT)/../../core/target/aarch64-apple-ios/release/libcoincalc_core.a
+COINCALC_CORE_LIBRARY[sdk=iphonesimulator*] = $(SRCROOT)/../../core/target/libcoincalc_core-simulator.a
+OTHER_LDFLAGS = $(inherited) -force_load "$(COINCALC_CORE_LIBRARY)" -Wl,-export_dynamic
+CONFIG
+        ;;
+    *)
+        exit 2
+        ;;
+esac

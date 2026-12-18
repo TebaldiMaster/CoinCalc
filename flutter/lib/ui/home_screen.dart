@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/currency.dart';
+import '../services/native_core.dart';
 import '../services/calculator.dart';
 import '../services/changelog_utils.dart';
 import '../services/date_time_format.dart';
@@ -227,11 +228,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final activeCode = s.currencies[active];
     final activeScale = getScaleFactor(activeCode, s.columnScales['$active']);
     final rawAmount = MathEvaluator.evaluate(_controllers[active].text);
-    final amount = rawAmount != null ? rawAmount * activeScale : null;
 
     for (var i = 0; i < s.currencies.length; i++) {
       if (i == active) continue;
-      if (amount == null) {
+      if (rawAmount == null) {
         _controllers[i].text = '';
         continue;
       }
@@ -241,11 +241,12 @@ class _HomeScreenState extends State<HomeScreen> {
         continue;
       }
       final colScale = getScaleFactor(s.currencies[i], s.columnScales['$i']);
-      var converted = (amount * rate) / colScale;
+      var effectiveRate = rate;
       if (s.source == 'wise' && s.wiseWithTax && _wiseFees.containsKey(s.currencies[i]) && activeCode == _baseCurrency) {
-        converted = (amount * _wiseFees[s.currencies[i]]!.effectiveRate) / colScale;
+        effectiveRate = _wiseFees[s.currencies[i]]!.effectiveRate;
       }
-      _controllers[i].text = MathEvaluator.formatAmount(converted, s.decimals);
+      _controllers[i].text = NativeCore.convert(
+          _controllers[active].text, effectiveRate, activeScale, colScale, s.decimals) ?? '—';
     }
     if (mounted) setState(() {});
   }
