@@ -47,7 +47,7 @@ RUBY
         cat > ios/Flutter/CoinCalcCore.xcconfig <<'CONFIG'
 COINCALC_CORE_LIBRARY[sdk=iphoneos*] = $(SRCROOT)/../../core/target/aarch64-apple-ios/release/libcoincalc_core.a
 COINCALC_CORE_LIBRARY[sdk=iphonesimulator*] = $(SRCROOT)/../../core/target/libcoincalc_core-simulator.a
-OTHER_LDFLAGS = $(inherited) -force_load "$(COINCALC_CORE_LIBRARY)" -Wl,-export_dynamic
+OTHER_LDFLAGS = $(inherited) -force_load "$(COINCALC_CORE_LIBRARY)" -Wl,-export_dynamic -Wl,-u,_cc_v1_run -Wl,-u,_cc_abi_version -Wl,-exported_symbol,_cc_v1_run -Wl,-exported_symbol,_cc_abi_version
 CONFIG
         ;;
     *)

@@ -143,7 +143,9 @@ jobs:
           exe="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")"
           test "$(lipo -archs "$app/$exe")" = arm64
           xcrun vtool -show-build "$app/$exe" | grep -E 'platform[[:space:]]+IOS[[:space:]]*$'
-          nm -gU "$app/$exe" | grep -F _cc_v1_run
+          xcrun dyld_info -exports "$app/$exe" > device-exports.txt
+          grep -F _cc_v1_run device-exports.txt
+          grep -F _cc_abi_version device-exports.txt
           mkdir -p ../review
           ditto -c -k --sequesterRsrc --keepParent "$archive" "../review/CoinCalc-iOS-$version-device-unsigned.xcarchive.zip"
           python3 ../scripts/build-receipt.py ios ../review --signing unsigned-device-archive
