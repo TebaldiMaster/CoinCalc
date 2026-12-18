@@ -125,6 +125,7 @@ jobs:
         with:
           channel: stable
       - run: flutter create . --platforms=ios --org com.tebaldi
+      - run: flutter test test/release_version_test.dart
       - name: Configure the Rust core and app icons
         run: |
           bash scripts/apple-core.sh ios
