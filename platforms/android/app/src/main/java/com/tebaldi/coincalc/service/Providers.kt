@@ -139,6 +139,7 @@ data class ReleaseUpdateInfo(
     val summary: String = "",
     val changelogBody: String = "",
     val errorDetail: String = "",
+    val channel: String = "",
 )
 
 private const val MAX_JSON_BYTES = 2 * 1024 * 1024
@@ -756,98 +757,86 @@ private fun extractOneSentenceSummary(body: String): String {
     return ""
 }
 
+private const val RELEASE_ROOT = "https://github.com/TebaldiMaster/CoinCalc/releases"
+private val androidTag = Regex("""(android-)?v([0-9]+\.[0-9]+(?:\.[0-9]+){0,2})(?:-r([1-9][0-9]*))?""")
+private val androidApk = Regex("""CoinCalc-android-(?:kotlin|[0-9]+(?:\.[0-9]+){1,3})\.apk""")
+
 private fun compareSemVer(a: String, b: String): Int {
-    fun parse(s: String) = s.trim().removePrefix("v").removePrefix("V")
-        .split(".")
-        .map { p -> p.filter { it.isDigit() }.toIntOrNull() ?: 0 }
-    val pa = parse(a)
-    val pb = parse(b)
-    val len = maxOf(pa.size, pb.size)
-    for (i in 0 until len) {
-        val va = pa.getOrElse(i) { 0 }
-        val vb = pb.getOrElse(i) { 0 }
-        if (va != vb) return va.compareTo(vb)
+    val pa = a.removePrefix("v").split(".")
+    val pb = b.removePrefix("v").split(".")
+    for (i in 0..3) {
+        val order = (pa.getOrNull(i)?.toLongOrNull() ?: 0L)
+            .compareTo(pb.getOrNull(i)?.toLongOrNull() ?: 0L)
+        if (order != 0) return order
     }
     return 0
 }
 
-suspend fun checkLatestGitHubRelease(currentVersion: String = "0.5.2.1"): ReleaseUpdateInfo = withContext(Dispatchers.IO) {
+fun selectAndroidUpdate(
+    releases: JSONArray,
+    currentVersion: String,
+    includeExperimental: Boolean = false,
+): ReleaseUpdateInfo {
+    var best = ReleaseUpdateInfo("up_to_date", currentVersion)
+    var bestVersion = ""
+    var bestRevision = 0L
+    var bestScoped = false
+    for (i in 0 until releases.length()) {
+        val item = releases.optJSONObject(i) ?: continue
+        if (item.opt("draft") != false) continue
+        val experimental = item.opt("prerelease") as? Boolean ?: continue
+        if (experimental && !includeExperimental) continue
+        val tag = item.optString("tag_name")
+        val match = androidTag.matchEntire(tag) ?: continue
+        val (prefix, version, revisionText) = match.destructured
+        val revision = revisionText.toLongOrNull() ?: 0L
+        val scoped = prefix.isNotEmpty()
+        val channel = if (experimental) "experimental" else "stable"
+        val assets = item.optJSONArray("assets") ?: continue
+        val apk = (0 until assets.length()).asSequence().mapNotNull(assets::optJSONObject)
+            .mapNotNull { asset ->
+                val name = asset.optString("name")
+                val url = asset.optString("browser_download_url")
+                url.takeIf { androidApk.matches(name) && it == "$RELEASE_ROOT/download/$tag/$name" }
+            }.firstOrNull() ?: continue
+        val order = compareSemVer(version, bestVersion)
+        if (bestVersion.isNotEmpty()) {
+            if (order < 0) continue
+            if (order == 0) {
+                if (channel != best.channel) {
+                    if (experimental) continue
+                } else if (revision < bestRevision || (revision == bestRevision && (!scoped || bestScoped))) continue
+            }
+        }
+        bestVersion = version
+        bestRevision = revision
+        bestScoped = scoped
+        val body = item.optString("body", "")
+        best = ReleaseUpdateInfo(
+            if (compareSemVer(version, currentVersion) > 0) "update_available" else "up_to_date",
+            tag, "$RELEASE_ROOT/tag/$tag", apk, extractOneSentenceSummary(body), body,
+            channel = channel,
+        )
+    }
+    return best
+}
+
+suspend fun checkLatestGitHubRelease(
+    currentVersion: String = "0.5.2.1",
+    includeExperimental: Boolean = false,
+): ReleaseUpdateInfo = withContext(Dispatchers.IO) {
     runCatching {
-        val arr = JSONArray(httpGet("https://api.github.com/repos/TebaldiMaster/CoinCalc/releases?per_page=15"))
-        var bestObj: JSONObject? = null
-        var bestClean = ""
-        for (i in 0 until arr.length()) {
-            val item = arr.optJSONObject(i) ?: continue
-            if (item.optBoolean("draft", false)) continue
-            val t = item.optString("tag_name", "").trim()
-            val isMain = Regex("^v[0-9]+\\.[0-9]+").containsMatchIn(t) && !item.optBoolean("prerelease", false)
-            val isAndroid = t.lowercase(Locale.US).startsWith("android-v")
-            if (!isMain && !isAndroid) continue
-            val clean = if (isAndroid) t.substring("android-v".length) else t
-            if (bestObj == null || compareSemVer(clean, bestClean) > 0) {
-                bestObj = item
-                bestClean = clean
-            }
-        }
-        val obj = bestObj ?: JSONObject(httpGet("https://api.github.com/repos/TebaldiMaster/CoinCalc/releases/latest"))
-        val rawTag = obj.optString("tag_name", "")
-        val cmpTag = if (rawTag.lowercase(Locale.US).startsWith("android-v")) rawTag.substring("android-v".length) else rawTag
-        val url = obj.optString("html_url", "https://github.com/TebaldiMaster/CoinCalc/releases/latest")
-        val body = obj.optString("body", "")
-        val assets = obj.optJSONArray("assets")
-        var apkUrl = ""
-        if (assets != null) {
-            for (i in 0 until assets.length()) {
-                val a = assets.getJSONObject(i)
-                val name = a.optString("name", "")
-                if (name.endsWith(".apk", ignoreCase = true)) {
-                    apkUrl = a.optString("browser_download_url", "")
-                    break
-                }
-            }
-        }
-        val summary = extractOneSentenceSummary(body)
-        if (compareSemVer(cmpTag, currentVersion) > 0) {
-            ReleaseUpdateInfo("update_available", rawTag, url, apkUrl, summary, body)
-        } else {
-            ReleaseUpdateInfo("up_to_date", rawTag.ifEmpty { currentVersion }, url, apkUrl, summary, body)
-        }
+        val releases = JSONArray(httpGet("https://api.github.com/repos/TebaldiMaster/CoinCalc/releases?per_page=30"))
+        selectAndroidUpdate(releases, currentVersion, includeExperimental)
     }.getOrElse { exc ->
-        // Web redirect fallback prevents false error dialogs when REST API hits IP rate limits
-        runCatching {
-            val uri = URI("https://github.com/TebaldiMaster/CoinCalc/releases/latest")
-            val conn = uri.toURL().openConnection() as HttpURLConnection
-            conn.instanceFollowRedirects = false
-            conn.connectTimeout = 10_000
-            conn.readTimeout = 10_000
-            conn.setRequestProperty("User-Agent", "CoinCalc/0.5.2.1 (Android)")
-            try {
-                conn.responseCode
-                val loc = conn.getHeaderField("Location") ?: ""
-                val locUri = if (loc.isNotBlank()) URI(loc) else null
-                if (locUri != null && locUri.scheme == "https" && locUri.host?.endsWith("github.com") == true) {
-                    val tag = locUri.path.trimEnd('/').substringAfterLast('/')
-                    if (Regex("^v?[0-9]+\\.[0-9]+").containsMatchIn(tag)) {
-                        val apkFallback = "https://github.com/TebaldiMaster/CoinCalc/releases/download/$tag/CoinCalc-android-kotlin.apk"
-                        return@withContext if (compareSemVer(tag, currentVersion) > 0) {
-                            ReleaseUpdateInfo("update_available", tag, loc, apkFallback)
-                        } else {
-                            ReleaseUpdateInfo("up_to_date", tag, loc, apkFallback)
-                        }
-                    }
-                }
-            } finally {
-                conn.disconnect()
-            }
-        }
         ReleaseUpdateInfo("error", errorDetail = exc.message ?: "Unknown update error")
     }
 }
 
 suspend fun downloadApkToCache(apkUrl: String, cacheDir: File): File = withContext(Dispatchers.IO) {
     val uri = URI(apkUrl)
-    if (uri.scheme != "https" || uri.host.isNullOrBlank()) {
-        throw SecurityException("Only HTTPS APK URLs are allowed")
+    if (!apkUrl.startsWith("$RELEASE_ROOT/download/") || uri.host != "github.com") {
+        throw SecurityException("Only CoinCalc GitHub release APKs are allowed")
     }
     val dir = File(cacheDir, "updates").apply { mkdirs() }
     val outFile = File(dir, "CoinCalc-update.apk")
