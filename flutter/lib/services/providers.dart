@@ -140,7 +140,7 @@ Future<dynamic> _getJson(String url) async {
     throw Exception('Only HTTPS URLs are allowed');
   }
   final res = await http
-      .get(uri, headers: const {'User-Agent': 'CoinCalc/0.5.2', 'Accept': 'application/json'})
+      .get(uri, headers: const {'User-Agent': 'CoinCalc/0.5.2.1', 'Accept': 'application/json'})
       .timeout(const Duration(seconds: 10));
   if (res.statusCode < 200 || res.statusCode >= 300) {
     throw Exception('HTTP ${res.statusCode}');
@@ -928,7 +928,7 @@ Future<ReleaseUpdateInfo> checkLatestGitHubRelease(String currentVersion) async 
       try {
         final req = http.Request('GET', Uri.parse('https://github.com/TebaldiMaster/CoinCalc/releases/latest'))
           ..followRedirects = false
-          ..headers['User-Agent'] = 'CoinCalc/0.5.2';
+          ..headers['User-Agent'] = 'CoinCalc/0.5.2.1';
         final streamed = await client.send(req).timeout(const Duration(seconds: 10));
         final loc = streamed.headers['location'] ?? '';
         final locUri = Uri.tryParse(loc);
