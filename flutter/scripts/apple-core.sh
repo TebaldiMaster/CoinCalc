@@ -30,14 +30,26 @@ unless runner.copy_files_build_phases.any? { |phase| phase.name == name }
 end
 RUBY
         ;;
-    ios)
-        build_core aarch64-apple-ios
+    ios-simulator)
         build_core aarch64-apple-ios-sim
         build_core x86_64-apple-ios
         lipo -create \
             "$rust_lib/aarch64-apple-ios-sim/release/libcoincalc_core.a" \
             "$rust_lib/x86_64-apple-ios/release/libcoincalc_core.a" \
             -output "$rust_lib/libcoincalc_core-simulator.a"
+        for configuration in Debug Release; do
+            config="ios/Flutter/$configuration.xcconfig"
+            if ! grep -q 'CoinCalcCore.xcconfig' "$config"; then
+                printf '\n#include "CoinCalcCore.xcconfig"\n' >> "$config"
+            fi
+        done
+        cat > ios/Flutter/CoinCalcCore.xcconfig <<'CONFIG'
+COINCALC_CORE_LIBRARY = $(SRCROOT)/../../core/target/libcoincalc_core-simulator.a
+OTHER_LDFLAGS = $(inherited) -force_load "$(COINCALC_CORE_LIBRARY)" -Wl,-export_dynamic
+CONFIG
+        ;;
+    ios)
+        build_core aarch64-apple-ios
         ruby -rxcodeproj - <<'RUBY'
 project = Xcodeproj::Project.open('ios/Runner.xcodeproj')
 runner = project.targets.find { |target| target.name == 'Runner' } or abort 'Missing Runner'
@@ -47,8 +59,6 @@ runner.build_configurations.each do |config|
   settings['STRIP_STYLE'] = 'non-global'
   settings['COINCALC_CORE_LIBRARY[sdk=iphoneos*]'] =
     '$(SRCROOT)/../../core/target/aarch64-apple-ios/release/libcoincalc_core.a'
-  settings['COINCALC_CORE_LIBRARY[sdk=iphonesimulator*]'] =
-    '$(SRCROOT)/../../core/target/libcoincalc_core-simulator.a'
   # Set the Runner target's flags so CocoaPods and archive configurations
   # inherit the Rust link flags even if they use a different base xcconfig.
   flags = Array(settings['OTHER_LDFLAGS'] || '$(inherited)')

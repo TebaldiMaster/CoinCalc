@@ -153,6 +153,25 @@ jobs:
           mkdir -p ../review
           ditto -c -k --sequesterRsrc --keepParent "$archive" "../review/CoinCalc-iOS-$version-device-unsigned.xcarchive.zip"
           python3 ../scripts/build-receipt.py ios ../review --signing unsigned-device-archive
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CoinCalc-iOS-device-archive
+          path: review/
+          if-no-files-found: error
+          retention-days: 14
+
+
+  ios-simulator:
+    if: startsWith(github.ref, 'refs/heads/platforms/ios/')
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter create . --platforms=ios --org com.tebaldi
+      - run: bash scripts/apple-core.sh ios-simulator
       - name: Build the Flutter simulator probe
         timeout-minutes: 12
         run: flutter build ios --simulator --debug --target integration_test/ios_core_probe.dart
@@ -172,8 +191,9 @@ jobs:
           xcrun simctl launch "$COINCALC_SIMULATOR" "$identifier"
           data="$(xcrun simctl get_app_container "$COINCALC_SIMULATOR" "$identifier" data)"
           result="$data/tmp/coincalc-core-parity.txt"
-          for attempt in $(seq 1 30); do
+          for attempt in $(seq 1 60); do
             if [ -s "$result" ]; then
+              cat "$result"
               grep -Fx COINCALC_PARITY_OK "$result"
               exit
             fi
@@ -181,9 +201,3 @@ jobs:
           done
           xcrun simctl spawn "$COINCALC_SIMULATOR" log show --last 2m --predicate 'process == "Runner"' | tail -100
           exit 1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CoinCalc-iOS-device-archive
-          path: review/
-          if-no-files-found: error
-          retention-days: 14
