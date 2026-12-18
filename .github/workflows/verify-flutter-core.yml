@@ -49,10 +49,32 @@ jobs:
           channel: stable
       - run: flutter create . --platforms=ios --org com.tebaldi
       - run: bash scripts/apple-core.sh ios
-      - name: Run parity on an iPhone simulator
+      - name: Build the Flutter simulator app
+        timeout-minutes: 12
+        run: flutter build ios --simulator --debug --target integration_test/ios_core_probe.dart
+      - name: Boot an available iPhone
+        timeout-minutes: 5
         run: |
-          device="$(xcrun simctl list devices available -j | jq -r '[.devices[] | .[] | select(.name | startswith("iPhone"))] | last | .udid // empty')"
+          device="$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries | sort_by(.key) | reverse | .[] | .value[] | select(.name | startswith("iPhone"))] | first | .udid // empty')"
           test -n "$device"
-          xcrun simctl boot "$device"
+          echo "COINCALC_SIMULATOR=$device" >> "$GITHUB_ENV"
           xcrun simctl bootstatus "$device" -b
-          flutter test integration_test/core_parity_test.dart -d "$device"
+      - name: Read the ABI test result from the installed app
+        timeout-minutes: 3
+        run: |
+          app=build/ios/iphonesimulator/Runner.app
+          identifier="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
+          xcrun simctl install "$COINCALC_SIMULATOR" "$app"
+          xcrun simctl launch "$COINCALC_SIMULATOR" "$identifier"
+          data="$(xcrun simctl get_app_container "$COINCALC_SIMULATOR" "$identifier" data)"
+          result="$data/tmp/coincalc-core-parity.txt"
+          for attempt in $(seq 1 30); do
+            if [ -s "$result" ]; then
+              cat "$result"
+              grep -Fx COINCALC_PARITY_OK "$result"
+              exit
+            fi
+            sleep 2
+          done
+          xcrun simctl spawn "$COINCALC_SIMULATOR" log show --last 2m --predicate 'process == "Runner"' | tail -100
+          exit 1
