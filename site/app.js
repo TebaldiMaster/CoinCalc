@@ -876,6 +876,8 @@
     document.querySelector(`.dl-card[data-os="${os.id}"]`)?.classList.add('highlighted');
   }
 
+  const downloadReleaseOrder = new WeakMap();
+
   function updateDetectedOsHint() {
     const os = detectOs();
     if (!os) return;
@@ -883,11 +885,18 @@
     if (hint) hint.textContent = `${t('detected_prefix')} ${os.label}`;
     for (const [channel, id] of [['stable', 'smart-os-cta'], ['experimental', 'smart-os-exp-cta']]) {
       const button = document.getElementById(id);
-      const asset = os.id === 'windows' && channel === 'experimental'
-        ? 'CoinCalc-flutter-windows-setup.exe' : os.asset;
-      const matched = document.querySelector(`[data-asset="${asset}"][data-channel="${channel}"]`);
       if (!button) continue;
-      if (!matched?.getAttribute('href') || matched.hidden) {
+      const windowsFlutter = 'CoinCalc-flutter-windows-setup.exe';
+      const candidates = os.id !== 'windows' ? [os.asset]
+        : channel === 'experimental' ? [windowsFlutter, os.asset] : [os.asset, windowsFlutter];
+      let matched;
+      for (const asset of candidates) {
+        const link = document.querySelector(`[data-asset="${asset}"][data-channel="${channel}"]`);
+        if (!link?.getAttribute('href') || link.hidden) continue;
+        const order = downloadReleaseOrder.get(link) ?? Infinity;
+        if (!matched || order < (downloadReleaseOrder.get(matched) ?? Infinity)) matched = link;
+      }
+      if (!matched) {
         button.href = '#downloads';
         button.removeAttribute('target');
         button.removeAttribute('rel');
@@ -1009,7 +1018,7 @@
         const fallbackRelease = releases.find((release) => release.entry.tag_name === fallbackTag);
         const fallbackMismatch = fallbackRelease && fallbackRelease.channel !== channel;
         let matched = false;
-        for (const release of releases) {
+        for (const [order, release] of releases.entries()) {
           if (release.channel !== channel || (release.platform && release.platform !== platform)) continue;
           const { entry } = release;
           const asset = (Array.isArray(entry.assets) ? entry.assets : []).find((asset) =>
@@ -1020,6 +1029,7 @@
           if (!asset) continue;
           matched = true;
           link.href = asset.browser_download_url;
+          downloadReleaseOrder.set(link, order);
           link.title = release.version;
           const size = link.querySelector('[data-size-asset]');
           if (size) size.textContent = formatApproxSize(asset.size);
