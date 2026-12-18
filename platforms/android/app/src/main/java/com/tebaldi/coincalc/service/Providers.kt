@@ -62,17 +62,6 @@ val kOrderedChartPeriods: List<String> = listOf(
 fun supportedPeriodsForCategory(hasCrypto: Boolean): Set<String> =
     (if (hasCrypto) kCryptoProviders else kFiatProviders).flatMapTo(mutableSetOf()) { it.supportedPeriods }
 
-private fun nearestPeriodsFrom(period: String): List<String> {
-    val seq = kOrderedChartPeriods.filter { it != "custom" }
-    val idx = seq.indexOf(period)
-    if (idx < 0) return seq
-    val out = mutableListOf<String>()
-    for (dist in 1 until seq.size) {
-        if (idx + dist < seq.size) out.add(seq[idx + dist])
-        if (idx - dist >= 0) out.add(seq[idx - dist])
-    }
-    return out
-}
 
 data class ChartCascadeResult(
     val points: List<HistoryPoint>,
@@ -91,54 +80,20 @@ suspend fun resolveChartCascade(
     customEnd: String = "",
     userSelectedPeriod: Boolean = false,
 ): ChartCascadeResult {
-    val pool = if (hasCrypto) {
-        listOf("coingecko", "yahoo_crypto", "binance", "kraken")
-    } else {
-        listOf("yahoo", "frankfurter", "awesome", "bcb", "boc")
-    }
     var lastErr: String? = null
-
-    suspend fun attempt(src: String, per: String): List<HistoryPoint> {
-        if (!getProviderInfo(src).supportedPeriods.contains(per)) return emptyList()
-        return runCatching {
-            fetchHistory(src, base, target, per, customStart, customEnd)
-        }.onFailure { lastErr = it.message }.getOrDefault(emptyList()).let { pts ->
-            if (pts.size >= 2) pts else emptyList()
+    val attempts = NativeCore.run(7, preferredSource, requestedPeriod,
+        if (hasCrypto) 1 else 0, if (userSelectedPeriod) 1 else 0).orEmpty()
+    for (attempt in attempts.lineSequence().filter(String::isNotEmpty)) {
+        val (source, period) = attempt.split('\t', limit = 2)
+        val points = try {
+            fetchHistory(source, base, target, period, customStart, customEnd)
+        } catch (error: kotlinx.coroutines.CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            lastErr = error.message
+            emptyList()
         }
-    }
-
-    val direct = attempt(preferredSource, requestedPeriod)
-    if (direct.isNotEmpty()) return ChartCascadeResult(direct, preferredSource, requestedPeriod, null)
-
-    if (userSelectedPeriod) {
-        for (cand in pool) {
-            if (cand == preferredSource) continue
-            val pts = attempt(cand, requestedPeriod)
-            if (pts.isNotEmpty()) return ChartCascadeResult(pts, cand, requestedPeriod, null)
-        }
-    }
-
-    val prefPeriods = mutableListOf<String>()
-    if (requestedPeriod != "year") prefPeriods.add("year")
-    (nearestPeriodsFrom(requestedPeriod) + nearestPeriodsFrom("year")).forEach { p ->
-        if (p != requestedPeriod && p !in prefPeriods) prefPeriods.add(p)
-    }
-    for (per in prefPeriods) {
-        val pts = attempt(preferredSource, per)
-        if (pts.isNotEmpty()) return ChartCascadeResult(pts, preferredSource, per, null)
-    }
-
-    val altPeriods = mutableListOf("year")
-    if (requestedPeriod != "year") altPeriods.add(requestedPeriod)
-    nearestPeriodsFrom("year").forEach { p ->
-        if (p !in altPeriods) altPeriods.add(p)
-    }
-    for (cand in pool) {
-        if (cand == preferredSource) continue
-        for (per in altPeriods) {
-            val pts = attempt(cand, per)
-            if (pts.isNotEmpty()) return ChartCascadeResult(pts, cand, per, null)
-        }
+        if (points.size >= 2) return ChartCascadeResult(points, source, period, null)
     }
     return ChartCascadeResult(emptyList(), preferredSource, requestedPeriod, lastErr ?: "No data for $base->$target")
 }

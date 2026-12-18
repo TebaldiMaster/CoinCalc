@@ -25,6 +25,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.10.2"
+      - name: Install native build targets
+        run: |
+          sdkmanager "ndk;28.2.13676358"
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
       - name: Prepare release keystore and credentials
         env:
           KS_PRIMARY: ${{ secrets.KEYSTORE_BASE64 }}

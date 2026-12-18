@@ -176,6 +176,7 @@ fun CoinCalcScreen() {
                 }
             }
             var rates by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
+            var quoteBase by remember { mutableStateOf("") }
             var effectiveRates by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
             var wiseFees by remember { mutableStateOf<Map<String, WiseFeeInfo>>(emptyMap()) }
             var updatedAt by remember { mutableStateOf("") }
@@ -274,10 +275,9 @@ fun CoinCalcScreen() {
                 val activeCode = curSettings.currencies[active]
                 val activeScale = getScaleFactor(activeCode, curSettings.columnScales[active])
                 val rawAmt = MathEvaluator.evaluate(values[active])
-                val amount = rawAmt?.times(activeScale)
                 for (i in curSettings.currencies.indices) {
                     if (i == active) continue
-                    if (amount == null) {
+                    if (rawAmt == null) {
                         values[i] = ""
                         continue
                     }
@@ -287,10 +287,10 @@ fun CoinCalcScreen() {
                         continue
                     }
                     val colScale = getScaleFactor(curSettings.currencies[i], curSettings.columnScales[i])
-                    val usedRate = if (curSettings.fiatSource == "wise" && curSettings.wiseWithTax) {
+                    val usedRate = if (curSettings.fiatSource == "wise" && curSettings.wiseWithTax && activeCode == quoteBase) {
                         effectiveRates[curSettings.currencies[i]] ?: r
                     } else r
-                    values[i] = MathEvaluator.formatAmount((amount * usedRate) / colScale, curSettings.decimals)
+                    values[i] = NativeCore.convert(values[active], usedRate, activeScale, colScale, curSettings.decimals) ?: "—"
                 }
             }
 
@@ -445,6 +445,7 @@ fun CoinCalcScreen() {
                         lastAddedFiat = null
                         if (updatedSettings != settings) persist(updatedSettings)
 
+                        quoteBase = res.base
                         rates = res.rates
                         effectiveRates = res.effectiveRates
                         wiseFees = res.wiseFees
@@ -502,6 +503,7 @@ fun CoinCalcScreen() {
 
             LaunchedEffect(Unit) {
                 store.loadCachedRates(settings.fiatSource)?.let { cached ->
+                    quoteBase = cached.base
                     rates = cached.rates
                     updatedAt = cached.updatedAt
                     isOffline = true

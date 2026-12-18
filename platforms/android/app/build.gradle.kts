@@ -7,11 +7,13 @@ plugins {
 android {
     namespace = "com.tebaldi.coincalc"
     compileSdk = 35
+    ndkVersion = "28.2.13676358"
 
     defaultConfig {
         applicationId = "com.tebaldi.coincalc"
         minSdk = 24
         targetSdk = 35
+        testInstrumentationRunner = "com.tebaldi.coincalc.CoreParity"
         versionCode = 16
         versionName = "0.5.2"
     }
@@ -52,6 +54,22 @@ android {
         compose = true
     }
 }
+
+val nativeLibraries = layout.buildDirectory.dir("generated/coincalc-jni")
+android.sourceSets["main"].jniLibs.srcDir(nativeLibraries)
+val buildCoinCalcCore by tasks.registering(Exec::class) {
+    val script = rootProject.file("scripts/build-core.sh")
+    inputs.file(script)
+    inputs.dir("src/main/c")
+    inputs.files(rootProject.fileTree("../../core") { exclude("target/**") })
+    inputs.property("ndkVersion", android.ndkVersion)
+    outputs.dir(nativeLibraries)
+    val ndkPath = androidComponents.sdkComponents.sdkDirectory.map { it.dir("ndk/${android.ndkVersion}") }
+    doFirst {
+        commandLine("bash", script, ndkPath.get().asFile, nativeLibraries.get().asFile)
+    }
+}
+tasks.named("preBuild") { dependsOn(buildCoinCalcCore) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.10.01")
