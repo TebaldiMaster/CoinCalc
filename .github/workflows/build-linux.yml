@@ -72,6 +72,16 @@ jobs:
           for folder in "$RUNNER_TEMP/coincalc-deb/usr/share/coincalc" "$RUNNER_TEMP/CoinCalc-linux"; do
             (cd "$folder" && python3 -c "from coincalc.native_core import run; assert run(11, '20 + 0.01', 5, 1, 1, 2) == '100.05'")
           done
+      - name: Install the DEB and check its desktop launcher
+        run: |
+          deb="$(realpath "$(find review -name '*.deb')")"
+          sudo apt-get install -y "$deb"
+          test "$(dpkg-query -W -f='${Version}' coincalc)" = "${GITHUB_REF_NAME##*/v}"
+          code=0
+          GDK_BACKEND=x11 GSETTINGS_BACKEND=memory timeout 8s xvfb-run -a coincalc > installed-deb.log 2>&1 || code=$?
+          cat installed-deb.log
+          test "$code" -eq 124
+          if grep -q 'Traceback (most recent call last)' installed-deb.log; then exit 1; fi
       - name: Build, install and test Flatpak
         run: |
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
