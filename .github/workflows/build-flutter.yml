@@ -133,7 +133,10 @@ jobs:
             sips -s format png -z "$width" "$width" ../assets/coincalc-ios-1024.png --out "$icon" >/dev/null
           done
       - name: Build the unsigned device archive
-        run: flutter build ipa --release --no-codesign
+        run: |
+          xcodebuild -project ios/Runner.xcodeproj -target Runner -configuration Release -sdk iphoneos -showBuildSettings > ios-release-settings.txt
+          grep 'OTHER_LDFLAGS = .*_cc_v1_run' ios-release-settings.txt
+          flutter build ipa --release --no-codesign
       - name: Check the device architecture and bundled ABI
         run: |
           version="${GITHUB_REF_NAME##*/v}"
@@ -144,6 +147,7 @@ jobs:
           test "$(lipo -archs "$app/$exe")" = arm64
           xcrun vtool -show-build "$app/$exe" | grep -E 'platform[[:space:]]+IOS[[:space:]]*$'
           xcrun dyld_info -exports "$app/$exe" > device-exports.txt
+          cat device-exports.txt
           grep -F _cc_v1_run device-exports.txt
           grep -F _cc_abi_version device-exports.txt
           mkdir -p ../review
