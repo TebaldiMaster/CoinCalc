@@ -1051,6 +1051,11 @@ fun trChangelogText(lang: String): String = when (lang) {
     "pt_BR" -> """
 > **Avisos (Limites Inevitáveis do Sistema):** No Android (APK fora da Google Play), as atualizações exigem permissão de fontes desconhecidas e confirmação no instalador do sistema; no iOS/macOS e Windows portátil abrem o [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
+## [v0.5.2.1] - 2026-12-18
+### Reestruturação técnica
+- O núcleo compartilhado em Rust expõe a ABI C versionada 1.1. O Linux usa GTK e Python, o Android usa Jetpack Compose e Kotlin, e Windows, macOS e iOS usam Flutter e Dart. Os controles Câmbio e Pagar estão previstos para a v0.5.3.
+- O atualizador verifica sistema operacional, canal e pacote compatível. Por padrão, procura versões estáveis. As notas da release abrem um formulário de feedback com plataforma, versão, revisão e commit do pacote preenchidos.
+
 ## [v0.5.2] - 2026-12-16
 ### Funcionalidades Implementadas
 - **Todos:** Envio direto via Formspree, fallback para [GitHub Issues](https://github.com/TebaldiMaster/CoinCalc/issues/new), recuperação de crash, retenção de logs de 7 dias, cor exclusiva do gráfico dentro do card (10 cores), explicador dinâmico de imposto Wise, sincronização de fontes e cascata de período, 3 botões de cópia (`Copiar resultado`, `Copiar fórmula`, `Copiar resumo + fonte`) e links clicáveis.
@@ -1068,6 +1073,11 @@ fun trChangelogText(lang: String): String = when (lang) {
     "es" -> """
 > **Avisos (Límites del Sistema):** En Android (APK), las actualizaciones requieren permiso de orígenes desconocidos e instalador del sistema; en iOS/macOS y Windows portátil abren [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
+## [v0.5.2.1] - 2026-12-18
+### Migración técnica
+- El núcleo compartido en Rust expone la ABI C 1.1 versionada. Linux usa GTK y Python, Android usa Jetpack Compose y Kotlin, y Windows, macOS e iOS usan Flutter y Dart. Los controles de cambio y pago están previstos para la v0.5.3.
+- La comprobación de actualizaciones filtra por sistema operativo, canal y paquete compatible. De forma predeterminada, busca versiones estables. Las notas de la versión abren un formulario con la plataforma, la versión, la revisión y el commit del paquete.
+
 ## [v0.5.2] - 2026-12-16
 ### Funciones Implementadas
 - **Todos:** Envío directo Formspree, respaldo [GitHub Issues](https://github.com/TebaldiMaster/CoinCalc/issues/new), recuperación tras cierre inesperado, eliminación de logs tras 7 días, color de gráfico en tarjeta (10 colores), explicador dinámico Wise, sincronización de fuentes y cascada, 3 botones de copia (`Copiar resultado`, `Copiar fórmula`, `Copiar resumen + fuente`) y enlaces clicables.
@@ -1078,6 +1088,11 @@ fun trChangelogText(lang: String): String = when (lang) {
 """.trimIndent()
     "de" -> """
 > **Warnhinweise (Systemgrenzen):** Unter Android (APK) erfordern Updates die Berechtigung für unbekannte Quellen und das System-Installationsprogramm; auf iOS/macOS & Windows Portable öffnen sich [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
+
+## [v0.5.2.1] - 2026-12-18
+### Technische Umstellung
+- Der gemeinsame Rust-Kern stellt die versionierte C-ABI 1.1 bereit. Linux nutzt GTK und Python, Android Jetpack Compose und Kotlin. Windows, macOS und iOS nutzen Flutter und Dart. Die Bedienelemente für Umtausch und Zahlung sind für v0.5.3 vorgesehen.
+- Die Update-Suche prüft Betriebssystem, Kanal und Paketkompatibilität. Standardmäßig sucht sie nach stabilen Versionen. Die Release-Hinweise öffnen ein Formular mit vorausgefüllter Plattform, Version, Revision und Commit des Pakets.
 
 ## [v0.5.2] - 2026-12-16
 ### Implementierte Funktionen
@@ -1090,6 +1105,11 @@ fun trChangelogText(lang: String): String = when (lang) {
     "fr" -> """
 > **Avertissements (Limites OS) :** Sur Android (APK), les mises à jour exigent l'autorisation de sources inconnues et l'installeur système ; sur iOS/macOS et Windows portable, elles ouvrent [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
+## [v0.5.2.1] - 2026-12-18
+### Migration technique
+- Le noyau partagé en Rust expose l’ABI C versionnée 1.1. Linux utilise GTK et Python, Android Jetpack Compose et Kotlin. Windows, macOS et iOS utilisent Flutter et Dart. Les commandes de change et de paiement sont prévues pour la v0.5.3.
+- La recherche de mises à jour filtre selon le système, le canal et la compatibilité du paquet. Par défaut, elle recherche les versions stables. Les notes ouvrent un formulaire prérempli avec la plateforme, la version, la révision et le commit du paquet.
+
 ## [v0.5.2] - 2026-12-16
 ### Fonctionnalités Implémentées
 - **Tous :** Envoi direct Formspree, repli [GitHub Issues](https://github.com/TebaldiMaster/CoinCalc/issues/new), reprise après crash, suppression des journaux après 7 jours, couleur graphique dans la carte (10 couleurs), aide fiscale Wise, synchro des sources, 3 boutons de copie (`Résultat`, `Formule`, `Résumé + source`) et liens cliquables.
@@ -1101,6 +1121,11 @@ fun trChangelogText(lang: String): String = when (lang) {
     "ja" -> """
 > **注意事項（OS上の制約）:** Android (APK) の更新には提供元不明アプリの許可とシステムインストーラーの確認が必要です。iOS / macOS / ポータブル版 Windows では [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases) を開きます。
 
+## [v0.5.2.1] - 2026-12-18
+### 技術基盤の移行
+- 共有Rustコアはバージョン管理されたC ABI 1.1を提供します。LinuxはGTKとPython、AndroidはJetpack ComposeとKotlin、Windows、macOS、iOSはFlutterとDartを使用します。両替と支払いの画面操作はv0.5.3で追加予定です。
+- 更新確認では、OS、チャンネル、パッケージの互換性を確認します。既定では安定版を検索します。リリースノートから、プラットフォーム、バージョン、リビジョン、ビルドのコミットが入力済みの報告フォームを開けます。
+
 ## [v0.5.2] - 2026-12-16
 ### 実装された機能
 - **全プラットフォーム:** Formspree 直接送信、[GitHub Issues](https://github.com/TebaldiMaster/CoinCalc/issues/new) フォールバック、クラッシュ復旧通知、7日間ログ自動削除、カード内グラフ色選択（10色固定）、Wise税制解説、取得元同期＆期間フォールバック、3種のコピーボタン（結果・数式・詳細+取得元）、クリック可能なリンク。
@@ -1111,6 +1136,11 @@ fun trChangelogText(lang: String): String = when (lang) {
 """.trimIndent()
     else -> """
 > **Warnings (OS Constraints):** On Android (APK), updates require unknown-sources permission and system installer confirmation; on iOS/macOS and portable Windows they open [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
+
+## [v0.5.2.1] - 2026-12-18
+### Technical migration
+- The shared Rust core exposes versioned C ABI 1.1. Linux uses GTK and Python, Android uses Jetpack Compose and Kotlin, and Windows, macOS and iOS use Flutter and Dart. The exchange and payment controls are planned for v0.5.3.
+- The release checker filters by operating system, channel and compatible package. Stable releases are checked by default. Release notes open a feedback form with the platform, version, revision and build commit already filled in.
 
 ## [v0.5.2] - 2026-12-16
 ### Features Implemented
