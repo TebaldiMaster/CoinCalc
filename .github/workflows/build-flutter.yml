@@ -1,182 +1,183 @@
-name: Build Flutter (Windows, iOS, macOS)
+name: Build and verify Flutter packages
 
 on:
   push:
-    tags:
-      - "v*"
-      - "ios-v*"
-  workflow_dispatch:
+    branches:
+      - "platforms/windows/v*"
+      - "platforms/macos/v*"
+      - "platforms/ios/v*"
 
 permissions:
-  contents: write
+  contents: read
+
+defaults:
+  run:
+    working-directory: flutter
 
 jobs:
-  build-windows:
-    if: "!startsWith(github.ref, 'refs/tags/ios-v')"
+  windows:
+    if: startsWith(github.ref, 'refs/heads/platforms/windows/')
     runs-on: windows-latest
-    defaults:
-      run:
-        working-directory: flutter
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - shell: pwsh
-        run: |
-          Remove-Item assets\* -Force -ErrorAction SilentlyContinue
-          Copy-Item ..\LICENSE, ..\CHANGELOG.md, ..\docs\CHANGELOG.*.md assets\ -Force
       - run: flutter create . --platforms=windows --org com.tebaldi
-      - shell: pwsh
-        run: Copy-Item ..\assets\coincalc.ico windows\runner\resources\app_icon.ico -Force
-      - name: Prepare the Windows core
-        shell: pwsh
-        run: ./scripts/windows-core.ps1
-      - run: flutter pub get
-      - shell: pwsh
+      - name: Build native dependencies and set the launcher icon
         run: |
-          $env:COINCALC_CORE_LIBRARY = (Resolve-Path ../core/target/release/coincalc_core.dll).Path
-          flutter test
+          ./scripts/windows-core.ps1
+          Copy-Item ../assets/coincalc.ico windows/runner/resources/app_icon.ico -Force
+      - run: flutter test integration_test/core_parity_test.dart -d windows
       - run: flutter build windows --release
-      - name: Package Windows ZIP
-        shell: pwsh
-        run: Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath CoinCalc-flutter-windows.zip -Force
-      - name: Build Windows Installer (.exe) via Inno Setup
+      - name: Create and smoke-test the ZIP and installer
         shell: pwsh
         run: |
-          $ver = "${{ github.ref_name }}".TrimStart("v")
-          if (-not $ver -or $ver -eq "main") { $ver = "0.5.2" }
-          iscc "/DMyAppVersion=$ver" ..\packaging\windows\coincalc-flutter.iss
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CoinCalc-flutter-windows
-          path: |
-            flutter/CoinCalc-flutter-windows.zip
-            flutter/CoinCalc-flutter-windows-setup.exe
-      - name: Attach Windows Flutter to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          $tag = "${{ github.ref_name }}"
-          for ($i = 1; $i -le 6; $i++) {
-            gh release view $tag 2>$null
-            if ($LASTEXITCODE -ne 0) {
-              gh release create $tag --title "CoinCalc $tag" --generate-notes 2>$null
+          $version = $env:GITHUB_REF_NAME.Split('/')[-1].TrimStart('v')
+          $bundle = 'build/windows/x64/runner/Release'
+          New-Item -ItemType Directory -Force ../review | Out-Null
+          $zip = (Join-Path (Resolve-Path ../review).Path "CoinCalc-Windows-$version-x64.zip")
+          $installer = (Join-Path (Resolve-Path ../review).Path "CoinCalc-Windows-$version-x64-setup.exe")
+          Compress-Archive -Path "$bundle/*" -DestinationPath $zip
+          iscc "/DMyAppVersion=$version" ../packaging/windows/coincalc-flutter.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
+          Copy-Item CoinCalc-flutter-windows-setup.exe $installer
+          $portable = Join-Path $env:RUNNER_TEMP 'coincalc-windows-zip'
+          $installed = Join-Path $env:RUNNER_TEMP 'coincalc-windows-install'
+          Expand-Archive -Path $zip -DestinationPath $portable
+          $setup = Start-Process -FilePath $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$installed`"" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Installer exited $($setup.ExitCode)" }
+          foreach ($location in @($portable, $installed)) {
+            foreach ($file in @('coincalc.exe', 'coincalc_core.dll', 'flutter_windows.dll')) {
+              if (-not (Test-Path (Join-Path $location $file))) { throw "Missing $file in $location" }
             }
-            gh release upload $tag CoinCalc-flutter-windows.zip CoinCalc-flutter-windows-setup.exe --clobber
-            if ($LASTEXITCODE -eq 0) { break }
-            Start-Sleep -Seconds (4 * $i)
+            $app = Start-Process -FilePath (Join-Path $location 'coincalc.exe') -WorkingDirectory $location -PassThru
+            try {
+              Start-Sleep -Seconds 5
+              if ($app.HasExited) { throw "CoinCalc exited early ($($app.ExitCode))" }
+            } finally {
+              if (-not $app.HasExited) { Stop-Process -Id $app.Id }
+            }
           }
-          if ($LASTEXITCODE -ne 0) { exit 1 }
-
-  build-ios:
-    runs-on: macos-latest
-    defaults:
-      run:
-        working-directory: flutter
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-      - run: rm -f assets/* && cp ../LICENSE ../CHANGELOG.md ../docs/CHANGELOG.*.md assets/
-      - run: flutter create . --platforms=ios --org com.tebaldi
-      - run: bash scripts/apple-core.sh ios
-      - name: Apply unified CoinCalc iOS app icons
-        run: |
-          for png in ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do
-            w=$(sips -g pixelWidth "$png" | awk '/pixelWidth/ {print $2}')
-            if [ -n "$w" ]; then
-              sips -s format png -z "$w" "$w" ../assets/coincalc-ios-1024.png --out "$png" >/dev/null
-            fi
-          done
-      - run: flutter pub get
-      - run: flutter build ios --config-only --release --no-codesign
-      - name: Build unsigned iOS Runner.app via Xcode
-        run: |
-          xcodebuild -workspace ios/Runner.xcworkspace \
-            -scheme Runner \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath build/ios_xcode \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            EXPANDED_CODE_SIGN_IDENTITY=""
-      - name: Package unsigned IPA
-        run: |
-          rm -rf Payload CoinCalc-iOS-unsigned.ipa
-          mkdir -p Payload
-          cp -r build/ios_xcode/Build/Products/Release-iphoneos/Runner.app Payload/
-          zip -r CoinCalc-iOS-unsigned.ipa Payload
+          python ../scripts/build-receipt.py windows ../review --signing unsigned
       - uses: actions/upload-artifact@v4
         with:
-          name: CoinCalc-ios-ipa
-          path: flutter/CoinCalc-iOS-unsigned.ipa
-      - name: Attach iOS IPA to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/ios-v')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="${{ github.ref_name }}"
-          PRERELEASE_FLAG=""
-          if [[ "$TAG" == ios-v* ]]; then PRERELEASE_FLAG="--prerelease"; fi
-          for i in 1 2 3 4 5 6; do
-            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" $PRERELEASE_FLAG --title "CoinCalc $TAG" --generate-notes || true
-            if gh release upload "$TAG" CoinCalc-iOS-unsigned.ipa --clobber; then exit 0; fi
-            sleep $((i * 4))
-          done
-          exit 1
+          name: CoinCalc-Windows
+          path: review/
+          if-no-files-found: error
+          retention-days: 14
 
-  build-macos:
-    if: "!startsWith(github.ref, 'refs/tags/ios-v')"
-    runs-on: macos-latest
-    defaults:
-      run:
-        working-directory: flutter
+  macos:
+    if: startsWith(github.ref, 'refs/heads/platforms/macos/')
+    runs-on: macos-15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
-      - run: rm -f assets/* && cp ../LICENSE ../CHANGELOG.md ../docs/CHANGELOG.*.md assets/
-      - run: flutter config --enable-macos-desktop
       - run: flutter create . --platforms=macos --org com.tebaldi
-      - run: bash scripts/apple-core.sh macos
-      - name: Apply unified CoinCalc macOS app icons
+      - name: Configure the Rust core and app icons
         run: |
-          for png in macos/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do
-            w=$(sips -g pixelWidth "$png" | awk '/pixelWidth/ {print $2}')
-            if [ -n "$w" ]; then
-              sips -s format png -z "$w" "$w" ../assets/coincalc-1024.png --out "$png" >/dev/null
-            fi
+          bash scripts/apple-core.sh macos
+          for icon in macos/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do
+            width=$(sips -g pixelWidth "$icon" | awk '/pixelWidth/ {print $2}')
+            sips -s format png -z "$width" "$width" ../assets/coincalc-1024.png --out "$icon" >/dev/null
           done
-      - run: flutter pub get
+      - run: flutter test integration_test/core_parity_test.dart -d macos
       - run: flutter build macos --release
-      - name: Ad-hoc sign and package DMG with Applications symlink
+      - name: Create an ad hoc review DMG and verify its mounted app
         run: |
-          APP_PATH=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n 1)
-          codesign --force --deep --sign - "$APP_PATH"
-          rm -rf dmg_stage CoinCalc-macOS.dmg
-          mkdir -p dmg_stage
-          cp -R "$APP_PATH" dmg_stage/
-          ln -s /Applications dmg_stage/Applications
-          hdiutil create -volname "CoinCalc" -srcfolder dmg_stage -ov -format UDZO CoinCalc-macOS.dmg
+          version="${GITHUB_REF_NAME##*/v}"
+          stage="$RUNNER_TEMP/coincalc-dmg"
+          mount="$RUNNER_TEMP/coincalc-mounted"
+          mkdir -p "../review" "$stage" "$mount"
+          app="$(find build/macos/Build/Products/Release -maxdepth 1 -name '*.app' -print -quit)"
+          test -n "$app"
+          codesign --force --deep --sign - "$app"
+          ditto "$app" "$stage/CoinCalc.app"
+          ln -s /Applications "$stage/Applications"
+          dmg="../review/CoinCalc-macOS-$version-adhoc.dmg"
+          hdiutil create -volname CoinCalc -srcfolder "$stage" -ov -format UDZO "$dmg"
+          hdiutil verify "$dmg"
+          hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount"
+          trap 'hdiutil detach "$mount"' EXIT
+          codesign --verify --deep --strict "$mount/CoinCalc.app"
+          set -o pipefail
+          lipo -archs "$mount/CoinCalc.app/Contents/Frameworks/libcoincalc_core.dylib" | grep -F arm64
+          lipo -archs "$mount/CoinCalc.app/Contents/Frameworks/libcoincalc_core.dylib" | grep -F x86_64
+          python3 ../scripts/build-receipt.py macos ../review --signing ad-hoc-not-notarized
       - uses: actions/upload-artifact@v4
         with:
-          name: CoinCalc-macos-dmg
-          path: flutter/CoinCalc-macOS.dmg
-      - name: Attach macOS DMG to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          name: CoinCalc-macOS-review
+          path: review/
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    if: startsWith(github.ref, 'refs/heads/platforms/ios/')
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter create . --platforms=ios --org com.tebaldi
+      - name: Configure the Rust core and app icons
         run: |
-          TAG="${{ github.ref_name }}"
-          for i in 1 2 3 4 5 6; do
-            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "CoinCalc $TAG" --generate-notes || true
-            if gh release upload "$TAG" CoinCalc-macOS.dmg --clobber; then exit 0; fi
-            sleep $((i * 4))
+          bash scripts/apple-core.sh ios
+          for icon in ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do
+            width=$(sips -g pixelWidth "$icon" | awk '/pixelWidth/ {print $2}')
+            sips -s format png -z "$width" "$width" ../assets/coincalc-ios-1024.png --out "$icon" >/dev/null
           done
+      - name: Build the unsigned device archive
+        run: flutter build ipa --release --no-codesign
+      - name: Check the device architecture and bundled ABI
+        run: |
+          version="${GITHUB_REF_NAME##*/v}"
+          archive="$(find build/ios/archive -maxdepth 1 -name '*.xcarchive' -print -quit)"
+          test -n "$archive"
+          app="$(find "$archive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit)"
+          exe="$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")"
+          test "$(lipo -archs "$app/$exe")" = arm64
+          xcrun vtool -show-build "$app/$exe" | grep -E 'platform[[:space:]]+IOS[[:space:]]*$'
+          nm -gU "$app/$exe" | grep -F _cc_v1_run
+          mkdir -p ../review
+          ditto -c -k --sequesterRsrc --keepParent "$archive" "../review/CoinCalc-iOS-$version-device-unsigned.xcarchive.zip"
+          python3 ../scripts/build-receipt.py ios ../review --signing unsigned-device-archive
+      - name: Build the Flutter simulator probe
+        timeout-minutes: 12
+        run: flutter build ios --simulator --debug --target integration_test/ios_core_probe.dart
+      - name: Boot an available iPhone
+        timeout-minutes: 5
+        run: |
+          device="$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries | sort_by(.key) | reverse | .[] | .value[] | select(.name | startswith("iPhone"))] | first | .udid // empty')"
+          test -n "$device"
+          echo "COINCALC_SIMULATOR=$device" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$device" -b
+      - name: Test the bundled ABI in the installed simulator app
+        timeout-minutes: 5
+        run: |
+          app=build/ios/iphonesimulator/Runner.app
+          identifier="$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")"
+          xcrun simctl install "$COINCALC_SIMULATOR" "$app"
+          xcrun simctl launch "$COINCALC_SIMULATOR" "$identifier"
+          data="$(xcrun simctl get_app_container "$COINCALC_SIMULATOR" "$identifier" data)"
+          result="$data/tmp/coincalc-core-parity.txt"
+          for attempt in $(seq 1 30); do
+            if [ -s "$result" ]; then
+              grep -Fx COINCALC_PARITY_OK "$result"
+              exit
+            fi
+            sleep 2
+          done
+          xcrun simctl spawn "$COINCALC_SIMULATOR" log show --last 2m --predicate 'process == "Runner"' | tail -100
           exit 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CoinCalc-iOS-device-archive
+          path: review/
+          if-no-files-found: error
+          retention-days: 14
