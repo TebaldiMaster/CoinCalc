@@ -858,8 +858,11 @@ String extractOneSentenceSummary(String body) {
   return '';
 }
 
+final _releaseRevisionSuffix = RegExp(r'-r([1-9][0-9]*)$');
+
 int compareSemVer(String a, String b) {
   List<int> parse(String s) => s
+      .replaceFirst(_releaseRevisionSuffix, '')
       .replaceAll(RegExp(r'^[vV]'), '')
       .split('.')
       .map((p) => int.tryParse(p.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0)
@@ -873,6 +876,14 @@ int compareSemVer(String a, String b) {
     if (va != vb) return va.compareTo(vb);
   }
   return 0;
+}
+
+int compareReleaseTags(String a, String b) {
+  final version = compareSemVer(a, b);
+  if (version != 0) return version;
+  int revision(String tag) =>
+      int.tryParse(_releaseRevisionSuffix.firstMatch(tag)?.group(1) ?? '') ?? 0;
+  return revision(a).compareTo(revision(b));
 }
 
 Future<ReleaseUpdateInfo> checkLatestGitHubRelease(String currentVersion) async {
@@ -892,7 +903,7 @@ Future<ReleaseUpdateInfo> checkLatestGitHubRelease(String currentVersion) async 
         final isPlat = t.toLowerCase().startsWith(osTagPrefix);
         if (!isMain && !isPlat) continue;
         final clean = isPlat ? t.substring(osTagPrefix.length - 1) : t;
-        if (best == null || compareSemVer(clean, bestTag) > 0) {
+        if (best == null || compareReleaseTags(clean, bestTag) > 0) {
           best = entry;
           bestTag = clean;
         }

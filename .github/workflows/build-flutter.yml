@@ -29,6 +29,7 @@ jobs:
         run: |
           ./scripts/windows-core.ps1
           Copy-Item ../assets/coincalc.ico windows/runner/resources/app_icon.ico -Force
+      - run: flutter test test/release_version_test.dart
       - run: flutter test integration_test/core_parity_test.dart -d windows
       - run: flutter build windows --release
       - name: Create and smoke-test the ZIP and installer
