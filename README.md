@@ -55,8 +55,8 @@
 - **Python 3** — Core conversion logic, AST math expression evaluator, HTTPS/JSON providers, settings, offline cache, desktop shortcut helpers, and private `0600` logging
 - **GTK 4 & Libadwaita + Pango (`PyGObject`)** — Native Linux Desktop UI, formatted Markdown/link rendering, preferences, animations, and Windows GTK 4 build (`PyInstaller`)
 - **Cairo (`pycairo`)** — Hardware-accelerated 2D historical charts and interactive tooltips
-- **Dart & Flutter (`flutter_app/`)** — Cross-platform **Material You (Material 3)** builds for **Windows**, **iOS**, and **macOS** (`fl_chart`, `http`, `shared_preferences`, `url_launcher`)
-- **Kotlin & Jetpack Compose (`android_kotlin/`)** — Native Android app with **Glassmorphism** & Material 3 UI, `Canvas` charts, physical keyboard shortcuts, `FileProvider` APK self-update flow, and R8/ProGuard hardening (`Gradle`)
+- **Dart & Flutter (`flutter/`)** — Cross-platform **Material You (Material 3)** builds for **Windows**, **iOS**, and **macOS** (`fl_chart`, `http`, `shared_preferences`, `url_launcher`)
+- **Kotlin & Jetpack Compose (`platforms/android/`)** — Native Android app with **Glassmorphism** & Material 3 UI, `Canvas` charts, physical keyboard shortcuts, `FileProvider` APK self-update flow, and R8/ProGuard hardening (`Gradle`)
 - **HTML5, CSS3 & Vanilla JavaScript (`site/`)** — Official multi-language GitHub Pages website, release showcase, and **Formspree REST API** support workflow
 - **CSS, SVG / PNG / ICO & Packaging** — Dynamic theming, unified application icon across all platforms, `.deb`, `.flatpak`, **Inno Setup** (`.exe`), `.ipa`, `.dmg` (`/Applications` symlink), and **GitHub Actions CI/CD**
 
@@ -64,11 +64,11 @@
 
 | Platform | Supported OS & Version | Architecture | Package Formats, Source & UI Edition | Runtime Dependencies & Security | Disk Space & Offline Support |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Linux** | Zorin OS 18+, Ubuntu, Debian, Fedora, Arch (X11 / Wayland) | `x86_64` / `arm64` | `.deb`, `.flatpak`, portable `.tar.gz`, source (`coincalc/` — **Native GTK 4 + Libadwaita**, Cairo charts, unified icon) | `.flatpak`: GNOME Platform 47 runtime included; `.deb`/source: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo` · OWASP hardening (`0o600` logs, `#RRGGBB` / AST guards) | ~25 MB · Full offline rate cache (`rates_cache.json`) |
-| **Windows** | Windows 10 / 11 (64-bit) | `x86_64` | Installer (`-setup.exe`) & Portable (`.zip`) in **Zorin OS Layout (GTK 4)** or **Material You (Flutter `flutter_app/`)**, unified icon | None (GTK 4/Cairo or Flutter engine bundled; per-user install, no admin password; OWASP HTTPS/guards) | ~30 MB (Flutter) to ~65 MB (GTK 4) · Offline cache |
-| **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | Signed `.apk` (`android_kotlin/` — **Kotlin + Jetpack Compose Glassmorphism**, interactive Canvas charts, unified icon) | None (zero telemetry & zero Google Play Services; minimal permissions: Internet + package install on updates; R8, `allowBackup=false`) | ~10 MB · Local offline cache |
-| **iOS** | iOS 12+ (iPhone & iPad) | 64-bit (`arm64`) | Unsigned `.ipa` via **Sideload** (`flutter_app/` — **Flutter Material 3**, unified icon) | **AltStore**, **SideStore**, or **Sideloadly** (free Apple ID, 7-day renewal; `ITSAppUsesNonExemptEncryption = false`) | ~20 MB · Local offline cache |
-| **macOS** | macOS (Apple Silicon & Intel) | `arm64` (M1–M4) & `x86_64` | Ad-hoc signed `.dmg` (`flutter_app/` — **Flutter Material 3**, unified icon) | None (Flutter engine bundled; bypass Gatekeeper on first launch) | ~45 MB · Local offline cache |
+| **Linux** | Zorin OS 18+, Ubuntu, Debian, Fedora, Arch (X11 / Wayland) | `x86_64` / `arm64` | `.deb`, `.flatpak`, portable `.tar.gz`, source (`platforms/linux/coincalc/` — **Native GTK 4 + Libadwaita**, Cairo charts, unified icon) | `.flatpak`: GNOME Platform 47 runtime included; `.deb`/source: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo` · OWASP hardening (`0o600` logs, `#RRGGBB` / AST guards) | ~25 MB · Full offline rate cache (`rates_cache.json`) |
+| **Windows** | Windows 10 / 11 (64-bit) | `x86_64` | Installer (`-setup.exe`) & Portable (`.zip`) in **Zorin OS Layout (GTK 4)** or **Material You (Flutter `flutter/`)**, unified icon | None (GTK 4/Cairo or Flutter engine bundled; per-user install, no admin password; OWASP HTTPS/guards) | ~30 MB (Flutter) to ~65 MB (GTK 4) · Offline cache |
+| **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | Signed `.apk` (`platforms/android/` — **Kotlin + Jetpack Compose Glassmorphism**, interactive Canvas charts, unified icon) | None (zero telemetry & zero Google Play Services; minimal permissions: Internet + package install on updates; R8, `allowBackup=false`) | ~10 MB · Local offline cache |
+| **iOS** | iOS 12+ (iPhone & iPad) | 64-bit (`arm64`) | Unsigned `.ipa` via **Sideload** (`flutter/` — **Flutter Material 3**, unified icon) | **AltStore**, **SideStore**, or **Sideloadly** (free Apple ID, 7-day renewal; `ITSAppUsesNonExemptEncryption = false`) | ~20 MB · Local offline cache |
+| **macOS** | macOS (Apple Silicon & Intel) | `arm64` (M1–M4) & `x86_64` | Ad-hoc signed `.dmg` (`flutter/` — **Flutter Material 3**, unified icon) | None (Flutter engine bundled; bypass Gatekeeper on first launch) | ~45 MB · Local offline cache |
 
 ## Installation
 

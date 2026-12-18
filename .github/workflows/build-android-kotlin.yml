@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: android_kotlin
+        working-directory: platforms/android
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -106,7 +106,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: CoinCalc-android-kotlin-apk
-          path: android_kotlin/CoinCalc-android-kotlin.apk
+          path: platforms/android/CoinCalc-android-kotlin.apk
       - name: Attach Android APK to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/android-v')
         env:

@@ -1,9 +1,8 @@
 """Changelog parsing helpers enforcing localized full view vs diff-only update views."""
 
-from pathlib import Path
 import re
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+from .paths import ROOT_DIR
 
 CHANGELOG_FILES = {
     "pt_BR": ROOT_DIR / "docs" / "CHANGELOG.pt-BR.md",

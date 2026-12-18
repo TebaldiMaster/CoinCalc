@@ -1,7 +1,6 @@
 """Adwaita Application entry and keyboard shortcut bindings."""
 
 import os
-from pathlib import Path
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -10,10 +9,11 @@ from gi.repository import Adw, Gdk, Gio
 
 from . import APP_ID
 from .logger import init_session_log
+from .paths import ROOT_DIR
 from .settings import AppSettings
 from .ui.window import CoinCalcWindow
 
-ASSETS_ICONS_DIR = Path(__file__).resolve().parent.parent / "assets" / "icons"
+ASSETS_ICONS_DIR = ROOT_DIR / "assets" / "icons"
 
 
 class CoinCalcApp(Adw.Application):

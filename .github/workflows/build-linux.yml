@@ -23,12 +23,12 @@ jobs:
 
       - name: Run unit tests
         run: |
-          PYTHONPATH=. python3 -m unittest discover -s tests -v
+          PYTHONPATH=platforms/linux python3 -m unittest discover -s tests -v
 
       - name: Package portable tarball (.tar.gz)
         run: |
           mkdir -p dist/CoinCalc-linux
-          cp -r main.py coincalc assets docs LICENSE CHANGELOG.md README.md packaging dist/CoinCalc-linux/
+          cp -r platforms/linux/main.py platforms/linux/coincalc assets docs LICENSE CHANGELOG.md README.md packaging dist/CoinCalc-linux/
           tar -czf CoinCalc-linux-x86_64.tar.gz -C dist CoinCalc-linux
 
       - name: Build Debian/Ubuntu/Zorin package (.deb)
@@ -38,7 +38,7 @@ jobs:
           if [ -z "$VER" ] || [ "$VER" = "main" ]; then VER="0.4.4"; fi
           PKG="dist/deb/coincalc_${VER}_all"
           mkdir -p "$PKG/DEBIAN" "$PKG/usr/share/coincalc" "$PKG/usr/bin"
-          cp -r main.py coincalc assets docs LICENSE CHANGELOG.md "$PKG/usr/share/coincalc/"
+          cp -r platforms/linux/main.py platforms/linux/coincalc assets docs LICENSE CHANGELOG.md "$PKG/usr/share/coincalc/"
           cat << 'EOF' > "$PKG/usr/bin/coincalc"
           #!/bin/sh
           exec python3 /usr/share/coincalc/main.py "$@"

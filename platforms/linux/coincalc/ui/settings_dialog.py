@@ -1,6 +1,5 @@
 """Adwaita PreferencesWindow for CoinCalc settings."""
 
-from pathlib import Path
 import platform
 import re
 import threading
@@ -17,12 +16,12 @@ from ..changelog_utils import extract_short_update_bullets, extract_version_diff
 from ..errors import build_github_issue_url, format_feedback_report_body, send_formspree_report
 from ..i18n import LANGUAGES, tr
 from ..logger import set_persist_logs
+from ..paths import ROOT_DIR
 from ..settings import AppSettings
 from ..updater import UpdateCheckResult, check_for_updates
 from .markdown_view import show_markdown_modal
 from .theme import ACCENT_PRESETS, sanitize_hex_color
 
-ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 ICON_PATH = ROOT_DIR / "assets" / "coincalc.svg"
 LICENSE_PATH = ROOT_DIR / "LICENSE"
 

@@ -6,9 +6,11 @@ import os
 from pathlib import Path
 from typing import Any
 
+from .paths import ROOT_DIR
+
 
 def _resolve_data_dir() -> Path:
-    local_dir = Path(__file__).resolve().parent.parent / "data"
+    local_dir = ROOT_DIR / "data"
     in_system_dir = any(
         str(local_dir).startswith(prefix) for prefix in ("/usr/", "/app/", "/opt/")
     )

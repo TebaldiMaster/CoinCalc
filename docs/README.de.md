@@ -42,8 +42,8 @@
 ## Technologien
 
 - **Python 3, GTK 4 & Libadwaita + Pango (`PyGObject`), Cairo (`pycairo`), CSS & SVG:** Native Linux-Version, Desktop-Verknüpfung sowie Windows GTK 4 (`PyInstaller`).
-- **Dart & Flutter (`flutter_app/`):** Plattformübergreifende **Material You (Material 3)**-Builds für **Windows**, **iOS** und **macOS** (`fl_chart`, `http`, `shared_preferences`, `url_launcher`).
-- **Kotlin & Jetpack Compose (`android_kotlin/`):** Native Android-App mit **Glassmorphism**-Design, `Canvas`-Diagrammen, Hardware-Tastenkürzeln, `FileProvider` und R8/ProGuard (`Gradle`).
+- **Dart & Flutter (`flutter/`):** Plattformübergreifende **Material You (Material 3)**-Builds für **Windows**, **iOS** und **macOS** (`fl_chart`, `http`, `shared_preferences`, `url_launcher`).
+- **Kotlin & Jetpack Compose (`platforms/android/`):** Native Android-App mit **Glassmorphism**-Design, `Canvas`-Diagrammen, Hardware-Tastenkürzeln, `FileProvider` und R8/ProGuard (`Gradle`).
 - **HTML5, CSS3 & JavaScript (`site/`):** Offizielle Website auf GitHub Pages mit direkter **Formspree REST API**.
 - **Paketierung & CI/CD:** `.deb`, `.flatpak`, **Inno Setup** (`.exe`), `.ipa`, `.dmg` (`/Applications`-Symlink), SVG/PNG/ICO und **GitHub Actions**.
 
@@ -51,11 +51,11 @@
 
 | Plattform | Betriebssystem & Version | Architektur | Paketformate, Code & UI | Abhängigkeiten & Sicherheit | Speicherplatz & Offline-Modus |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Linux** | Zorin OS 18+, Ubuntu, Debian, Fedora, Arch (X11 / Wayland) | `x86_64` / `arm64` | `.deb`, `.flatpak`, portables `.tar.gz`, Quellcode (`coincalc/` — **GTK 4 + Libadwaita**, Cairo, einheitliches Icon) | `.flatpak`: GNOME Platform 47 Runtime enthalten; `.deb`/Quellcode: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo` · OWASP (`0o600`, AST/`#RRGGBB`) | ~25 MB · Voller Offline-Cache (`rates_cache.json`) |
-| **Windows** | Windows 10 / 11 (64-Bit) | `x86_64` | Installer (`-setup.exe`) & Portabel (`.zip`) als **Zorin OS (GTK 4)** oder **Material You (Flutter `flutter_app/`)**, einheitliches Icon | Keine (GTK 4/Cairo oder Flutter integriert; Benutzerinstallation ohne Admin; OWASP HTTPS) | ~30 MB (Flutter) bis ~65 MB (GTK 4) · Offline-Cache |
-| **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | Signierte `.apk` (`android_kotlin/` — **Kotlin + Jetpack Compose Glassmorphism**, `Canvas`-Diagramme, einheitliches Icon) | Keine (keine Telemetrie & keine Google Play Services; Internet + Paketinstallation bei Updates; R8, `allowBackup=false`) | ~10 MB · Lokaler Offline-Cache |
-| **iOS** | iOS 12+ (iPhone & iPad) | 64-Bit (`arm64`) | Unsignierte `.ipa` per **Sideload** (`flutter_app/` — **Flutter Material 3**, einheitliches Icon) | **AltStore**, **SideStore** oder **Sideloadly** (kostenlose Apple ID, Erneuerung alle 7 Tage; `ITSAppUsesNonExemptEncryption = false`) | ~20 MB · Lokaler Offline-Cache |
-| **macOS** | macOS (Apple Silicon & Intel) | `arm64` (M1–M4) & `x86_64` | Ad-hoc-signierte `.dmg` (`flutter_app/` — **Flutter Material 3**, einheitliches Icon) | Keine (Flutter integriert; Gatekeeper beim 1. Start freigeben) | ~45 MB · Lokaler Offline-Cache |
+| **Linux** | Zorin OS 18+, Ubuntu, Debian, Fedora, Arch (X11 / Wayland) | `x86_64` / `arm64` | `.deb`, `.flatpak`, portables `.tar.gz`, Quellcode (`platforms/linux/coincalc/` — **GTK 4 + Libadwaita**, Cairo, einheitliches Icon) | `.flatpak`: GNOME Platform 47 Runtime enthalten; `.deb`/Quellcode: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo` · OWASP (`0o600`, AST/`#RRGGBB`) | ~25 MB · Voller Offline-Cache (`rates_cache.json`) |
+| **Windows** | Windows 10 / 11 (64-Bit) | `x86_64` | Installer (`-setup.exe`) & Portabel (`.zip`) als **Zorin OS (GTK 4)** oder **Material You (Flutter `flutter/`)**, einheitliches Icon | Keine (GTK 4/Cairo oder Flutter integriert; Benutzerinstallation ohne Admin; OWASP HTTPS) | ~30 MB (Flutter) bis ~65 MB (GTK 4) · Offline-Cache |
+| **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | Signierte `.apk` (`platforms/android/` — **Kotlin + Jetpack Compose Glassmorphism**, `Canvas`-Diagramme, einheitliches Icon) | Keine (keine Telemetrie & keine Google Play Services; Internet + Paketinstallation bei Updates; R8, `allowBackup=false`) | ~10 MB · Lokaler Offline-Cache |
+| **iOS** | iOS 12+ (iPhone & iPad) | 64-Bit (`arm64`) | Unsignierte `.ipa` per **Sideload** (`flutter/` — **Flutter Material 3**, einheitliches Icon) | **AltStore**, **SideStore** oder **Sideloadly** (kostenlose Apple ID, Erneuerung alle 7 Tage; `ITSAppUsesNonExemptEncryption = false`) | ~20 MB · Lokaler Offline-Cache |
+| **macOS** | macOS (Apple Silicon & Intel) | `arm64` (M1–M4) & `x86_64` | Ad-hoc-signierte `.dmg` (`flutter/` — **Flutter Material 3**, einheitliches Icon) | Keine (Flutter integriert; Gatekeeper beim 1. Start freigeben) | ~45 MB · Lokaler Offline-Cache |
 
 ## Installation für Alle Plattformen
 

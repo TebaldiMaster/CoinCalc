@@ -1,0 +1,16 @@
+# Repository layout and development branches
+
+| Path | Contents |
+| --- | --- |
+| `core/` | Home of the Rust core and versioned C ABI |
+| `platforms/linux/` | Python/GTK launcher and application, also used by legacy Windows GTK |
+| `platforms/android/` | Kotlin/Compose Gradle project |
+| `flutter/` | Shared Dart app. CI generates native runners under this project |
+| `platforms/windows/`, `platforms/macos/`, `platforms/ios/` | Platform entry points for native integration and packaging documentation |
+| `assets/`, `packaging/`, `tests/`, `docs/`, `site/` | Shared assets, packages, tests, docs and site |
+
+Runtime data and translations stay with their existing consumers during the move. Linux source builds use `python3 main.py`; packaged Linux builds keep their flat launcher layout. Run Python tests with `PYTHONPATH=platforms/linux python3 -m unittest discover -s tests -v`.
+
+Start versioned branches from the approved stable base and apply shared changes through `core/v<VERSION>` and `flutter/v<VERSION>`. Use `platforms/<system>/v<VERSION>` for each system and `site/desenvolvimento` for the independent website. Branches can begin at the same commit. Keep subsequent platform-specific changes on the corresponding branch.
+
+The unfinished v0.5.2.1 work remains recoverable at `2e61980866fe88179d822c93c546f0dff63a1989` (Linux and Android) and `3dc423fc7e9ad19715f86dfbd8a9ddafae484a55` (Windows, macOS and iOS). Apply only the relevant changes when that work resumes. Tags and releases are handled separately from this directory migration.

@@ -42,8 +42,8 @@
 ## 使用技術
 
 - **Python 3・GTK 4 & Libadwaita + Pango (`PyGObject`)・Cairo (`pycairo`)・CSS・SVG:** Linux ネイティブ版・デスクトップショートカット・Windows GTK 4 版 (`PyInstaller`)
-- **Dart & Flutter (`flutter_app/`):** **Windows**・**iOS**・**macOS** 向け **Material You (Material 3)** ビルド（`fl_chart`・`http`・`shared_preferences`・`url_launcher`）
-- **Kotlin & Jetpack Compose (`android_kotlin/`):** **Glassmorphism**・`Canvas` グラフ・物理ショートカット・`FileProvider`・R8/ProGuard 対応 Android ネイティブ版 (`Gradle`)
+- **Dart & Flutter (`flutter/`):** **Windows**・**iOS**・**macOS** 向け **Material You (Material 3)** ビルド（`fl_chart`・`http`・`shared_preferences`・`url_launcher`）
+- **Kotlin & Jetpack Compose (`platforms/android/`):** **Glassmorphism**・`Canvas` グラフ・物理ショートカット・`FileProvider`・R8/ProGuard 対応 Android ネイティブ版 (`Gradle`)
 - **HTML5・CSS3・JavaScript (`site/`):** **Formspree REST API** 搭載 GitHub Pages 公式サイト
 - **パッケージング & CI/CD:** `.deb`・`.flatpak`・**Inno Setup** (`.exe`)・`.ipa`・`.dmg` (`/Applications` シンボリックリンク)・SVG/PNG/ICO・**GitHub Actions**
 
@@ -51,11 +51,11 @@
 
 | プラットフォーム | 対応 OS・バージョン | アーキテクチャ | 配布形式・実装・UI | 依存関係・セキュリティ | 必要容量・オフライン対応 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Linux** | Zorin OS 18+ / Ubuntu / Debian / Fedora / Arch (X11 / Wayland) | `x86_64` / `arm64` | `.deb`・`.flatpak`・`.tar.gz`・ソース (`coincalc/` — **GTK 4 + Libadwaita**・Cairo・統一アイコン) | `.flatpak`: GNOME Platform 47 同梱；`.deb`/ソース: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo`・OWASP (`0o600`, AST/`#RRGGBB`) | 約25 MB・完全オフラインキャッシュ (`rates_cache.json`) |
-| **Windows** | Windows 10 / 11 (64ビット) | `x86_64` | インストーラー (`-setup.exe`)・ポータブル (`.zip`)（**Zorin GTK 4** / **Material You Flutter `flutter_app/`**・統一アイコン） | 不要（GTK 4/Cairo または Flutter 同梱・管理者権限不要・OWASP HTTPS 保護） | 約30 MB (Flutter) 〜 約65 MB (GTK 4)・オフライン対応 |
-| **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | 署名済み `.apk`（`android_kotlin/` — **Kotlin + Jetpack Compose Glassmorphism**・`Canvas` チャート・統一アイコン） | 不要（テレメトリー・Google Play サービス不要；最小権限；R8、`allowBackup=false`） | 約10 MB・ローカルオフラインキャッシュ |
-| **iOS** | iOS 12+ (iPhone & iPad) | 64ビット (`arm64`) | 未署名 `.ipa` **サイドロード**（`flutter_app/` — **Flutter Material 3**・統一アイコン） | **AltStore**・**SideStore**・**Sideloadly**（無料 Apple ID は7日ごと再署名；`ITSAppUsesNonExemptEncryption = false`） | 約20 MB・ローカルオフラインキャッシュ |
-| **macOS** | macOS (Apple Silicon & Intel) | `arm64` (M1–M4) & `x86_64` | アドホック署名 `.dmg`（`flutter_app/` — **Flutter Material 3**・統一アイコン） | 不要（Flutter 同梱・初回起動時は Gatekeeper 許可が必要） | 約45 MB・ローカルオフラインキャッシュ |
+| **Linux** | Zorin OS 18+ / Ubuntu / Debian / Fedora / Arch (X11 / Wayland) | `x86_64` / `arm64` | `.deb`・`.flatpak`・`.tar.gz`・ソース (`platforms/linux/coincalc/` — **GTK 4 + Libadwaita**・Cairo・統一アイコン) | `.flatpak`: GNOME Platform 47 同梱；`.deb`/ソース: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo`・OWASP (`0o600`, AST/`#RRGGBB`) | 約25 MB・完全オフラインキャッシュ (`rates_cache.json`) |
+| **Windows** | Windows 10 / 11 (64ビット) | `x86_64` | インストーラー (`-setup.exe`)・ポータブル (`.zip`)（**Zorin GTK 4** / **Material You Flutter `flutter/`**・統一アイコン） | 不要（GTK 4/Cairo または Flutter 同梱・管理者権限不要・OWASP HTTPS 保護） | 約30 MB (Flutter) 〜 約65 MB (GTK 4)・オフライン対応 |
+| **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | 署名済み `.apk`（`platforms/android/` — **Kotlin + Jetpack Compose Glassmorphism**・`Canvas` チャート・統一アイコン） | 不要（テレメトリー・Google Play サービス不要；最小権限；R8、`allowBackup=false`） | 約10 MB・ローカルオフラインキャッシュ |
+| **iOS** | iOS 12+ (iPhone & iPad) | 64ビット (`arm64`) | 未署名 `.ipa` **サイドロード**（`flutter/` — **Flutter Material 3**・統一アイコン） | **AltStore**・**SideStore**・**Sideloadly**（無料 Apple ID は7日ごと再署名；`ITSAppUsesNonExemptEncryption = false`） | 約20 MB・ローカルオフラインキャッシュ |
+| **macOS** | macOS (Apple Silicon & Intel) | `arm64` (M1–M4) & `x86_64` | アドホック署名 `.dmg`（`flutter/` — **Flutter Material 3**・統一アイコン） | 不要（Flutter 同梱・初回起動時は Gatekeeper 許可が必要） | 約45 MB・ローカルオフラインキャッシュ |
 
 ## 各プラットフォームのインストール方法
 

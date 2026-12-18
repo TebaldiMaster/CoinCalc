@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
+from .paths import LAUNCHER_DIR, ROOT_DIR
 
 
 def _resolve_desktop_dir() -> Path:
@@ -105,7 +105,7 @@ def create_desktop_shortcut() -> tuple[bool, str]:
         icon_path = ROOT_DIR / "assets" / "coincalc.svg"
         icon_val = str(icon_path) if icon_path.exists() else "coincalc"
     else:
-        main_py = ROOT_DIR / "main.py"
+        main_py = LAUNCHER_DIR / "main.py"
         exec_cmd = f'"{sys.executable}" "{main_py}"'
         icon_path = ROOT_DIR / "assets" / "coincalc.svg"
         icon_val = str(icon_path) if icon_path.exists() else "coincalc"
