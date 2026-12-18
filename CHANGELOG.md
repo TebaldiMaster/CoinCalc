@@ -256,7 +256,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Features Implemented
 - **Desktop:**
   - **Linux (GTK 4):**
-    - **Error Reporting & Diagnostics:** Added structured error codes (`CC-NET-001`, `CC-HIST-002`, `CC-SRC-003`, `CC-UI-004`), **Report error** dialog with optional reply email, and automatic `mailto:36236888+TebaldiMaster@users.noreply.github.com` body generation including system info, active source/currencies, optional reply address, and recent session logs.
+    - **Error Reporting & Diagnostics:** Added structured error codes (`CC-NET-001`, `CC-HIST-002`, `CC-SRC-003`, `CC-UI-004`), **Report error** dialog with optional reply email, and automatic email body generation including system info, active source/currencies, optional reply address, and recent session logs.
     - **Session & Persistent Logging:** Added temporary session logger (`/tmp/coincalc-session.log` + in-memory ring buffer) with `sys.excepthook` and `threading.excepthook` crash capture, plus **Save logs after exit** (`persist_logs`) toggle in **Settings → General** saving to `data/coincalc.log`.
     - **Feedback, Updates, Translations & Tests:** Added expandable **Send feedback** form (`mailto:`), **Check for updates** (`updater.py` for GitHub Releases, APT `.deb`, and Flathub `/.flatpak-info` detection), **Update automatically** (`auto_update`) toggle, full 6-language translations (`pt_BR`, `en`, `es`, `de`, `fr`, `ja`), and unit tests covering `mailto:`, log embedding, reply email, and update states.
 
