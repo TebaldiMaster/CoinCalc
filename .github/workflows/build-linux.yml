@@ -38,7 +38,10 @@ jobs:
         run: |
           VER="${GITHUB_REF_NAME#linux-v}"
           VER="${VER#v}"
-          if [ -z "$VER" ] || [ "$VER" = "main" ]; then VER="0.4.4"; fi
+          case "$GITHUB_REF_NAME" in
+            platforms/linux/v*) VER="${GITHUB_REF_NAME##*/v}" ;;
+            main) VER="0.4.4" ;;
+          esac
           ARCH="$(dpkg --print-architecture)"
           PKG="dist/deb/coincalc_${VER}_${ARCH}"
           mkdir -p "$PKG/DEBIAN" "$PKG/usr/share/coincalc" "$PKG/usr/bin"

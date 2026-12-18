@@ -35,6 +35,15 @@ class TestCalculator(unittest.TestCase):
         self.assertTrue(is_math_expression("150 + 45"))
         self.assertTrue(is_math_expression("200 * 1.15"))
 
+    def test_rust_adapter_parity(self) -> None:
+        from coincalc.native_core import run
+
+        self.assertEqual(evaluate_expression("0,1 + 0,2"), 0.3)
+        self.assertEqual(run(11, "20 + 0.01", 5, 1, 1, 2), "100.05")
+        self.assertEqual(run(11, "-2,5", 0.003, 1000, 1, 2), "-7.50")
+        self.assertEqual(run(2, 20, 5, 4, 3.5), "107.64\n100\n4\n3.64\n0")
+        self.assertEqual(run(7, "awesome", "30y", 0, 1).splitlines()[0], "bcb\t30y")
+
     def test_format_amount(self) -> None:
         self.assertEqual(format_amount(1234.5678, 2), "1,234.57")
         self.assertEqual(format_amount(1.2345678901, 10), "1.2345678901")
