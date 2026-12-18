@@ -1,1 +1,0 @@
-../../docs/CHANGELOG.es.md
