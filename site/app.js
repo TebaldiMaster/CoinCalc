@@ -188,8 +188,8 @@
       fb_msg_ph: 'Escreva aqui sua sugestão, dúvida ou detalhes do erro...',
       ch_stable: 'Estável (Recomendada)',
       ch_experimental: 'Experimental',
-      dl_android_stable_btn: 'Baixar APK Estável (.apk) · v0.4.4.1',
-      dl_android_exp_btn: 'Experimental (.apk) · v0.5.2',
+      dl_android_stable_btn: 'Baixar APK Estável (.apk)',
+      dl_android_exp_btn: 'Experimental (.apk)',
     },
     en: {
       nav_features: 'Features',
@@ -313,8 +313,8 @@
       fb_msg_ph: 'Write your suggestion, question, or bug details here...',
       ch_stable: 'Stable (Recommended)',
       ch_experimental: 'Experimental',
-      dl_android_stable_btn: 'Download Stable APK (.apk) · v0.4.4.1',
-      dl_android_exp_btn: 'Experimental (.apk) · v0.5.2',
+      dl_android_stable_btn: 'Download Stable APK (.apk)',
+      dl_android_exp_btn: 'Experimental (.apk)',
     },
     es: {
       nav_features: 'Funciones',
@@ -438,8 +438,8 @@
       fb_msg_ph: 'Escribe aquí tu sugerencia, duda o detalles del error...',
       ch_stable: 'Estable (Recomendada)',
       ch_experimental: 'Experimental',
-      dl_android_stable_btn: 'Descargar APK Estable (.apk) · v0.4.4.1',
-      dl_android_exp_btn: 'Experimental (.apk) · v0.5.2',
+      dl_android_stable_btn: 'Descargar APK Estable (.apk)',
+      dl_android_exp_btn: 'Experimental (.apk)',
     },
     de: {
       nav_features: 'Funktionen',
@@ -563,8 +563,8 @@
       fb_msg_ph: 'Schreiben Sie hier Ihren Vorschlag, Ihre Frage oder Fehlerdetails...',
       ch_stable: 'Stabil (Empfohlen)',
       ch_experimental: 'Experimentell',
-      dl_android_stable_btn: 'Stabile APK laden (.apk) · v0.4.4.1',
-      dl_android_exp_btn: 'Experimentell (.apk) · v0.5.2',
+      dl_android_stable_btn: 'Stabile APK laden (.apk)',
+      dl_android_exp_btn: 'Experimentell (.apk)',
     },
     fr: {
       nav_features: 'Fonctionnalités',
@@ -688,8 +688,8 @@
       fb_msg_ph: 'Écrivez ici votre suggestion, question ou détails du bogue...',
       ch_stable: 'Stable (Recommandée)',
       ch_experimental: 'Expérimentale',
-      dl_android_stable_btn: 'Télécharger APK Stable (.apk) · v0.4.4.1',
-      dl_android_exp_btn: 'Expérimentale (.apk) · v0.5.2',
+      dl_android_stable_btn: 'Télécharger APK Stable (.apk)',
+      dl_android_exp_btn: 'Expérimentale (.apk)',
     },
     ja: {
       nav_features: '機能',
@@ -813,8 +813,8 @@
       fb_msg_ph: 'ご提案・ご質問・不具合の詳細をご記入ください...',
       ch_stable: '安定版（推奨）',
       ch_experimental: '実験版 (Experimental)',
-      dl_android_stable_btn: '安定版 APK をダウンロード · v0.4.4.1',
-      dl_android_exp_btn: '実験版 (.apk) · v0.5.2',
+      dl_android_stable_btn: '安定版 APK をダウンロード',
+      dl_android_exp_btn: '実験版 (.apk)',
     },
   };
 
@@ -883,8 +883,16 @@
     if (hint) hint.textContent = `${t('detected_prefix')} ${os.label}`;
     for (const [channel, id] of [['stable', 'smart-os-cta'], ['experimental', 'smart-os-exp-cta']]) {
       const button = document.getElementById(id);
-      const matched = document.querySelector(`[data-asset="${os.asset}"][data-channel="${channel}"]`);
-      if (!button || !matched?.getAttribute('href')) continue;
+      const asset = os.id === 'windows' && channel === 'experimental'
+        ? 'CoinCalc-flutter-windows-setup.exe' : os.asset;
+      const matched = document.querySelector(`[data-asset="${asset}"][data-channel="${channel}"]`);
+      if (!button) continue;
+      if (!matched?.getAttribute('href') || matched.hidden) {
+        button.href = '#downloads';
+        button.removeAttribute('target');
+        button.removeAttribute('rel');
+        continue;
+      }
       button.href = matched.href;
       button.target = '_blank';
       button.rel = 'noopener noreferrer';
@@ -963,65 +971,86 @@
       const list = await resp.json();
       if (!Array.isArray(list) || list.length === 0) return;
 
-      const published = list.filter((r) => r && !r.draft);
-      const stableReleases = published
-        .filter((r) => !r.prerelease)
-        .sort((a, b) => (Date.parse(a.published_at || a.created_at || '') || 0) - (Date.parse(b.published_at || b.created_at || '') || 0));
-      const expReleases = published
-        .filter((r) => Boolean(r.prerelease))
-        .sort((a, b) => (Date.parse(a.published_at || a.created_at || '') || 0) - (Date.parse(b.published_at || b.created_at || '') || 0));
+      const tagPattern = /^(?:(linux|android|windows|macos|ios)-)?v([0-9]+\.[0-9]+(?:\.[0-9]+){0,2})(?:-r([1-9][0-9]*))?$/;
+      const aliases = {
+        'CoinCalc-linux-all.deb': /^CoinCalc-linux-[\d.]+-amd64\.deb$/,
+        'CoinCalc-linux-x86_64.flatpak': /^CoinCalc-linux-[\d.]+-x86_64\.flatpak$/,
+        'CoinCalc-linux-x86_64.tar.gz': /^CoinCalc-linux-[\d.]+-x86_64\.tar\.gz$/,
+        'CoinCalc-android-kotlin.apk': /^CoinCalc-android-[\d.]+\.apk$/,
+        'CoinCalc-flutter-windows-setup.exe': /^CoinCalc-Windows-[\d.]+-x64-setup\.exe$/,
+        'CoinCalc-flutter-windows.zip': /^CoinCalc-Windows-[\d.]+-x64\.zip$/,
+        'CoinCalc-macOS.dmg': /^CoinCalc-macOS-[\d.]+\.dmg$/i,
+        'CoinCalc-iOS-unsigned.ipa': /^CoinCalc-iOS-[\d.]+\.ipa$/i,
+      };
+      const releases = [];
+      for (const entry of list) {
+        const match = tagPattern.exec(entry?.tag_name);
+        if (!match || entry.draft !== false || typeof entry.prerelease !== 'boolean') continue;
+        const [, platform, version, revision = '0'] = match;
+        const parts = version.split('.').map(Number);
+        releases.push({ entry, platform, rank: [parts[0], parts[1], parts[2] ?? 0, parts[3] ?? 0, Number(revision)],
+          version: 'v' + version + (revision === '0' ? '' : '-r' + revision),
+          channel: entry.prerelease ? 'experimental' : 'stable' });
+      }
+      releases.sort((a, b) => {
+        for (let i = 0; i < a.rank.length; i++) {
+          if (a.rank[i] !== b.rank[i]) return b.rank[i] - a.rank[i];
+        }
+        return Number(Boolean(b.platform)) - Number(Boolean(a.platform));
+      });
 
-      const topStable =
-        [...stableReleases].reverse().find((r) => typeof r.tag_name === 'string' && /^(?:v|[a-z]+-v)[0-9]+\.[0-9]+/i.test(r.tag_name.trim())) ||
-        stableReleases[stableReleases.length - 1];
-      if (topStable) {
-        const rawTag = (topStable.tag_name || '').replace(/^(android|linux|ios|windows|macos)-/i, '').trim();
-        const navVer = document.getElementById('nav-version');
-        if (navVer && rawTag) navVer.textContent = `${rawTag} Stable`;
-        if (typeof topStable.html_url === 'string' && topStable.html_url.startsWith(`https://github.com/${REPO}/releases/`)) {
-          const tagLink = document.getElementById('release-tag-link');
-          if (tagLink) tagLink.setAttribute('href', topStable.html_url);
+      const labels = new Map();
+      for (const link of document.querySelectorAll('a[data-asset][data-channel]')) {
+        const name = link.dataset.asset;
+        const channel = link.dataset.channel;
+        const card = link.closest('[data-os]').dataset.os;
+        const platform = card === 'apple' ? (name.endsWith('.ipa') ? 'ios' : 'macos') : card;
+        const fallbackTag = link.href.split(RELEASE_DOWNLOAD_PREFIX)[1]?.split('/')[0];
+        const fallbackRelease = releases.find((release) => release.entry.tag_name === fallbackTag);
+        const fallbackMismatch = fallbackRelease && fallbackRelease.channel !== channel;
+        let matched = false;
+        for (const release of releases) {
+          if (release.channel !== channel || (release.platform && release.platform !== platform)) continue;
+          const { entry } = release;
+          const asset = (Array.isArray(entry.assets) ? entry.assets : []).find((asset) =>
+            typeof asset?.name === 'string' &&
+            (asset.name === name || (release.platform === platform && aliases[name]?.test(asset.name))) &&
+            asset.browser_download_url === RELEASE_DOWNLOAD_PREFIX + entry.tag_name + '/' + asset.name &&
+            formatApproxSize(asset.size));
+          if (!asset) continue;
+          matched = true;
+          link.href = asset.browser_download_url;
+          link.title = release.version;
+          const size = link.querySelector('[data-size-asset]');
+          if (size) size.textContent = formatApproxSize(asset.size);
+          const key = card + '-' + channel;
+          if (!labels.has(key)) labels.set(key, new Set());
+          const label = platform === 'ios' ? 'iOS ' : platform === 'macos' ? 'macOS ' : '';
+          labels.get(key).add(label + release.version);
+          if (card === 'android') {
+            link.querySelector('[data-download-version]').textContent = ' · ' + release.version;
+          }
+          break;
+        }
+        if (!matched && fallbackMismatch) {
+          link.removeAttribute('href');
+          link.hidden = true;
+          const key = card + '-' + channel;
+          if (!labels.has(key)) labels.set(key, new Set());
         }
       }
-
-      const collectMap = (releases) => {
-        const urlMap = new Map();
-        const sizeMap = new Map();
-        for (const rel of releases) {
-          const assets = Array.isArray(rel.assets) ? rel.assets : [];
-          for (const a of assets) {
-            if (
-              a &&
-              typeof a.name === 'string' &&
-              typeof a.browser_download_url === 'string' &&
-              a.browser_download_url.startsWith(RELEASE_DOWNLOAD_PREFIX)
-            ) {
-              urlMap.set(a.name, a.browser_download_url);
-              const formattedSize = formatApproxSize(a.size);
-              if (formattedSize) sizeMap.set(a.name, formattedSize);
-            }
-          }
-        }
-        return { urlMap, sizeMap };
-      };
-
-      const stable = collectMap(stableReleases);
-      const exp = collectMap(expReleases);
-
-      document.querySelectorAll('[data-asset]').forEach((el) => {
-        const assetName = el.getAttribute('data-asset');
-        const ch = el.getAttribute('data-channel') || 'stable';
-        const src = ch === 'experimental' ? exp : stable;
-        const safeUrl = assetName ? src.urlMap.get(assetName) : null;
-        if (safeUrl) el.setAttribute('href', safeUrl);
-      });
-      document.querySelectorAll('[data-size-asset]').forEach((el) => {
-        const assetName = el.getAttribute('data-size-asset');
-        const ch = el.getAttribute('data-channel') || 'stable';
-        const src = ch === 'experimental' ? exp : stable;
-        const sizeLabel = assetName ? src.sizeMap.get(assetName) : null;
-        if (sizeLabel) el.textContent = sizeLabel;
-      });
+      for (const [key, versions] of labels) {
+        const badge = document.querySelector('[data-ver-tag="' + key + '"]');
+        if (badge) badge.textContent = [...versions].join(' · ');
+      }
+      const topStable = releases.find((r) => r.channel === 'stable' && !r.platform);
+      if (topStable) {
+        const navVer = document.getElementById('nav-version');
+        if (navVer) navVer.textContent = topStable.version + ' Stable';
+        const tagLink = document.getElementById('release-tag-link');
+        const url = 'https://github.com/' + REPO + '/releases/tag/' + topStable.entry.tag_name;
+        if (tagLink) tagLink.href = url;
+      }
       updateDetectedOsHint();
     } catch (_) {
       // Keep static fallback URLs to /releases/download/
