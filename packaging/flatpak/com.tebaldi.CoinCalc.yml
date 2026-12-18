@@ -16,7 +16,7 @@ modules:
     buildsystem: simple
     build-commands:
       - mkdir -p /app/share/coincalc /app/bin
-      - cp -r platforms/linux/main.py platforms/linux/coincalc assets docs LICENSE CHANGELOG.md /app/share/coincalc/
+      - cp -r core/target/release/libcoincalc_core.so platforms/linux/main.py platforms/linux/coincalc assets docs LICENSE CHANGELOG.md /app/share/coincalc/
       - |
         cat << 'EOF' > /app/bin/coincalc
         #!/bin/sh

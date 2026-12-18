@@ -10,6 +10,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from .. import APP_NAME, __version__
 from ..calculator import evaluate_expression, format_amount
+from ..native_core import run as run_core
 from ..changelog_utils import extract_version_diff_markdown, split_update_preview_and_full
 from ..currencies import CURRENCIES, get_currency, get_scale_factor, is_crypto
 from ..desktop_shortcut import create_desktop_shortcut, desktop_shortcut_exists
@@ -990,7 +991,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         active_col = self._columns[active_idx]
         active_code = active_col.code
         active_scale = get_scale_factor(active_code, active_col.scale_name)
-        raw_amount = evaluate_expression(active_col.get_value_text())
+        expression = active_col.get_value_text()
+        raw_amount = evaluate_expression(expression)
         amount = (raw_amount * active_scale) if raw_amount is not None else None
         decimals = self.settings.decimals
 
@@ -1022,33 +1024,16 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 col.set_tax_info("")
                 continue
 
-            converted = (amount * rate) / col_scale
+            effective_rate = rate
             tax_note = ""
             tax_tip = ""
             if self.settings.source == "wise" and self.settings.wise_with_tax and self._wise_fees:
-                wf = None
-                fee_pct = 0.0
-                if col.code in self._wise_fees and active_code == self._base_currency:
-                    wf = self._wise_fees[col.code]
-                elif active_code in self._wise_fees and col.code == self._base_currency:
-                    wf = self._wise_fees[active_code]
-                elif col.code in self._wise_fees:
-                    wf = self._wise_fees[col.code]
-                elif self._wise_fees:
-                    wf = next(iter(self._wise_fees.values()))
-
+                wf = self._wise_fees.get(col.code) if active_code == self._base_currency else None
                 if wf:
-                    eff = wf.get("effective_rate", rate)
+                    effective_rate = wf.get("effective_rate", rate)
                     fee_pct = float(wf.get("fee_pct") or 0.0)
-                    if fee_pct <= 0 and rate > 0 and active_code == self._base_currency:
-                        fee_pct = max(0.0, (1.0 - (eff / rate)) * 100.0)
-                    if active_code == self._base_currency and col.code in self._wise_fees:
-                        converted = (amount * eff) / col_scale
-                    elif fee_pct > 0:
-                        converted = converted * max(0.0, 1.0 - fee_pct / 100.0)
-
                     fee_val = float(wf.get("fee") or 0.0)
-                    if active_code != self._base_currency or wf.get("send") != amount or fee_val <= 0:
+                    if wf.get("send") != amount or fee_val <= 0:
                         fee_val = amount * (fee_pct / 100.0)
                     conv_fee = fee_val * rate
                     if fee_val > 0 or fee_pct > 0:
@@ -1062,7 +1047,12 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                         )
                         tax_tip = tinfo.summary
 
-            col.set_value_text(format_amount(converted, decimals))
+            converted = run_core(11, expression, effective_rate, active_scale, col_scale, decimals)
+            if converted is None:
+                col.set_value_text("—")
+            else:
+                whole, dot, fraction = converted.partition(".")
+                col.set_value_text(f"{int(whole):,}{dot}{fraction}" if whole != "-0" else converted)
             inv = (1.0 / rate) if rate > 0 else 0.0
             col.set_rate_info(f"1 {col.code} = {inv:.{decimals}f} {active_code}")
             col.set_tax_info(tax_note, tooltip=tax_tip)

@@ -117,63 +117,18 @@ def resolve_chart_cascade(
       (3) alternate providers starting at 'year' then nearest supported periods.
     """
     fetch_fn = fetcher or fetch_history
-    pool = ("coingecko", "yahoo_crypto", "binance", "kraken") if has_crypto else ("yahoo", "frankfurter", "awesome", "bcb", "boc")
-    last_err: str | None = None
+    from .native_core import run
 
-    def _try(src: str, per: str) -> list[HistoryPoint]:
-        nonlocal last_err
-        info = PROVIDER_MAP.get(src)
-        if not info or per not in info.supported_periods:
-            return []
+    attempts = run(7, preferred_source, requested_period, int(has_crypto), int(user_selected_period))
+    last_err: str | None = None
+    for attempt in attempts.splitlines() if attempts is not None else ():
+        source, period = attempt.split("\t", maxsplit=1)
         try:
-            pts = fetch_fn(src, base, target, per, custom_start=custom_start, custom_end=custom_end)
-            return pts if len(pts) >= 2 else []
+            points = fetch_fn(source, base, target, period, custom_start=custom_start, custom_end=custom_end)
+            if len(points) >= 2:
+                return points, source, period, None
         except Exception as exc:
             last_err = str(exc)
-            return []
-
-    # Step 0: exact preferred_source + requested_period
-    pts = _try(preferred_source, requested_period)
-    if pts:
-        return pts, preferred_source, requested_period, None
-
-    # Direct provider switch when user explicitly clicked a cross-provider period (e.g. 30y)
-    if user_selected_period:
-        for cand in pool:
-            if cand == preferred_source:
-                continue
-            pts = _try(cand, requested_period)
-            if pts:
-                return pts, cand, requested_period, None
-
-    # Step 1 & 2: default Year on preferred_source -> nearest neighbor periods on preferred_source
-    pref_periods: list[str] = []
-    if requested_period != "year":
-        pref_periods.append("year")
-    for candidate_p in nearest_periods_from(requested_period) + nearest_periods_from("year"):
-        if candidate_p != requested_period and candidate_p not in pref_periods:
-            pref_periods.append(candidate_p)
-
-    for per in pref_periods:
-        pts = _try(preferred_source, per)
-        if pts:
-            return pts, preferred_source, per, None
-
-    # Step 3: switch provider starting at default Year, then requested_period, then neighbors
-    alt_periods = ["year"]
-    if requested_period != "year":
-        alt_periods.append(requested_period)
-    for p in nearest_periods_from("year"):
-        if p not in alt_periods:
-            alt_periods.append(p)
-
-    for cand in pool:
-        if cand == preferred_source:
-            continue
-        for per in alt_periods:
-            pts = _try(cand, per)
-            if pts:
-                return pts, cand, per, None
 
     if last_err is None:
         last_err = f"No chart history available for {base}->{target} ({requested_period}) on {preferred_source}"

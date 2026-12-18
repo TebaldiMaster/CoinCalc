@@ -21,6 +21,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-cairo
 
+      - name: Build Rust core
+        run: cargo build --locked --release --manifest-path core/Cargo.toml
+
       - name: Run unit tests
         run: |
           PYTHONPATH=platforms/linux python3 -m unittest discover -s tests -v
@@ -28,7 +31,7 @@ jobs:
       - name: Package portable tarball (.tar.gz)
         run: |
           mkdir -p dist/CoinCalc-linux
-          cp -r platforms/linux/main.py platforms/linux/coincalc assets docs LICENSE CHANGELOG.md README.md packaging dist/CoinCalc-linux/
+          cp -r core/target/release/libcoincalc_core.so platforms/linux/main.py platforms/linux/coincalc assets docs LICENSE CHANGELOG.md README.md packaging dist/CoinCalc-linux/
           tar -czf CoinCalc-linux-x86_64.tar.gz -C dist CoinCalc-linux
 
       - name: Build Debian/Ubuntu/Zorin package (.deb)
@@ -36,9 +39,10 @@ jobs:
           VER="${GITHUB_REF_NAME#linux-v}"
           VER="${VER#v}"
           if [ -z "$VER" ] || [ "$VER" = "main" ]; then VER="0.4.4"; fi
-          PKG="dist/deb/coincalc_${VER}_all"
+          ARCH="$(dpkg --print-architecture)"
+          PKG="dist/deb/coincalc_${VER}_${ARCH}"
           mkdir -p "$PKG/DEBIAN" "$PKG/usr/share/coincalc" "$PKG/usr/bin"
-          cp -r platforms/linux/main.py platforms/linux/coincalc assets docs LICENSE CHANGELOG.md "$PKG/usr/share/coincalc/"
+          cp -r core/target/release/libcoincalc_core.so platforms/linux/main.py platforms/linux/coincalc assets docs LICENSE CHANGELOG.md "$PKG/usr/share/coincalc/"
           cat << 'EOF' > "$PKG/usr/bin/coincalc"
           #!/bin/sh
           exec python3 /usr/share/coincalc/main.py "$@"
@@ -52,7 +56,7 @@ jobs:
           Version: ${VER}
           Section: utils
           Priority: optional
-          Architecture: all
+          Architecture: ${ARCH}
           Depends: python3, python3-gi, python3-cairo, gir1.2-gtk-4.0, gir1.2-adw-1
           Maintainer: Tebaldi <36236888+TebaldiMaster@users.noreply.github.com>
           Homepage: https://github.com/TebaldiMaster/CoinCalc
@@ -92,6 +96,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y flatpak flatpak-builder
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Build Rust core
+        run: cargo build --locked --release --manifest-path core/Cargo.toml
 
       - name: Build Flatpak bundle
         run: |
