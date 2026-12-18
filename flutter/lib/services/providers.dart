@@ -831,6 +831,7 @@ class ReleaseUpdateInfo {
   final String summary;
   final String changelogBody;
   final String errorDetail;
+  final String channel;
 
   const ReleaseUpdateInfo({
     required this.status,
@@ -839,6 +840,7 @@ class ReleaseUpdateInfo {
     this.summary = '',
     this.changelogBody = '',
     this.errorDetail = '',
+    this.channel = '',
   });
 }
 
@@ -886,76 +888,85 @@ int compareReleaseTags(String a, String b) {
   return revision(a).compareTo(revision(b));
 }
 
-Future<ReleaseUpdateInfo> checkLatestGitHubRelease(String currentVersion) async {
-  final osTagPrefix = Platform.isIOS
-      ? 'ios-v'
-      : (Platform.isMacOS ? 'macos-v' : (Platform.isWindows ? 'windows-v' : 'android-v'));
-  try {
-    final raw = await _getJson('https://api.github.com/repos/TebaldiMaster/CoinCalc/releases?per_page=15');
-    if (raw is List) {
-      Map<String, dynamic>? best;
-      String bestTag = '';
-      for (final entry in raw) {
-        if (entry is! Map<String, dynamic>) continue;
-        if (entry['draft'] == true) continue;
-        final t = (entry['tag_name'] ?? '').toString().trim();
-        final isMain = RegExp(r'^v[0-9]+\.[0-9]+').hasMatch(t) && entry['prerelease'] != true;
-        final isPlat = t.toLowerCase().startsWith(osTagPrefix);
-        if (!isMain && !isPlat) continue;
-        final clean = isPlat ? t.substring(osTagPrefix.length - 1) : t;
-        if (best == null || compareReleaseTags(clean, bestTag) > 0) {
-          best = entry;
-          bestTag = clean;
+const _releaseRoot = 'https://github.com/TebaldiMaster/CoinCalc/releases/';
+final _updateTag = RegExp(
+  r'^(?:(windows|macos|ios|linux|android)-)?v([0-9]+\.[0-9]+(?:\.[0-9]+){0,2})(?:-r([1-9][0-9]*))?$',
+);
+final _flutterPackages = {
+  'windows': RegExp(r'^CoinCalc-(?:flutter-windows-setup|Windows-[0-9.]+-x64-setup)\.exe$'),
+  'macos': RegExp(r'^CoinCalc-macOS(?:-[0-9.]+)?\.dmg$', caseSensitive: false),
+  'ios': RegExp(r'^CoinCalc-iOS-(?:unsigned|[0-9.]+)\.ipa$', caseSensitive: false),
+};
+
+ReleaseUpdateInfo selectFlutterUpdate(
+  List<dynamic> releases,
+  String currentVersion,
+  String platform, {
+  bool includeExperimental = false,
+}) {
+  var best = ReleaseUpdateInfo(status: 'up_to_date', latestVersion: currentVersion);
+  final package = _flutterPackages[platform];
+  if (package == null) return best;
+  var bestTag = '';
+  var bestVersion = '';
+  var bestScoped = false;
+  for (final entry in releases) {
+    if (entry is! Map || entry['draft'] != false) continue;
+    final experimental = entry['prerelease'];
+    if (experimental is! bool || (experimental && !includeExperimental)) continue;
+    final tag = entry['tag_name'];
+    final match = tag is String ? _updateTag.firstMatch(tag) : null;
+    final assets = entry['assets'];
+    if (match == null || assets is! List) continue;
+    final scoped = match.group(1) != null;
+    if (scoped && match.group(1) != platform) continue;
+    if (!assets.any((asset) {
+      final name = asset is Map ? asset['name'] : null;
+      return name is String && package.hasMatch(name) &&
+          asset['browser_download_url'] == '${_releaseRoot}download/$tag/$name';
+    })) continue;
+    final version = match.group(2)!;
+    final revision = match.group(3);
+    final cleaned = revision == null ? version : '$version-r$revision';
+    final channel = experimental ? 'experimental' : 'stable';
+    if (bestTag.isNotEmpty) {
+      final order = compareSemVer(version, bestVersion);
+      if (order < 0) continue;
+      if (order == 0) {
+        if (channel != best.channel) {
+          if (experimental) continue;
+        } else {
+          final revisions = compareReleaseTags(cleaned, bestTag);
+          if (revisions < 0 || (revisions == 0 && (!scoped || bestScoped))) continue;
         }
-      }
-      if (best != null) {
-        final rawTag = (best['tag_name'] ?? '').toString();
-        final url = (best['html_url'] ?? 'https://github.com/TebaldiMaster/CoinCalc/releases/latest').toString();
-        final body = (best['body'] ?? '').toString();
-        final summary = extractOneSentenceSummary(body);
-        if (compareSemVer(bestTag, currentVersion) > 0) {
-          return ReleaseUpdateInfo(
-            status: 'update_available',
-            latestVersion: rawTag,
-            releaseUrl: url,
-            summary: summary,
-            changelogBody: body,
-          );
-        }
-        return ReleaseUpdateInfo(
-          status: 'up_to_date',
-          latestVersion: rawTag.isNotEmpty ? rawTag : currentVersion,
-          releaseUrl: url,
-          summary: summary,
-          changelogBody: body,
-        );
       }
     }
-    throw Exception('Empty release list');
+    bestTag = cleaned;
+    bestVersion = version;
+    bestScoped = scoped;
+    final body = (entry['body'] ?? '').toString();
+    best = ReleaseUpdateInfo(
+      status: compareSemVer(version, currentVersion) > 0 ? 'update_available' : 'up_to_date',
+      latestVersion: tag as String,
+      releaseUrl: '${_releaseRoot}tag/$tag',
+      summary: extractOneSentenceSummary(body),
+      changelogBody: body,
+      channel: channel,
+    );
+  }
+  return best;
+}
+
+Future<ReleaseUpdateInfo> checkLatestGitHubRelease(
+  String currentVersion, {
+  bool includeExperimental = false,
+}) async {
+  try {
+    final raw = await _getJson('https://api.github.com/repos/TebaldiMaster/CoinCalc/releases?per_page=30');
+    if (raw is! List) throw const FormatException('Unexpected release metadata');
+    return selectFlutterUpdate(raw, currentVersion, Platform.operatingSystem,
+        includeExperimental: includeExperimental);
   } catch (e) {
-    // Web redirect fallback avoids GitHub API rate-limit false errors
-    try {
-      final client = http.Client();
-      try {
-        final req = http.Request('GET', Uri.parse('https://github.com/TebaldiMaster/CoinCalc/releases/latest'))
-          ..followRedirects = false
-          ..headers['User-Agent'] = 'CoinCalc/0.5.2.1';
-        final streamed = await client.send(req).timeout(const Duration(seconds: 10));
-        final loc = streamed.headers['location'] ?? '';
-        final locUri = Uri.tryParse(loc);
-        if (locUri != null && locUri.scheme == 'https' && locUri.host.endsWith('github.com')) {
-          final tag = locUri.pathSegments.isNotEmpty ? locUri.pathSegments.last : '';
-          if (RegExp(r'^v?[0-9]+\.[0-9]+').hasMatch(tag)) {
-            if (compareSemVer(tag, currentVersion) > 0) {
-              return ReleaseUpdateInfo(status: 'update_available', latestVersion: tag, releaseUrl: loc);
-            }
-            return ReleaseUpdateInfo(status: 'up_to_date', latestVersion: tag, releaseUrl: loc);
-          }
-        }
-      } finally {
-        client.close();
-      }
-  } catch (_) {}
     return ReleaseUpdateInfo(status: 'error', errorDetail: e.toString());
   }
 }
