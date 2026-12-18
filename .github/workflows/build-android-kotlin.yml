@@ -18,6 +18,7 @@ jobs:
         working-directory: platforms/android
     steps:
       - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
