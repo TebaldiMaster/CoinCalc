@@ -891,3 +891,21 @@ body:has(#demo-viewer[open]) {
   gap: 10px;
   margin-top: 6px;
 }
+
+.dl-subcard[hidden], .hero-cta a[hidden] {
+  display: none;
+}
+
+.channel-notice {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border-inline-start: 3px solid #d97706;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.channel-notice strong { display: block; }
+.channel-notice a { color: inherit; text-decoration: underline; }
+.channel-notice.preview-only { background: rgba(245, 158, 11, 0.14); }
+.dl-buttons .channel-notice { flex-basis: 100%; }

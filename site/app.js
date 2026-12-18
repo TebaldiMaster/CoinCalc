@@ -67,6 +67,10 @@
 
   const I18N = {
     pt_BR: {
+      exp_only: "Apenas experimental",
+      exp_warning: "Esta versão pode conter erros.",
+      exp_untested: "O desenvolvedor ainda não testou esta versão pessoalmente.",
+      exp_report: "Relatar um problema",
       nav_features: 'Recursos',
       nav_downloads: 'Downloads',
       nav_screenshots: 'Demonstrações',
@@ -192,6 +196,10 @@
       dl_android_exp_btn: 'Experimental (.apk)',
     },
     en: {
+      exp_only: "Experimental only",
+      exp_warning: "This build may contain bugs.",
+      exp_untested: "The developer has not personally tested this build yet.",
+      exp_report: "Report a problem",
       nav_features: 'Features',
       nav_downloads: 'Downloads',
       nav_screenshots: 'Demos',
@@ -317,6 +325,10 @@
       dl_android_exp_btn: 'Experimental (.apk)',
     },
     es: {
+      exp_only: "Solo experimental",
+      exp_warning: "Esta versión puede contener errores.",
+      exp_untested: "El desarrollador aún no ha probado personalmente esta versión.",
+      exp_report: "Informar de un problema",
       nav_features: 'Funciones',
       nav_downloads: 'Descargas',
       nav_screenshots: 'Demostraciones',
@@ -442,6 +454,10 @@
       dl_android_exp_btn: 'Experimental (.apk)',
     },
     de: {
+      exp_only: "Nur experimentell",
+      exp_warning: "Diese Version kann Fehler enthalten.",
+      exp_untested: "Der Entwickler hat diese Version noch nicht persönlich getestet.",
+      exp_report: "Problem melden",
       nav_features: 'Funktionen',
       nav_downloads: 'Downloads',
       nav_screenshots: 'Demos',
@@ -567,6 +583,10 @@
       dl_android_exp_btn: 'Experimentell (.apk)',
     },
     fr: {
+      exp_only: "Version expérimentale uniquement",
+      exp_warning: "Cette version peut contenir des erreurs.",
+      exp_untested: "Le développeur n’a pas encore testé cette version personnellement.",
+      exp_report: "Signaler un problème",
       nav_features: 'Fonctionnalités',
       nav_downloads: 'Téléchargements',
       nav_screenshots: 'Démonstrations',
@@ -692,6 +712,10 @@
       dl_android_exp_btn: 'Expérimentale (.apk)',
     },
     ja: {
+      exp_only: "実験版のみ",
+      exp_warning: "不具合が含まれる可能性があります。",
+      exp_untested: "開発者本人による動作確認はまだ済んでいません。",
+      exp_report: "問題を報告",
       nav_features: '機能',
       nav_downloads: 'ダウンロード',
       nav_screenshots: 'デモ',
@@ -878,7 +902,46 @@
 
   const downloadReleaseOrder = new WeakMap();
 
+  function renderChannelNotices() {
+    for (const card of document.querySelectorAll('.dl-card')) {
+      card.querySelectorAll('.channel-notice').forEach(node => node.remove());
+      const links = [...card.querySelectorAll('a[data-asset][href]:not([hidden])')];
+      for (const group of card.querySelectorAll('.dl-subcard')) {
+        group.hidden = !links.some(link => group.contains(link));
+      }
+      const platforms = card.dataset.os === 'apple' ? ['iOS', 'macOS'] : [card.dataset.os];
+      for (const platform of platforms) {
+        const packages = links.filter(link => card.dataset.os !== 'apple' ||
+          link.dataset.asset.endsWith(platform === 'iOS' ? '.ipa' : '.dmg'));
+        const preview = packages.find(link => link.dataset.channel === 'experimental');
+        if (!preview) continue;
+        const only = !packages.some(link => link.dataset.channel === 'stable');
+        const notice = document.createElement('div');
+        notice.className = 'channel-notice';
+        notice.classList.toggle('preview-only', only);
+        const heading = document.createElement('strong');
+        const prefix = card.dataset.os === 'apple' ? platform + ' · ' : '';
+        heading.textContent = prefix + t(only ? 'exp_only' : 'ch_experimental');
+        notice.append(heading, ' ', t('exp_warning'));
+        if (['windows', 'apple'].includes(card.dataset.os)) notice.append(' ', t('exp_untested'));
+        const report = document.createElement('a');
+        const tags = new Set(packages.filter(link => link.dataset.channel === 'experimental')
+          .map(link => link.href.split('/download/')[1].split('/')[0]));
+        const title = '[' + platform + ' · ' + [...tags].join(' / ') + '] ';
+        report.href = 'https://github.com/' + REPO + '/issues/new?' + new URLSearchParams({ title });
+        report.textContent = t('exp_report');
+        report.target = '_blank';
+        report.rel = 'noopener noreferrer';
+        notice.append(' ', report);
+        const buttons = preview.closest('.dl-buttons');
+        if (card.dataset.os === 'android') preview.before(notice);
+        else buttons.before(notice);
+      }
+    }
+  }
+
   function updateDetectedOsHint() {
+    renderChannelNotices();
     const os = detectOs();
     if (!os) return;
     const hint = document.getElementById('detected-os-hint');
@@ -896,6 +959,7 @@
         const order = downloadReleaseOrder.get(link) ?? Infinity;
         if (!matched || order < (downloadReleaseOrder.get(matched) ?? Infinity)) matched = link;
       }
+      button.hidden = !matched;
       if (!matched) {
         button.href = '#downloads';
         button.removeAttribute('target');
@@ -980,6 +1044,18 @@
       const list = await resp.json();
       if (!Array.isArray(list) || list.length === 0) return;
 
+      // Follow full pages so an older stable release can still be found.
+      let page = 1;
+      let response = resp;
+      while (response.headers.get('link')?.includes('rel="next"')) {
+        const next = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30&page=${++page}`);
+        if (!next.ok) return;
+        const entries = await next.json();
+        if (!Array.isArray(entries)) return;
+        list.push(...entries);
+        response = next;
+      }
+
       const tagPattern = /^(?:(linux|android|windows|macos|ios)-)?v([0-9]+\.[0-9]+(?:\.[0-9]+){0,2})(?:-r([1-9][0-9]*))?$/;
       const aliases = {
         'CoinCalc-linux-all.deb': /^CoinCalc-linux-[\d.]+-amd64\.deb$/,
@@ -1008,15 +1084,13 @@
         return Number(Boolean(b.platform)) - Number(Boolean(a.platform));
       });
 
+      if (!releases.length) return;
       const labels = new Map();
       for (const link of document.querySelectorAll('a[data-asset][data-channel]')) {
         const name = link.dataset.asset;
         const channel = link.dataset.channel;
         const card = link.closest('[data-os]').dataset.os;
         const platform = card === 'apple' ? (name.endsWith('.ipa') ? 'ios' : 'macos') : card;
-        const fallbackTag = link.href.split(RELEASE_DOWNLOAD_PREFIX)[1]?.split('/')[0];
-        const fallbackRelease = releases.find((release) => release.entry.tag_name === fallbackTag);
-        const fallbackMismatch = fallbackRelease && fallbackRelease.channel !== channel;
         let matched = false;
         for (const [order, release] of releases.entries()) {
           if (release.channel !== channel || (release.platform && release.platform !== platform)) continue;
@@ -1042,7 +1116,7 @@
           }
           break;
         }
-        if (!matched && fallbackMismatch) {
+        if (!matched) {
           link.removeAttribute('href');
           link.hidden = true;
           const key = card + '-' + channel;
