@@ -67,6 +67,10 @@
 
   const I18N = {
     pt_BR: {
+      exp_only: "Apenas experimental",
+      exp_warning: "Esta versão pode conter erros.",
+      exp_untested: "O desenvolvedor ainda não testou esta versão pessoalmente.",
+      exp_report: "Relatar um problema",
       nav_features: 'Recursos',
       nav_downloads: 'Downloads',
       nav_screenshots: 'Demonstrações',
@@ -188,10 +192,14 @@
       fb_msg_ph: 'Escreva aqui sua sugestão, dúvida ou detalhes do erro...',
       ch_stable: 'Estável (Recomendada)',
       ch_experimental: 'Experimental',
-      dl_android_stable_btn: 'Baixar APK Estável (.apk) · v0.4.4.1',
-      dl_android_exp_btn: 'Experimental (.apk) · v0.5.2',
+      dl_android_stable_btn: 'Baixar APK Estável (.apk)',
+      dl_android_exp_btn: 'Experimental (.apk)',
     },
     en: {
+      exp_only: "Experimental only",
+      exp_warning: "This build may contain bugs.",
+      exp_untested: "The developer has not personally tested this build yet.",
+      exp_report: "Report a problem",
       nav_features: 'Features',
       nav_downloads: 'Downloads',
       nav_screenshots: 'Demos',
@@ -313,10 +321,14 @@
       fb_msg_ph: 'Write your suggestion, question, or bug details here...',
       ch_stable: 'Stable (Recommended)',
       ch_experimental: 'Experimental',
-      dl_android_stable_btn: 'Download Stable APK (.apk) · v0.4.4.1',
-      dl_android_exp_btn: 'Experimental (.apk) · v0.5.2',
+      dl_android_stable_btn: 'Download Stable APK (.apk)',
+      dl_android_exp_btn: 'Experimental (.apk)',
     },
     es: {
+      exp_only: "Solo experimental",
+      exp_warning: "Esta versión puede contener errores.",
+      exp_untested: "El desarrollador aún no ha probado personalmente esta versión.",
+      exp_report: "Informar de un problema",
       nav_features: 'Funciones',
       nav_downloads: 'Descargas',
       nav_screenshots: 'Demostraciones',
@@ -438,10 +450,14 @@
       fb_msg_ph: 'Escribe aquí tu sugerencia, duda o detalles del error...',
       ch_stable: 'Estable (Recomendada)',
       ch_experimental: 'Experimental',
-      dl_android_stable_btn: 'Descargar APK Estable (.apk) · v0.4.4.1',
-      dl_android_exp_btn: 'Experimental (.apk) · v0.5.2',
+      dl_android_stable_btn: 'Descargar APK Estable (.apk)',
+      dl_android_exp_btn: 'Experimental (.apk)',
     },
     de: {
+      exp_only: "Nur experimentell",
+      exp_warning: "Diese Version kann Fehler enthalten.",
+      exp_untested: "Der Entwickler hat diese Version noch nicht persönlich getestet.",
+      exp_report: "Problem melden",
       nav_features: 'Funktionen',
       nav_downloads: 'Downloads',
       nav_screenshots: 'Demos',
@@ -563,10 +579,14 @@
       fb_msg_ph: 'Schreiben Sie hier Ihren Vorschlag, Ihre Frage oder Fehlerdetails...',
       ch_stable: 'Stabil (Empfohlen)',
       ch_experimental: 'Experimentell',
-      dl_android_stable_btn: 'Stabile APK laden (.apk) · v0.4.4.1',
-      dl_android_exp_btn: 'Experimentell (.apk) · v0.5.2',
+      dl_android_stable_btn: 'Stabile APK laden (.apk)',
+      dl_android_exp_btn: 'Experimentell (.apk)',
     },
     fr: {
+      exp_only: "Version expérimentale uniquement",
+      exp_warning: "Cette version peut contenir des erreurs.",
+      exp_untested: "Le développeur n’a pas encore testé cette version personnellement.",
+      exp_report: "Signaler un problème",
       nav_features: 'Fonctionnalités',
       nav_downloads: 'Téléchargements',
       nav_screenshots: 'Démonstrations',
@@ -688,10 +708,14 @@
       fb_msg_ph: 'Écrivez ici votre suggestion, question ou détails du bogue...',
       ch_stable: 'Stable (Recommandée)',
       ch_experimental: 'Expérimentale',
-      dl_android_stable_btn: 'Télécharger APK Stable (.apk) · v0.4.4.1',
-      dl_android_exp_btn: 'Expérimentale (.apk) · v0.5.2',
+      dl_android_stable_btn: 'Télécharger APK Stable (.apk)',
+      dl_android_exp_btn: 'Expérimentale (.apk)',
     },
     ja: {
+      exp_only: "実験版のみ",
+      exp_warning: "不具合が含まれる可能性があります。",
+      exp_untested: "開発者本人による動作確認はまだ済んでいません。",
+      exp_report: "問題を報告",
       nav_features: '機能',
       nav_downloads: 'ダウンロード',
       nav_screenshots: 'デモ',
@@ -813,8 +837,8 @@
       fb_msg_ph: 'ご提案・ご質問・不具合の詳細をご記入ください...',
       ch_stable: '安定版（推奨）',
       ch_experimental: '実験版 (Experimental)',
-      dl_android_stable_btn: '安定版 APK をダウンロード · v0.4.4.1',
-      dl_android_exp_btn: '実験版 (.apk) · v0.5.2',
+      dl_android_stable_btn: '安定版 APK をダウンロード',
+      dl_android_exp_btn: '実験版 (.apk)',
     },
   };
 
@@ -876,15 +900,72 @@
     document.querySelector(`.dl-card[data-os="${os.id}"]`)?.classList.add('highlighted');
   }
 
+  const downloadReleaseOrder = new WeakMap();
+
+  function renderChannelNotices() {
+    for (const card of document.querySelectorAll('.dl-card')) {
+      card.querySelectorAll('.channel-notice').forEach(node => node.remove());
+      const links = [...card.querySelectorAll('a[data-asset][href]:not([hidden])')];
+      for (const group of card.querySelectorAll('.dl-subcard')) {
+        group.hidden = !links.some(link => group.contains(link));
+      }
+      const platforms = card.dataset.os === 'apple' ? ['iOS', 'macOS'] : [card.dataset.os];
+      for (const platform of platforms) {
+        const packages = links.filter(link => card.dataset.os !== 'apple' ||
+          link.dataset.asset.endsWith(platform === 'iOS' ? '.ipa' : '.dmg'));
+        const preview = packages.find(link => link.dataset.channel === 'experimental');
+        if (!preview) continue;
+        const only = !packages.some(link => link.dataset.channel === 'stable');
+        const notice = document.createElement('div');
+        notice.className = 'channel-notice';
+        notice.classList.toggle('preview-only', only);
+        const heading = document.createElement('strong');
+        const prefix = card.dataset.os === 'apple' ? platform + ' · ' : '';
+        heading.textContent = prefix + t(only ? 'exp_only' : 'ch_experimental');
+        notice.append(heading, ' ', t('exp_warning'));
+        if (['windows', 'apple'].includes(card.dataset.os)) notice.append(' ', t('exp_untested'));
+        const report = document.createElement('a');
+        const tags = new Set(packages.filter(link => link.dataset.channel === 'experimental')
+          .map(link => link.href.split('/download/')[1].split('/')[0]));
+        const title = '[' + platform + ' · ' + [...tags].join(' / ') + '] ';
+        report.href = 'https://github.com/' + REPO + '/issues/new?' + new URLSearchParams({ title });
+        report.textContent = t('exp_report');
+        report.target = '_blank';
+        report.rel = 'noopener noreferrer';
+        notice.append(' ', report);
+        const buttons = preview.closest('.dl-buttons');
+        if (card.dataset.os === 'android') preview.before(notice);
+        else buttons.before(notice);
+      }
+    }
+  }
+
   function updateDetectedOsHint() {
+    renderChannelNotices();
     const os = detectOs();
     if (!os) return;
     const hint = document.getElementById('detected-os-hint');
     if (hint) hint.textContent = `${t('detected_prefix')} ${os.label}`;
     for (const [channel, id] of [['stable', 'smart-os-cta'], ['experimental', 'smart-os-exp-cta']]) {
       const button = document.getElementById(id);
-      const matched = document.querySelector(`[data-asset="${os.asset}"][data-channel="${channel}"]`);
-      if (!button || !matched?.getAttribute('href')) continue;
+      if (!button) continue;
+      const windowsFlutter = 'CoinCalc-flutter-windows-setup.exe';
+      const candidates = os.id !== 'windows' ? [os.asset]
+        : channel === 'experimental' ? [windowsFlutter, os.asset] : [os.asset, windowsFlutter];
+      let matched;
+      for (const asset of candidates) {
+        const link = document.querySelector(`[data-asset="${asset}"][data-channel="${channel}"]`);
+        if (!link?.getAttribute('href') || link.hidden) continue;
+        const order = downloadReleaseOrder.get(link) ?? Infinity;
+        if (!matched || order < (downloadReleaseOrder.get(matched) ?? Infinity)) matched = link;
+      }
+      button.hidden = !matched;
+      if (!matched) {
+        button.href = '#downloads';
+        button.removeAttribute('target');
+        button.removeAttribute('rel');
+        continue;
+      }
       button.href = matched.href;
       button.target = '_blank';
       button.rel = 'noopener noreferrer';
@@ -963,65 +1044,97 @@
       const list = await resp.json();
       if (!Array.isArray(list) || list.length === 0) return;
 
-      const published = list.filter((r) => r && !r.draft);
-      const stableReleases = published
-        .filter((r) => !r.prerelease)
-        .sort((a, b) => (Date.parse(a.published_at || a.created_at || '') || 0) - (Date.parse(b.published_at || b.created_at || '') || 0));
-      const expReleases = published
-        .filter((r) => Boolean(r.prerelease))
-        .sort((a, b) => (Date.parse(a.published_at || a.created_at || '') || 0) - (Date.parse(b.published_at || b.created_at || '') || 0));
-
-      const topStable =
-        [...stableReleases].reverse().find((r) => typeof r.tag_name === 'string' && /^(?:v|[a-z]+-v)[0-9]+\.[0-9]+/i.test(r.tag_name.trim())) ||
-        stableReleases[stableReleases.length - 1];
-      if (topStable) {
-        const rawTag = (topStable.tag_name || '').replace(/^(android|linux|ios|windows|macos)-/i, '').trim();
-        const navVer = document.getElementById('nav-version');
-        if (navVer && rawTag) navVer.textContent = `${rawTag} Stable`;
-        if (typeof topStable.html_url === 'string' && topStable.html_url.startsWith(`https://github.com/${REPO}/releases/`)) {
-          const tagLink = document.getElementById('release-tag-link');
-          if (tagLink) tagLink.setAttribute('href', topStable.html_url);
-        }
+      // Follow full pages so an older stable release can still be found.
+      let page = 1;
+      let response = resp;
+      while (response.headers.get('link')?.includes('rel="next"')) {
+        const next = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30&page=${++page}`);
+        if (!next.ok) return;
+        const entries = await next.json();
+        if (!Array.isArray(entries)) return;
+        list.push(...entries);
+        response = next;
       }
 
-      const collectMap = (releases) => {
-        const urlMap = new Map();
-        const sizeMap = new Map();
-        for (const rel of releases) {
-          const assets = Array.isArray(rel.assets) ? rel.assets : [];
-          for (const a of assets) {
-            if (
-              a &&
-              typeof a.name === 'string' &&
-              typeof a.browser_download_url === 'string' &&
-              a.browser_download_url.startsWith(RELEASE_DOWNLOAD_PREFIX)
-            ) {
-              urlMap.set(a.name, a.browser_download_url);
-              const formattedSize = formatApproxSize(a.size);
-              if (formattedSize) sizeMap.set(a.name, formattedSize);
-            }
-          }
-        }
-        return { urlMap, sizeMap };
+      const tagPattern = /^(?:(linux|android|windows|macos|ios)-)?v([0-9]+\.[0-9]+(?:\.[0-9]+){0,2})(?:-r([1-9][0-9]*))?$/;
+      const aliases = {
+        'CoinCalc-linux-all.deb': /^CoinCalc-linux-[\d.]+-amd64\.deb$/,
+        'CoinCalc-linux-x86_64.flatpak': /^CoinCalc-linux-[\d.]+-x86_64\.flatpak$/,
+        'CoinCalc-linux-x86_64.tar.gz': /^CoinCalc-linux-[\d.]+-x86_64\.tar\.gz$/,
+        'CoinCalc-android-kotlin.apk': /^CoinCalc-android-[\d.]+\.apk$/,
+        'CoinCalc-flutter-windows-setup.exe': /^CoinCalc-Windows-[\d.]+-x64-setup\.exe$/,
+        'CoinCalc-flutter-windows.zip': /^CoinCalc-Windows-[\d.]+-x64\.zip$/,
+        'CoinCalc-macOS.dmg': /^CoinCalc-macOS-[\d.]+\.dmg$/i,
+        'CoinCalc-iOS-unsigned.ipa': /^CoinCalc-iOS-[\d.]+\.ipa$/i,
       };
-
-      const stable = collectMap(stableReleases);
-      const exp = collectMap(expReleases);
-
-      document.querySelectorAll('[data-asset]').forEach((el) => {
-        const assetName = el.getAttribute('data-asset');
-        const ch = el.getAttribute('data-channel') || 'stable';
-        const src = ch === 'experimental' ? exp : stable;
-        const safeUrl = assetName ? src.urlMap.get(assetName) : null;
-        if (safeUrl) el.setAttribute('href', safeUrl);
+      const releases = [];
+      for (const entry of list) {
+        const match = tagPattern.exec(entry?.tag_name);
+        if (!match || entry.draft !== false || typeof entry.prerelease !== 'boolean') continue;
+        const [, platform, version, revision = '0'] = match;
+        const parts = version.split('.').map(Number);
+        releases.push({ entry, platform, rank: [parts[0], parts[1], parts[2] ?? 0, parts[3] ?? 0, Number(revision)],
+          version: 'v' + version + (revision === '0' ? '' : '-r' + revision),
+          channel: entry.prerelease ? 'experimental' : 'stable' });
+      }
+      releases.sort((a, b) => {
+        for (let i = 0; i < a.rank.length; i++) {
+          if (a.rank[i] !== b.rank[i]) return b.rank[i] - a.rank[i];
+        }
+        return Number(Boolean(b.platform)) - Number(Boolean(a.platform));
       });
-      document.querySelectorAll('[data-size-asset]').forEach((el) => {
-        const assetName = el.getAttribute('data-size-asset');
-        const ch = el.getAttribute('data-channel') || 'stable';
-        const src = ch === 'experimental' ? exp : stable;
-        const sizeLabel = assetName ? src.sizeMap.get(assetName) : null;
-        if (sizeLabel) el.textContent = sizeLabel;
-      });
+
+      if (!releases.length) return;
+      const labels = new Map();
+      for (const link of document.querySelectorAll('a[data-asset][data-channel]')) {
+        const name = link.dataset.asset;
+        const channel = link.dataset.channel;
+        const card = link.closest('[data-os]').dataset.os;
+        const platform = card === 'apple' ? (name.endsWith('.ipa') ? 'ios' : 'macos') : card;
+        let matched = false;
+        for (const [order, release] of releases.entries()) {
+          if (release.channel !== channel || (release.platform && release.platform !== platform)) continue;
+          const { entry } = release;
+          const asset = (Array.isArray(entry.assets) ? entry.assets : []).find((asset) =>
+            typeof asset?.name === 'string' &&
+            (asset.name === name || (release.platform === platform && aliases[name]?.test(asset.name))) &&
+            asset.browser_download_url === RELEASE_DOWNLOAD_PREFIX + entry.tag_name + '/' + asset.name &&
+            formatApproxSize(asset.size));
+          if (!asset) continue;
+          matched = true;
+          link.href = asset.browser_download_url;
+          downloadReleaseOrder.set(link, order);
+          link.title = release.version;
+          const size = link.querySelector('[data-size-asset]');
+          if (size) size.textContent = formatApproxSize(asset.size);
+          const key = card + '-' + channel;
+          if (!labels.has(key)) labels.set(key, new Set());
+          const label = platform === 'ios' ? 'iOS ' : platform === 'macos' ? 'macOS ' : '';
+          labels.get(key).add(label + release.version);
+          if (card === 'android') {
+            link.querySelector('[data-download-version]').textContent = ' · ' + release.version;
+          }
+          break;
+        }
+        if (!matched) {
+          link.removeAttribute('href');
+          link.hidden = true;
+          const key = card + '-' + channel;
+          if (!labels.has(key)) labels.set(key, new Set());
+        }
+      }
+      for (const [key, versions] of labels) {
+        const badge = document.querySelector('[data-ver-tag="' + key + '"]');
+        if (badge) badge.textContent = [...versions].join(' · ');
+      }
+      const topStable = releases.find((r) => r.channel === 'stable' && !r.platform);
+      if (topStable) {
+        const navVer = document.getElementById('nav-version');
+        if (navVer) navVer.textContent = topStable.version + ' Stable';
+        const tagLink = document.getElementById('release-tag-link');
+        const url = 'https://github.com/' + REPO + '/releases/tag/' + topStable.entry.tag_name;
+        if (tagLink) tagLink.href = url;
+      }
       updateDetectedOsHint();
     } catch (_) {
       // Keep static fallback URLs to /releases/download/
