@@ -7,7 +7,8 @@ val badges = listOf("●●", "VISA", "AMEX", "UP", "JCB", "DISC", "DC")
 
 fun issuersFor(code: String, country: String, brand: String) =
     markets[code]?.get(country).orEmpty().filter { bank ->
-        when (brand) {
+        if (code == "JPY" && country == "JP" && brand in listOf("American Express", "JCB")) bank == "Rakuten Card"
+        else when (brand) {
             "American Express" -> bank in setOf("American Express", "Bradesco", "Banco do Brasil", "Santander", "Swisscard", "ICBC")
             "Mastercard", "Visa" -> bank != "American Express" && !(brand == "Visa" && bank in setOf("Inter", "Nubank"))
             else -> brand in bank
@@ -49,7 +50,16 @@ fun cardQuote(base: String, code: String, rate: Double?, p: Map<String,String>):
     val nu = iso == "BR" && brand == "Mastercard" && p["bank"] == "Nubank" && p["product"] == "nu"
     val custom = if (p["pair"] == base) cardNumber(p["rate"], true) else null
     val actual = custom ?: rate?.takeIf { it.isFinite() && it > 0 } ?: return null
-    val spread = cardNumber(p["spread"]) ?: if (nu && p["spread"].isNullOrEmpty()) 4.0 else null
+    val spread = cardNumber(p["spread"]) ?: when {
+        !p["spread"].isNullOrEmpty() -> null
+        nu -> 4.0
+        code == "BRL" && iso == "BR" && brand == "Mastercard" && p["bank"] == "Inter" -> 4.99
+        code == "JPY" && iso == "JP" && p["bank"] == "Rakuten Card" &&
+            brand in listOf("Visa", "Mastercard", "JCB", "American Express") -> 3.63
+        code == "USD" && iso == "US" && p["bank"] == "Capital One" && brand in listOf("Visa", "Mastercard") -> 0.0
+        code == "USD" && iso == "US" && p["bank"] == "Chase" && brand == "Visa" && p["product"] == "sapphire" -> 0.0
+        else -> null
+    }
     val tax = cardNumber(p["tax"]) ?: if (iso == "BR" && code == "BRL" && p["tax"].isNullOrEmpty()) 3.5 else null
     val provider = listOfNotNull(brand, iso, p["bank"]?.takeIf { it.isNotEmpty() && it != "other" },
         if (nu) "PTAX · nubank.com.br/contratos" else null).joinToString(" · ")

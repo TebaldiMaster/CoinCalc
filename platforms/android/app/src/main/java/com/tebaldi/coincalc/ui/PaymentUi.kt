@@ -82,6 +82,10 @@ fun PaymentEditor(s: AndroidAppSettings, code: String, change: (AndroidAppSettin
             CardMenu(tr(lang,"card_product"), mapOf("" to tr(lang,"card_unknown"),"nu" to tr(lang,"card_nu")),
                 card["product"].orEmpty()) { choose("product", it) }
         }
+        if (code == "USD" && iso == "US" && brand == "Visa" && card["bank"] == "Chase") {
+            CardMenu(tr(lang,"card_product"), mapOf("" to tr(lang,"card_unknown"),"sapphire" to "Sapphire Preferred"),
+                card["product"].orEmpty()) { choose("product", it) }
+        }
         var advanced by remember(code) { mutableStateOf(false) }
         TextButton(onClick = { advanced = !advanced }) {
             Text(tr(lang,"card_adjust"))
