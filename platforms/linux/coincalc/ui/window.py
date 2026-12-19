@@ -6,7 +6,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
 from .. import APP_NAME, __version__
 from ..calculator import evaluate_expression, format_amount
@@ -174,7 +174,13 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self.tax_check = Gtk.CheckButton()
         self.tax_check.set_active(self.settings.wise_with_tax)
         self.tax_check.connect("toggled", self._on_tax_toggled)
-        header.pack_start(self.tax_check)
+        self.source_pill.append(self.tax_check)
+        flags = GObject.BindingFlags.SYNC_CREATE
+        for prop in ("visible", "label", "tooltip-text"):
+            self.tax_check.bind_property(prop, self.compact_tax_check, prop, flags)
+        self.tax_check.bind_property(
+            "active", self.compact_tax_check, "active", flags | GObject.BindingFlags.BIDIRECTIONAL
+        )
 
         # Right header controls (packed right-to-left: Settings at corner, Help, Chart, Desktop Shortcut, Refresh)
         self.settings_btn = Gtk.Button.new_from_icon_name("emblem-system-symbolic")
@@ -339,6 +345,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         )
         box.append(self._compact_crypto_dd)
 
+        self.compact_tax_check = Gtk.CheckButton()
+        box.append(self.compact_tax_check)
         pop.set_child(box)
         self.sources_compact_btn.set_popover(pop)
 
