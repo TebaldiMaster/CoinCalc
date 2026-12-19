@@ -979,7 +979,7 @@ fun CoinCalcScreen() {
             }
 
             val cfg = LocalConfiguration.current
-            val isCompactBar = cfg.screenWidthDp < 700 || cfg.screenHeightDp > cfg.screenWidthDp
+            val isCompactBar = cfg.screenWidthDp < 920 || cfg.screenHeightDp > cfg.screenWidthDp
             val isLandscapeTwoCol = cfg.orientation == Configuration.ORIENTATION_LANDSCAPE && cfg.screenWidthDp >= 480
 
             Box(
@@ -1053,6 +1053,23 @@ fun CoinCalcScreen() {
                     }
                 }
 
+                val wiseTaxOption: @Composable () -> Unit = {
+                    if (!paying && settings.sourceView == "fiat" && settings.fiatSource == "wise") {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = settings.wiseWithTax,
+                                onCheckedChange = { checked ->
+                                    val next = settings.copy(wiseWithTax = checked, activeColumn = 0)
+                                    persist(next)
+                                    recalculate(next)
+                                    refresh(next)
+                                },
+                            )
+                            Text(tr(lang, "with_tax"), fontSize = 14.sp)
+                        }
+                    }
+                }
+
                 Scaffold(
                     containerColor = Color.Transparent,
                     contentColor = fgColor,
@@ -1089,6 +1106,7 @@ fun CoinCalcScreen() {
                                         ) {
                                             CategorySelector(lang, settings.sourceView) { persist(settings.copy(sourceView = it)) }
                                             ModeSelector(lang, paying) { selectMode(it) }
+                                            wiseTaxOption()
                                             var expanded by remember { mutableStateOf(false) }
                                             val list = if (settings.sourceView == "fiat") kFiatProviders else kCryptoProviders
                                             val currentId = if (settings.sourceView == "fiat") settings.fiatSource else settings.cryptoSource
@@ -1171,21 +1189,6 @@ fun CoinCalcScreen() {
                             .verticalScroll(scrollState),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-
-                        if (!paying && settings.sourceView == "fiat" && settings.fiatSource == "wise") {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(
-                                    checked = settings.wiseWithTax,
-                                    onCheckedChange = { checked ->
-                                        val next = settings.copy(wiseWithTax = checked, activeColumn = 0)
-                                        persist(next)
-                                        recalculate(next)
-                                        refresh(next)
-                                    },
-                                )
-                                Text(tr(lang, "with_tax"), color = fgColor)
-                            }
-                        }
 
                         if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
 
@@ -1434,6 +1437,7 @@ fun CoinCalcScreen() {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 CategorySelector(lang, settings.sourceView) { persist(settings.copy(sourceView = it)) }
                                 ModeSelector(lang, paying) { selectMode(it) }
+                                wiseTaxOption()
                                 Text(tr(lang, "source"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Box(modifier = Modifier.fillMaxWidth()) {
                                     OutlinedButton(
@@ -1463,7 +1467,9 @@ fun CoinCalcScreen() {
                                                     chartSourceOverride = null
                                                     persist(next)
                                                     refresh(next)
-                                                    showCompactSourcesDialog = false
+                                                    if (paying || next.sourceView != "fiat" || next.fiatSource != "wise") {
+                                                        showCompactSourcesDialog = false
+                                                    }
                                                 },
                                             )
                                         }
