@@ -17,6 +17,8 @@ def country(code, prefs):
 
 def issuers(code, iso, network):
     candidates = MARKETS[code][iso][1]
+    if code == "JPY" and iso == "JP" and network in ("American Express", "JCB"):
+        return ["Rakuten Card"]
     if network == "American Express":
         return [i for i in candidates if i in {"American Express", "Bradesco", "Banco do Brasil", "Santander", "Swisscard", "ICBC"}]
     if network in ("Visa", "Mastercard"):
@@ -76,8 +78,17 @@ def card_cost(base, code, rate, prefs):
         return None
     markup = number(prefs.get("spread"), 1000)
     tax = number(prefs.get("tax"), 1000)
-    if nu and not prefs.get("spread"):
-        markup = 4.0
+    if not prefs.get("spread"):
+        if nu:
+            markup = 4.0
+        elif code == "BRL" and iso == "BR" and network == "Mastercard" and bank == "Inter":
+            markup = 4.99
+        elif code == "JPY" and iso == "JP" and bank == "Rakuten Card" and network in ("Mastercard", "Visa", "American Express", "JCB"):
+            markup = 3.63
+        elif code == "USD" and iso == "US" and bank == "Capital One" and network in ("Mastercard", "Visa"):
+            markup = 0.0
+        elif code == "USD" and iso == "US" and bank == "Chase" and network == "Visa" and prefs.get("product") == "sapphire":
+            markup = 0.0
     if iso == "BR" and code == "BRL" and not prefs.get("tax"):
         tax = 3.5
     details = [network, iso, bank if bank not in ("other", "") else ""]

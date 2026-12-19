@@ -66,6 +66,8 @@ class PaymentEditor(Gtk.Box):
         menu("bank", "card_bank", banks, p.get("bank", ""))
         if p.get("bank") == "Nubank":
             menu("product", "card_product", {"":t("card_unknown"), "nu":t("card_nu")}, p.get("product"))
+        if code == "USD" and iso == "US" and network == "Visa" and p.get("bank") == "Chase":
+            menu("product", "card_product", {"": t("card_unknown"), "sapphire": "Sapphire Preferred"}, p.get("product"))
         extra = Gtk.Expander(label=t("card_adjust"))
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         box.append(Gtk.Label(label=t("card_tip"), wrap=True, max_width_chars=24, xalign=0))
