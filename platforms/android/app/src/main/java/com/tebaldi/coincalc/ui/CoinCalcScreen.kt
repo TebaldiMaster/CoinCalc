@@ -412,7 +412,9 @@ fun CoinCalcScreen() {
                 return pool.firstOrNull { it !in used } ?: "EUR"
             }
 
+            val quoteRequest = remember { java.util.concurrent.atomic.AtomicLong() }
             fun refresh(curSettings: AndroidAppSettings = settings) {
+                val request = quoteRequest.incrementAndGet()
                 scope.launch {
                     loading = true
                     SessionLogger.log("FETCH", "fiat=${curSettings.fiatSource} crypto=${curSettings.cryptoSource}")
@@ -430,6 +432,7 @@ fun CoinCalcScreen() {
                             !paying && curSettings.wiseWithTax,
                             curSettings.autoFallbackSource,
                         )
+                        if (request != quoteRequest.get()) return@launch
                         var updatedSettings = curSettings
                         res.usedFiatSource?.let { if (it != updatedSettings.fiatSource) updatedSettings = updatedSettings.copy(fiatSource = it) }
                         res.usedCryptoSource?.let { if (it != updatedSettings.cryptoSource) updatedSettings = updatedSettings.copy(cryptoSource = it) }
@@ -464,13 +467,16 @@ fun CoinCalcScreen() {
                             errorMsg = null
                         }
                     } catch (e: Exception) {
+                        if (request != quoteRequest.get()) return@launch
                         SessionLogger.log("FETCH_ERR", e.message ?: "Network failure")
                         isOffline = true
                         errorCode = "CC-NET-001"
                         errorMsg = e.message ?: "Falha de conexão"
                     } finally {
-                        loading = false
-                        refreshHistory()
+                        if (request == quoteRequest.get()) {
+                            loading = false
+                            refreshHistory()
+                        }
                     }
                 }
             }
