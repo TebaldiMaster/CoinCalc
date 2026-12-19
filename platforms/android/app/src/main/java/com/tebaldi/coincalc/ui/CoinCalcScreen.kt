@@ -181,6 +181,7 @@ fun CoinCalcScreen() {
             var quoteBase by remember { mutableStateOf("") }
             var effectiveRates by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
             var wiseFees by remember { mutableStateOf<Map<String, WiseFeeInfo>>(emptyMap()) }
+            var rateSource by remember { mutableStateOf(settings.fiatSource) }
             var updatedAt by remember { mutableStateOf("") }
             var isOffline by remember { mutableStateOf(false) }
             var loading by remember { mutableStateOf(false) }
@@ -458,6 +459,7 @@ fun CoinCalcScreen() {
                         rates = res.rates
                         effectiveRates = res.effectiveRates
                         wiseFees = res.wiseFees
+                        rateSource = updatedSettings.fiatSource
                         updatedAt = res.updatedAt
                         isOffline = false
                         store.saveCachedRates(updatedSettings.fiatSource, res.base, res.rates, res.updatedAt)
@@ -783,7 +785,34 @@ fun CoinCalcScreen() {
                                         }
                                     }
                                 }
-                                Text(tr(lang, if (quote?.partial == false) "card_total" else "card_partial"))
+                                val result = values.getOrNull(idx).orEmpty()
+                                val amount = MathEvaluator.evaluate(values.firstOrNull().orEmpty())
+                                if (quote != null && amount != null && result.isNotBlank() && result != "—") {
+                                    val total = tr(lang, if (quote.partial) "card_partial" else "card_total") + " · $result $code"
+                                    var details by remember(base, code) { mutableStateOf(false) }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(total, Modifier.weight(1f))
+                                        IconButton(onClick = { details = true }) {
+                                            Icon(Icons.Default.HelpOutline, tr(lang, "card_costs"))
+                                        }
+                                    }
+                                    if (details) {
+                                        val source = kFiatProviders.firstOrNull { it.id == rateSource }?.name ?: rateSource
+                                        val date = if (updatedAt.isBlank()) tr(lang, "card_missing")
+                                            else formatAppDateTime(updatedAt, lang, settings.dateFormat, settings.timeFormat)
+                                        AlertDialog(
+                                            onDismissRequest = { details = false },
+                                            title = { Text(tr(lang, "card_costs")) },
+                                            text = {
+                                                Text(quote.breakdown(lang, base, code,
+                                                    amount * getScaleFactor(base, settings.columnScales[0]),
+                                                    "$source · $date", total, settings.decimals),
+                                                    Modifier.verticalScroll(rememberScrollState()))
+                                            },
+                                            confirmButton = { TextButton(onClick = { details = false }) { Text("OK") } }
+                                        )
+                                    }
+                                } else if (result == "—") Text(tr(lang, "card_missing"))
                             } else Text(tr(lang, "card_unavailable"))
                         }
                         val wf = wiseFees[cur.code]

@@ -22,6 +22,22 @@ fun cardNumber(text: String?, isRate: Boolean = false) =
 data class CardQuote(val rate: Double, val spread: Double?, val tax: Double?, val manual: Boolean, val provider: String) {
     val factor get() = rate * (1 + (spread ?: 0.0) / 100) * (1 + (tax ?: 0.0) / 100)
     val partial get() = spread == null || tax == null
+
+    fun breakdown(lang: String, base: String, code: String, amount: Double, source: String, total: String, decimals: Int): String {
+        val converted = amount * rate
+        fun money(n: Double) = MathEvaluator.formatAmount(n, decimals) + " " + code
+        fun cost(percent: Double?, principal: Double) = if (percent == null) tr(lang, "card_missing")
+            else "$percent% · ${money(principal * percent / 100)}"
+        return listOfNotNull(
+            provider,
+            if (!manual && base != code) source else null,
+            tr(lang, if (manual) "card_manual" else "card_reference") + " · 1 $base = $rate $code",
+            MathEvaluator.formatAmount(amount, decimals) + " $base → " + money(converted),
+            tr(lang, "card_spread") + " · " + cost(spread, converted),
+            tr(lang, "card_tax") + " · " + cost(tax, converted * (1 + (spread ?: 0.0) / 100)),
+            total, tr(lang, "card_updated"), tr(lang, "card_privacy")
+        ).joinToString("\n\n")
+    }
 }
 
 fun cardQuote(base: String, code: String, rate: Double?, p: Map<String,String>): CardQuote? {
