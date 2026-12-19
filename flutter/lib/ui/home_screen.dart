@@ -925,6 +925,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _paying = false;
 
   Widget _modeSelector(String lang, [StateSetter? dialogState]) => SegmentedButton<bool>(
+    expandedInsets: dialogState == null ? null : EdgeInsets.zero,
     showSelectedIcon: false,
     segments: [
       ButtonSegment(value: false, label: Text(tr(lang, 'mode_exchange'))),
@@ -951,12 +952,17 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          title: Text(tr(lang, 'sources_popup_title')),
+          scrollable: true,
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              Text(tr(lang, 'financial_mode'), textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.titleMedium),
+              _modeSelector(lang, setDlg),
+              const SizedBox(height: 12),
+              Text(tr(lang, 'quote_source_title'), textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.titleMedium),
               SegmentedButton<String>(
+                expandedInsets: EdgeInsets.zero,
                 showSelectedIcon: false,
                 segments: [
                   ButtonSegment(value: 'fiat', label: Text(tr(lang, 'cat_fiat'))),
@@ -970,11 +976,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   setState(() {});
                 },
               ),
-              _modeSelector(lang, setDlg),
-              const SizedBox(height: 12),
-              Text(tr(lang, 'source'), style: Theme.of(ctx).textTheme.bodySmall),
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
               DropdownButtonFormField<String>(
+                key: ValueKey(s.sourceView),
+                isExpanded: true,
                 initialValue: s.sourceView == 'crypto' ? s.cryptoSource : s.source,
                 decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
                 items: (s.sourceView == 'crypto' ? kCryptoProviders : kProviders)
@@ -994,11 +999,38 @@ class _HomeScreenState extends State<HomeScreen> {
                   } else {
                     s.source = v;
                     s.save();
-                    Navigator.pop(ctx);
+                    if (v == 'wise' && !_paying) {
+                      setDlg(() {});
+                    } else {
+                      Navigator.pop(ctx);
+                    }
                     _loadCacheAndRefresh();
                   }
                 },
               ),
+              if (!_paying && s.sourceView == 'fiat' && s.source == 'wise')
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Checkbox(
+                      value: s.wiseWithTax,
+                      onChanged: (v) {
+                        s.wiseWithTax = v ?? false;
+                        s.activeColumn = 0;
+                        if (_controllers.isNotEmpty) {
+                          s.lastAmount = _controllers[0].text;
+                        }
+                        s.save();
+                        setDlg(() {});
+                        setState(() {});
+                        _recalculateAll();
+                        _refreshRates();
+                      },
+                    ),
+                    Flexible(child: Text(tr(lang, 'with_tax'))),
+                  ],
+                ),
             ],
           ),
           actions: [
@@ -1130,7 +1162,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
             actions: [
-              if (!_paying && s.sourceView == 'fiat' && providerInfo.supportsTaxOption)
+              if (!isNarrowHeader && !_paying && s.sourceView == 'fiat' && providerInfo.supportsTaxOption)
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
