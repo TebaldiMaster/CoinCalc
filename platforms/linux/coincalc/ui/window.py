@@ -338,7 +338,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._compact_fiat_dd.set_selected(self.source_dropdown.get_selected())
         self._compact_fiat_dd.connect(
             "notify::selected",
-            lambda dd, _p: not self._syncing_header_sources and self.source_dropdown.set_selected(dd.get_selected()),
+            self._queue_wallet_selection, self.source_dropdown,
         )
         box.append(self._compact_fiat_dd)
 
@@ -346,15 +346,38 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._compact_crypto_dd.set_selected(self.crypto_source_dropdown.get_selected())
         self._compact_crypto_dd.connect(
             "notify::selected",
-            lambda dd, _p: not self._syncing_header_sources and self.crypto_source_dropdown.set_selected(dd.get_selected()),
+            self._queue_wallet_selection, self.crypto_source_dropdown,
         )
         box.append(self._compact_crypto_dd)
 
         self.compact_tax_check = Gtk.CheckButton()
         self.compact_tax_check.set_halign(Gtk.Align.CENTER)
         box.append(self.compact_tax_check)
+        close = Gtk.Button(label="OK")
+        close.connect("clicked", lambda _: pop.popdown())
+        box.append(close)
         pop.set_child(box)
         self.sources_compact_btn.set_popover(pop)
+
+    def _queue_wallet_selection(self, dropdown, _pspec, target):
+        if self._syncing_header_sources:
+            return
+        index = dropdown.get_selected()
+        if index == Gtk.INVALID_LIST_POSITION or index == target.get_selected():
+            return
+
+        def apply():
+            # Let the nested dropdown finish dismissing before resizing its parent.
+            if dropdown.get_selected() != index or target.get_selected() == index:
+                return GLib.SOURCE_REMOVE
+            keep_open = (target is self.source_dropdown and not self.pay_mode
+                         and PROVIDERS[index].id == "wise")
+            if not keep_open:
+                self.sources_compact_btn.popdown()
+            target.set_selected(index)
+            return GLib.SOURCE_REMOVE
+
+        GLib.idle_add(apply)
 
     def _mode_selector(self):
         row = Gtk.Box()
@@ -629,6 +652,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._update_tax_visibility()
 
     def _on_source_changed(self, dropdown: Gtk.DropDown, _pspec) -> None:
+        if self._syncing_header_sources:
+            return
         idx = dropdown.get_selected()
         if 0 <= idx < len(PROVIDERS):
             self.settings.source = PROVIDERS[idx].id
@@ -650,6 +675,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._refresh_chart()
 
     def _on_crypto_source_changed(self, dropdown: Gtk.DropDown, _pspec) -> None:
+        if self._syncing_header_sources:
+            return
         idx = dropdown.get_selected()
         if 0 <= idx < len(CRYPTO_PROVIDERS):
             self.settings.crypto_source = CRYPTO_PROVIDERS[idx].id
