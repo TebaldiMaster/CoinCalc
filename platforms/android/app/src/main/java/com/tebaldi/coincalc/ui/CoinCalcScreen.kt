@@ -1432,13 +1432,18 @@ fun CoinCalcScreen() {
                     AlertDialog(
                         onDismissRequest = { showCompactSourcesDialog = false },
                         containerColor = opaqueSurface,
-                        title = { Text(tr(lang, "sources_popup_title")) },
                         text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                CategorySelector(lang, settings.sourceView) { persist(settings.copy(sourceView = it)) }
-                                ModeSelector(lang, paying) { selectMode(it) }
-                                wiseTaxOption()
-                                Text(tr(lang, "source"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Column(
+                                modifier = Modifier.verticalScroll(rememberScrollState()),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(tr(lang, "financial_mode"), style = MaterialTheme.typography.titleMedium)
+                                WalletSwitch(lang, "mode_exchange", "mode_pay", paying) { selectMode(it) }
+                                Text(tr(lang, "quote_source_title"), style = MaterialTheme.typography.titleMedium)
+                                WalletSwitch(lang, "cat_fiat", "cat_crypto", settings.sourceView == "crypto") {
+                                    persist(settings.copy(sourceView = if (it) "crypto" else "fiat"))
+                                }
                                 Box(modifier = Modifier.fillMaxWidth()) {
                                     OutlinedButton(
                                         onClick = { srcDropOpen = true },
@@ -1475,6 +1480,7 @@ fun CoinCalcScreen() {
                                         }
                                     }
                                 }
+                                wiseTaxOption()
                             }
                         },
                         confirmButton = {
@@ -1976,6 +1982,23 @@ private fun CategorySelector(lang: String, category: String, select: (String) ->
         for (source in listOf("fiat", "crypto")) {
             FilterChip(selected = category == source, onClick = { select(source) },
                 label = { Text(tr(lang, "cat_$source"), fontSize = 11.sp) })
+        }
+    }
+}
+
+@Composable
+private fun WalletSwitch(lang: String, left: String, right: String, second: Boolean, select: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (choice in listOf(false, true)) {
+            FilterChip(
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                selected = second == choice,
+                onClick = { if (choice != second) select(choice) },
+                label = {
+                    Text(tr(lang, if (choice) right else left), modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center, fontSize = 13.sp)
+                },
+            )
         }
     }
 }
