@@ -21,6 +21,9 @@ String countryFor(String code, Map<String, String> card) {
 List<String> issuersFor(String code, String iso, String brand) {
   final banks = markets[code]?[iso]?.last ?? const <String>[];
   return banks.where((bank) {
+    if (code == 'JPY' && iso == 'JP' && ['American Express', 'JCB'].contains(brand)) {
+      return bank == 'Rakuten Card';
+    }
     if (brand == 'American Express')
       return [
         'American Express',
@@ -89,8 +92,21 @@ CardQuote? cardQuote(
   final custom = p['pair'] == base ? cardNumber(p['rate'], rate: true) : null;
   final actual = custom ?? rate;
   if (actual == null || actual <= 0 || !actual.isFinite) return null;
-  final spread = cardNumber(p['spread']) ??
-      (nu && (p['spread'] ?? '').isEmpty ? 4.0 : null);
+  var spread = cardNumber(p['spread']);
+  if ((p['spread'] ?? '').isEmpty) {
+    if (nu) {
+      spread = 4.0;
+    } else if (code == 'BRL' && iso == 'BR' && brand == 'Mastercard' && p['bank'] == 'Inter') {
+      spread = 4.99;
+    } else if (code == 'JPY' && iso == 'JP' && p['bank'] == 'Rakuten Card' &&
+        ['Mastercard', 'Visa', 'American Express', 'JCB'].contains(brand)) {
+      spread = 3.63;
+    } else if (code == 'USD' && iso == 'US' && p['bank'] == 'Capital One' && ['Visa', 'Mastercard'].contains(brand)) {
+      spread = 0.0;
+    } else if (code == 'USD' && iso == 'US' && p['bank'] == 'Chase' && brand == 'Visa' && p['product'] == 'sapphire') {
+      spread = 0.0;
+    }
+  }
   final tax = cardNumber(p['tax']) ??
       (iso == 'BR' && code == 'BRL' && (p['tax'] ?? '').isEmpty ? 3.5 : null);
   return CardQuote(

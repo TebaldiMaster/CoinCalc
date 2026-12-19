@@ -87,6 +87,9 @@ class PaymentEditor extends StatelessWidget {
       if (p['bank'] == 'Nubank')
         select('product', 'card_product',
             {'': t('card_unknown'), 'nu': t('card_nu')}, p['product'] ?? ''),
+      if (code == 'USD' && country == 'US' && brand == 'Visa' && p['bank'] == 'Chase')
+        select('product', 'card_product',
+            {'': t('card_unknown'), 'sapphire': 'Sapphire Preferred'}, p['product'] ?? ''),
       ExpansionTile(
           tilePadding: EdgeInsets.zero,
           title: Text(t('card_adjust')),
