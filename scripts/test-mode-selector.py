@@ -1,21 +1,45 @@
-"""Exercise the compact payment selector in the Android emulator."""
+"""Exercise the compact payment selector on the installed release APK."""
 import re
 import subprocess
 import time
 from xml.etree import ElementTree
 
-def tap_label(labels):
-    for attempt in range(10):
-        subprocess.run(["adb", "shell", "uiautomator", "dump", "/sdcard/coincalc-ui.xml"], check=True)
-        tree = ElementTree.fromstring(subprocess.check_output(["adb", "shell", "cat", "/sdcard/coincalc-ui.xml"]))
-        for node in tree.iter("node"):
-            if any(node.get(key) in labels for key in ("text", "content-desc")):
-                left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
-                subprocess.run(["adb", "shell", "input", "tap", str((left+right)//2), str((top+bottom)//2)], check=True)
-                return
-        time.sleep(1)
-    raise AssertionError(labels)
+def adb(*args):
+    return subprocess.check_output(["adb", "shell", *args])
 
-tap_label({"Banco de dados e cartões", "Database and cards", "👛"})
-tap_label({"Pagar","Pay"})
-tap_label({"Câmbio","Exchange"})
+def tap(node):
+    left, top, right, bottom = map(int, re.findall(r"\d+", node.get("bounds")))
+    adb("input", "tap", str((left + right) // 2), str((top + bottom) // 2))
+
+def labels(node):
+    return {node.get("text", ""), *node.get("content-desc", "").split(", ")}
+
+def wait_for(expected, dismiss=False):
+    for _ in range(20):
+        adb("uiautomator", "dump", "/sdcard/coincalc-ui.xml")
+        nodes = list(ElementTree.fromstring(adb("cat", "/sdcard/coincalc-ui.xml")).iter("node"))
+        for node in nodes:
+            if labels(node) & expected:
+                return node
+        if dismiss:
+            for node in nodes:
+                if labels(node) & {"OK", "Fechar", "Close", "Agora não", "Not now", "Got it", "Entendi"}:
+                    tap(node)
+                    break
+        time.sleep(1)
+    visible = sorted(set.union(*(labels(n) for n in nodes)) - {""})
+    raise AssertionError(f"Missing {expected}. Visible controls: {visible}")
+
+adb("wm", "size", "1080x1920")
+adb("wm", "density", "400")
+adb("input", "keyevent", "KEYCODE_WAKEUP")
+adb("wm", "dismiss-keyguard")
+adb("am", "start", "-W", "-n", "com.tebaldi.coincalc/.MainActivity")
+tap(wait_for({"Banco de dados e cartões", "Database and cards", "👛"}, dismiss=True))
+tap(wait_for({"Pagar", "Pay"}))
+tap(wait_for({"OK"}))
+wait_for({"Moeda de origem 1", "Source currency 1"})
+tap(wait_for({"Banco de dados e cartões", "Database and cards", "👛"}))
+tap(wait_for({"Câmbio", "Exchange"}))
+tap(wait_for({"OK"}))
+wait_for({"Moeda de destino 1", "Destination currency 1"})

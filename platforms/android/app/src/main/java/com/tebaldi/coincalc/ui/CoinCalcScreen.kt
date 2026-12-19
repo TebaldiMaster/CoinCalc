@@ -1042,7 +1042,7 @@ fun CoinCalcScreen() {
                                         colors = ButtonDefaults.outlinedButtonColors(containerColor = cardBg),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                     ) {
-                                        Text("👛", modifier = Modifier.semantics { contentDescription = tr(lang, "sources_popup_title") })
+                                        Icon(Icons.Default.AccountBalanceWallet, contentDescription = tr(lang, "sources_popup_title"))
                                         Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.size(16.dp))
                                     }
                                 } else {
