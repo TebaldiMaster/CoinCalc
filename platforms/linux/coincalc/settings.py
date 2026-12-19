@@ -47,6 +47,7 @@ class AppSettings:
     source: str = "wise"
     crypto_source: str = "coingecko"
     source_view: str = "fiat"      # fiat | crypto (UI toggle only; both run simultaneously)
+    cards: dict[str, dict[str, str]] = field(default_factory=dict)
     wise_with_tax: bool = False
     keypad_visible: bool = False
     chart_period: str = "year"     # hour | day | week | 15d | month | 3m | 6m | year | decade | 15y | 20y | 30y | custom

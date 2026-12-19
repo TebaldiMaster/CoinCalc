@@ -18,7 +18,7 @@ ASSETS_ICONS_DIR = ROOT_DIR / "assets" / "icons"
 
 class CoinCalcApp(Adw.Application):
     def __init__(self) -> None:
-        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.FLAGS_NONE)
+        super().__init__(application_id=APP_ID + ".Review" if os.getenv("COINCALC_REVIEW") else APP_ID, flags=Gio.ApplicationFlags.FLAGS_NONE)
         self._win: CoinCalcWindow | None = None
 
     def do_startup(self) -> None:

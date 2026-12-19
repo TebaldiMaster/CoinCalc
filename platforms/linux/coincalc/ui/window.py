@@ -51,6 +51,8 @@ DEFAULT_EXTRA_CURRENCIES = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "USD", "BR
 
 
 from ..paths import ROOT_DIR
+from ..payments import card_cost, MARKETS
+from .payment_editor import PaymentEditor
 
 class CoinCalcWindow(Adw.ApplicationWindow):
     """Main CoinCalc window with multi-column converter, keypad, and chart."""
@@ -354,6 +356,18 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         return row
 
     def _label_currency(self, col):
+        locked = self.pay_mode and col.index > 0
+        col.entry.set_editable(not locked)
+        col.entry.set_can_focus(not locked)
+        if not hasattr(col, "card_box"):
+            col.card_box = Gtk.Expander()
+            col.card_box.add_css_class("card")
+            col.insert_child_after(col.card_box, col.expr_label)
+        eligible = locked and col.code in MARKETS and self.settings.currencies[0] in MARKETS
+        col.card_box.set_visible(eligible)
+        if eligible:
+            col.card_box.set_label(tr(self.settings.language, "card_costs"))
+            col.card_box.set_child(PaymentEditor(self.settings, col.code, self._recalculate_all))
         origin = (col.index == 0) != self.pay_mode
         label = tr(self.settings.language, "currency_origin" if origin else "currency_destination")
         col.role_label.set_text(label if col.index == 0 else f"{label} {col.index}")
@@ -362,7 +376,10 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         if not button.get_active() or paying == self.pay_mode:
             return
         self.pay_mode = paying
+        self.settings.active_column = 0
+        self.settings.last_amount = self._columns[0].get_value_text()
         for col in self._columns:
+            col.set_active(col.index == 0)
             self._label_currency(col)
         for group in self.mode_groups:
             group[int(paying)].set_active(True)
@@ -468,7 +485,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 swap_btn.connect("clicked", lambda _b, i=idx: self._swap_adjacent(i))
                 self.columns_box.append(swap_btn)
 
-        active_idx = self.settings.active_column
+        active_idx = 0 if self.pay_mode else self.settings.active_column
         if 0 <= active_idx < len(self._columns):
             self._columns[active_idx].set_value_text(self.settings.last_amount)
             self._recalculate_all()
@@ -808,11 +825,13 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._set_keypad_visible(False)
 
     def _on_keypad_key(self, token: str) -> None:
-        idx = self.settings.active_column
+        idx = 0 if self.pay_mode else self.settings.active_column
         if 0 <= idx < len(self._columns):
             self._columns[idx].apply_keypad_token(token, self.settings.decimals)
 
     def _on_col_focus(self, idx: int) -> None:
+        if self.pay_mode and idx > 0:
+            return
         if self.settings.desktop_calc_behavior == "auto":
             self._set_keypad_visible(True)
         if idx == self.settings.active_column:
@@ -827,6 +846,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
     def _on_col_currency_changed(self, idx: int, code: str) -> None:
         self.settings.currencies[idx] = code
+        for col in self._columns:
+            self._label_currency(col)
         self.settings.column_scales.pop(str(idx), None)
         self._chart_source_override = None
         if is_crypto(code):
@@ -1027,7 +1048,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         return None
 
     def _recalculate_all(self) -> None:
-        active_idx = self.settings.active_column
+        active_idx = 0 if self.pay_mode else self.settings.active_column
         if not (0 <= active_idx < len(self._columns)):
             return
         active_col = self._columns[active_idx]
@@ -1089,6 +1110,16 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                         )
                         tax_tip = tinfo.summary
 
+            if self.pay_mode:
+                prefs = self.settings.cards.get(col.code, {})
+                quote = card_cost(active_code, col.code, rate, prefs)
+                if quote:
+                    effective_rate = quote.factor
+                    partial = quote.tax is None or quote.markup is None
+                    tax_note = tr(self.settings.language, "card_partial" if partial else "card_total")
+                    col.card_box.set_label(prefs.get("brand", "Mastercard"))
+                else:
+                    tax_note = tr(self.settings.language, "card_unavailable")
             converted = run_core(11, expression, effective_rate, active_scale, col_scale, decimals)
             if converted is None:
                 col.set_value_text("—")
@@ -1102,7 +1133,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
     def _on_wise_tax_help(self, idx: int) -> None:
         if not (0 <= idx < len(self._columns)):
             return
-        active_idx = self.settings.active_column
+        active_idx = 0 if self.pay_mode else self.settings.active_column
         base_code = self._columns[active_idx].code if 0 <= active_idx < len(self._columns) else self.settings.currencies[0]
         tgt_code = self._columns[idx].code
         lang = self.settings.language
@@ -1118,7 +1149,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         show_markdown_modal(self, tinfo.short_tag, "\n".join(md_lines))
 
     def _format_column_summary(self, idx: int) -> str:
-        active_idx = self.settings.active_column
+        active_idx = 0 if self.pay_mode else self.settings.active_column
         src_col = self._columns[active_idx]
         tgt_col = self._columns[idx]
         src_name = PROVIDER_MAP.get(self.settings.source).name if self.settings.source in PROVIDER_MAP else self.settings.source
@@ -1129,7 +1160,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         seq = self._fetch_seq
         source = self.settings.source
         crypto_source = self.settings.crypto_source
-        active_idx = self.settings.active_column
+        active_idx = 0 if self.pay_mode else self.settings.active_column
         base = self.settings.currencies[active_idx]
         currencies = list(self.settings.currencies)
         amt = evaluate_expression(self._columns[active_idx].get_value_text()) if self._columns else 1000.0
