@@ -14,7 +14,7 @@ void main() {
     tester.view.physicalSize = const Size(600, 800);
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final settings = AppSettings()..language = 'pt_BR';
+    final settings = AppSettings()..language = 'pt_BR'..desktopShortcutPrompted = true..autoCheckUpdates = false;
     await tester.pumpWidget(MaterialApp(home: HomeScreen(settings: settings, onThemeChanged: () {})));
     await tester.tap(find.byIcon(Icons.account_balance_wallet_outlined));
     await tester.pump(const Duration(milliseconds: 350));
