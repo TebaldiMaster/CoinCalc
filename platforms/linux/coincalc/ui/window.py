@@ -304,9 +304,17 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         box.set_margin_end(12)
         box.set_size_request(240, -1)
 
-        self._compact_pop_title = Gtk.Label(xalign=0.0)
+        self._compact_pop_title = Gtk.Label(xalign=0.5)
         self._compact_pop_title.add_css_class("heading")
         box.append(self._compact_pop_title)
+        mode = self._mode_selector()
+        mode.set_homogeneous(True)
+        box.append(mode)
+
+        self._compact_src_title = Gtk.Label(xalign=0.5)
+        self._compact_src_title.add_css_class("heading")
+        self._compact_src_title.set_margin_top(4)
+        box.append(self._compact_src_title)
 
         sw_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
         sw_box.add_css_class("linked")
@@ -322,12 +330,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._compact_crypto_btn.connect("toggled", lambda b: b.get_active() and self.src_crypto_btn.set_active(True))
         sw_box.append(self._compact_fiat_btn)
         sw_box.append(self._compact_crypto_btn)
+        sw_box.set_homogeneous(True)
         box.append(sw_box)
-        box.append(self._mode_selector())
-
-        self._compact_src_title = Gtk.Label(xalign=0.0)
-        self._compact_src_title.add_css_class("dim-label")
-        box.append(self._compact_src_title)
 
         self._compact_fiat_dd = Gtk.DropDown.new_from_strings([p.name for p in PROVIDERS])
         self._compact_fiat_dd.set_selected(self.source_dropdown.get_selected())
@@ -346,6 +350,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         box.append(self._compact_crypto_dd)
 
         self.compact_tax_check = Gtk.CheckButton()
+        self.compact_tax_check.set_halign(Gtk.Align.CENTER)
         box.append(self.compact_tax_check)
         pop.set_child(box)
         self.sources_compact_btn.set_popover(pop)
@@ -522,10 +527,10 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         for exchange, pay in self.mode_groups:
             exchange.set_label(tr(lang, "mode_exchange"))
             pay.set_label(tr(lang, "mode_pay"))
-        self._compact_pop_title.set_text(tr(lang, "sources_popup_title"))
+        self._compact_pop_title.set_text(tr(lang, "financial_mode"))
         self._compact_fiat_btn.set_label(tr(lang, "cat_fiat"))
         self._compact_crypto_btn.set_label(tr(lang, "cat_crypto"))
-        self._compact_src_title.set_text(tr(lang, "source"))
+        self._compact_src_title.set_text(tr(lang, "quote_source_title"))
         self.tax_check.set_label(tr(lang, "with_tax"))
         self.tax_check.set_tooltip_text(tr(lang, "with_tax_tooltip"))
         self.refresh_btn.set_tooltip_text(f"{tr(lang, 'refresh')} (Ctrl+R)")
