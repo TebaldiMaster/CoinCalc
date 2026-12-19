@@ -1048,18 +1048,8 @@ fun CoinCalcScreen() {
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                         ) {
-                                            FilterChip(
-                                                selected = settings.sourceView == "fiat",
-                                                onClick = { persist(settings.copy(sourceView = "fiat")) },
-                                                label = { Text(tr(lang, "cat_fiat"), fontSize = 11.sp) },
-                                            )
-                                            Spacer(Modifier.width(4.dp))
-                                            FilterChip(
-                                                selected = settings.sourceView == "crypto",
-                                                onClick = { persist(settings.copy(sourceView = "crypto")) },
-                                                label = { Text(tr(lang, "cat_crypto"), fontSize = 11.sp) },
-                                            )
-                                            ModeSelector(lang, paying) { paying = it; refresh() }
+                                            CategorySelector(lang, settings.sourceView) { persist(settings.copy(sourceView = it)) }
+                                            ModeSelector(lang, paying) { paying = it; recalculate(); refresh() }
                                             var expanded by remember { mutableStateOf(false) }
                                             val list = if (settings.sourceView == "fiat") kFiatProviders else kCryptoProviders
                                             val currentId = if (settings.sourceView == "fiat") settings.fiatSource else settings.cryptoSource
@@ -1403,21 +1393,8 @@ fun CoinCalcScreen() {
                         title = { Text(tr(lang, "sources_popup_title")) },
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                OutlinedButton(
-                                    onClick = {
-                                        val nextCat = if (settings.sourceView == "fiat") "crypto" else "fiat"
-                                        persist(settings.copy(sourceView = nextCat))
-                                    },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(
-                                        if (settings.sourceView == "fiat") "${tr(lang, "cat_fiat")} → ${tr(lang, "cat_crypto")}"
-                                        else "${tr(lang, "cat_crypto")} → ${tr(lang, "cat_fiat")}",
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                                ModeSelector(lang, paying) { paying = it; refresh() }
+                                CategorySelector(lang, settings.sourceView) { persist(settings.copy(sourceView = it)) }
+                                ModeSelector(lang, paying) { paying = it; recalculate(); refresh() }
                                 Text(tr(lang, "source"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Box(modifier = Modifier.fillMaxWidth()) {
                                     OutlinedButton(
@@ -1944,6 +1921,16 @@ private fun ModeSelector(lang: String, paying: Boolean, select: (Boolean) -> Uni
         for (pay in listOf(false, true)) {
             FilterChip(selected = paying == pay, onClick = { if (paying != pay) select(pay) },
                 label = { Text(tr(lang, if (pay) "mode_pay" else "mode_exchange"), fontSize = 11.sp) })
+        }
+    }
+}
+
+@Composable
+private fun CategorySelector(lang: String, category: String, select: (String) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (source in listOf("fiat", "crypto")) {
+            FilterChip(selected = category == source, onClick = { select(source) },
+                label = { Text(tr(lang, "cat_$source"), fontSize = 11.sp) })
         }
     }
 }
