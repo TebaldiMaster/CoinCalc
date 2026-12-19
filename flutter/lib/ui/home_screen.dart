@@ -242,7 +242,7 @@ class _HomeScreenState extends State<HomeScreen> {
       }
       final colScale = getScaleFactor(s.currencies[i], s.columnScales['$i']);
       var effectiveRate = rate;
-      if (s.source == 'wise' && s.wiseWithTax && _wiseFees.containsKey(s.currencies[i]) && activeCode == _baseCurrency) {
+      if (s.source == 'wise' && !_paying && s.wiseWithTax && _wiseFees.containsKey(s.currencies[i]) && activeCode == _baseCurrency) {
         effectiveRate = _wiseFees[s.currencies[i]]!.effectiveRate;
       }
       _controllers[i].text = NativeCore.convert(
@@ -266,7 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
         currencies: s.currencies,
         activeCode: base,
         sendAmount: amt,
-        withTax: s.wiseWithTax,
+        withTax: !_paying && s.wiseWithTax,
         autoFallback: s.autoFallbackSource,
       );
       if (res.usedFiatSource != null && res.usedFiatSource != s.source) {
@@ -907,6 +907,22 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  bool _paying = false;
+
+  Widget _modeSelector(String lang, [StateSetter? dialogState]) => SegmentedButton<bool>(
+    showSelectedIcon: false,
+    segments: [
+      ButtonSegment(value: false, label: Text(tr(lang, 'mode_exchange'))),
+      ButtonSegment(value: true, label: Text(tr(lang, 'mode_pay'))),
+    ],
+    selected: {_paying},
+    onSelectionChanged: (selection) {
+      setState(() => _paying = selection.first);
+      dialogState?.call(() {});
+      _refreshRates();
+    },
+  );
+
   void _showCompactSourcesDialog() {
     final s = widget.settings;
     final lang = s.language;
@@ -933,6 +949,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   setState(() {});
                 },
               ),
+              _modeSelector(lang, setDlg),
               const SizedBox(height: 12),
               Text(tr(lang, 'source'), style: Theme.of(ctx).textTheme.bodySmall),
               const SizedBox(height: 4),
@@ -977,7 +994,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final lang = s.language;
     final providerInfo = getProvider(s.source);
     final screenW = MediaQuery.sizeOf(context).width;
-    final isNarrowHeader = screenW < 580;
+    final isNarrowHeader = screenW < 900 || screenW < MediaQuery.sizeOf(context).height;
 
     return CallbackShortcuts(
       bindings: {
@@ -1023,7 +1040,7 @@ class _HomeScreenState extends State<HomeScreen> {
             title: isNarrowHeader
                 ? OutlinedButton.icon(
                     onPressed: _showCompactSourcesDialog,
-                    icon: const Icon(Icons.tune, size: 18),
+                    icon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
                     label: Text(tr(lang, 'sources_btn')),
                   )
                 : Container(
@@ -1050,6 +1067,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           },
                         ),
                         const SizedBox(width: 8),
+                        _modeSelector(lang),
                         DropdownButtonHideUnderline(
                           child: s.sourceView == 'crypto'
                               ? DropdownButton<String>(
@@ -1091,7 +1109,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
             actions: [
-              if (providerInfo.supportsTaxOption)
+              if (!_paying && s.sourceView == 'fiat' && providerInfo.supportsTaxOption)
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1588,7 +1606,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             const SizedBox(height: 6),
-            if (s.source == 'wise' && s.wiseWithTax && idx != s.activeColumn && _wiseFees.isNotEmpty)
+            if (s.source == 'wise' && !_paying && s.wiseWithTax && idx != s.activeColumn && _wiseFees.isNotEmpty)
               Builder(builder: (_) {
                 final activeCode = s.currencies[s.activeColumn];
                 final wf = _wiseFees[s.currencies[idx]] ?? _wiseFees[activeCode] ?? _wiseFees.values.first;
