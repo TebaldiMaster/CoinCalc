@@ -14,6 +14,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -78,6 +83,8 @@ fun SettingsScreenDialog(
     var showChangelog by remember { mutableStateOf(false) }
     var showLicense by remember { mutableStateOf(false) }
     var showReleaseChanges by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
+    val focusManager = LocalFocusManager.current
+    var feedbackExpanded by remember { mutableStateOf(false) }
     var feedbackText by remember { mutableStateOf("") }
     var feedbackEmail by remember { mutableStateOf("") }
     var sendingFeedback by remember { mutableStateOf(false) }
@@ -667,58 +674,72 @@ fun SettingsScreenDialog(
                                         modifier = Modifier.clickable { showAbout = true },
                                     )
                                     HorizontalDivider()
-                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Text(tr(lang, "send_feedback"), fontWeight = FontWeight.Medium)
-                                        OutlinedTextField(
-                                            value = feedbackEmail,
-                                            onValueChange = { feedbackEmail = it },
-                                            label = { Text(tr(lang, "reply_hint")) },
-                                            singleLine = true,
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
-                                        OutlinedTextField(
-                                            value = feedbackText,
-                                            onValueChange = { feedbackText = it },
-                                            minLines = 2,
-                                            modifier = Modifier.fillMaxWidth(),
-                                        )
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedButton(
-                                                onClick = {
-                                                    val msg = feedbackText.trim()
-                                                    openExternalGithubIssue(
-                                                        ctx,
-                                                        "[Feedback] CoinCalc v$ANDROID_APP_VERSION",
-                                                        msg.ifEmpty { "Feedback submitted from CoinCalc Android." },
-                                                        labels = "feedback",
-                                                    )
-                                                },
-                                            ) { Text(tr(lang, "error_open_github_issue"), fontSize = 12.sp) }
-                                            Button(
-                                                enabled = !sendingFeedback,
-                                                onClick = {
-                                                    val msg = feedbackText.trim()
-                                                    if (msg.isNotEmpty()) {
-                                                        val em = feedbackEmail.trim()
-                                                        sendingFeedback = true
-                                                        scope.launch {
-                                                            val (ok, _) = sendFormspreeReport(
-                                                                "Feedback",
-                                                                "CoinCalc Feedback",
-                                                                buildFeedbackReportBody(msg, replyEmail = em),
-                                                                replyEmail = em,
-                                                            )
-                                                            sendingFeedback = false
-                                                            if (ok) {
-                                                                feedbackText = ""
-                                                                snackbarHostState.showSnackbar(tr(lang, "feedback_sent"))
-                                                            } else {
-                                                                showFeedbackFailPrompt = msg
+                                    ListItem(
+                                        headlineContent = { Text(tr(lang, "send_feedback")) },
+                                        supportingContent = { Text(tr(lang, "help_feedback_sub")) },
+                                        leadingContent = { Icon(Icons.AutoMirrored.Filled.Send, null) },
+                                        trailingContent = {
+                                            Icon(Icons.Default.ArrowDropDown, null,
+                                                Modifier.rotate(if (feedbackExpanded) 180f else 0f))
+                                        },
+                                        modifier = Modifier.clickable(role = Role.Button) {
+                                            if (feedbackExpanded) focusManager.clearFocus()
+                                            feedbackExpanded = !feedbackExpanded
+                                        },
+                                    )
+                                    if (feedbackExpanded) {
+                                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedTextField(
+                                                value = feedbackEmail,
+                                                onValueChange = { feedbackEmail = it },
+                                                label = { Text(tr(lang, "reply_hint")) },
+                                                singleLine = true,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            OutlinedTextField(
+                                                value = feedbackText,
+                                                onValueChange = { feedbackText = it },
+                                                minLines = 2,
+                                                modifier = Modifier.fillMaxWidth(),
+                                            )
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        val msg = feedbackText.trim()
+                                                        openExternalGithubIssue(
+                                                            ctx,
+                                                            "[Feedback] CoinCalc v$ANDROID_APP_VERSION",
+                                                            msg.ifEmpty { "Feedback submitted from CoinCalc Android." },
+                                                            labels = "feedback",
+                                                        )
+                                                    },
+                                                ) { Text(tr(lang, "error_open_github_issue"), fontSize = 12.sp) }
+                                                Button(
+                                                    enabled = !sendingFeedback,
+                                                    onClick = {
+                                                        val msg = feedbackText.trim()
+                                                        if (msg.isNotEmpty()) {
+                                                            val em = feedbackEmail.trim()
+                                                            sendingFeedback = true
+                                                            scope.launch {
+                                                                val (ok, _) = sendFormspreeReport(
+                                                                    "Feedback",
+                                                                    "CoinCalc Feedback",
+                                                                    buildFeedbackReportBody(msg, replyEmail = em),
+                                                                    replyEmail = em,
+                                                                )
+                                                                sendingFeedback = false
+                                                                if (ok) {
+                                                                    feedbackText = ""
+                                                                    snackbarHostState.showSnackbar(tr(lang, "feedback_sent"))
+                                                                } else {
+                                                                    showFeedbackFailPrompt = msg
+                                                                }
                                                             }
                                                         }
-                                                    }
-                                                },
-                                            ) { Text(if (sendingFeedback) tr(lang, "feedback_sending") else tr(lang, "send_feedback")) }
+                                                    },
+                                                ) { Text(if (sendingFeedback) tr(lang, "feedback_sending") else tr(lang, "send_feedback")) }
+                                            }
                                         }
                                     }
                                     HorizontalDivider()
