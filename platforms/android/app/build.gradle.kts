@@ -14,8 +14,8 @@ android {
         minSdk = 24
         targetSdk = 35
         testInstrumentationRunner = "com.tebaldi.coincalc.CoreParity"
-        versionCode = 17
-        versionName = "0.5.2.1"
+        versionCode = 18
+        versionName = "0.5.3"
     }
 
     signingConfigs {

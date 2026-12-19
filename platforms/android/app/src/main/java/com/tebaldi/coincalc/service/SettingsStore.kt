@@ -13,7 +13,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.util.Date
 
-const val ANDROID_APP_VERSION = "0.5.2.1"
+const val ANDROID_APP_VERSION = "0.5.3"
 const val FORMSPREE_ENDPOINT = "https://formspree.io/f/xbgykaap"
 const val GITHUB_ISSUES_NEW_URL = "https://github.com/TebaldiMaster/CoinCalc/issues/new"
 private val EMAIL_RE = Regex("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")

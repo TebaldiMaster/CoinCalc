@@ -73,7 +73,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "Teclado numérico c/ símbolos",
         "zoom" to "Zoom da interface (%)",
         "about" to "Sobre",
-        "about_version" to "Versão 0.5.2.1",
+        "about_version" to "Versão 0.5.3",
         "about_dev" to "Desenvolvedor:",
         "about_assist" to "Com o auxílio de Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Enviar feedback",
@@ -247,7 +247,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "Numeric keyboard w/ symbols",
         "zoom" to "Interface zoom (%)",
         "about" to "About",
-        "about_version" to "Version 0.5.2.1",
+        "about_version" to "Version 0.5.3",
         "about_dev" to "Developer:",
         "about_assist" to "Built with Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Send feedback",
@@ -421,7 +421,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "Teclado numérico con símbolos",
         "zoom" to "Zoom de la interfaz (%)",
         "about" to "Acerca de",
-        "about_version" to "Versión 0.5.2.1",
+        "about_version" to "Versión 0.5.3",
         "about_dev" to "Desarrollador:",
         "about_assist" to "Con ayuda de Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Enviar comentarios",
@@ -595,7 +595,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "Zifferntastatur m. Symbolen",
         "zoom" to "Oberflächen-Zoom (%)",
         "about" to "Über",
-        "about_version" to "Version 0.5.2.1",
+        "about_version" to "Version 0.5.3",
         "about_dev" to "Entwickler:",
         "about_assist" to "Mit Hilfe von Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Feedback senden",
@@ -769,7 +769,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "Clavier numérique av. symboles",
         "zoom" to "Zoom de l'interface (%)",
         "about" to "À propos",
-        "about_version" to "Version 0.5.2.1",
+        "about_version" to "Version 0.5.3",
         "about_dev" to "Développeur :",
         "about_assist" to "Avec l'aide d'Antigravity (Gemini 4 Hydrogen)",
         "send_feedback" to "Envoyer des commentaires",
@@ -943,7 +943,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "mobile_input_keyboard" to "記号付きテンキー",
         "zoom" to "画面ズーム (%)",
         "about" to "アプリについて",
-        "about_version" to "バージョン 0.5.2.1",
+        "about_version" to "バージョン 0.5.3",
         "about_dev" to "開発者:",
         "about_assist" to "Antigravity (Gemini 4 Hydrogen) の支援で構築",
         "send_feedback" to "フィードバック送信",
@@ -1063,7 +1063,7 @@ fun trChangelogText(lang: String): String = when (lang) {
     "pt_BR" -> """
 > **Avisos (Limites Inevitáveis do Sistema):** No Android (APK fora da Google Play), as atualizações exigem permissão de fontes desconhecidas e confirmação no instalador do sistema; no iOS/macOS e Windows portátil abrem o [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-## [v0.5.2.1] - 2026-12-18
+## [v0.5.3] - 2026-12-18
 ### Reestruturação técnica
 - O núcleo compartilhado em Rust expõe a ABI C versionada 1.1. O Linux usa GTK e Python, o Android usa Jetpack Compose e Kotlin, e Windows, macOS e iOS usam Flutter e Dart. Os controles Câmbio e Pagar estão previstos para a v0.5.3.
 - O atualizador verifica sistema operacional, canal e pacote compatível. Por padrão, procura versões estáveis. As notas da release abrem um formulário de feedback com plataforma, versão, revisão e commit do pacote preenchidos.
@@ -1085,7 +1085,7 @@ fun trChangelogText(lang: String): String = when (lang) {
     "es" -> """
 > **Avisos (Límites del Sistema):** En Android (APK), las actualizaciones requieren permiso de orígenes desconocidos e instalador del sistema; en iOS/macOS y Windows portátil abren [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-## [v0.5.2.1] - 2026-12-18
+## [v0.5.3] - 2026-12-18
 ### Migración técnica
 - El núcleo compartido en Rust expone la ABI C 1.1 versionada. Linux usa GTK y Python, Android usa Jetpack Compose y Kotlin, y Windows, macOS e iOS usan Flutter y Dart. Los controles de cambio y pago están previstos para la v0.5.3.
 - La comprobación de actualizaciones filtra por sistema operativo, canal y paquete compatible. De forma predeterminada, busca versiones estables. Las notas de la versión abren un formulario con la plataforma, la versión, la revisión y el commit del paquete.
@@ -1101,7 +1101,7 @@ fun trChangelogText(lang: String): String = when (lang) {
     "de" -> """
 > **Warnhinweise (Systemgrenzen):** Unter Android (APK) erfordern Updates die Berechtigung für unbekannte Quellen und das System-Installationsprogramm; auf iOS/macOS & Windows Portable öffnen sich [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-## [v0.5.2.1] - 2026-12-18
+## [v0.5.3] - 2026-12-18
 ### Technische Umstellung
 - Der gemeinsame Rust-Kern stellt die versionierte C-ABI 1.1 bereit. Linux nutzt GTK und Python, Android Jetpack Compose und Kotlin. Windows, macOS und iOS nutzen Flutter und Dart. Die Bedienelemente für Umtausch und Zahlung sind für v0.5.3 vorgesehen.
 - Die Update-Suche prüft Betriebssystem, Kanal und Paketkompatibilität. Standardmäßig sucht sie nach stabilen Versionen. Die Release-Hinweise öffnen ein Formular mit vorausgefüllter Plattform, Version, Revision und Commit des Pakets.
@@ -1117,7 +1117,7 @@ fun trChangelogText(lang: String): String = when (lang) {
     "fr" -> """
 > **Avertissements (Limites OS) :** Sur Android (APK), les mises à jour exigent l'autorisation de sources inconnues et l'installeur système ; sur iOS/macOS et Windows portable, elles ouvrent [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-## [v0.5.2.1] - 2026-12-18
+## [v0.5.3] - 2026-12-18
 ### Migration technique
 - Le noyau partagé en Rust expose l’ABI C versionnée 1.1. Linux utilise GTK et Python, Android Jetpack Compose et Kotlin. Windows, macOS et iOS utilisent Flutter et Dart. Les commandes de change et de paiement sont prévues pour la v0.5.3.
 - La recherche de mises à jour filtre selon le système, le canal et la compatibilité du paquet. Par défaut, elle recherche les versions stables. Les notes ouvrent un formulaire prérempli avec la plateforme, la version, la révision et le commit du paquet.
@@ -1133,7 +1133,7 @@ fun trChangelogText(lang: String): String = when (lang) {
     "ja" -> """
 > **注意事項（OS上の制約）:** Android (APK) の更新には提供元不明アプリの許可とシステムインストーラーの確認が必要です。iOS / macOS / ポータブル版 Windows では [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases) を開きます。
 
-## [v0.5.2.1] - 2026-12-18
+## [v0.5.3] - 2026-12-18
 ### 技術基盤の移行
 - 共有Rustコアはバージョン管理されたC ABI 1.1を提供します。LinuxはGTKとPython、AndroidはJetpack ComposeとKotlin、Windows、macOS、iOSはFlutterとDartを使用します。両替と支払いの画面操作はv0.5.3で追加予定です。
 - 更新確認では、OS、チャンネル、パッケージの互換性を確認します。既定では安定版を検索します。リリースノートから、プラットフォーム、バージョン、リビジョン、ビルドのコミットが入力済みの報告フォームを開けます。
@@ -1149,7 +1149,7 @@ fun trChangelogText(lang: String): String = when (lang) {
     else -> """
 > **Warnings (OS Constraints):** On Android (APK), updates require unknown-sources permission and system installer confirmation; on iOS/macOS and portable Windows they open [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-## [v0.5.2.1] - 2026-12-18
+## [v0.5.3] - 2026-12-18
 ### Technical migration
 - The shared Rust core exposes versioned C ABI 1.1. Linux uses GTK and Python, Android uses Jetpack Compose and Kotlin, and Windows, macOS and iOS use Flutter and Dart. The exchange and payment controls are planned for v0.5.3.
 - The release checker filters by operating system, channel and compatible package. Stable releases are checked by default. Release notes open a feedback form with the platform, version, revision and build commit already filled in.

@@ -154,7 +154,7 @@ private fun httpGet(urlStr: String): String {
     conn.instanceFollowRedirects = true
     conn.connectTimeout = 10_000
     conn.readTimeout = 10_000
-    conn.setRequestProperty("User-Agent", "CoinCalc/0.5.2.1 (Android)")
+    conn.setRequestProperty("User-Agent", "CoinCalc/0.5.3 (Android)")
     conn.setRequestProperty("Accept", "application/json")
     try {
         val code = conn.responseCode
@@ -822,7 +822,7 @@ fun selectAndroidUpdate(
 }
 
 suspend fun checkLatestGitHubRelease(
-    currentVersion: String = "0.5.2.1",
+    currentVersion: String = "0.5.3",
     includeExperimental: Boolean = false,
 ): ReleaseUpdateInfo = withContext(Dispatchers.IO) {
     runCatching {
@@ -844,7 +844,7 @@ suspend fun downloadApkToCache(apkUrl: String, cacheDir: File): File = withConte
     conn.instanceFollowRedirects = true
     conn.connectTimeout = 15_000
     conn.readTimeout = 30_000
-    conn.setRequestProperty("User-Agent", "CoinCalc/0.5.2.1 (Android)")
+    conn.setRequestProperty("User-Agent", "CoinCalc/0.5.3 (Android)")
     try {
         val code = conn.responseCode
         if (conn.url.protocol != "https") throw SecurityException("Unsafe non-HTTPS redirect")
