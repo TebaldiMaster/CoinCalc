@@ -86,6 +86,12 @@ class ScreenshotApp(Adw.Application):
                 "effective_rate": 5.3264,
             }
         }
+        win.mode_groups[1][1].set_active(True)
+        assert win.pay_mode and win.mode_groups[0][1].get_active()
+        assert not win.tax_check.get_visible()
+        win.mode_groups[0][0].set_active(True)
+        assert not win.pay_mode and win.mode_groups[1][0].get_active()
+        assert win.tax_check.get_visible()
         win.tax_check.set_active(True)
         win._rebuild_columns(animate=False)
         win._sync_mode_ui()
