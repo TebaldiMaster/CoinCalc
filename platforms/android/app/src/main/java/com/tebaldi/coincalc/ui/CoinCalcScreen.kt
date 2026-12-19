@@ -274,7 +274,7 @@ fun CoinCalcScreen() {
                         values.add(if (i == curSettings.activeColumn) curSettings.lastAmount else "")
                     }
                 }
-                val active = curSettings.activeColumn.coerceIn(0, curSettings.currencies.lastIndex)
+                val active = if (paying) 0 else curSettings.activeColumn.coerceIn(0, curSettings.currencies.lastIndex)
                 val activeCode = curSettings.currencies[active]
                 val activeScale = getScaleFactor(activeCode, curSettings.columnScales[active])
                 val rawAmt = MathEvaluator.evaluate(values[active])
@@ -290,7 +290,10 @@ fun CoinCalcScreen() {
                         continue
                     }
                     val colScale = getScaleFactor(curSettings.currencies[i], curSettings.columnScales[i])
-                    val usedRate = if (curSettings.fiatSource == "wise" && !paying && curSettings.wiseWithTax && activeCode == quoteBase) {
+                    val usedRate = if (paying) {
+                        val code = curSettings.currencies[i]
+                        cardQuote(activeCode, code, r, curSettings.cards[code].orEmpty())?.factor ?: r
+                    } else if (curSettings.fiatSource == "wise" && !paying && curSettings.wiseWithTax && activeCode == quoteBase) {
                         effectiveRates[curSettings.currencies[i]] ?: r
                     } else r
                     values[i] = NativeCore.convert(values[active], usedRate, activeScale, colScale, curSettings.decimals) ?: "—"
@@ -419,7 +422,7 @@ fun CoinCalcScreen() {
                     loading = true
                     SessionLogger.log("FETCH", "fiat=${curSettings.fiatSource} crypto=${curSettings.cryptoSource}")
                     try {
-                        val active = curSettings.activeColumn.coerceIn(0, curSettings.currencies.lastIndex)
+                        val active = if (paying) 0 else curSettings.activeColumn.coerceIn(0, curSettings.currencies.lastIndex)
                         val base = curSettings.currencies[active]
                         val amt = (MathEvaluator.evaluate(values.getOrNull(active) ?: "1000") ?: 1000.0) *
                             getScaleFactor(base, curSettings.columnScales[active])
@@ -433,7 +436,7 @@ fun CoinCalcScreen() {
                             curSettings.autoFallbackSource,
                         )
                         if (request != quoteRequest.get()) return@launch
-                        var updatedSettings = curSettings
+                        var updatedSettings = settings
                         res.usedFiatSource?.let { if (it != updatedSettings.fiatSource) updatedSettings = updatedSettings.copy(fiatSource = it) }
                         res.usedCryptoSource?.let { if (it != updatedSettings.cryptoSource) updatedSettings = updatedSettings.copy(cryptoSource = it) }
 
@@ -479,6 +482,14 @@ fun CoinCalcScreen() {
                         }
                     }
                 }
+            }
+
+            fun selectMode(pay: Boolean) {
+                paying = pay
+                val next = settings.copy(activeColumn = 0, lastAmount = values.firstOrNull().orEmpty())
+                persist(next)
+                recalculate(next)
+                refresh(next)
             }
 
             fun startApkUpdateInstall(upd: ReleaseUpdateInfo) {
@@ -541,7 +552,7 @@ fun CoinCalcScreen() {
             }
 
             fun applyKeypad(token: String) {
-                val active = settings.activeColumn.coerceIn(0, settings.currencies.lastIndex)
+                val active = if (paying) 0 else settings.activeColumn.coerceIn(0, settings.currencies.lastIndex)
                 val curTxt = values[active]
                 val nextTxt = when (token) {
                     "C" -> ""
@@ -693,7 +704,7 @@ fun CoinCalcScreen() {
                         val useInternalCalc = settings.mobileInputMode == "calculator"
                         LaunchedEffect(interactionSource, useInternalCalc, idx) {
                             interactionSource.interactions.collect { inter ->
-                                if (inter is PressInteraction.Release) {
+                                if (inter is PressInteraction.Release && (!paying || idx == 0)) {
                                     val switched = settings.activeColumn != idx
                                     if (switched) {
                                         persist(settings.copy(activeColumn = idx, lastAmount = values.getOrNull(idx) ?: ""))
@@ -712,14 +723,14 @@ fun CoinCalcScreen() {
                             OutlinedTextField(
                                 value = values.getOrNull(idx) ?: "",
                                 onValueChange = { txt ->
-                                    if (!useInternalCalc) {
+                                    if (!useInternalCalc && (!paying || idx == 0)) {
                                         values[idx] = txt
                                         val next = settings.copy(activeColumn = idx, lastAmount = txt)
                                         persist(next)
                                         recalculate(next)
                                     }
                                 },
-                                readOnly = useInternalCalc,
+                                readOnly = useInternalCalc || (paying && idx > 0),
                                 singleLine = true,
                                 interactionSource = interactionSource,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
@@ -755,6 +766,26 @@ fun CoinCalcScreen() {
                             }
                         }
 
+                        if (paying && idx > 0) {
+                            val base = settings.currencies.first()
+                            val card = settings.cards[code].orEmpty()
+                            val quote = cardQuote(base, code, getPairRate(base, code), card)
+                            if (base in markets && code in markets) {
+                                var expanded by remember(code) { mutableStateOf(false) }
+                                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                                    Column(Modifier.padding(8.dp)) {
+                                        TextButton(onClick = { expanded = !expanded }) {
+                                            Text((if (expanded) "▾ " else "▸ ") + (card["brand"] ?: brands.first()))
+                                        }
+                                        if (expanded) PaymentEditor(settings, code) { next ->
+                                            persist(next)
+                                            recalculate(next)
+                                        }
+                                    }
+                                }
+                                Text(tr(lang, if (quote?.partial == false) "card_total" else "card_partial"))
+                            } else Text(tr(lang, "card_unavailable"))
+                        }
                         val wf = wiseFees[cur.code]
                         if (settings.fiatSource == "wise" && !paying && settings.wiseWithTax && idx != settings.activeColumn && wf != null && (wf.fee > 0 || wf.feePct > 0)) {
                             val activeCur = getCurrency(settings.currencies[settings.activeColumn])
@@ -1057,7 +1088,7 @@ fun CoinCalcScreen() {
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                         ) {
                                             CategorySelector(lang, settings.sourceView) { persist(settings.copy(sourceView = it)) }
-                                            ModeSelector(lang, paying) { paying = it; recalculate(); refresh() }
+                                            ModeSelector(lang, paying) { selectMode(it) }
                                             var expanded by remember { mutableStateOf(false) }
                                             val list = if (settings.sourceView == "fiat") kFiatProviders else kCryptoProviders
                                             val currentId = if (settings.sourceView == "fiat") settings.fiatSource else settings.cryptoSource
@@ -1402,7 +1433,7 @@ fun CoinCalcScreen() {
                         text = {
                             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                 CategorySelector(lang, settings.sourceView) { persist(settings.copy(sourceView = it)) }
-                                ModeSelector(lang, paying) { paying = it; recalculate(); refresh() }
+                                ModeSelector(lang, paying) { selectMode(it) }
                                 Text(tr(lang, "source"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Box(modifier = Modifier.fillMaxWidth()) {
                                     OutlinedButton(

@@ -20,12 +20,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.10.2"
-      - name: Build app and instrumented test
+      - name: Prepare Android dependencies
+        env:
+          BUILD_ONLY: ${{ contains(github.event.head_commit.message, '[build-only]') }}
         working-directory: platforms/android
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "ndk;28.2.13676358"
           rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android
-          gradle assembleDebug assembleDebugAndroidTest
+          if [[ "$BUILD_ONLY" != "true" ]]; then gradle assembleDebug assembleDebugAndroidTest; fi
       - name: Build a signed review APK with the repository key
         working-directory: platforms/android
         env:
@@ -107,11 +109,13 @@ jobs:
             grep -Fx "lib/$abi/libcoincalc_jni.so" android-files.txt
           done
       - name: Enable KVM
+        if: "!contains(github.event.head_commit.message, '[build-only]')" 
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666"' | sudo tee /etc/udev/rules.d/99-coincalc-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
+        if: "!contains(github.event.head_commit.message, '[build-only]')" 
         with:
           api-level: 35
           arch: x86_64

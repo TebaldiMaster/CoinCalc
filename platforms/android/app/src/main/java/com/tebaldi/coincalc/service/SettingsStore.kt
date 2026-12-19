@@ -61,6 +61,7 @@ data class AndroidAppSettings(
     val fiatSource: String = "wise",
     val cryptoSource: String = "coingecko",
     val sourceView: String = "fiat",
+    val cards: Map<String, Map<String, String>> = emptyMap(),
     val wiseWithTax: Boolean = false,
     val chartPeriod: String = "year",
     val chartCustomStart: String = "",
@@ -386,6 +387,13 @@ class SettingsStore(context: Context) {
             fiatSource = prefs.getString("fiatSource", "wise") ?: "wise",
             cryptoSource = prefs.getString("cryptoSource", "coingecko") ?: "coingecko",
             sourceView = prefs.getString("sourceView", "fiat") ?: "fiat",
+            cards = runCatching {
+                val obj = JSONObject(prefs.getString("cards", "{}") ?: "{}")
+                obj.keys().asSequence().associateWith { code ->
+                    val fields = obj.getJSONObject(code)
+                    fields.keys().asSequence().associateWith { fields.getString(it) }
+                }
+            }.getOrDefault(emptyMap()),
             wiseWithTax = prefs.getBoolean("wiseWithTax", false),
             chartPeriod = prefs.getString("chartPeriod", "year") ?: "year",
             chartCustomStart = prefs.getString("chartCustomStart", "") ?: "",
@@ -433,6 +441,7 @@ class SettingsStore(context: Context) {
             .putString("fiatSource", s.fiatSource)
             .putString("cryptoSource", s.cryptoSource)
             .putString("sourceView", s.sourceView)
+            .putString("cards", JSONObject(s.cards).toString())
             .putBoolean("wiseWithTax", s.wiseWithTax)
             .putString("chartPeriod", s.chartPeriod)
             .putString("chartCustomStart", s.chartCustomStart)
