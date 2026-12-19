@@ -70,6 +70,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._base_currency = self.settings.currencies[self.settings.active_column]
         self._wise_fees: dict[str, dict[str, float]] = {}
         self._is_offline = False
+        self._rate_source = ""
         self._updated_at = ""
         self._fetch_seq = 0
         self._hist_seq = 0
@@ -370,7 +371,6 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
     def _label_currency(self, col):
         locked = self.pay_mode and col.index > 0
-        col.tax_help_btn.set_visible(not self.pay_mode)
         col.entry.set_editable(not locked)
         col.entry.set_can_focus(not locked)
         if not hasattr(col, "card_box"):
@@ -398,6 +398,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         for group in self.mode_groups:
             group[int(paying)].set_active(True)
         self._update_tax_visibility()
+        self._update_window_geometry()
         self._recalculate_all()
         self.refresh_rates()
 
@@ -567,7 +568,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             return
         base_w, base_h = self._simple_size
         has_scales = any(col.scale_box.get_visible() for col in self._columns)
-        has_tax_row = self.settings.source == "wise" and not self.pay_mode and self.settings.wise_with_tax
+        has_tax_row = self.pay_mode or (self.settings.source == "wise" and self.settings.wise_with_tax)
         if has_scales and has_tax_row:
             base_h = max(base_h, 436)
         elif has_scales:
@@ -1046,6 +1047,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         if cached:
             self._base_currency = cached.get("base", "USD")
             self._rates = {k: float(v) for k, v in cached.get("rates", {}).items()}
+            self._rate_source = self.settings.source
             self._updated_at = cached.get("updated_at", "")
             self._wise_fees = cached.get("extra", {}).get("wise_fees", {})
             self._is_offline = True
@@ -1076,6 +1078,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         decimals = self.settings.decimals
 
         for idx, col in enumerate(self._columns):
+            col.payment_details = ""
+            col.tax_help_btn.set_visible(not self.pay_mode)
             col_scale = get_scale_factor(col.code, col.scale_name)
             if idx == active_idx:
                 col.set_tax_info("")
@@ -1142,12 +1146,31 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             else:
                 whole, dot, fraction = converted.partition(".")
                 col.set_value_text(f"{int(whole):,}{dot}{fraction}" if whole != "-0" else converted)
+            if self.pay_mode and quote:
+                lang = self.settings.language
+                if converted is None:
+                    tax_note = tr(lang, "card_missing")
+                else:
+                    tax_note += f" · {col.get_value_text()} {col.code}"
+                    tax_tip = tr(lang, "card_costs")
+                    provider = PROVIDER_MAP.get(self._rate_source)
+                    name = provider.name if provider else self._rate_source
+                    date = format_datetime_str(self._updated_at, lang, self.settings.date_format,
+                                               self.settings.time_format) if self._updated_at else tr(lang, "card_missing")
+                    col.payment_details = quote.explain(
+                        amount, col.code, lang, f"{name} · {date}", active_code, tax_note, decimals)
+                    col.tax_help_btn.set_visible(True)
             inv = (1.0 / rate) if rate > 0 else 0.0
             col.set_rate_info(f"1 {col.code} = {inv:.{decimals}f} {active_code}")
             col.set_tax_info(tax_note, tooltip=tax_tip)
 
     def _on_wise_tax_help(self, idx: int) -> None:
         if not (0 <= idx < len(self._columns)):
+            return
+        if self.pay_mode:
+            details = getattr(self._columns[idx], "payment_details", "")
+            if details:
+                show_markdown_modal(self, tr(self.settings.language, "card_costs"), details)
             return
         active_idx = 0 if self.pay_mode else self.settings.active_column
         base_code = self._columns[active_idx].code if 0 <= active_idx < len(self._columns) else self.settings.currencies[0]
@@ -1252,6 +1275,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             log_event("FETCH_OK", f"source={source} rates={len(res.rates)}")
             self._base_currency = res.base
             self._rates = res.rates
+            self._rate_source = used_fiat or source
             self._updated_at = res.updated_at
             self._wise_fees = res.wise_fees or {}
             self._is_offline = False

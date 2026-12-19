@@ -44,20 +44,21 @@ class Cost:
     def factor(self):
         return self.rate * (1 + (self.markup or 0)/100) * (1 + (self.tax or 0)/100)
 
-    def explain(self, amount, code, lang, source):
+    def explain(self, amount, code, lang, source, base_code, total, decimals):
         t = lambda key: tr(lang, key)
         base = amount * self.rate
-        partial = self.markup is None or self.tax is None
-        label = t("card_partial" if partial else "card_total")
-        amount_line = f"{label} · {amount * self.factor:,.2f} {code}"
+
         def line(key, percent, principal):
-            value = t("card_missing") if percent is None else f"{percent:g}% · {principal * percent / 100:,.2f} {code}"
+            value = t("card_missing") if percent is None else f"{percent:g}% · {principal * percent / 100:,.{decimals}f} {code}"
             return f"{t(key)} · {value}"
-        return amount_line, "\n\n".join((
-            self.bank, f"{t('card_manual') if self.manual else t('card_reference')} · {self.rate:g} · {base:,.2f} {code}",
-            source if not self.manual else "", line("card_spread", self.markup, base),
-            line("card_tax", self.tax, base * (1+(self.markup or 0)/100)),
-            amount_line, t("card_updated")))
+
+        return "\n\n".join(filter(None, (
+            self.bank, source if not self.manual and base_code != code else "",
+            f"{t('card_manual') if self.manual else t('card_reference')} · 1 {base_code} = {self.rate} {code}",
+            f"{amount:,.{decimals}f} {base_code} → {base:,.{decimals}f} {code}",
+            line("card_spread", self.markup, base),
+            line("card_tax", self.tax, base * (1 + (self.markup or 0)/100)),
+            total, t("card_updated"), t("card_privacy"))))
 
 
 def card_cost(base, code, rate, prefs):
