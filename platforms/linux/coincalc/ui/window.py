@@ -357,6 +357,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
     def _label_currency(self, col):
         locked = self.pay_mode and col.index > 0
+        col.tax_help_btn.set_visible(not self.pay_mode)
         col.entry.set_editable(not locked)
         col.entry.set_can_focus(not locked)
         if not hasattr(col, "card_box"):
@@ -879,6 +880,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._refresh_chart()
 
     def _on_col_value_changed(self, idx: int, text: str) -> None:
+        if self.pay_mode and idx > 0:
+            return
         self.settings.active_column = idx
         self.settings.last_amount = text
         self.settings.save()
