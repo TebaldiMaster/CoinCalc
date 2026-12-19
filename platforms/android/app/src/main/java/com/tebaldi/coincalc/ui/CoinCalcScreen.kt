@@ -30,6 +30,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -198,6 +200,7 @@ fun CoinCalcScreen() {
             var userSelectedChartPeriod by remember { mutableStateOf(false) }
             var pendingBottomChartSrc by remember { mutableStateOf<String?>(null) }
             var showWiseTaxHelp by remember { mutableStateOf<WiseTaxMeta?>(null) }
+            var paying by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
             var showCompactSourcesDialog by remember { mutableStateOf(false) }
             val scrollState = rememberScrollState()
             val snackbarHostState = remember { SnackbarHostState() }
@@ -287,7 +290,7 @@ fun CoinCalcScreen() {
                         continue
                     }
                     val colScale = getScaleFactor(curSettings.currencies[i], curSettings.columnScales[i])
-                    val usedRate = if (curSettings.fiatSource == "wise" && curSettings.wiseWithTax && activeCode == quoteBase) {
+                    val usedRate = if (curSettings.fiatSource == "wise" && !paying && curSettings.wiseWithTax && activeCode == quoteBase) {
                         effectiveRates[curSettings.currencies[i]] ?: r
                     } else r
                     values[i] = NativeCore.convert(values[active], usedRate, activeScale, colScale, curSettings.decimals) ?: "—"
@@ -424,7 +427,7 @@ fun CoinCalcScreen() {
                             curSettings.currencies,
                             base,
                             amt,
-                            curSettings.wiseWithTax,
+                            !paying && curSettings.wiseWithTax,
                             curSettings.autoFallbackSource,
                         )
                         var updatedSettings = curSettings
@@ -745,7 +748,7 @@ fun CoinCalcScreen() {
                         }
 
                         val wf = wiseFees[cur.code]
-                        if (settings.fiatSource == "wise" && settings.wiseWithTax && idx != settings.activeColumn && wf != null && (wf.fee > 0 || wf.feePct > 0)) {
+                        if (settings.fiatSource == "wise" && !paying && settings.wiseWithTax && idx != settings.activeColumn && wf != null && (wf.fee > 0 || wf.feePct > 0)) {
                             val activeCur = getCurrency(settings.currencies[settings.activeColumn])
                             val activeAmt = (MathEvaluator.evaluate(values.getOrNull(settings.activeColumn) ?: "0") ?: 0.0) *
                                 getScaleFactor(activeCur.code, settings.columnScales[settings.activeColumn])
@@ -937,7 +940,7 @@ fun CoinCalcScreen() {
             }
 
             val cfg = LocalConfiguration.current
-            val isCompactBar = cfg.screenWidthDp < 440
+            val isCompactBar = cfg.screenWidthDp < 700 || cfg.screenHeightDp > cfg.screenWidthDp
             val isLandscapeTwoCol = cfg.orientation == Configuration.ORIENTATION_LANDSCAPE && cfg.screenWidthDp >= 480
 
             Box(
@@ -1031,7 +1034,7 @@ fun CoinCalcScreen() {
                                         colors = ButtonDefaults.outlinedButtonColors(containerColor = cardBg),
                                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                                     ) {
-                                        Text(tr(lang, "sources_btn"), maxLines = 1, fontSize = 12.sp)
+                                        Text("👛", modifier = Modifier.semantics { contentDescription = tr(lang, "sources_popup_title") })
                                         Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.size(16.dp))
                                     }
                                 } else {
@@ -1056,6 +1059,7 @@ fun CoinCalcScreen() {
                                                 onClick = { persist(settings.copy(sourceView = "crypto")) },
                                                 label = { Text(tr(lang, "cat_crypto"), fontSize = 11.sp) },
                                             )
+                                            ModeSelector(lang, paying) { paying = it; refresh() }
                                             var expanded by remember { mutableStateOf(false) }
                                             val list = if (settings.sourceView == "fiat") kFiatProviders else kCryptoProviders
                                             val currentId = if (settings.sourceView == "fiat") settings.fiatSource else settings.cryptoSource
@@ -1139,7 +1143,7 @@ fun CoinCalcScreen() {
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
 
-                        if (settings.sourceView == "fiat" && settings.fiatSource == "wise") {
+                        if (!paying && settings.sourceView == "fiat" && settings.fiatSource == "wise") {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(
                                     checked = settings.wiseWithTax,
@@ -1413,6 +1417,7 @@ fun CoinCalcScreen() {
                                         fontWeight = FontWeight.SemiBold,
                                     )
                                 }
+                                ModeSelector(lang, paying) { paying = it; refresh() }
                                 Text(tr(lang, "source"), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Box(modifier = Modifier.fillMaxWidth()) {
                                     OutlinedButton(
@@ -1929,6 +1934,16 @@ private fun CalculatorKeypadCard(
                 Spacer(Modifier.width(6.dp))
                 Text(collapseLabel, color = fgColor, fontWeight = FontWeight.Medium)
             }
+        }
+    }
+}
+
+@Composable
+private fun ModeSelector(lang: String, paying: Boolean, select: (Boolean) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        for (pay in listOf(false, true)) {
+            FilterChip(selected = paying == pay, onClick = { if (paying != pay) select(pay) },
+                label = { Text(tr(lang, if (pay) "mode_pay" else "mode_exchange"), fontSize = 11.sp) })
         }
     }
 }
