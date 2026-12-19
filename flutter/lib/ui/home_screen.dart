@@ -918,6 +918,7 @@ class _HomeScreenState extends State<HomeScreen> {
     selected: {_paying},
     onSelectionChanged: (selection) {
       setState(() => _paying = selection.first);
+      _recalculateAll();
       dialogState?.call(() {});
       _refreshRates();
     },
@@ -1456,6 +1457,8 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Text(tr(s.language, (idx == 0) != _paying ? 'currency_origin' : 'currency_destination') +
+                (idx == 0 ? '' : ' $idx')),
             Row(
               children: [
                 SegmentedButton<String>(
