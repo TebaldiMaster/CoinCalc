@@ -578,6 +578,8 @@ fun CoinCalcScreen() {
                         modifier = Modifier.padding(14.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
+                        val role = if ((idx == 0) != paying) "currency_origin" else "currency_destination"
+                        Text(tr(lang, role) + if (idx == 0) "" else " $idx")
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             FilterChip(
                                 selected = !isCrypto(code),
