@@ -141,6 +141,10 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         src_view_box.append(self.src_crypto_btn)
         self.source_pill.append(src_view_box)
 
+        self.pay_mode = False
+        self.mode_groups = []
+        self.source_pill.append(self._mode_selector())
+
         # Fiat source selector
         self.source_dropdown = Gtk.DropDown.new_from_strings([p.name for p in PROVIDERS])
         src_idx = next((i for i, p in enumerate(PROVIDERS) if p.id == self.settings.source), 0)
@@ -309,6 +313,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         sw_box.append(self._compact_fiat_btn)
         sw_box.append(self._compact_crypto_btn)
         box.append(sw_box)
+        box.append(self._mode_selector())
 
         self._compact_src_title = Gtk.Label(xalign=0.0)
         self._compact_src_title.add_css_class("dim-label")
@@ -333,9 +338,32 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         pop.set_child(box)
         self.sources_compact_btn.set_popover(pop)
 
+    def _mode_selector(self):
+        row = Gtk.Box()
+        row.add_css_class("linked")
+        exchange = Gtk.ToggleButton()
+        pay = Gtk.ToggleButton(group=exchange)
+        exchange.set_active(True)
+        self.mode_groups.append((exchange, pay))
+        for button, paying in ((exchange, False), (pay, True)):
+            button.add_css_class("coincalc-mini-toggle")
+            button.connect("toggled", self._select_mode, paying)
+            row.append(button)
+        return row
+
+    def _select_mode(self, button, paying):
+        if not button.get_active() or paying == self.pay_mode:
+            return
+        self.pay_mode = paying
+        for group in self.mode_groups:
+            group[int(paying)].set_active(True)
+        self._update_tax_visibility()
+        self._recalculate_all()
+        self.refresh_rates()
+
     def _update_responsive_header(self) -> None:
         w = self.get_width() or self.get_default_size()[0] or 760
-        narrow = w < 640
+        narrow = w < 850 or w < self.get_height()
         self.source_pill.set_visible(not narrow)
         self.sources_compact_btn.set_visible(narrow)
 
@@ -447,13 +475,17 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._compact_fiat_dd.set_visible(is_fiat_view)
             self._compact_crypto_dd.set_visible(not is_fiat_view)
         info = PROVIDER_MAP.get(self.settings.source)
-        self.tax_check.set_visible(is_fiat_view and bool(info and info.supports_tax_option))
+        self.tax_check.set_visible(not self.pay_mode and is_fiat_view and bool(info and info.supports_tax_option))
 
     def _update_translations(self) -> None:
         lang = self.settings.language
         self.src_fiat_btn.set_label(tr(lang, "cat_fiat"))
         self.src_crypto_btn.set_label(tr(lang, "cat_crypto"))
-        self.sources_compact_btn.set_label(tr(lang, "sources_btn"))
+        self.sources_compact_btn.set_icon_name("wallet-symbolic")
+        self.sources_compact_btn.set_tooltip_text(tr(lang, "sources_popup_title"))
+        for exchange, pay in self.mode_groups:
+            exchange.set_label(tr(lang, "mode_exchange"))
+            pay.set_label(tr(lang, "mode_pay"))
         self._compact_pop_title.set_text(tr(lang, "sources_popup_title"))
         self._compact_fiat_btn.set_label(tr(lang, "cat_fiat"))
         self._compact_crypto_btn.set_label(tr(lang, "cat_crypto"))
@@ -494,7 +526,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             return
         base_w, base_h = self._simple_size
         has_scales = any(col.scale_box.get_visible() for col in self._columns)
-        has_tax_row = self.settings.source == "wise" and self.settings.wise_with_tax
+        has_tax_row = self.settings.source == "wise" and not self.pay_mode and self.settings.wise_with_tax
         if has_scales and has_tax_row:
             base_h = max(base_h, 436)
         elif has_scales:
@@ -823,7 +855,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             col.set_active(i == idx)
         self._recalculate_all()
 
-        if self.settings.source == "wise" and self.settings.wise_with_tax:
+        if self.settings.source == "wise" and not self.pay_mode and self.settings.wise_with_tax:
             if self._wise_debounce_id:
                 GLib.source_remove(self._wise_debounce_id)
             self._wise_debounce_id = GLib.timeout_add(450, self._debounced_wise_refresh)
@@ -1027,7 +1059,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             effective_rate = rate
             tax_note = ""
             tax_tip = ""
-            if self.settings.source == "wise" and self.settings.wise_with_tax and self._wise_fees:
+            if self.settings.source == "wise" and not self.pay_mode and self.settings.wise_with_tax and self._wise_fees:
                 wf = self._wise_fees.get(col.code) if active_code == self._base_currency else None
                 if wf:
                     effective_rate = wf.get("effective_rate", rate)
@@ -1093,7 +1125,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         amt = evaluate_expression(self._columns[active_idx].get_value_text()) if self._columns else 1000.0
         scale = get_scale_factor(base, self._columns[active_idx].scale_name) if self._columns else 1.0
         send_amt = (amt * scale) if (amt is not None and amt > 0) else 1000.0
-        with_tax = self.settings.wise_with_tax
+        with_tax = not self.pay_mode and self.settings.wise_with_tax
 
         auto_fallback = self.settings.auto_fallback_source
 
