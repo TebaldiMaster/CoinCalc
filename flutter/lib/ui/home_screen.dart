@@ -16,6 +16,9 @@ import '../services/logger.dart';
 import '../services/providers.dart';
 import '../services/settings_service.dart';
 import '../services/taxes.dart';
+import 'payment_editor.dart';
+import '../services/payments.dart';
+import '../services/markets.dart';
 import 'custom_date_row.dart';
 import 'markdown_dialog.dart';
 import 'settings_screen.dart';
@@ -180,6 +183,7 @@ class _HomeScreenState extends State<HomeScreen> {
       fn.addListener(() {
         if (!mounted) return;
         if (fn.hasFocus) {
+          if (_paying && idx > 0) return;
           widget.settings.activeColumn = idx;
           if (_isDesktopPlatform && widget.settings.desktopCalcBehavior == 'auto') {
             widget.settings.keypadVisible = true;
@@ -224,7 +228,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _recalculateAll() {
     final s = widget.settings;
-    final active = s.activeColumn;
+    final active = _paying ? 0 : s.activeColumn;
     final activeCode = s.currencies[active];
     final activeScale = getScaleFactor(activeCode, s.columnScales['$active']);
     final rawAmount = MathEvaluator.evaluate(_controllers[active].text);
@@ -241,7 +245,10 @@ class _HomeScreenState extends State<HomeScreen> {
         continue;
       }
       final colScale = getScaleFactor(s.currencies[i], s.columnScales['$i']);
-      var effectiveRate = rate;
+      final code = s.currencies[i];
+      var effectiveRate = _paying
+          ? cardQuote(activeCode, code, rate, s.cards[code] ?? {})?.factor ?? rate
+          : rate;
       if (s.source == 'wise' && !_paying && s.wiseWithTax && _wiseFees.containsKey(s.currencies[i]) && activeCode == _baseCurrency) {
         effectiveRate = _wiseFees[s.currencies[i]]!.effectiveRate;
       }
@@ -854,7 +861,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _applyKeypad(String token) {
-    final idx = widget.settings.activeColumn;
+    final idx = _paying ? 0 : widget.settings.activeColumn;
     final ctrl = _controllers[idx];
     if (token == 'C') {
       ctrl.clear();
@@ -925,6 +932,11 @@ class _HomeScreenState extends State<HomeScreen> {
     ],
     selected: {_paying},
     onSelectionChanged: (selection) {
+      final settings = widget.settings;
+      FocusScope.of(context).unfocus();
+      settings.activeColumn = 0;
+      settings.lastAmount = _controllers.first.text;
+      settings.save();
       setState(() => _paying = selection.first);
       _recalculateAll();
       dialogState?.call(() {});
@@ -1437,7 +1449,7 @@ class _HomeScreenState extends State<HomeScreen> {
       s.chartLineColors['${left + 1}'] = colA;
     }
 
-    s.activeColumn = left;
+    s.activeColumn = _paying ? 0 : left;
     if (left < _controllers.length) {
       s.lastAmount = _controllers[left].text;
     }
@@ -1553,7 +1565,7 @@ class _HomeScreenState extends State<HomeScreen> {
             TextField(
               controller: _controllers[idx],
               focusNode: idx < _focusNodes.length ? _focusNodes[idx] : null,
-              readOnly: _isMobilePlatform && s.mobileInputMode == 'calculator',
+              readOnly: (_paying && idx > 0) || (_isMobilePlatform && s.mobileInputMode == 'calculator'),
               showCursor: true,
               keyboardType: (_isMobilePlatform && s.mobileInputMode == 'keyboard')
                   ? TextInputType.visiblePassword
@@ -1575,6 +1587,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     : null,
               ),
               onTap: () {
+                if (_paying && idx > 0) return;
                 s.activeColumn = idx;
                 if (_isMobilePlatform && s.mobileInputMode == 'calculator') {
                   s.keypadVisible = true;
@@ -1586,12 +1599,25 @@ class _HomeScreenState extends State<HomeScreen> {
                 setState(() {});
               },
               onChanged: (val) {
+                if (_paying && idx > 0) return;
                 s.activeColumn = idx;
                 s.lastAmount = val;
                 s.save();
                 _recalculateAll();
               },
             ),
+            if (_paying && idx > 0)
+              if (markets.containsKey(cur.code) && markets.containsKey(s.currencies.first))
+                Card(child: ExpansionTile(
+                  key: ValueKey(cur.code),
+                  title: Text(s.cards[cur.code]?['brand'] ?? 'Mastercard'),
+                  subtitle: Text(tr(s.language, cardQuote(s.currencies.first, cur.code,
+                      _getPairRate(s.currencies.first, cur.code), s.cards[cur.code] ?? {})?.partial == false
+                      ? 'card_total' : 'card_partial')),
+                  childrenPadding: const EdgeInsets.all(8),
+                  children: [PaymentEditor(s, cur.code, _recalculateAll)],
+                ))
+              else Text(tr(s.language, 'card_unavailable')),
             if (_isMobilePlatform && s.mobileInputMode == 'keyboard' && isActive)
               Padding(
                 padding: const EdgeInsets.only(top: 6),

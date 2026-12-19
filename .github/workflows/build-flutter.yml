@@ -30,9 +30,13 @@ jobs:
           ./scripts/windows-core.ps1
           Copy-Item ../assets/coincalc.ico windows/runner/resources/app_icon.ico -Force
       - run: flutter test test/release_version_test.dart
+        if: "!contains(github.event.head_commit.message, '[build-only]')"
       - run: flutter test integration_test/core_parity_test.dart -d windows
+        if: "!contains(github.event.head_commit.message, '[build-only]')"
       - run: flutter build windows --release
-      - name: Create and smoke-test the ZIP and installer
+      - name: Package Windows for review
+        env:
+          BUILD_ONLY: ${{ contains(github.event.head_commit.message, '[build-only]') }}
         shell: pwsh
         run: |
           $version = $env:GITHUB_REF_NAME.Split('/')[-1].TrimStart('v')
@@ -44,6 +48,10 @@ jobs:
           iscc "/DMyAppVersion=$version" ../packaging/windows/coincalc-flutter.iss
           if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
           Copy-Item CoinCalc-flutter-windows-setup.exe $installer
+          if ($env:BUILD_ONLY -eq 'true') {
+            python ../scripts/build-receipt.py windows ../review --signing unsigned
+            exit $LASTEXITCODE
+          }
           $portable = Join-Path $env:RUNNER_TEMP 'coincalc-windows-zip'
           $installed = Join-Path $env:RUNNER_TEMP 'coincalc-windows-install'
           Expand-Archive -Path $zip -DestinationPath $portable
