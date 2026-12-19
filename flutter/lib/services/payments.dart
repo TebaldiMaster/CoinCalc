@@ -55,20 +55,23 @@ class CardQuote {
   double get factor =>
       rate * (1 + (spread ?? 0) / 100) * (1 + (tax ?? 0) / 100);
   bool get partial => spread == null || tax == null;
-  String explanation(String lang, String code, double amount, String source) {
+  String explanation(String lang, String code, double amount, String source,
+      String baseCode, String total, int decimals) {
     String t(String k) => tr(lang, k);
     final converted = amount * rate;
     String cost(double? p, double base) => p == null
         ? t('card_missing')
-        : '$p% · ${(base * p / 100).toStringAsFixed(2)} $code';
+        : '$p% · ${(base * p / 100).toStringAsFixed(decimals)} $code';
     return [
       provider,
-      '${t(manual ? "card_manual" : "card_reference")} · $rate · ${converted.toStringAsFixed(2)} $code',
-      if (!manual) source,
+      if (!manual && baseCode != code) source,
+      '${t(manual ? "card_manual" : "card_reference")} · 1 $baseCode = $rate $code',
+      '${amount.toStringAsFixed(decimals)} $baseCode → ${converted.toStringAsFixed(decimals)} $code',
       '${t("card_spread")} · ${cost(spread, converted)}',
       '${t("card_tax")} · ${cost(tax, converted * (1 + (spread ?? 0) / 100))}',
-      '${t(partial ? "card_partial" : "card_total")} · ${(amount * factor).toStringAsFixed(2)} $code',
-      t('card_updated')
+      total,
+      t('card_updated'),
+      t('card_privacy'),
     ].join('\n\n');
   }
 }

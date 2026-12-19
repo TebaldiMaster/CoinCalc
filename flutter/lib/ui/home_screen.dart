@@ -41,6 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, WiseFeeInfo> _wiseFees = {};
   String _baseCurrency = 'USD';
   String _updatedAt = '';
+  String _rateSource = '';
   bool _loading = false;
   bool _offline = false;
   ErrorReport? _lastError;
@@ -204,11 +205,14 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _loadCacheAndRefresh() async {
-    final cached = await widget.settings.loadCachedRates(widget.settings.source);
+    final source = widget.settings.source;
+    final cached = await widget.settings.loadCachedRates(source);
+    if (!mounted || source != widget.settings.source) return;
     if (cached != null) {
       _baseCurrency = (cached['base'] as String?) ?? 'USD';
       final raw = (cached['rates'] as Map<String, dynamic>?) ?? {};
       _rates = raw.map((k, v) => MapEntry(k, (v as num).toDouble()));
+      _rateSource = source;
       _updatedAt = (cached['updatedAt'] as String?) ?? '';
       _offline = true;
       _recalculateAll();
@@ -292,6 +296,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _baseCurrency = res.base;
       _rates = res.rates;
       _wiseFees = res.wiseFees;
+      _rateSource = s.source;
       _updatedAt = res.updatedAt;
       _offline = false;
       var missing = s.currencies.where((c) => !res.rates.containsKey(c)).toList();
@@ -923,6 +928,41 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   bool _paying = false;
+
+  Widget _paymentSummary(int idx) {
+    final s = widget.settings;
+    final code = s.currencies[idx];
+    final base = s.currencies.first;
+    final result = _controllers[idx].text;
+    final amount = MathEvaluator.evaluate(_controllers.first.text);
+    final quote = cardQuote(base, code, _getPairRate(base, code), s.cards[code] ?? {});
+    if (result == '—') return Text(tr(s.language, 'card_missing'));
+    if (amount == null || result.isEmpty || quote == null) return const SizedBox.shrink();
+    final label = tr(s.language, quote.partial ? 'card_partial' : 'card_total');
+    final total = '$label · $result $code';
+    final title = tr(s.language, 'card_costs');
+    return Row(children: [
+      Expanded(child: Text(total)),
+      IconButton(
+        tooltip: title,
+        icon: const Icon(Icons.help_outline),
+        onPressed: () {
+          final date = _updatedAt.isEmpty ? tr(s.language, 'card_missing')
+              : formatAppDateTime(_updatedAt, s.language, s.dateFormat, s.timeFormat);
+          final source = getProvider(_rateSource.isEmpty ? s.source : _rateSource).name;
+          final text = quote.explanation(s.language, code,
+              amount * getScaleFactor(base, s.columnScales['0']),
+              '$source · $date', base, total, s.decimals);
+          showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+            title: Text(title),
+            scrollable: true,
+            content: Text(text),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+          ));
+        },
+      ),
+    ]);
+  }
 
   Widget _modeSelector(String lang, [StateSetter? dialogState]) => SegmentedButton<bool>(
     expandedInsets: dialogState == null ? null : EdgeInsets.zero,
@@ -1640,15 +1680,15 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             if (_paying && idx > 0)
               if (markets.containsKey(cur.code) && markets.containsKey(s.currencies.first))
-                Card(child: ExpansionTile(
-                  key: ValueKey(cur.code),
-                  title: Text(s.cards[cur.code]?['brand'] ?? 'Mastercard'),
-                  subtitle: Text(tr(s.language, cardQuote(s.currencies.first, cur.code,
-                      _getPairRate(s.currencies.first, cur.code), s.cards[cur.code] ?? {})?.partial == false
-                      ? 'card_total' : 'card_partial')),
-                  childrenPadding: const EdgeInsets.all(8),
-                  children: [PaymentEditor(s, cur.code, _recalculateAll)],
-                ))
+                Column(children: [
+                  Card(child: ExpansionTile(
+                    key: ValueKey(cur.code),
+                    title: Text(s.cards[cur.code]?['brand'] ?? 'Mastercard'),
+                    childrenPadding: const EdgeInsets.all(8),
+                    children: [PaymentEditor(s, cur.code, _recalculateAll)],
+                  )),
+                  _paymentSummary(idx),
+                ])
               else Text(tr(s.language, 'card_unavailable')),
             if (_isMobilePlatform && s.mobileInputMode == 'keyboard' && isActive)
               Padding(
