@@ -50,6 +50,8 @@ from .theme import CHART_COLOR_PRESETS, ZOOM_STEPS, apply_theme
 DEFAULT_EXTRA_CURRENCIES = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "USD", "BRL"]
 
 
+from ..paths import ROOT_DIR
+
 class CoinCalcWindow(Adw.ApplicationWindow):
     """Main CoinCalc window with multi-column converter, keypad, and chart."""
 
@@ -481,7 +483,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         lang = self.settings.language
         self.src_fiat_btn.set_label(tr(lang, "cat_fiat"))
         self.src_crypto_btn.set_label(tr(lang, "cat_crypto"))
-        self.sources_compact_btn.set_icon_name("wallet-symbolic")
+        self.sources_compact_btn.set_child(Gtk.Image.new_from_file(str(ROOT_DIR / "assets" / "wallet.svg")))
         self.sources_compact_btn.set_tooltip_text(tr(lang, "sources_popup_title"))
         for exchange, pay in self.mode_groups:
             exchange.set_label(tr(lang, "mode_exchange"))
