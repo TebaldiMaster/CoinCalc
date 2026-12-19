@@ -127,6 +127,7 @@ jobs:
             adb shell monkey -p com.tebaldi.coincalc -c android.intent.category.LAUNCHER 1
             sleep 5
             adb shell pidof com.tebaldi.coincalc
+            python3 scripts/test-mode-selector.py
       - name: Record provenance and checksums
         run: python3 scripts/build-receipt.py android review --signing repository-android-keystore
       - uses: actions/upload-artifact@v4
