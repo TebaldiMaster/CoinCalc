@@ -353,10 +353,17 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             row.append(button)
         return row
 
+    def _label_currency(self, col):
+        origin = (col.index == 0) != self.pay_mode
+        label = tr(self.settings.language, "currency_origin" if origin else "currency_destination")
+        col.role_label.set_text(label if col.index == 0 else f"{label} {col.index}")
+
     def _select_mode(self, button, paying):
         if not button.get_active() or paying == self.pay_mode:
             return
         self.pay_mode = paying
+        for col in self._columns:
+            self._label_currency(col)
         for group in self.mode_groups:
             group[int(paying)].set_active(True)
         self._update_tax_visibility()
@@ -434,6 +441,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 chart_color=self._get_chart_color_for_col(idx) if idx >= 1 else CHART_COLOR_PRESETS[0][1],
                 disabled_currencies=set(currencies) - {code},
             )
+            self._label_currency(col)
             col.set_removable(n > 2)
             col.set_active(idx == self.settings.active_column)
             self._columns.append(col)

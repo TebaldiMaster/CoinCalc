@@ -102,6 +102,8 @@ class CurrencyColumn(Gtk.Box):
         self.remove_btn.add_css_class("circular")
         self.remove_btn.connect("clicked", lambda _b: self._on_remove(self.index))
         cat_row.append(self.remove_btn)
+        self.role_label = Gtk.Label(xalign=0, wrap=True)
+        self.append(self.role_label)
         self.append(cat_row)
 
         # Currency selector row
