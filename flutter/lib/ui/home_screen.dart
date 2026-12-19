@@ -251,7 +251,10 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() {});
   }
 
+  int _quoteRequest = 0;
+
   Future<void> _refreshRates() async {
+    final request = ++_quoteRequest;
     final s = widget.settings;
     final base = s.currencies[s.activeColumn];
     final rawAmt = MathEvaluator.evaluate(_controllers[s.activeColumn].text) ?? 1000.0;
@@ -269,6 +272,7 @@ class _HomeScreenState extends State<HomeScreen> {
         withTax: !_paying && s.wiseWithTax,
         autoFallback: s.autoFallbackSource,
       );
+      if (!mounted || request != _quoteRequest) return;
       if (res.usedFiatSource != null && res.usedFiatSource != s.source) {
         s.source = res.usedFiatSource!;
         await s.save();
@@ -277,6 +281,7 @@ class _HomeScreenState extends State<HomeScreen> {
         s.cryptoSource = res.usedCryptoSource!;
         await s.save();
       }
+      if (!mounted || request != _quoteRequest) return;
       _baseCurrency = res.base;
       _rates = res.rates;
       _wiseFees = res.wiseFees;
@@ -311,6 +316,7 @@ class _HomeScreenState extends State<HomeScreen> {
       await s.saveCachedRates(s.source, res.base, res.rates, res.updatedAt);
       _recalculateAll();
     } catch (e) {
+      if (!mounted || request != _quoteRequest) return;
       await SessionLogger.log('FETCH_ERR', e.toString());
       _offline = true;
       _lastError = ErrorReport(
@@ -322,8 +328,10 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       if (mounted) WidgetsBinding.instance.addPostFrameCallback((_) => _showErrorDialog());
     } finally {
-      if (mounted) setState(() => _loading = false);
-      _refreshHistory();
+      if (mounted && request == _quoteRequest) {
+        setState(() => _loading = false);
+        _refreshHistory();
+      }
     }
   }
 
