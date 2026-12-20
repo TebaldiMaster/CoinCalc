@@ -333,6 +333,9 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         sw_box.append(self._compact_crypto_btn)
         sw_box.set_homogeneous(True)
         box.append(sw_box)
+        self.crypto_notice = Gtk.Label(wrap=True)
+        self.crypto_notice.set_visible(False)
+        box.append(self.crypto_notice)
 
         self._compact_fiat_dd = Gtk.DropDown.new_from_strings([p.name for p in PROVIDERS])
         self._compact_fiat_dd.set_selected(self.source_dropdown.get_selected())
@@ -405,6 +408,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         if eligible:
             col.card_box.set_label(tr(self.settings.language, "card_costs"))
             col.card_box.set_child(PaymentEditor(self.settings, col.code, self._recalculate_all))
+        col.crypto_btn.set_sensitive(not self.pay_mode)
         origin = (col.index == 0) != self.pay_mode
         label = tr(self.settings.language, "currency_origin" if origin else "currency_destination")
         col.role_label.set_text(label if col.index == 0 else f"{label} {col.index}")
@@ -412,7 +416,26 @@ class CoinCalcWindow(Adw.ApplicationWindow):
     def _select_mode(self, button, paying):
         if not button.get_active() or paying == self.pay_mode:
             return
+        msg = tr(self.settings.language, "crypto_exchange_only")
+        if paying and any(is_crypto(code) for code in self.settings.currencies):
+            for group in self.mode_groups:
+                group[0].set_active(True)
+            self._toast_overlay.add_toast(Adw.Toast.new(msg))
+            return
         self.pay_mode = paying
+        self.crypto_notice.set_visible(paying)
+        if paying:
+            self._toast_overlay.add_toast(Adw.Toast.new(msg))
+        for btn in (self.src_crypto_btn, self._compact_crypto_btn):
+            btn.set_sensitive(not paying)
+            btn.set_tooltip_text(msg if paying else None)
+        fiat = paying or self.settings.source_view != "crypto"
+        self._forcing_view = True
+        try:
+            (self.src_fiat_btn if fiat else self.src_crypto_btn).set_active(True)
+            (self._compact_fiat_btn if fiat else self._compact_crypto_btn).set_active(True)
+        finally:
+            self._forcing_view = False
         self.settings.active_column = 0
         self.settings.last_amount = self._columns[0].get_value_text()
         for col in self._columns:
@@ -533,7 +556,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._refresh_chart()
 
     def _update_tax_visibility(self) -> None:
-        is_fiat_view = self.settings.source_view != "crypto"
+        is_fiat_view = self.pay_mode or self.settings.source_view != "crypto"
         self.source_dropdown.set_visible(is_fiat_view)
         self.crypto_source_dropdown.set_visible(not is_fiat_view)
         if hasattr(self, "_compact_fiat_dd"):
@@ -551,6 +574,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         for exchange, pay in self.mode_groups:
             exchange.set_label(tr(lang, "mode_exchange"))
             pay.set_label(tr(lang, "mode_pay"))
+        self.crypto_notice.set_text(tr(lang, "crypto_exchange_only"))
         self._compact_pop_title.set_text(tr(lang, "financial_mode"))
         self._compact_fiat_btn.set_label(tr(lang, "cat_fiat"))
         self._compact_crypto_btn.set_label(tr(lang, "cat_crypto"))
@@ -639,6 +663,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
     def _on_source_view_toggled(self, btn: Gtk.ToggleButton, view: str) -> None:
         if not btn.get_active():
+            return
+        if getattr(self, "_forcing_view", False) or self.pay_mode:
             return
         self.settings.source_view = view
         self._syncing_header_sources = True
@@ -892,12 +918,10 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._label_currency(col)
         self.settings.column_scales.pop(str(idx), None)
         self._chart_source_override = None
-        if is_crypto(code):
-            self.settings.source_view = "crypto"
-            self.src_crypto_btn.set_active(True)
-        else:
-            self.settings.source_view = "fiat"
-            self.src_fiat_btn.set_active(True)
+        if not self.pay_mode:
+            crypto = is_crypto(code)
+            self.settings.source_view = "crypto" if crypto else "fiat"
+            (self.src_crypto_btn if crypto else self.src_fiat_btn).set_active(True)
         # If Crypto -> Fiat created identical pair (e.g. USD & USD) in Advanced mode,
         # collapse automatically back to Simple mode instead of failing chart history.
         if (
