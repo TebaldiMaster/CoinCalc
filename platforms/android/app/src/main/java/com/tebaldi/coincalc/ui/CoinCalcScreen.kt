@@ -202,6 +202,7 @@ fun CoinCalcScreen() {
             var pendingBottomChartSrc by remember { mutableStateOf<String?>(null) }
             var showWiseTaxHelp by remember { mutableStateOf<WiseTaxMeta?>(null) }
             var paying by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            val sourceCategory = if (paying) "fiat" else settings.sourceView
             var showCompactSourcesDialog by remember { mutableStateOf(false) }
             val scrollState = rememberScrollState()
             val snackbarHostState = remember { SnackbarHostState() }
@@ -487,7 +488,12 @@ fun CoinCalcScreen() {
             }
 
             fun selectMode(pay: Boolean) {
+                if (pay && settings.currencies.any { isCrypto(it) }) {
+                    android.widget.Toast.makeText(ctx, tr(lang, "crypto_exchange_only"), android.widget.Toast.LENGTH_LONG).show()
+                    return
+                }
                 paying = pay
+                if (pay) android.widget.Toast.makeText(ctx, tr(lang, "crypto_exchange_only"), android.widget.Toast.LENGTH_SHORT).show()
                 val next = settings.copy(activeColumn = 0, lastAmount = values.firstOrNull().orEmpty())
                 persist(next)
                 recalculate(next)
@@ -621,7 +627,7 @@ fun CoinCalcScreen() {
                             )
                             Spacer(Modifier.width(4.dp))
                             FilterChip(
-                                selected = isCrypto(code),
+                                enabled = !paying, selected = isCrypto(code),
                                 onClick = {
                                     if (!isCrypto(code)) {
                                         val taken = settings.currencies.filterIndexed { i, _ -> i != idx }.toSet()
@@ -1083,7 +1089,7 @@ fun CoinCalcScreen() {
                 }
 
                 val wiseTaxOption: @Composable () -> Unit = {
-                    if (!paying && settings.sourceView == "fiat" && settings.fiatSource == "wise") {
+                    if (!paying && sourceCategory == "fiat" && settings.fiatSource == "wise") {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
                                 checked = settings.wiseWithTax,
@@ -1133,12 +1139,12 @@ fun CoinCalcScreen() {
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                         ) {
-                                            CategorySelector(lang, settings.sourceView) { persist(settings.copy(sourceView = it)) }
+                                            CategorySelector(lang, sourceCategory, paying) { persist(settings.copy(sourceView = it)) }
                                             ModeSelector(lang, paying) { selectMode(it) }
                                             wiseTaxOption()
                                             var expanded by remember { mutableStateOf(false) }
-                                            val list = if (settings.sourceView == "fiat") kFiatProviders else kCryptoProviders
-                                            val currentId = if (settings.sourceView == "fiat") settings.fiatSource else settings.cryptoSource
+                                            val list = if (sourceCategory == "fiat") kFiatProviders else kCryptoProviders
+                                            val currentId = if (sourceCategory == "fiat") settings.fiatSource else settings.cryptoSource
                                             Box {
                                                 TextButton(onClick = { expanded = true }) {
                                                     Text(
@@ -1157,7 +1163,7 @@ fun CoinCalcScreen() {
                                                         DropdownMenuItem(
                                                             text = { Text(p.name) },
                                                             onClick = {
-                                                                val next = if (settings.sourceView == "fiat") {
+                                                                val next = if (sourceCategory == "fiat") {
                                                                     settings.copy(fiatSource = p.id)
                                                                 } else {
                                                                     settings.copy(cryptoSource = p.id)
@@ -1456,8 +1462,8 @@ fun CoinCalcScreen() {
                 // Compact sources pop-up when portrait width is narrow
                 if (showCompactSourcesDialog) {
                     var srcDropOpen by remember { mutableStateOf(false) }
-                    val list = if (settings.sourceView == "fiat") kFiatProviders else kCryptoProviders
-                    val curId = if (settings.sourceView == "fiat") settings.fiatSource else settings.cryptoSource
+                    val list = if (sourceCategory == "fiat") kFiatProviders else kCryptoProviders
+                    val curId = if (sourceCategory == "fiat") settings.fiatSource else settings.cryptoSource
                     AlertDialog(
                         onDismissRequest = { showCompactSourcesDialog = false },
                         containerColor = opaqueSurface,
@@ -1469,8 +1475,9 @@ fun CoinCalcScreen() {
                             ) {
                                 Text(tr(lang, "financial_mode"), style = MaterialTheme.typography.titleMedium)
                                 WalletSwitch(lang, "mode_exchange", "mode_pay", paying) { selectMode(it) }
+                                if (paying) Text(tr(lang, "crypto_exchange_only"), style = MaterialTheme.typography.bodySmall)
                                 Text(tr(lang, "quote_source_title"), style = MaterialTheme.typography.titleMedium)
-                                WalletSwitch(lang, "cat_fiat", "cat_crypto", settings.sourceView == "crypto") {
+                                WalletSwitch(lang, "cat_fiat", "cat_crypto", sourceCategory == "crypto", paying) {
                                     persist(settings.copy(sourceView = if (it) "crypto" else "fiat"))
                                 }
                                 Box(modifier = Modifier.fillMaxWidth()) {
@@ -1493,7 +1500,7 @@ fun CoinCalcScreen() {
                                                 text = { Text(p.name) },
                                                 onClick = {
                                                     srcDropOpen = false
-                                                    val next = if (settings.sourceView == "fiat") {
+                                                    val next = if (sourceCategory == "fiat") {
                                                         settings.copy(fiatSource = p.id)
                                                     } else {
                                                         settings.copy(cryptoSource = p.id)
@@ -1643,7 +1650,7 @@ fun CoinCalcScreen() {
                     var showFailIssuePrompt by remember { mutableStateOf(false) }
 
                     fun buildCurrentReportBody(): String {
-                        val activeSrc = if (settings.sourceView == "crypto") settings.cryptoSource else settings.fiatSource
+                        val activeSrc = if (sourceCategory == "crypto") settings.cryptoSource else settings.fiatSource
                         val summary = if (errorIsCrash) tr(lang, "crash_dialog_title") else msg.lineSequence().firstOrNull().orEmpty()
                         val fullDetails = listOf(msg, errorExtraLogs).filter { it.isNotBlank() }.joinToString("\n\n")
                         return buildErrorReportBody(
@@ -2006,22 +2013,22 @@ private fun ModeSelector(lang: String, paying: Boolean, select: (Boolean) -> Uni
 }
 
 @Composable
-private fun CategorySelector(lang: String, category: String, select: (String) -> Unit) {
+private fun CategorySelector(lang: String, category: String, paying: Boolean, select: (String) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (source in listOf("fiat", "crypto")) {
-            FilterChip(selected = category == source, onClick = { select(source) },
+            FilterChip(enabled = !paying || source == "fiat", selected = category == source, onClick = { select(source) },
                 label = { Text(tr(lang, "cat_$source"), fontSize = 11.sp) })
         }
     }
 }
 
 @Composable
-private fun WalletSwitch(lang: String, left: String, right: String, second: Boolean, select: (Boolean) -> Unit) {
+private fun WalletSwitch(lang: String, left: String, right: String, second: Boolean, lockSecond: Boolean = false, select: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         for (choice in listOf(false, true)) {
             FilterChip(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
-                selected = second == choice,
+                enabled = !choice || !lockSecond, selected = second == choice,
                 onClick = { if (choice != second) select(choice) },
                 label = {
                     Text(tr(lang, if (choice) right else left), modifier = Modifier.fillMaxWidth(),
