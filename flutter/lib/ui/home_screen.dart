@@ -548,7 +548,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (chosen != null) {
       widget.settings.currencies[index] = chosen;
       widget.settings.columnScales.remove('$index');
-      widget.settings.sourceView = isCrypto(chosen) ? 'crypto' : 'fiat';
+      if (!_paying) widget.settings.sourceView = isCrypto(chosen) ? 'crypto' : 'fiat';
       await widget.settings.save();
       _recalculateAll();
       _refreshRates();
@@ -974,6 +974,16 @@ class _HomeScreenState extends State<HomeScreen> {
     selected: {_paying},
     onSelectionChanged: (selection) {
       final settings = widget.settings;
+      if (selection.first && settings.currencies.any(isCrypto)) {
+        showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+          content: Text(tr(lang, 'crypto_exchange_only')),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+        ));
+        return;
+      }
+      if (selection.first && dialogState == null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(lang, 'crypto_exchange_only'))));
+      }
       FocusScope.of(context).unfocus();
       settings.activeColumn = 0;
       settings.lastAmount = _controllers.first.text;
@@ -999,6 +1009,7 @@ class _HomeScreenState extends State<HomeScreen> {
             children: [
               Text(tr(lang, 'financial_mode'), textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.titleMedium),
               _modeSelector(lang, setDlg),
+              if (_paying) Text(tr(lang, 'crypto_exchange_only')),
               const SizedBox(height: 12),
               Text(tr(lang, 'quote_source_title'), textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.titleMedium),
               SegmentedButton<String>(
@@ -1006,9 +1017,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 showSelectedIcon: false,
                 segments: [
                   ButtonSegment(value: 'fiat', label: Text(tr(lang, 'cat_fiat'))),
-                  ButtonSegment(value: 'crypto', label: Text(tr(lang, 'cat_crypto'))),
+                  ButtonSegment(value: 'crypto', enabled: !_paying, label: Text(tr(lang, 'cat_crypto'))),
                 ],
-                selected: {s.sourceView},
+                selected: {_paying ? 'fiat' : s.sourceView},
                 onSelectionChanged: (sel) {
                   s.sourceView = sel.first;
                   s.save();
@@ -1018,11 +1029,11 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
-                key: ValueKey(s.sourceView),
+                key: ValueKey(_paying ? 'fiat' : s.sourceView),
                 isExpanded: true,
-                initialValue: s.sourceView == 'crypto' ? s.cryptoSource : s.source,
+                initialValue: !_paying && s.sourceView == 'crypto' ? s.cryptoSource : s.source,
                 decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
-                items: (s.sourceView == 'crypto' ? kCryptoProviders : kProviders)
+                items: (!_paying && s.sourceView == 'crypto' ? kCryptoProviders : kProviders)
                     .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
                     .toList(),
                 onChanged: (v) {
@@ -1031,7 +1042,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     _chartSourceOverride = null;
                     s.chartSource = '';
                   }
-                  if (s.sourceView == 'crypto') {
+                  if (!_paying && s.sourceView == 'crypto') {
                     s.cryptoSource = v;
                     s.save();
                     Navigator.pop(ctx);
@@ -1150,9 +1161,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           showSelectedIcon: false,
                           segments: [
                             ButtonSegment(value: 'fiat', label: Text(tr(lang, 'cat_fiat'))),
-                            ButtonSegment(value: 'crypto', label: Text(tr(lang, 'cat_crypto'))),
+                            ButtonSegment(value: 'crypto', enabled: !_paying, label: Text(tr(lang, 'cat_crypto'))),
                           ],
-                          selected: {s.sourceView},
+                          selected: {_paying ? 'fiat' : s.sourceView},
                           onSelectionChanged: (sel) {
                             s.sourceView = sel.first;
                             s.save();
@@ -1162,7 +1173,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(width: 8),
                         _modeSelector(lang),
                         DropdownButtonHideUnderline(
-                          child: s.sourceView == 'crypto'
+                          child: !_paying && s.sourceView == 'crypto'
                               ? DropdownButton<String>(
                                   value: s.cryptoSource,
                                   items: kCryptoProviders
@@ -1557,7 +1568,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   showSelectedIcon: false,
                   segments: [
                     ButtonSegment(value: 'fiat', label: Text(tr(s.language, 'cat_fiat'))),
-                    ButtonSegment(value: 'crypto', label: Text(tr(s.language, 'cat_crypto'))),
+                    ButtonSegment(value: 'crypto', enabled: !_paying, label: Text(tr(s.language, 'cat_crypto'))),
                   ],
                   selected: {isCrypto(s.currencies[idx]) ? 'crypto' : 'fiat'},
                   onSelectionChanged: (sel) {
