@@ -28,6 +28,10 @@ void main() => test('The help shows the result of the Rust core', () async {
       ]);
       const info = WiseFeeInfo(fee: 0, feePct: 4.511, send: 1000, received: 168.98, effectiveRate: 0.16897559);
       expect(wiseCosts('BRL', 'USD', 250, 0.176958, info, 'pt_BR', '')!.$1, 'Taxas da Wise + IOF: -11.28 BRL / -2.00 USD (-4.51%)');
+      expect([
+        for (final (base, target) in [('BRL', 'USD'), ('USD', 'BRL'), ('AED', 'USD'), ('USD', 'AED'), ('MXN', 'USD'), ('USD', 'MXN'), ('INR', 'USD'), ('USD', 'INR'), ('MXN', 'BRL'), ('TRY', 'USD'), ('USD', 'EUR')])
+          getWiseTaxMeta(base, target, 'en').shortTag.replaceFirst('Wise fees', '')
+      ], [' + IOF', ' + IOF', ' + VAT', '', ' + IVA', '', ' + GST', '', ' + IVA', '', '']);
       expect([shortRate('0.9339684318670028953021387877'), shortRate('5.50'), shortRate('15000'), shortRate('0.0000012')],
           ['0.93396843', '5.5', '15000', '0.0000012']);
     });
