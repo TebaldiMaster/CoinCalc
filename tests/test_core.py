@@ -323,6 +323,7 @@ class TestErrorsAndUpdater(unittest.TestCase):
         # Log sanitization, 7-day auto-pruning & crash persistence
         sanitized = cc_logger.sanitize_log_text(f"{Path.home()}/secret\nnext")
         self.assertNotIn(str(Path.home()), sanitized)
+        self.assertEqual(cc_logger.sanitize_log_text("uri=https://x/?a=1&sendAmount=12.5&b=2, sendAmount=9"), "uri=https://x/?a=1&sendAmount=[redacted]&b=2, sendAmount=[redacted]")
         old_data_dir = cc_logger.DATA_DIR
         old_log_file = cc_logger.PERSIST_LOG_FILE
         old_crash_file = cc_logger.CRASH_FILE

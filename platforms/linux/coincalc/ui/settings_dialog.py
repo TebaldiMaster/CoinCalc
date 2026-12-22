@@ -504,6 +504,15 @@ class SettingsDialog(Adw.PreferencesWindow):
         license_row.connect("activated", self._on_open_license)
         help_group.add(license_row)
 
+        privacy_row = Adw.ActionRow(
+            title=tr(lang, "help_privacy"),
+            icon_name="security-high-symbolic",
+            activatable=True,
+        )
+        privacy_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        privacy_row.connect("activated", self._on_open_privacy)
+        help_group.add(privacy_row)
+
         # 6. Changelog
         changelog_row = Adw.ActionRow(
             title=tr(lang, "help_changelog"),
@@ -1050,6 +1059,12 @@ class SettingsDialog(Adw.PreferencesWindow):
         except Exception:
             text = "LICENSE file not found."
         self._show_text_window(tr(lang, "help_license"), text)
+
+    def _on_open_privacy(self, _row: Adw.ActionRow) -> None:
+        lang = self.settings.language
+        name = "privacy.md" if lang == "en" else f"privacy.{lang.replace('_', '-')}.md"
+        text = (ROOT_DIR / "docs" / name).read_text(encoding="utf-8")
+        self._show_markdown_window(tr(lang, "help_privacy"), text)
 
     def _on_open_changelog(self, _row: Adw.ActionRow) -> None:
         lang = self.settings.language

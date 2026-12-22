@@ -1,6 +1,8 @@
+🌐 **English** | [Português (Brasil)](privacy.pt-BR.md) | [Español](privacy.es.md) | [Deutsch](privacy.de.md) | [Français](privacy.fr.md) | [日本語](privacy.ja.md)
+
 # CoinCalc privacy policy
 
-Applies to the CoinCalc 0.5.3 apps. Updated on 2026-12-22. [Português](privacy.pt-BR.md)
+Applies to the CoinCalc 0.5.3 apps. Updated on 2026-12-22.
 
 CoinCalc has no account, ads, or usage tracking. It never needs your card number. Do not type it anywhere in the app.
 
@@ -15,14 +17,12 @@ You can remove this data by clearing the app data or deleting its data folder.
 
 ## What the app sends
 
-Each service below receives your IP address, as with any internet connection, and most requests include the app name and version.
+Each service below receives your IP address, as with any internet connection. Most requests include the app name and version.
 
-| Service | When | What it receives |
-| --- | --- | --- |
-| Quote and chart sources (Yahoo Finance, AwesomeAPI, Frankfurter, Banco Central do Brasil, Bank of Canada, ExchangeRate-API, CoinGecko, Binance, Kraken) | When quotes or charts are updated | Currencies, and dates or period |
-| Wise | Only when you select Wise | Currencies and an amount: 1,000, or the amount you typed in the case below |
-| GitHub | When looking for app updates or a new tariff catalog | The file requested. Catalog files are split by currency, so GitHub can tell the currency, but not the issuer or the card |
-| Formspree | Only when you press Send in a feedback or error form | Your message, your email if you give one, the app version, and the system. Error reports also include the source, the currencies, and the recent log |
+- **Quote and chart sources** (Yahoo Finance, AwesomeAPI, Frankfurter, Banco Central do Brasil, Bank of Canada, ExchangeRate-API, CoinGecko, Binance, Kraken): when quotes or charts are updated. They receive the currencies, and the dates or period.
+- **Wise:** only when you select it. It receives the currencies and an amount: 1,000, or the amount you typed in the case described below.
+- **GitHub:** when the app looks for updates or a new tariff catalog. It receives the name of the file requested. The catalog is split by currency, so GitHub can tell the currency, but not the issuer or the card.
+- **Formspree:** only when you press Send in a feedback or error form. It receives your message, your email if you give one, the app version, and the system. Error reports also include the source, the currencies, and the recent log.
 
 ## The amount sent to Wise
 
@@ -32,7 +32,7 @@ In **Settings → App behavior → Exchange rates** you can choose to be asked f
 
 ## Logs in error reports
 
-Error reports include the recent log. The app replaces the path of your user folder, but does not remove anything else from it. The log lists sources, currencies, and error messages. On Windows, an error message can include the address of the failed request, which in rare cases contains the amount sent to Wise. When you open a GitHub issue from the app, emails are also removed.
+The log lists sources, currencies, and error messages. The app hides the path of your user folder and the amount sent to Wise, but removes nothing else. When you open a GitHub issue from the app, emails are also hidden.
 
 ## Your choices
 

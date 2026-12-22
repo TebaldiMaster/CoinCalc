@@ -43,7 +43,7 @@ Stabile Versionen eignen sich für den täglichen Gebrauch. Experimentelle Versi
 
 Die Tabelle enthält auch ältere Pakete. Die offizielle Verteilung der v0.5.2.1 für macOS und iOS steht noch aus. Die verlinkten Release-Seiten enthalten für v0.5.2.1 Installationshinweise und SHA-256-Prüfsummen.
 
-Der gemeinsame Rust-Kern stellt die versionierte C-ABI 1.2 bereit. Linux nutzt GTK und Python, Android Jetpack Compose und Kotlin. Windows, macOS und iOS nutzen Flutter und Dart. v0.5.3 ist in Entwicklung und ergänzt die Modi Wechseln und Zahlen mit einem Katalog der Kartentarife. [Datenschutzerklärung (Englisch)](privacy.md). [Entwicklungsbranches und Repository-Struktur](../docs/repository-layout.md).
+Der gemeinsame Rust-Kern stellt die versionierte C-ABI 1.2 bereit. Linux nutzt GTK und Python, Android Jetpack Compose und Kotlin. Windows, macOS und iOS nutzen Flutter und Dart. v0.5.3 ist in Entwicklung und ergänzt die Modi Wechseln und Zahlen mit einem Katalog der Kartentarife. [Datenschutzerklärung](privacy.de.md). [Entwicklungsbranches und Repository-Struktur](../docs/repository-layout.md).
 
 ## Funktionen
 

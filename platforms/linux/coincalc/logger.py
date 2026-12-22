@@ -34,7 +34,7 @@ def sanitize_log_text(text: str) -> str:
     home = str(Path.home())
     if home and len(home) > 1:
         cleaned = cleaned.replace(home, "~")
-    return cleaned
+    return re.sub(r"(?<=sendAmount=)[^&\s]+", "[redacted]", cleaned)
 
 
 def set_log_format(lang: str, date_format: str = "auto", time_format: str = "auto") -> None:
