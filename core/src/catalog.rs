@@ -254,7 +254,9 @@ fn terms(
 
 pub fn card_records(header: &str, data: &str) -> Result<String> {
     let header: Vec<_> = header.split('\t').collect();
-    let [purchase, billing, market, now, tolerance, spread, tax, reference] = header[..] else {
+    let [purchase, billing, market, now, tolerance, quote_days, spread, tax, reference] =
+        header[..]
+    else {
         return Err(Error::Invalid);
     };
     let data: Value = serde_json::from_str(data).map_err(|_| Error::Invalid)?;
@@ -273,7 +275,9 @@ pub fn card_records(header: &str, data: &str) -> Result<String> {
                 .iter()
                 .map(|step| format!("official\t{}", step.join("\t"))),
         );
-        lines.push(format!("validity\t{market}\t{now}\t3\t{reference}"));
+        lines.push(format!(
+            "validity\t{market}\t{now}\t{quote_days}\t{reference}"
+        ));
 
         // The core has no fixed fees, so a rule with one has an unknown cost.
         let percent = match field(&model["markup_mode"])? {
@@ -499,7 +503,7 @@ mod tests {
     }
 
     fn buy(data: &Value, pair: &str, entered: &str, extra: &[&str]) -> Vec<String> {
-        let header = format!("{pair}\tBR\t2026-12-22T15:00\t3\t{entered}");
+        let header = format!("{pair}\tBR\t2026-12-22T15:00\t3\t3\t{entered}");
         let records = card_records(&header, &data.to_string()).unwrap();
         let mut lines: Vec<_> = records.lines().collect();
         lines.extend(extra);
@@ -606,9 +610,21 @@ mod tests {
             &["missing\tmarkup\trevoked\t2026-12-20", "total\t103.50\tBRL"],
         );
         assert!(!result.iter().any(|l| l.starts_with("net")));
+        // The deadlines of the quote and of the tariff are independent.
+        let header = "USD\tBRL\tBR\t2026-12-22T15:00\t7\t5\t\t\t0";
+        let records = card_records(header, &data.to_string()).unwrap();
+        for line in [
+            "validity\tBR\t2026-12-22T15:00\t5\t0",
+            "terms\tBR\t2026-12-22T15:00\t7",
+        ] {
+            assert!(
+                records.lines().any(|l| l == line),
+                "{line:?} in {records:#?}"
+            );
+        }
         // Text from the catalog cannot add a record.
         data["rule"]["valid_until"] = json!("2026-12-31\nrevoked\tiof\t2026-01-01");
-        let header = "USD\tBRL\tBR\t2026-12-22T15:00\t3\t\t\t0";
+        let header = "USD\tBRL\tBR\t2026-12-22T15:00\t3\t5\t\t\t0";
         assert_eq!(card_records(header, &data.to_string()), Err(Error::Invalid));
     }
 }
