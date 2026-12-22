@@ -214,7 +214,8 @@ fun CoinCalcScreen() {
             var showFailures by remember { mutableStateOf(false) }
             // Chosen by the person, until the refresh button or the end of the app.
             var stayOffline by rememberSaveable { mutableStateOf(false) }
-            var incident by remember { mutableStateOf<Pair<String, JSONObject>?>(null) }
+            // The label of the card and the incident. It is shown once, so it must survive a restart of the screen.
+            var incident by rememberSaveable { mutableStateOf<Pair<String, String>?>(null) }
             var damagedCopies by remember { mutableStateOf<List<Catalog.Copy>?>(null) }
             var askCopies by rememberSaveable { mutableStateOf(true) } // until closed, also if the screen restarts
             var chartReport by remember { mutableStateOf<String?>(null) }
@@ -2194,10 +2195,11 @@ fun CoinCalcScreen() {
                     updateQuestion == null && errorMsg == null && damagedCopies == null
                 LaunchedEffect(free, settings.cards, settings.currencies, catalogVersion) {
                     if (free && incident == null) incident = settings.currencies.drop(1).firstNotNullOfOrNull { code ->
-                        cardInUse(code, settings.cards)?.let { card -> Catalog.incident(card.rules)?.let { card.label to it } }
+                        cardInUse(code, settings.cards)?.let { card -> Catalog.incident(card.rules)?.let { card.label to it.toString() } }
                     }
                 }
-                incident?.let { (label, found) ->
+                incident?.let { (label, saved) ->
+                    val found = JSONObject(saved)
                     val code = found.getString("error_code")
                     val text = if (found.getString("failure_class") == "confirmed_revocation") {
                         "${tr(lang, "incident_revoked")} ${tr(lang, "card_enter_manual")}"
