@@ -199,6 +199,7 @@ Future<QuoteResult> fetchRates({
   final rates = <String, double>{base: 1.0};
   final wiseFees = <String, WiseFeeInfo>{};
 
+  Object? failure;
   if (source == 'wise') {
     Future<Map<String, dynamic>?> queryWise(String tgt, double qAmt) async {
       try {
@@ -209,7 +210,8 @@ Future<QuoteResult> fetchRates({
         final wise = providers.cast<Map<String, dynamic>>().where((p) => p['alias'] == 'wise').toList();
         if (wise.isEmpty || ((wise.first['quotes'] as List?) ?? []).isEmpty) return null;
         return (wise.first['quotes'] as List).first as Map<String, dynamic>;
-      } catch (_) {
+      } catch (e) {
+        failure = e;
         return null;
       }
     }
@@ -238,6 +240,7 @@ Future<QuoteResult> fetchRates({
         effectiveRate: effRate,
       );
     }
+    if (rates.length == 1 && targets.any((t) => t != base)) throw failure ?? Exception('Wise returned no quotes');
     return QuoteResult(base: base, rates: rates, updatedAt: _nowFormatted(), wiseFees: wiseFees);
   }
 
@@ -287,7 +290,9 @@ Future<QuoteResult> fetchRates({
             rates[t] = double.parse(data[key]['bid'].toString());
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        if (rates.length == 1) rethrow;
+      }
     }
     return QuoteResult(base: base, rates: rates, updatedAt: _nowFormatted());
   }
@@ -346,6 +351,7 @@ Future<QuoteResult> fetchRates({
 Future<Map<String, double>> _fetchCryptoUsd(String cryptoSource, List<String> cryptoCodes) async {
   if (cryptoCodes.isEmpty) return {};
   final out = <String, double>{};
+  Object? failure;
   if (cryptoSource == 'coingecko') {
     final ids = cryptoCodes.map((c) => getCurrency(c).coingeckoId).where((id) => id.isNotEmpty).join(',');
     if (ids.isNotEmpty) {
@@ -367,7 +373,9 @@ Future<Map<String, double>> _fetchCryptoUsd(String cryptoSource, List<String> cr
       try {
         final data = await _getJson('https://api.binance.com/api/v3/ticker/price?symbol=${c}USDT');
         if (data['price'] != null) out[c] = double.parse(data['price'].toString());
-      } catch (_) {}
+      } catch (e) {
+        failure = e;
+      }
     }
   } else if (cryptoSource == 'yahoo_crypto') {
     for (final c in cryptoCodes) {
@@ -376,9 +384,12 @@ Future<Map<String, double>> _fetchCryptoUsd(String cryptoSource, List<String> cr
         final res = (_mapGet(_mapGet(data, 'chart'), 'result') as List?) ?? [];
         final price = res.isNotEmpty ? _mapGet(_mapGet(res.first, 'meta'), 'regularMarketPrice') : null;
         if (price != null) out[c] = (price as num).toDouble();
-      } catch (_) {}
+      } catch (e) {
+        failure = e;
+      }
     }
   }
+  if (failure != null && out.isEmpty) throw failure;
   return out;
 }
 
@@ -447,14 +458,20 @@ Future<QuoteResult> fetchCombinedRates({
 
   final cryptoCandidates = [cryptoSource, if (autoFallback) ...['coingecko', 'binance', 'yahoo_crypto'].where((s) => s != cryptoSource)];
   var cryptoUsd = <String, double>{};
+  Object? cryptoErr;
   for (final cc in cryptoCandidates) {
-    final prices = await _fetchCryptoUsd(cc, cryptoCodes);
-    if (cryptoCodes.every((c) => prices.containsKey(c)) || !autoFallback) {
-      cryptoUsd = prices;
-      usedCrypto = cc;
-      break;
+    try {
+      final prices = await _fetchCryptoUsd(cc, cryptoCodes);
+      if (prices.length > cryptoUsd.length) {
+        cryptoUsd = prices;
+        usedCrypto = cc;
+      }
+      if (cryptoCodes.every(cryptoUsd.containsKey)) break;
+    } catch (e) {
+      cryptoErr = e;
     }
   }
+  if (cryptoUsd.isEmpty) throw cryptoErr ?? Exception('Unable to fetch crypto prices');
   usdPer.addAll(cryptoUsd);
 
   final activeUsd = usdPer[activeCode];

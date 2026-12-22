@@ -5,13 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/catalog.dart';
 import '../services/changelog_utils.dart';
-import '../services/date_time_format.dart';
 import '../services/i18n.dart';
 import '../services/logger.dart';
 import '../services/payments.dart';
 import '../services/providers.dart';
 import '../services/settings_service.dart';
 import 'markdown_dialog.dart';
+import 'update_dialogs.dart';
 
 const List<int> kBgPresets = [
   0xFFFAFAFA,
@@ -167,70 +167,12 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
   }
 
   Future<void> _restoreCatalog() async {
-    final s = widget.settings;
-    final lang = s.language;
-    final copies = await catalog.backups();
-    if (!mounted) return;
-    String? chosen;
-    final confirmed = await showDialog<String>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: Text(tr(lang, 'catalog_restore_title')),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(tr(lang, copies.isEmpty ? 'catalog_no_copy' : 'catalog_restore_body')),
-                  RadioGroup<String>(
-                    groupValue: chosen,
-                    onChanged: (v) => setDlg(() => chosen = v),
-                    child: Column(
-                      children: [
-                        for (final c in copies)
-                          RadioListTile<String>(
-                            contentPadding: EdgeInsets.zero,
-                            value: c.digest,
-                            title: Text(
-                                '${tr(lang, c.fromApp ? 'catalog_from_app' : 'catalog_from_download')} · ${c.version}'),
-                            subtitle: Text(formatAppDateTime(c.date, lang, s.dateFormat, s.timeFormat)),
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(copies.isEmpty ? 'OK' : tr(lang, 'update_cancel')),
-            ),
-            if (copies.isNotEmpty)
-              FilledButton(
-                onPressed: chosen == null ? null : () => Navigator.pop(ctx, chosen),
-                child: Text(tr(lang, 'catalog_restore')),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (confirmed == null) return;
-    var restored = false;
-    try {
-      restored = await catalog.restore(confirmed);
-    } catch (e) {
-      await SessionLogger.log('CATALOG_ERR', e.toString());
-    }
-    if (!mounted) return;
+    final restored = await askRestoreCatalog(context, widget.settings);
+    if (restored == null || !mounted) return;
     if (restored) widget.onChanged();
     setState(() {});
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(tr(lang, restored ? 'catalog_restored' : 'catalog_restore_failed'))),
+      SnackBar(content: Text(tr(widget.settings.language, restored ? 'catalog_restored' : 'catalog_restore_failed'))),
     );
   }
 

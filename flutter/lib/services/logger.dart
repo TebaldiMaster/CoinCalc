@@ -28,6 +28,9 @@ const Map<String, ErrorCatalogEntry> kErrorCatalog = {
   'CC-UPD-006': ErrorCatalogEntry('CC-UPD-006', 'UPDATE_CHECK_FAILED', 'Não foi possível consultar ou aplicar a atualização automática na plataforma.'),
   'CC-IO-007': ErrorCatalogEntry('CC-IO-007', 'STORAGE_IO_ERROR', 'Erro ao ler ou gravar configurações, atalho ou arquivos locais.'),
   'CC-CLIP-008': ErrorCatalogEntry('CC-CLIP-008', 'CLIPBOARD_UNAVAILABLE', 'Não foi possível gravar na área de transferência do sistema.'),
+  'CC-DATA-009': ErrorCatalogEntry('CC-DATA-009', 'SOURCE_READ_STALLED', 'A fonte oficial de um cartão não pôde ser lida há mais de 48 horas.'),
+  'CC-DATA-010': ErrorCatalogEntry('CC-DATA-010', 'SOURCE_RULE_REVOKED', 'Tarifa ou imposto de um cartão revogado pela fonte oficial.'),
+  'CC-SRC-013': ErrorCatalogEntry('CC-SRC-013', 'INVALID_RESPONSE', 'A fonte respondeu com erro ou com dados inválidos.'),
   'CC-CRASH-001': ErrorCatalogEntry('CC-CRASH-001', 'UNHANDLED_EXCEPTION', 'Exceção não tratada capturada no encerramento inesperado da sessão anterior.'),
 };
 

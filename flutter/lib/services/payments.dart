@@ -167,6 +167,10 @@ class CardQuote {
   bool get unofficial =>
       _hasContract && _lines.isNotEmpty && _rows('age').isEmpty && !_rows('rate').any((r) => r[0] == 'manual');
 
+  /// Date of the official quote in use. Empty without one.
+  String get officialDate =>
+      _rows('rate').where((r) => r[0] != 'manual' && r[0] != 'reference').firstOrNull?[5] ?? '';
+
   /// Why there is no total.
   String notice(String lang, bool waiting, String Function(String) date) {
     final missing = _rows('missing').where((r) => r[0] == 'rate' && r.length > 1);
@@ -183,11 +187,11 @@ class CardQuote {
   List<String> _validity(String lang, String Function(String) date) {
     String line(String target, String reason, String day, [String percent = '']) =>
         '${tr(lang, target == 'markup' ? 'card_spread' : 'card_tax')}${percent.isEmpty ? '' : ' · $percent%'}'
-        ' · ${tr(lang, 'card_$reason')} ${date(day)}';
+        ' · ${tr(lang, 'card_$reason')}${day.isEmpty ? '' : ' ${date(day)}'}';
     return [
       for (final r in _rows('notice')) line(r[0], r[1], r[2], r[3]),
       for (final r in _rows('missing').where((r) => r[0] != 'rate').map((r) => r[0] == 'tax' ? r.sublist(1) : r))
-        if (r.length > 1) '${line(r[0], r[1], r[2])}. ${tr(lang, 'card_enter_manual')}',
+        '${r.length > 1 ? line(r[0], r[1], r[2]) : line(r[0], 'missing', '')}. ${tr(lang, 'card_enter_manual')}',
     ];
   }
 

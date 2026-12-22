@@ -58,17 +58,28 @@ class Catalog {
   String _choice = ''; // digest of the download in use; empty is the copy inside the app
   Map<String, Rule> applied = {}; // rule ID -> version and rule
   List<Rule> revocations = [];
+  List<String> _notified = []; // incidents already shown
   bool _updating = false;
+
+  /// The copy in use could not be read. The app uses its own one until the person chooses.
+  bool damaged = false;
 
   String get version => _current.version;
 
+  /// Date of publication. Empty if there is no usable copy.
+  String get date =>
+      _current.content.isEmpty ? '' : jsonDecode(_current.content['manifest']!)['generated_at'] as String;
+
   static String _fileKey(String sha) => 'catalog.file.$sha';
 
-  Future<_Package?> _accept(String origin, _Package installed, Map<String, String> content) async {
+  Future<_Package?> _accept(String origin, _Package installed, Map<String, String> content,
+      {bool download = false}) async {
     final result = NativeCore.run(13, [origin, installed.version, installed.digest, jsonEncode(content)]);
     final lines = [for (final line in (result ?? 'rejected\tinvalid').split('\n')) line.split('\t')];
     if (lines.first[0] != 'accepted') {
       await SessionLogger.log('CATALOG_REJECTED', '$origin: ${lines.first[1]}');
+      // An index older than the local one is not a failure of the server.
+      if (download && lines.first[1] != 'regressive') throw FormatException('Catalog rejected: ${lines.first[1]}');
       return null;
     }
     return _Package(lines.first[1], lines.first[2],
@@ -107,6 +118,7 @@ class Catalog {
     final state = stored('catalog.state');
     applied = ((state?['applied'] as Map?) ?? const {}).cast<String, Rule>();
     revocations = ((state?['revocations'] as List?) ?? const []).cast<Rule>().toList();
+    _notified = ((state?['notified'] as List?) ?? const []).cast<String>().toList();
 
     Future<String> asset(String name) async =>
         utf8.decode((await rootBundle.load('assets/catalog/$name')).buffer.asUint8List());
@@ -124,11 +136,17 @@ class Catalog {
     ];
     Future<bool> afterApp(_Package package) async => await _accept('signed', _bundled, package.content) != null;
     _highest = _packages.isNotEmpty && await afterApp(_packages.first) ? _packages.first : _bundled;
-    // An updated app replaces a download that is older than its own copy.
     final chosen = _packages.where((p) => p.digest == saved?['use']).firstOrNull;
+    damaged = _current.texts.isEmpty ||
+        prefs.containsKey('catalog.active') && chosen == null && (saved == null || saved['use'] != saved['app']);
+    // An updated app replaces a download that is older than its own copy.
     if (chosen != null && (saved?['app'] == _bundled.digest || await afterApp(chosen))) {
       _choice = chosen.digest;
-      if (await _fill(chosen, prefs)) _current = chosen;
+      if (await _fill(chosen, prefs)) {
+        _current = chosen;
+      } else {
+        damaged = true;
+      }
     }
     await _keepRevocations();
   }
@@ -138,7 +156,7 @@ class Catalog {
   }
 
   Future<void> _writeState(Map<String, Rule> applied) async => _write(await SharedPreferences.getInstance(),
-      'catalog.state', jsonEncode({'applied': applied, 'revocations': revocations}));
+      'catalog.state', jsonEncode({'applied': applied, 'revocations': revocations, 'notified': _notified}));
 
   Future<void> _saveState() async {
     try {
@@ -162,6 +180,7 @@ class Catalog {
     _packages = downloads;
     _choice = next.digest;
     _current = next;
+    damaged = false;
   }
 
   /// A revocation is permanent, even if a later catalog does not have it.
@@ -178,6 +197,7 @@ class Catalog {
   /// The requests have no data about the purchase or the cards.
   /// [backups] is how many previous downloads stay, besides the one in use and the copy inside the app.
   /// [ready] is called before the first change. If it returns false, nothing changes.
+  /// Throws if the answer cannot be used.
   Future<bool> update(Future<String> Function(String url) get,
       [int backups = 3, Future<bool> Function()? ready]) async {
     while (_updating) {
@@ -190,14 +210,16 @@ class Catalog {
         'manifest': await get('$latest/manifest.json'),
         'signatures': await get('$latest/manifest.sig.json'),
       };
-      final next = await _accept('signed', _highest, content);
+      final next = await _accept('signed', _highest, content, download: true);
       if (next == null) return false;
       // The newest one stays unused after a restore, but is downloaded again if it was in use and got damaged.
-      final damaged = next.digest == _choice && next.digest != _current.digest;
-      if (next.digest == _highest.digest && !damaged) return false;
+      final repair = next.digest == _choice && next.digest != _current.digest;
+      if (next.digest == _highest.digest && !repair) return false;
       final prefs = await SharedPreferences.getInstance();
       final folder = '$_releases/download/data-v${next.version}';
-      if (!await _fill(next, prefs, (key) => get('$folder/${key.replaceAll('/', '-')}.json'))) return false;
+      if (!await _fill(next, prefs, (key) => get('$folder/${key.replaceAll('/', '-')}.json'))) {
+        throw const FormatException('Catalog rejected: file');
+      }
       final previous = [
         for (final p in _packages)
           if (p.digest != next.digest && await _fill(p, prefs)) p,
@@ -221,9 +243,9 @@ class Catalog {
     final prefs = await SharedPreferences.getInstance();
     return [
       for (final p in _packages)
-        if (p.digest != _bundled.digest && p.digest != _current.digest && await _fill(p, prefs)) p,
+        if (p.digest != _bundled.digest && (damaged || p.digest != _current.digest) && await _fill(p, prefs)) p,
       // Verified when the app started.
-      if (_bundled.texts.isNotEmpty && _bundled.digest != _current.digest) _bundled,
+      if (_bundled.texts.isNotEmpty && (damaged || _bundled.digest != _current.digest)) _bundled,
     ];
   }
 
@@ -337,6 +359,24 @@ class Catalog {
   Future<void> authorize(Iterable<String> ruleIds) {
     applied = {...applied, ..._current.terms(ruleIds)};
     return _saveState();
+  }
+
+  /// An incident of these rules that was not shown yet and needs a window, or null.
+  Rule? incident(List<String> ruleIds) {
+    final listed = {
+      for (final i in _current.list('incidents', 'incidents'))
+        if (i['prompt_error_dialog'] == true) '${i['incident_id']} ${i['error_code']}': i,
+    };
+    final found = listed.entries
+        .where((e) => !_notified.contains(e.key) && (e.value['affected_rule_ids'] as List).any(ruleIds.contains))
+        .firstOrNull;
+    // One that ended and comes back is shown again.
+    final next = [..._notified.where(listed.containsKey), if (found != null) found.key];
+    if (next.join('\n') != _notified.join('\n')) {
+      _notified = next;
+      _saveState();
+    }
+    return found?.value;
   }
 
   /// What the core needs from the catalog to calculate a purchase.

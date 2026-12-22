@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../models/currency.dart';
 import '../services/native_core.dart';
 import '../services/calculator.dart';
+import '../services/catalog.dart';
 import '../services/changelog_utils.dart';
 import '../services/date_time_format.dart';
 import '../services/desktop_shortcut.dart';
@@ -52,6 +53,10 @@ class _HomeScreenState extends State<HomeScreen> {
   late Map<String, String> _cardsSeen = completeCards(widget.settings.cards);
   bool _offline = false;
   ErrorReport? _lastError;
+  final Map<String, Object> _failures = {}; // the last answer of rates, official or tariffs, if it failed
+  List<CardInUse> _failedCards = [];
+  bool _stayOffline = false; // chosen by the person, until the refresh button or the end of the app
+  String _chartShown = '';
   List<HistoryPoint> _history = [];
   String? _chartSourceOverride;
   bool _userSelectedChartPeriod = false;
@@ -95,6 +100,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _syncControllers();
     _loadCacheAndRefresh('open');
     Future.microtask(_checkPendingCrash);
+    if (catalog.damaged) WidgetsBinding.instance.addPostFrameCallback((_) => _offerCatalogCopies());
     if (_isDesktopPlatform) {
       Future.microtask(_promptDesktopShortcutIfNeeded);
     }
@@ -129,6 +135,129 @@ class _HomeScreenState extends State<HomeScreen> {
       extraLogs: (crash['logs'] ?? '').toString(),
     );
     _showErrorDialog(isCrash: true);
+  }
+
+  Future<void> _offerCatalogCopies() async {
+    final restored = await askRestoreCatalog(context, widget.settings);
+    if (restored == null || !mounted) return;
+    if (restored) {
+      _cardsSeen = completeCards(widget.settings.cards);
+      _recalculateAll();
+    }
+    _snack(restored ? 'catalog_restored' : 'catalog_restore_failed');
+  }
+
+  void _snack(String key) => ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(tr(widget.settings.language, key))));
+
+  // A validity date has no time.
+  String _dateText(String raw) {
+    final s = widget.settings;
+    if (raw.isEmpty) return '';
+    return raw.length == 10
+        ? formatAppDate(DateTime.parse(raw), s.language, s.dateFormat)
+        : formatAppDateTime(raw, s.language, s.dateFormat, s.timeFormat);
+  }
+
+  /// What failed and why, with the saved data that can still be used, if any.
+  (String, bool) _failureText(String key, Object error) {
+    final s = widget.settings;
+    String t(String name) => tr(s.language, name);
+    final quotes = [
+      if (_paying)
+        for (var i = 1; i < s.currencies.length; i++)
+          if (_cardQuote(i) case final quote?) quote,
+    ];
+    final (title, saved, alternative) = switch (key) {
+      'rates' => (
+          '${t('prefs_quotes')} · ${[s.source, if (s.currencies.any(isCrypto)) s.cryptoSource].map((id) => getProvider(id).name).join(' / ')}',
+          _rates.isNotEmpty && s.currencies.every(_rates.containsKey)
+              ? '${getProvider(_rateSource.isEmpty ? s.source : _rateSource).name} · ${_dateText(_updatedAt)}'
+              : '',
+          '',
+        ),
+      // The core refuses a quote that is older than the limit.
+      'official' => (
+          '${t('card_official')} · Banco Central do Brasil (PTAX)',
+          quotes.any((q) => q.unofficial)
+              ? ''
+              : _dateText(quotes.map((q) => q.officialDate).firstWhere((d) => d.isNotEmpty, orElse: () => '')),
+          t('failure_official'),
+        ),
+      _ => (
+          '${t('prefs_tariffs')} · CoinCalc-Data (GitHub)',
+          catalog.date.isEmpty ? '' : '${catalog.version} · ${_dateText(catalog.date)}',
+          t('failure_tariffs'),
+        ),
+    };
+    final state = saved.isEmpty ? '${t('failure_none')} $alternative'.trim() : '${t('failure_saved')}: $saved';
+    return ([title, t('failure_${failureKind(error)}'), state].join('\n'), saved.isNotEmpty);
+  }
+
+  Future<void> _showFailures() async {
+    if (_failures.isEmpty) return;
+    final lang = widget.settings.language;
+    final texts = [for (final e in _failures.entries) _failureText(e.key, e.value)];
+    final body = texts.map((t) => t.$1).join('\n\n');
+    final offline = _failures.values.any((e) => failureKind(e) == 'offline');
+    final answer = await showNotice(context, lang, tr(lang, 'failure_title'), body, {
+      'cancel': tr(lang, 'update_cancel'),
+      if (texts.any((t) => t.$2)) 'last': tr(lang, offline ? 'failure_stay_offline' : 'failure_use_last'),
+      'retry': tr(lang, 'failure_retry'),
+    });
+    if (!mounted) return;
+    switch (answer) {
+      case 'retry':
+        final tariffs = _failures.containsKey('tariffs');
+        _startUpdate(Update(
+          rates: _failures.containsKey('rates'),
+          official: _failures.containsKey('official'),
+          tariffs: tariffs,
+          cards: tariffs ? _failedCards : const [],
+        ));
+      case 'last':
+        setState(() {
+          _failures.clear();
+          _stayOffline = offline;
+        });
+        if (offline) _snack('failure_offline_on');
+      case 'feedback':
+        _report(offline ? 'CC-NET-001' : 'CC-SRC-013', body,
+            [for (final e in _failures.entries) '${e.key}: ${e.value}'].join('\n'));
+    }
+  }
+
+  /// Opens the form. Nothing is sent before the person confirms it there.
+  void _report(String code, String summary, String details) {
+    final s = widget.settings;
+    _lastError = ErrorReport(
+      code: code,
+      summary: summary,
+      details: details,
+      source: '${s.source} / ${s.cryptoSource}',
+      currencies: s.currencies.join(','),
+    );
+    _showErrorDialog();
+  }
+
+  /// An incident of the published data that affects a card on the screen, once.
+  Future<void> _showIncident() async {
+    final s = widget.settings;
+    if (!mounted || !_paying || ModalRoute.of(context)?.isCurrent != true) return;
+    for (final code in s.currencies.skip(1)) {
+      final card = cardInUse(code, s.cards);
+      final incident = card == null ? null : catalog.incident(card.rules);
+      if (incident == null) continue;
+      String t(String key) => tr(s.language, key);
+      final error = incident['error_code'] as String;
+      final text = incident['failure_class'] == 'confirmed_revocation'
+          ? '${t('incident_revoked')} ${t('card_enter_manual')}'
+          : t('incident_stalled');
+      final body = '${card!.label}\n$text\n${errorSubjectLine(error)}';
+      final answer = await showNotice(context, s.language, t('incident_title'), body, {'ok': 'OK'});
+      if (mounted && answer == 'feedback') _report(error, body, incident['incident_id'] as String);
+      return;
+    }
   }
 
   Future<void> _promptDesktopShortcutIfNeeded() async {
@@ -343,6 +472,7 @@ class _HomeScreenState extends State<HomeScreen> {
         if (seen[e.key] != e.value) e.key,
     ];
     if (selected.isNotEmpty) _refreshRates('select', selected, _needsOfficial ? 'official' : '');
+    _showIncident();
   }
 
   /// The official rate is only for a selected card that requires it.
@@ -355,6 +485,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = widget.settings;
     _wiseTimer?.cancel();
     _wiseQueried = _wiseQuery();
+    if (event == 'refresh') _stayOffline = false;
+    if (_stayOffline) return _refreshHistory();
     final asks = s.asksToShare(_paying);
     if (event == 'follow' || event == 'typing') {
       // Selecting Wise with tax already authorizes its quotes, which depend on the amount.
@@ -452,10 +584,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (answers['tariffs'] case (final changed, final error)?) {
       if (error != null) {
         SessionLogger.log('CATALOG_ERR', error.toString());
-        if (update.user && update.cards.isNotEmpty) {
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text(tr(s.language, 'update_tariffs_failed'))));
-        }
+        _failedCards = update.cards;
       } else {
         await authorizeCards(update.cards, s.cards);
         if (changed == true) _cardsSeen = completeCards(s.cards);
@@ -482,19 +611,19 @@ class _HomeScreenState extends State<HomeScreen> {
       } else {
         await SessionLogger.log('FETCH_ERR', error.toString());
         _offline = true;
-        _lastError = ErrorReport(
-          code: 'CC-NET-001',
-          summary: 'Failed to fetch exchange rates',
-          details: error.toString(),
-          source: '${s.source} / ${s.cryptoSource}',
-          currencies: s.currencies.join(','),
-        );
-        if (mounted) WidgetsBinding.instance.addPostFrameCallback((_) => _showErrorDialog());
       }
     }
     if (!mounted) return;
+    if (!current) answers.remove('rates');
+    for (final MapEntry(:key, value: (_, error)) in answers.entries) {
+      _failures.remove(key);
+      if (error != null) _failures[key] = error;
+    }
     _recalculateAll();
     if (current && update.rates && withHistory) _refreshHistory();
+    // The start of the app and typing only change the status bar.
+    if (update.user && answers.values.any((answer) => answer.$2 != null)) await _showFailures();
+    _showIncident();
   }
 
   /// Cancels what the user started.
@@ -590,6 +719,10 @@ class _HomeScreenState extends State<HomeScreen> {
     if (s.mode != 'advanced' || s.currencies.length > 2) return;
     final base = s.currencies[0];
     final target = s.currencies[1];
+    if (_stayOffline) {
+      if (mounted && _chartShown != '$base $target ${s.chartPeriod}') setState(() => _history = []);
+      return;
+    }
     if (base == target) {
       s.mode = 'simple';
       await s.save();
@@ -652,6 +785,7 @@ class _HomeScreenState extends State<HomeScreen> {
           if (mounted) {
             setState(() {
               _history = pts;
+              _chartShown = '$base $target ${s.chartPeriod}';
               _probingChart = false;
               _probeOptions = [];
             });
@@ -710,6 +844,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) {
         setState(() {
           _history = pts;
+          _chartShown = '$base $target ${s.chartPeriod}';
           _probingChart = false;
           _probeOptions = [];
         });
@@ -717,15 +852,17 @@ class _HomeScreenState extends State<HomeScreen> {
       return;
     }
     if (mounted) {
-      setState(() => _history = []);
-      _lastError = ErrorReport(
-        code: 'CC-HIST-002',
-        summary: tr(s.language, 'chart_error_summary'),
-        details: histErr ?? 'No chart history available for $base->$target',
-        source: usedSrc,
-        currencies: '$base->$target',
-      );
-      WidgetsBinding.instance.addPostFrameCallback((_) => _showErrorDialog());
+      // The chart itself says that it has no data.
+      setState(() {
+        _history = [];
+        _lastError = ErrorReport(
+          code: 'CC-HIST-002',
+          summary: tr(s.language, 'chart_error_summary'),
+          details: histErr ?? 'No chart history available for $base->$target',
+          source: usedSrc,
+          currencies: '$base->$target',
+        );
+      });
     }
   }
 
@@ -1195,21 +1332,17 @@ class _HomeScreenState extends State<HomeScreen> {
     final quote = _cardQuote(idx);
     if (result.isEmpty || quote == null) return const SizedBox.shrink();
     final scopes = [cardId(code, s.cards[code] ?? const {}), code];
-    // A validity date has no time.
-    String dateText(String raw) => raw.length == 10
-        ? formatAppDate(DateTime.parse(raw), s.language, s.dateFormat)
-        : formatAppDateTime(raw, s.language, s.dateFormat, s.timeFormat);
     final menu = Padding(
       padding: const EdgeInsets.only(top: 8),
       child: PreferenceMenu(s, 'fallback', scopes, _recalculateAll),
     );
     if (quote.display == null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(quote.notice(s.language, preference(s.cardPrefs, 'fallback', scopes).$1 == 'wait', dateText)),
+        Text(quote.notice(s.language, preference(s.cardPrefs, 'fallback', scopes).$1 == 'wait', _dateText)),
         if (quote.unofficial) menu,
       ]);
     }
-    final rateText = quote.rateText(s.language, dateText);
+    final rateText = quote.rateText(s.language, _dateText);
     final label = tr(s.language, quote.partial ? 'card_partial' : 'card_total');
     final total = '$label · $result $code';
     final title = tr(s.language, 'card_costs');
@@ -1262,6 +1395,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _recalculateAll();
       dialogState?.call(() {});
       _refreshRates();
+      _showIncident();
     },
   );
 
@@ -1617,7 +1751,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               label: Text(tr(lang, 'offline_cache')),
                               visualDensity: VisualDensity.compact,
                             ),
-                          if (_lastError != null)
+                          if (_failures.isNotEmpty)
+                            TextButton(onPressed: _showFailures, child: Text(tr(lang, 'failure_details')))
+                          else if (_lastError != null)
                             TextButton(
                               onPressed: _showErrorDialog,
                               child: Text('${tr(lang, 'report_error')} (${_lastError!.code})'),

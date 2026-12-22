@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io' show SocketException;
+import 'package:http/http.dart' show ClientException;
 import 'catalog.dart';
 import 'markets.dart';
 import 'payments.dart';
@@ -48,6 +51,10 @@ Future<void> authorizeCards(List<CardInUse> inUse, Map<String, Map<String, Strin
   final pending = catalog.pending([for (final card in inUse) if (selected(card)) ...card.rules]);
   if (pending.isNotEmpty) await catalog.authorize(pending);
 }
+
+/// offline if the source was not reached, or invalid if its answer cannot be used.
+String failureKind(Object error) =>
+    error is SocketException || error is TimeoutException || error is ClientException ? 'offline' : 'invalid';
 
 typedef GetText = Future<String> Function(String url);
 
