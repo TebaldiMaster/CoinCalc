@@ -152,7 +152,7 @@ Future<QuoteResult> fetchOfficialPtax(String base) async {
     try {
       final day = date.substring(0, 10).replaceAll('-', '');
       // The server rejects requests for JSON here.
-      final table = await _getText('https://www4.bcb.gov.br/Download/fechamento/$day.csv', accept: 'text/csv, */*');
+      final table = await getText('https://www4.bcb.gov.br/Download/fechamento/$day.csv', accept: 'text/csv, */*');
       final rates = <String, double>{};
       for (final line in table.trim().split('\n')) {
         // Type A is quoted per USD, type B is USD per unit. Both sides match the selling rate in BRL.
@@ -168,9 +168,9 @@ Future<QuoteResult> fetchOfficialPtax(String base) async {
   throw Exception('No closing PTAX available: $failure');
 }
 
-Future<dynamic> _getJson(String url) async => jsonDecode(await _getText(url));
+Future<dynamic> _getJson(String url) async => jsonDecode(await getText(url));
 
-Future<String> _getText(String url, {String accept = 'application/json'}) async {
+Future<String> getText(String url, {String accept = 'application/json'}) async {
   final uri = Uri.parse(url);
   if (uri.scheme != 'https' || uri.host.isEmpty) {
     throw Exception('Only HTTPS URLs are allowed');
@@ -184,7 +184,7 @@ Future<String> _getText(String url, {String accept = 'application/json'}) async 
   if (res.bodyBytes.length > _kMaxResponseBytes) {
     throw Exception('Response payload exceeds 2 MB limit');
   }
-  return res.body;
+  return utf8.decode(res.bodyBytes, allowMalformed: true);
 }
 
 Future<QuoteResult> fetchRates({

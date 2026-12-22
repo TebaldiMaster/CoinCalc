@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'services/catalog.dart';
 import 'services/logger.dart';
 import 'services/settings_service.dart';
 import 'ui/home_screen.dart';
@@ -8,6 +9,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final settings = AppSettings();
   await settings.load();
+  await catalog.load();
   await SessionLogger.init(settings.persistLogs, deleteAfter7d: settings.deleteLogsAfter7Days);
 
   FlutterError.onError = (details) {

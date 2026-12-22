@@ -26,6 +26,9 @@ flutter:
   uses-material-design: true
   assets:
     - assets/LICENSE
+    - assets/catalog/
+    - assets/catalog/currencies/
+    - assets/catalog/rates/
     - assets/CHANGELOG.md
     - assets/CHANGELOG.pt-BR.md
     - assets/CHANGELOG.es.md

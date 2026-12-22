@@ -18,6 +18,7 @@ import '../services/providers.dart';
 import '../services/settings_service.dart';
 import '../services/taxes.dart';
 import 'payment_editor.dart';
+import '../services/catalog.dart';
 import '../services/payments.dart';
 import '../services/markets.dart';
 import 'custom_date_row.dart';
@@ -297,6 +298,18 @@ class _HomeScreenState extends State<HomeScreen> {
   int _quoteRequest = 0;
   final Map<String, Map<String, dynamic>?> _ptax = {};
   DateTime? _ptaxAttempt;
+  DateTime? _catalogAttempt;
+
+  Future<void> _refreshCatalog() async {
+    final last = _catalogAttempt;
+    if (last != null && DateTime.now().difference(last).inSeconds < 60) return;
+    _catalogAttempt = DateTime.now();
+    try {
+      if (await catalog.update(getText) && mounted) _recalculateAll();
+    } catch (e) {
+      await SessionLogger.log('CATALOG_ERR', e.toString());
+    }
+  }
 
   /// Fetches the official rate only when a selected card requires it.
   Future<void> _refreshPtax() async {
@@ -328,6 +341,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _wiseTimer?.cancel();
     _wiseQueried = _wiseQuery();
     _refreshPtax();
+    _refreshCatalog();
     final s = widget.settings;
     final base = s.currencies[s.activeColumn];
     final rawAmt = MathEvaluator.evaluate(_controllers[s.activeColumn].text) ?? 1000.0;

@@ -1,3 +1,4 @@
+import 'catalog.dart';
 import 'markets.dart';
 import 'i18n.dart';
 import 'native_core.dart';
@@ -57,7 +58,8 @@ class CardQuote {
   final String provider;
   final List<List<String>> _lines;
   final bool _hasContract;
-  CardQuote(this.provider, String? result, [this._hasContract = false])
+  final String _issuer;
+  CardQuote(this.provider, String? result, [this._hasContract = false, this._issuer = ''])
       : _lines = [
           for (final line in result?.split('\n') ?? const <String>[]) line.split('\t')
         ];
@@ -103,7 +105,7 @@ class CardQuote {
     return [
       for (final r in _rows('rate')) ...[
         '${tr(lang, _estimated(r) ? 'card_estimate' : labels[r[0]] ?? 'card_official')} · 1 ${r[2]} = ${r[4]} ${r[3]}',
-        if (r[0] != 'manual') '${getProvider(r[1]).name} · ${r[5].isEmpty ? tr(lang, 'card_missing') : date(r[5])}',
+        if (r[0] != 'manual') '${r[0] == 'issuer' ? _issuer : r[1] == 'ecb' ? 'ECB' : getProvider(r[1]).name} · ${r[5].isEmpty ? tr(lang, 'card_missing') : date(r[5])}',
       ],
       for (final r in _rows('age'))
         if (r[0] != '0') '${tr(lang, 'card_lag')} · ${r[0]}',
@@ -131,47 +133,28 @@ class CardQuote {
   }
 }
 
-/// Known markup of the selected card, or null.
-double? _profile(String code, Map<String, String> p) {
+/// The selected card in the catalog: its rules, and the lines that describe its costs to the core.
+(List<Rule>, List<String>) _cardRecords(String base, String code, Map<String, String> p, [int tolerance = 3]) {
   final iso = countryFor(code, p);
-  final brand = p['brand'] ?? brands.first;
-  final bank = p['bank'];
-  if (code == 'BRL' && iso == 'BR' && brand == 'Mastercard') {
-    if (bank == 'Nubank' && p['product'] == 'nu') return 4.0;
-    if (bank == 'Inter') return 4.99;
-  }
-  if (code == 'JPY' && iso == 'JP' && bank == 'Rakuten Card' &&
-      ['Mastercard', 'Visa', 'American Express', 'JCB'].contains(brand)) {
-    return 3.63;
-  }
-  if (code == 'USD' && iso == 'US') {
-    if (bank == 'Capital One' && ['Visa', 'Mastercard'].contains(brand)) return 0.0;
-    if (bank == 'Chase' && brand == 'Visa' && p['product'] == 'sapphire') return 0.0;
-  }
-  return null;
+  final rules = catalog.rules(code, iso, p['brand'] ?? brands.first, p['bank'] ?? '', p['product'] ?? '');
+  final now = DateTime.now().toUtc().toIso8601String().substring(0, 16);
+  final allowed = ['once', 'always'].contains(p['fallback']) ? 1 : 0;
+  final header = [base, code, iso, now, tolerance, cardNumber(p['spread']) ?? '', cardNumber(p['tax']) ?? '', allowed];
+  final result = NativeCore.run(15, [header.join('\t'), catalog.purchaseData(rules.firstOrNull, iso)]);
+  return (rules, result?.split('\n') ?? const []);
 }
 
-/// Quotes that the card contract requires, in conversion order. Empty without a known contract.
-List<List<String>> _officialSteps(String base, String code, Map<String, String> p) {
-  if (base == code || !markets.containsKey(base) || !markets.containsKey(code) || _profile(code, p) == null) {
-    return const [];
-  }
-  final network = (p['brand'] ?? brands.first).toLowerCase().replaceAll(' ', '_');
-  const ptax = ['central_bank', 'bcb', 'USD', 'BRL'];
-  if (p['bank'] == 'Inter') return [['issuer', 'inter', base, code]];
-  if (p['bank'] != 'Nubank') return [['network', network, base, code]];
-  return [
-    if (base != 'USD') ['central_bank', 'bcb', base, 'USD'],
-    ptax,
-  ];
-}
+bool _usesPtax(List<String> records) => records.any((r) => r.startsWith('official\tcentral_bank\tbcb\t'));
 
 /// Rate cache entry with the official quote for purchases in this currency.
 String ptaxKey(String base) => base == 'USD' ? 'official_bcb' : 'official_bcb_table';
 
-bool needsPtax(List<String> currencies, Map<String, Map<String, String>> cards) =>
-    currencies.skip(1).any((code) =>
-        _officialSteps(currencies.first, code, cards[code] ?? const {}).any((step) => step[1] == 'bcb'));
+bool needsPtax(List<String> currencies, Map<String, Map<String, String>> cards) {
+  final base = currencies.first;
+  return markets.containsKey(base) &&
+      currencies.skip(1).any((code) =>
+          code != base && markets.containsKey(code) && _usesPtax(_cardRecords(base, code, cards[code] ?? const {}).$2));
+}
 
 /// [ptax] is the stored official quote, as saved in the rate cache.
 /// [tolerance] is in business days, for a card tariff that could not be confirmed again.
@@ -189,57 +172,31 @@ CardQuote? cardQuote(
     Map<String, dynamic>? ptax,
     [int tolerance = 3]) {
   if (!markets.containsKey(base) || !markets.containsKey(code)) return null;
-  final records = <List<Object>>[
-    [baseScale, codeScale, decimals, base, code]
-  ];
+  final records = [[baseScale, codeScale, decimals, base, code].join('\t')];
+  void add(List<Object> fields) => records.add(fields.join('\t'));
   var provider = code;
-  final steps = _officialSteps(base, code, p);
+  final bank = p['bank'] ?? '';
   if (base != code) {
-    final iso = countryFor(code, p);
-    final now = DateTime.now().toUtc().toIso8601String().substring(0, 16);
+    final (rules, costs) = _cardRecords(base, code, p, tolerance);
+    records.addAll(costs);
     final custom = p['pair'] == base ? cardNumber(p['rate'], rate: true) : null;
-    if (custom != null) records.add(['rate', 'manual', '', base, code, custom, '']);
-    if (rate != null && rate > 0 && rate.isFinite) {
-      records.add(['rate', 'reference', source, base, code, rate, date]);
-    }
-    if (steps.isNotEmpty) {
-      if (ptax != null) {
-        records.add(['rate', 'central_bank', 'bcb', 'USD', 'BRL', ptax['rates']['BRL'], ptax['updatedAt']]);
-        final perUsd = ptax['rates'][base] as num?;
-        if (base != 'USD' && perUsd != null) {
-          records.add(['rate', 'central_bank', 'bcb', base, 'USD', (1 / perUsd).toStringAsPrecision(8), ptax['updatedAt']]);
-        }
+    if (custom != null) add(['rate', 'manual', '', base, code, custom, '']);
+    if (ptax != null && _usesPtax(costs)) {
+      add(['rate', 'central_bank', 'bcb', 'USD', 'BRL', ptax['rates']['BRL'], ptax['updatedAt']]);
+      final perUsd = ptax['rates'][base] as num?;
+      if (base != 'USD' && perUsd != null) {
+        add(['rate', 'central_bank', 'bcb', base, 'USD', (1 / perUsd).toStringAsPrecision(8), ptax['updatedAt']]);
       }
-      for (final step in steps) {
-        records.add(['official', ...step]);
-      }
-      records.add(['validity', iso, now, 3, ['once', 'always'].contains(p['fallback']) ? 1 : 0]);
     }
-    final manualSpread = (p['spread'] ?? '').isNotEmpty;
-    records.add(['markup', 'added', cardNumber(p['spread']) ?? '', manualSpread ? 'manual' : 'profile', '']);
-    final iof = iso == 'BR' && code == 'BRL';
-    final profileTax = iof && (p['tax'] ?? '').isEmpty;
-    records.add([
-      'tax',
-      iof ? 'br.iof.credit_intl' : 'local',
-      cardNumber(p['tax']) ?? '',
-      'converted_plus_markup',
-      (p['tax'] ?? '').isEmpty ? 'profile' : 'manual',
-      ''
-    ]);
-    final profile = manualSpread ? null : _profile(code, p);
-    if (profile != null || profileTax) {
-      records.add(['terms', iso, now, tolerance]);
-      if (profile != null) records.add(['term', 'markup', profile, '', '', '']);
-      if (profileTax) records.add(['term', 'br.iof.credit_intl', 3.5, '2025-05-23', '', '']);
-    }
+    if (rate != null && rate > 0 && rate.isFinite) add(['rate', 'reference', source, base, code, rate, date]);
     provider = [
       p['brand'] ?? brands.first,
-      iso,
-      if ((p['bank'] ?? '').isNotEmpty && p['bank'] != 'other') p['bank']!,
-      if (steps.isNotEmpty && p['bank'] == 'Nubank') 'PTAX · nubank.com.br/contratos'
+      countryFor(code, p),
+      if (bank.isNotEmpty && bank != 'other') bank,
+      if (rules.length == 1) rules.first['product_name'],
+      if (rules.isNotEmpty && bank == 'Nubank') 'PTAX · nubank.com.br/contratos'
     ].join(' · ');
   }
-  return CardQuote(
-      provider, NativeCore.run(12, [expression, for (final r in records) r.join('\t')]), steps.isNotEmpty);
+  return CardQuote(provider, NativeCore.run(12, [expression, ...records]),
+      records.any((r) => r.startsWith('official\t')), bank);
 }
