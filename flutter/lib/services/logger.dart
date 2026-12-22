@@ -42,7 +42,7 @@ String sanitizeLogText(String text) {
       cleaned = cleaned.replaceAll(home, '~');
     }
   }
-  return cleaned;
+  return cleaned.replaceAll(RegExp(r'(?<=sendAmount=)[^&\s]+'), '[redacted]');
 }
 
 class SessionLogger {

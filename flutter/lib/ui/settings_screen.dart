@@ -1130,6 +1130,18 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     ),
                     const Divider(height: 1),
                     ListTile(
+                      leading: const Icon(Icons.privacy_tip_outlined),
+                      title: Text(tr(lang, 'privacy')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () async {
+                        final name = lang == 'en' ? 'privacy.md' : 'privacy.${lang.replaceAll('_', '-')}.md';
+                        final text = await rootBundle.loadString('assets/$name');
+                        if (!context.mounted) return;
+                        showFormattedMarkdownModal(context, title: tr(lang, 'privacy'), markdown: text);
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
                       leading: const Icon(Icons.history),
                       title: Text(tr(lang, 'changelog')),
                       trailing: const Icon(Icons.chevron_right),

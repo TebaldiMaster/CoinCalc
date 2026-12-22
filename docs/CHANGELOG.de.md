@@ -22,6 +22,7 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - **Katalog der Kartentarife:** umfasst 62 Märkte und 38 Währungen, ist in der App enthalten und funktioniert offline. Ist ein Tarif unbekannt, zeigt die App eine Zwischensumme und nimmt eigene Werte an.
 - **Aktualisierungseinstellungen:** Du legst fest, wann Kurse und Kartentarife aktualisiert werden, für alle Karten, eine Währung oder eine einzelne Karte. Du kannst prüfen, abbrechen und eine frühere Kopie des Katalogs wiederherstellen.
 - **Datenschutz bei Wise:** Der eingegebene Betrag wird nur im Modus Wechseln mit aktivierter Option **Mit Gebühr/Steuer** an Wise gesendet. Du kannst vorher gefragt werden oder das Senden ganz ausschließen.
+- **Datenschutzerklärung** in der App, unter der Lizenz, in sechs Sprachen.
 
 ### Verbesserungen und Korrekturen
 

@@ -29,6 +29,12 @@ flutter:
     - assets/catalog/
     - assets/catalog/currencies/
     - assets/catalog/rates/
+    - assets/privacy.md
+    - assets/privacy.pt-BR.md
+    - assets/privacy.es.md
+    - assets/privacy.de.md
+    - assets/privacy.fr.md
+    - assets/privacy.ja.md
     - assets/CHANGELOG.md
     - assets/CHANGELOG.pt-BR.md
     - assets/CHANGELOG.es.md
