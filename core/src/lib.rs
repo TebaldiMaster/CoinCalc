@@ -1,3 +1,4 @@
+mod card;
 mod expression;
 mod market;
 mod money;
@@ -121,6 +122,7 @@ fn dispatch(op: u32, input: &str) -> Result<String> {
                 precision = places as usize
             ))
         }
+        (12, [expression, header, records @ ..]) => card::purchase(expression, header, records),
         _ => Err(Error::Invalid),
     }
 }
@@ -146,7 +148,7 @@ fn identifier(text: &str) -> bool {
 
 #[no_mangle]
 pub extern "C" fn cc_abi_version() -> u32 {
-    (1 << 16) | 1
+    (1 << 16) | 2
 }
 
 /// Evaluates a v1 request. See the C header for buffer and lifetime contracts.

@@ -20,7 +20,7 @@ static void expect(uint32_t op, const char *input, const char *expected) {
 }
 
 int main(void) {
-    assert(cc_abi_version() == 0x00010001);
+    assert(cc_abi_version() == 0x00010002);
     expect(CC_V1_CONVERT, "0.1\n0.2", "0.02");
     expect(CC_V1_CONVERT, "1000000000000\n0.00000001", "10000");
     expect(CC_V1_PAYMENT, "20\n5\n4\n3.5", "107.64\n100\n4\n3.64\n0");
@@ -53,6 +53,20 @@ int main(void) {
     expect(CC_V1_SCALED_CONVERSION, "0.1 + 0.2\n1.5\n1\n1\n2", "0.45");
     expect(CC_V1_SCALED_CONVERSION, "-2,5\n3e-3\n1000\n1\n2", "-7.50");
     expect(CC_V1_SCALED_CONVERSION, "100\n0\n1\n1\n3", "0.000");
+    /* The spread added to the reference rate and the rate that already includes it cost the same. */
+#define USD_BRL "20\n1\t1\t2\tUSD\tBRL\n"
+#define IOF "\ntax\tiof\t3.5\tconverted_plus_markup\tdecree\t2025-05-23"
+    expect(CC_V1_CARD_PURCHASE,
+           USD_BRL "rate\treference\terapi\tUSD\tBRL\t5\t2026-12-22\nmarkup\tadded\t4\tissuer\t2026-12-18" IOF,
+           "status\ttotal\ndisplay\t107.64\ntotal\t107.64\tBRL\npurchase\t20.00\tUSD\n"
+           "rate\treference\terapi\tUSD\tBRL\t5\t2026-12-22\nconverted\t100.00\n"
+           "markup\tadded\t4\t4.00\tissuer\t2026-12-18\n"
+           "tax\tiof\t3.5\tconverted_plus_markup\t3.64\tdecree\t2025-05-23");
+    expect(CC_V1_CARD_PURCHASE,
+           USD_BRL "rate\tissuer\tbank\tUSD\tBRL\t5.2\t\nmarkup\tembedded\t\tissuer\t" IOF,
+           "status\ttotal\ndisplay\t107.64\ntotal\t107.64\tBRL\npurchase\t20.00\tUSD\n"
+           "rate\tissuer\tbank\tUSD\tBRL\t5.2\t\nconverted\t104.00\nmarkup\tembedded\t\t\tissuer\t\n"
+           "tax\tiof\t3.5\tconverted_plus_markup\t3.64\tdecree\t2025-05-23");
     uint8_t in_place[] = "0.1\n0.2";
     assert(cc_v1_run(CC_V1_CONVERT, in_place, 7, in_place, sizeof in_place) == 4);
     assert(strcmp((char *)in_place, "0.02") == 0);
