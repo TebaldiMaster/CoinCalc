@@ -23,7 +23,7 @@ from ..errors import (
     format_error_report_body,
     send_formspree_report,
 )
-from ..formatting import default_custom_dates, format_datetime_str, validate_custom_date_range
+from ..formatting import default_custom_dates, format_date, format_datetime_str, validate_custom_date_range
 from ..i18n import tr
 from ..logger import consume_pending_crash, log_event, set_log_format
 from ..providers import (
@@ -470,6 +470,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
     def _date_text(self, raw):
         s = self.settings
+        if len(raw) == 10:  # a validity date has no time
+            return format_date(raw, s.language, s.date_format)
         return format_datetime_str(raw, s.language, s.date_format, s.time_format) if raw else ""
 
     def _select_mode(self, button, paying):
@@ -1218,7 +1220,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 # A manual rate must work even without an online one.
                 quote = card_cost(active_code, col.code, expression, active_scale, col_scale, decimals,
                                   rate, self._rate_source, self._updated_at,
-                                  self.settings.cards.get(col.code, {}), self.cache.get_provider(ptax_key(active_code)))
+                                  self.settings.cards.get(col.code, {}), self.cache.get_provider(ptax_key(active_code)),
+                                  self.settings.tariff_tolerance_days)
                 if quote:
                     col.card_box.set_label(self.settings.cards.get(col.code, {}).get("brand", "Mastercard"))
                     col.fallback_box.set_visible(quote.unofficial)

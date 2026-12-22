@@ -64,6 +64,7 @@ class AppSettings:
     persist_logs: bool = False
     delete_logs_after_7_days: bool = True
     auto_fallback_source: bool = True
+    tariff_tolerance_days: int = 3       # business days without reconfirmation of a card tariff
     chart_fallback_mode: str = "manual"  # manual | auto
     chart_source_sync: str = "auto"      # auto | manual
     chart_source: str = ""               # manual chart override provider id
@@ -90,6 +91,7 @@ class AppSettings:
                 obj.currencies = ["USD", "BRL"]
             obj.currencies = obj.currencies[:4]
             obj.decimals = max(2, min(10, int(obj.decimals)))
+            obj.tariff_tolerance_days = max(0, min(30, int(obj.tariff_tolerance_days)))
             obj.zoom_percent = max(75, min(150, int(obj.zoom_percent)))
             if obj.currency_display_mode not in ("code", "code_name", "name"):
                 obj.currency_display_mode = "code_name"

@@ -69,8 +69,22 @@ class Cost:
         """The card network converts to USD. The Central Bank table stands in for its rate."""
         return kind == "central_bank" and target == "USD"
 
+    def _validity(self, lang, date_text):
+        """Changes of the card tariff and taxes, and why a percentage is unknown."""
+        def line(target, reason, date, percent=""):
+            label = tr(lang, "card_spread" if target == "markup" else "card_tax")
+            value = f" · {percent}%" if percent else ""
+            return f"{label}{value} · {tr(lang, f'card_{reason}')} {date_text(date)}"
+
+        lines = [line(*row) for row in self.rows("notice")]
+        for row in self.rows("missing"):
+            target, *reason = row if row[0] == "markup" else row[1:]
+            if row[0] != "rate" and reason:
+                lines.append(f"{line(target, *reason)}. {tr(lang, 'card_enter_manual')}")
+        return lines
+
     def rate_text(self, lang, provider_name, date_text):
-        """The quote in use, with its origin, date and age."""
+        """The quote in use, with its origin, date and age, and the notices about the costs."""
         lines = []
         for kind, source, src, tgt, rate, date in self.rows("rate"):
             label = {"manual": "card_manual", "reference": "card_reference"}.get(kind, "card_official")
@@ -80,7 +94,7 @@ class Cost:
             if kind != "manual":
                 lines.append(f"{provider_name(source)} · {date_text(date) or tr(lang, 'card_missing')}")
         lines += [f"{tr(lang, 'card_lag')} · {age}" for (age,) in self.rows("age") if age != "0"]
-        return "\n".join(lines)
+        return "\n".join(lines + self._validity(lang, date_text))
 
     def explain(self, lang, rate_text, total):
         t = lambda key: tr(lang, key)
@@ -143,14 +157,17 @@ def needs_ptax(base, cards, codes):
     return any(step[1] == "bcb" for code in codes for step in official_steps(base, code, cards.get(code, {})))
 
 
-def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, source, date, prefs, ptax=None):
-    """`ptax` is the stored official quote, as saved in the rate cache."""
+def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, source, date, prefs, ptax=None,
+              tolerance=3):
+    """`ptax` is the stored official quote, as saved in the rate cache.
+    `tolerance` is in business days, for a card tariff that could not be confirmed again."""
     if base not in MARKETS or code not in MARKETS:
         return None
     records = []
     details = [code]
     steps = official_steps(base, code, prefs)
     if base != code:
+        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M")
         iso = country(code, prefs)
         bank = prefs.get("bank", "")
         custom = number(prefs.get("rate")) if prefs.get("pair") == base else None
@@ -163,22 +180,26 @@ def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, so
         if rate and rate > 0 and isfinite(rate):
             records.append(("rate", "reference", source, base, code, rate, date))
         if steps:
-            now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M")
             allowed = int(prefs.get("fallback") in ("once", "always"))
             records += [("official", *step) for step in steps]
             records.append(("validity", iso, now, 3, allowed))
         else:
             records = [r for r in records if r[1] != "central_bank"]
-        manual = bool(prefs.get("spread"))
-        markup = number(prefs.get("spread"), 1000) if manual else _profile(code, prefs)
-        tax, tax_id, tax_origin = number(prefs.get("tax"), 1000), "local", "manual"
-        if iso == "BR" and code == "BRL":
-            tax_id = "br.iof.credit_intl"
-            if not prefs.get("tax"):
-                tax, tax_origin = 3.5, "profile"
         known = lambda value: "" if value is None else value
-        records.append(("markup", "added", known(markup), "manual" if manual else "profile", ""))
-        records.append(("tax", tax_id, known(tax), "converted_plus_markup", tax_origin, ""))
+        iof = iso == "BR" and code == "BRL"
+        tax_id = "br.iof.credit_intl" if iof else "local"
+        profile = _profile(code, prefs)
+        terms = []
+        if not prefs.get("spread") and profile is not None:
+            terms.append(("term", "markup", profile, "", "", ""))
+        if not prefs.get("tax") and iof:
+            terms.append(("term", tax_id, 3.5, "2025-05-23", "", ""))
+        records.append(("markup", "added", known(number(prefs.get("spread"), 1000)),
+                        "manual" if prefs.get("spread") else "profile", ""))
+        records.append(("tax", tax_id, known(number(prefs.get("tax"), 1000)), "converted_plus_markup",
+                        "manual" if prefs.get("tax") else "profile", ""))
+        if terms:
+            records += [("terms", iso, now, tolerance), *terms]
         details = [prefs.get("brand", NETWORKS[0]), iso, bank if bank != "other" else "",
                    "PTAX · nubank.com.br/contratos" if steps and bank == "Nubank" else ""]
     result = run(12, expression, *("\t".join(map(str, record)) for record in (
