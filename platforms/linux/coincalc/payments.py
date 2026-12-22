@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from math import isfinite
 
+from .catalog import catalog
 from .markets import MARKETS
 from .native_core import run
 from .i18n import tr
@@ -44,6 +45,7 @@ class Cost:
     lines: tuple[list[str], ...]
     # The contract requires an official rate and none is in use.
     unofficial: bool = False
+    issuer: str = ""
 
     def rows(self, name):
         return [line[1:] for line in self.lines if line[0] == name]
@@ -92,7 +94,8 @@ class Cost:
                 label = "card_estimate"
             lines.append(f"{tr(lang, label)} · 1 {src} = {rate} {tgt}")
             if kind != "manual":
-                lines.append(f"{provider_name(source)} · {date_text(date) or tr(lang, 'card_missing')}")
+                name = self.issuer if kind == "issuer" else "ECB" if source == "ecb" else provider_name(source)
+                lines.append(f"{name} · {date_text(date) or tr(lang, 'card_missing')}")
         lines += [f"{tr(lang, 'card_lag')} · {age}" for (age,) in self.rows("age") if age != "0"]
         return "\n".join(lines + self._validity(lang, date_text))
 
@@ -115,37 +118,20 @@ class Cost:
             t("card_updated"), t("card_privacy"))))
 
 
-def _profile(code, prefs):
-    """Known markup of the selected card, or None."""
+def card_records(base, code, prefs, tolerance=3):
+    """The selected card in the catalog: its rules, and the lines that describe its costs to the core."""
     iso = country(code, prefs)
-    network = prefs.get("brand", NETWORKS[0])
-    bank, product = prefs.get("bank", ""), prefs.get("product")
-    if code == "BRL" and iso == "BR" and network == "Mastercard":
-        if bank == "Nubank" and product == "nu":
-            return 4.0
-        if bank == "Inter":
-            return 4.99
-    if code == "JPY" and iso == "JP" and bank == "Rakuten Card" and network in ("Mastercard", "Visa", "American Express", "JCB"):
-        return 3.63
-    if code == "USD" and iso == "US":
-        if bank == "Capital One" and network in ("Mastercard", "Visa"):
-            return 0.0
-        if bank == "Chase" and network == "Visa" and product == "sapphire":
-            return 0.0
-    return None
+    rules = catalog().rules(code, iso, prefs.get("brand", NETWORKS[0]), prefs.get("bank", ""), prefs.get("product"))
+    known = lambda key: "" if (value := number(prefs.get(key), 1000)) is None else value
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M")
+    allowed = int(prefs.get("fallback") in ("once", "always"))
+    result = run(15, "\t".join(map(str, (base, code, iso, now, tolerance, known("spread"), known("tax"), allowed))),
+                 catalog().purchase_data(rules[0] if rules else None, iso))
+    return rules, result.split("\n") if result else []
 
 
-def official_steps(base, code, prefs):
-    """Quotes that the card contract requires, in conversion order. Empty without a known contract."""
-    if base == code or base not in MARKETS or code not in MARKETS or _profile(code, prefs) is None:
-        return []
-    network = prefs.get("brand", NETWORKS[0]).lower().replace(" ", "_")
-    if prefs.get("bank") == "Inter":
-        return [("issuer", "inter", base, code)]
-    if prefs.get("bank") != "Nubank":
-        return [("network", network, base, code)]
-    ptax = ("central_bank", "bcb", "USD", "BRL")
-    return [ptax] if base == "USD" else [("central_bank", "bcb", base, "USD"), ptax]
+def _uses_ptax(records):
+    return any(record.startswith("official\tcentral_bank\tbcb\t") for record in records)
 
 
 def ptax_key(base):
@@ -154,7 +140,8 @@ def ptax_key(base):
 
 
 def needs_ptax(base, cards, codes):
-    return any(step[1] == "bcb" for code in codes for step in official_steps(base, code, cards.get(code, {})))
+    return base in MARKETS and any(
+        _uses_ptax(card_records(base, code, cards.get(code, {}))[1]) for code in codes if code in MARKETS and code != base)
 
 
 def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, source, date, prefs, ptax=None,
@@ -165,46 +152,24 @@ def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, so
         return None
     records = []
     details = [code]
-    steps = official_steps(base, code, prefs)
+    bank = prefs.get("bank", "")
     if base != code:
-        now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M")
-        iso = country(code, prefs)
-        bank = prefs.get("bank", "")
+        rules, records = card_records(base, code, prefs, tolerance)
         custom = number(prefs.get("rate")) if prefs.get("pair") == base else None
         if custom:
-            records.append(("rate", "manual", "", base, code, custom, ""))
-        if ptax:
-            records.append(("rate", "central_bank", "bcb", "USD", "BRL", ptax["rates"]["BRL"], ptax["updated_at"]))
+            records.append(f"rate\tmanual\t\t{base}\t{code}\t{custom}\t")
+        if ptax and _uses_ptax(records):
+            line = "rate\tcentral_bank\tbcb\t{}\t{}\t{}\t" + ptax["updated_at"]
+            records.append(line.format("USD", "BRL", ptax["rates"]["BRL"]))
             if base != "USD" and ptax["rates"].get(base):
-                records.append(("rate", "central_bank", "bcb", base, "USD", f"{1 / ptax['rates'][base]:.8g}", ptax["updated_at"]))
+                records.append(line.format(base, "USD", f"{1 / ptax['rates'][base]:.8g}"))
         if rate and rate > 0 and isfinite(rate):
-            records.append(("rate", "reference", source, base, code, rate, date))
-        if steps:
-            allowed = int(prefs.get("fallback") in ("once", "always"))
-            records += [("official", *step) for step in steps]
-            records.append(("validity", iso, now, 3, allowed))
-        else:
-            records = [r for r in records if r[1] != "central_bank"]
-        known = lambda value: "" if value is None else value
-        iof = iso == "BR" and code == "BRL"
-        tax_id = "br.iof.credit_intl" if iof else "local"
-        profile = _profile(code, prefs)
-        terms = []
-        if not prefs.get("spread") and profile is not None:
-            terms.append(("term", "markup", profile, "", "", ""))
-        if not prefs.get("tax") and iof:
-            terms.append(("term", tax_id, 3.5, "2025-05-23", "", ""))
-        records.append(("markup", "added", known(number(prefs.get("spread"), 1000)),
-                        "manual" if prefs.get("spread") else "profile", ""))
-        records.append(("tax", tax_id, known(number(prefs.get("tax"), 1000)), "converted_plus_markup",
-                        "manual" if prefs.get("tax") else "profile", ""))
-        if terms:
-            records += [("terms", iso, now, tolerance), *terms]
-        details = [prefs.get("brand", NETWORKS[0]), iso, bank if bank != "other" else "",
-                   "PTAX · nubank.com.br/contratos" if steps and bank == "Nubank" else ""]
-    result = run(12, expression, *("\t".join(map(str, record)) for record in (
-        (base_scale, code_scale, decimals, base, code), *records)))
+            records.append(f"rate\treference\t{source}\t{base}\t{code}\t{rate}\t{date}")
+        details = [prefs.get("brand", NETWORKS[0]), country(code, prefs), bank if bank != "other" else "",
+                   rules[0]["product_name"] if len(rules) == 1 else "",
+                   "PTAX · nubank.com.br/contratos" if rules and bank == "Nubank" else ""]
+    result = run(12, expression, "\t".join(map(str, (base_scale, code_scale, decimals, base, code))), *records)
     lines = tuple(line.split("\t") for line in result.split("\n")) if result else ()
-    unofficial = bool(steps and lines) and not any(
+    unofficial = any(r.startswith("official\t") for r in records) and bool(lines) and not any(
         line[0] == "age" or line[:2] == ["rate", "manual"] for line in lines)
-    return Cost(" · ".join(filter(None, details)), lines, unofficial)
+    return Cost(" · ".join(filter(None, details)), lines, unofficial, bank)

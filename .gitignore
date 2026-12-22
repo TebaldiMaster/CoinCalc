@@ -10,6 +10,7 @@ venv/
 # CoinCalc runtime data, private guides & test captures
 data/settings.json
 data/rates_cache.json
+data/catalog/
 data/*.log
 private_docs/
 /tests/screenshots/

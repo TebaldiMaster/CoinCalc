@@ -32,6 +32,7 @@ from ..providers import (
     PROVIDER_MAP,
     HistoryPoint,
     QuoteResult,
+    _http_get as http_get,
     effective_chart_source,
     fetch_combined_rates,
     fetch_official_ptax,
@@ -53,6 +54,7 @@ DEFAULT_EXTRA_CURRENCIES = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "USD", "BR
 
 
 from ..paths import ROOT_DIR
+from ..catalog import catalog
 from ..payments import card_cost, needs_ptax, ptax_key, FALLBACKS, MARKETS
 from .payment_editor import PaymentEditor
 
@@ -88,6 +90,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._simple_size: tuple[int, int] = (760, 380)
         self._last_error: AppErrorReport | None = None
         self._ptax_attempt = float("-inf")
+        self._catalog_attempt = float("-inf")
+        catalog()  # loaded here, before a worker thread needs it
         self._window_scale: float = 1.0
         self._programmatic_resize = False
         self._resize_debounce_id: int | None = None
@@ -458,6 +462,21 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 GLib.idle_add(self._on_ptax, base, fetch_official_ptax(base))
             except Exception as exc:
                 log_event("PTAX_ERR", str(exc))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _refresh_catalog(self):
+        """Compares the published catalog index. The request has no data about the purchase or the cards."""
+        if time.monotonic() - self._catalog_attempt < 60:
+            return
+        self._catalog_attempt = time.monotonic()
+
+        def worker():
+            try:
+                if catalog().update(http_get):
+                    GLib.idle_add(self._recalculate_all)
+            except Exception as exc:
+                log_event("CATALOG_ERR", str(exc))
 
         threading.Thread(target=worker, daemon=True).start()
 
@@ -1334,6 +1353,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         auto_fallback = self.settings.auto_fallback_source
 
         self._refresh_ptax()
+        self._refresh_catalog()
         self.spinner.set_visible(True)
         self.spinner.start()
         self.status_label.set_text(tr(self.settings.language, "updating"))
