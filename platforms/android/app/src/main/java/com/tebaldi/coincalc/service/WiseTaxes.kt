@@ -10,9 +10,80 @@ data class WiseTaxMeta(
     val summary: String,
 )
 
+/** Only taxes that Wise itself says it charges from who sends the currency. Sources in the notes of stage 05.21. */
+private val sourceTaxes = mapOf(
+    "AED" to Triple(
+        "VAT" to "Value Added Tax (United Arab Emirates)",
+        mapOf(
+            "pt_BR" to "Imposto sobre Valor Agregado (Emirados Árabes Unidos)",
+            "en" to "",
+            "es" to "Impuesto sobre el Valor Añadido (Emiratos Árabes Unidos)",
+            "de" to "Mehrwertsteuer (Vereinigte Arabische Emirate)",
+            "fr" to "Taxe sur la valeur ajoutée (Émirats arabes unis)",
+            "ja" to "付加価値税（アラブ首長国連邦）",
+        ),
+        mapOf(
+            "pt_BR" to "A Wise cobra 5% de VAT sobre a própria tarifa de quem mora nos Emirados e envia dirhams.",
+            "en" to "Wise charges 5% VAT on its own fee to UAE residents who send dirhams.",
+            "es" to "Wise cobra un 5% de VAT sobre su propia tarifa a los residentes de los Emiratos que envían dírhams.",
+            "de" to "Wise berechnet Einwohnern der Emirate, die Dirham senden, 5% VAT auf die eigene Gebühr.",
+            "fr" to "Wise applique 5% de VAT sur ses propres frais aux résidents des Émirats qui envoient des dirhams.",
+            "ja" to "UAE居住者がディルハムを送金する場合、WiseはWise自身の手数料に5%のVATを課します。",
+        ),
+    ),
+    "INR" to Triple(
+        "GST" to "Goods and Services Tax (India)",
+        mapOf(
+            "pt_BR" to "Imposto sobre Bens e Serviços (Índia)",
+            "en" to "",
+            "es" to "Impuesto sobre Bienes y Servicios (India)",
+            "de" to "Waren- und Dienstleistungssteuer (Indien)",
+            "fr" to "Taxe sur les biens et services (Inde)",
+            "ja" to "物品サービス税（インド）",
+        ),
+        mapOf(
+            "pt_BR" to "O GST é cobrado sobre a tarifa da Wise. Conforme o valor e a finalidade, a Índia também pode reter o TCS, um adiantamento de imposto de renda que não é tarifa da Wise.",
+            "en" to "GST is charged on Wise's fee. Depending on the amount and purpose, India may also collect TCS, an advance income tax that is not a Wise fee.",
+            "es" to "El GST se cobra sobre la tarifa de Wise. Según el importe y la finalidad, India también puede retener el TCS, un anticipo del impuesto sobre la renta que no es una tarifa de Wise.",
+            "de" to "GST wird auf die Wise-Gebühr erhoben. Je nach Betrag und Zweck kann Indien auch TCS einbehalten, eine Vorauszahlung auf die Einkommensteuer, die keine Wise-Gebühr ist.",
+            "fr" to "La GST s'applique aux frais de Wise. Selon le montant et le motif, l'Inde peut aussi prélever la TCS, un acompte d'impôt sur le revenu qui ne fait pas partie des frais de Wise.",
+            "ja" to "GSTはWiseの手数料に課されます。金額と目的によっては、インドがTCSも徴収することがあります。TCSは所得税の前払いで、Wiseの手数料ではありません。",
+        ),
+    ),
+    "MXN" to Triple(
+        "IVA" to "Impuesto al Valor Agregado (México)",
+        mapOf(
+            "pt_BR" to "Imposto sobre Valor Agregado (México)",
+            "en" to "Value Added Tax (Mexico)",
+            "es" to "",
+            "de" to "Mehrwertsteuer (Mexiko)",
+            "fr" to "Taxe sur la valeur ajoutée (Mexique)",
+            "ja" to "付加価値税（メキシコ）",
+        ),
+        mapOf(
+            "pt_BR" to "O IVA é cobrado sobre a tarifa da Wise de quem envia pesos mexicanos.",
+            "en" to "IVA is charged on Wise's fee when you send Mexican pesos.",
+            "es" to "El IVA se cobra sobre la tarifa de Wise al enviar pesos mexicanos.",
+            "de" to "Die IVA wird auf die Wise-Gebühr erhoben, wenn Sie mexikanische Pesos senden.",
+            "fr" to "L'IVA s'applique aux frais de Wise lorsque vous envoyez des pesos mexicains.",
+            "ja" to "メキシコペソを送金する場合、IVAはWiseの手数料に課されます。",
+        ),
+    ),
+)
+
 fun getWiseTaxMeta(base: String, target: String, lang: String): WiseTaxMeta {
     val l = lang
     val pair = setOf(base.uppercase(), target.uppercase())
+
+    sourceTaxes[base.uppercase()]?.let { (name, translated, summary) ->
+        return WiseTaxMeta(
+            acronym = name.first,
+            shortTag = "${tr(l, "wise_fees")} + ${name.first}",
+            localName = name.second,
+            translatedName = translated[l] ?: "",
+            summary = summary[l] ?: summary.getValue("en"),
+        )
+    }
 
     if ("BRL" in pair) {
         val trNames = mapOf(
@@ -35,59 +106,6 @@ fun getWiseTaxMeta(base: String, target: String, lang: String): WiseTaxMeta {
             acronym = "IOF",
             shortTag = "${tr(l, "wise_fees")} + IOF",
             localName = "Imposto sobre Operações Financeiras (Brasil)",
-            translatedName = trNames[l] ?: "",
-            summary = summaries[l] ?: summaries.getValue("en"),
-        )
-    }
-
-    if ("INR" in pair) {
-        val trNames = mapOf(
-            "pt_BR" to "Imposto sobre Bens e Serviços / Retido na Fonte (Índia)",
-            "en" to "",
-            "es" to "Impuesto sobre Bienes y Servicios / Retención en Origen (India)",
-            "de" to "Waren- und Dienstleistungssteuer / Quellensteuer (Indien)",
-            "fr" to "Taxe sur les biens et services / retenue à la source (Inde)",
-            "ja" to "物品サービス税・源泉徴収税（インド）",
-        )
-        val summaries = mapOf(
-            "pt_BR" to "Impostos indianos incidentes sobre conversão de moeda e remessas internacionais, somados à tarifa da Wise.",
-            "en" to "Indian taxes applied to currency conversion and cross-border remittances, combined with Wise's transfer fee.",
-            "es" to "Impuestos de India aplicados al cambio de divisas y remesas internacionales junto con la tarifa de Wise.",
-            "de" to "Indische Steuern auf Währungsumrechnung und Auslandsüberweisungen kombiniert mit der Wise-Gebühr.",
-            "fr" to "Taxes indiennes appliquées au change et aux transferts internationaux avec les frais Wise.",
-            "ja" to "インドの通貨換算および海外送金に課される税金とWise手数料の概算合計です。",
-        )
-        return WiseTaxMeta(
-            acronym = "GST / TCS",
-            shortTag = "${tr(l, "wise_fees")} + GST / TCS",
-            localName = "Goods and Services Tax / Tax Collected at Source (India)",
-            translatedName = trNames[l] ?: "",
-            summary = summaries[l] ?: summaries.getValue("en"),
-        )
-    }
-
-    // Only who buys another currency with liras pays this tax.
-    if (base.uppercase() == "TRY") {
-        val trNames = mapOf(
-            "pt_BR" to "Imposto sobre Transações Bancárias e de Câmbio (Turquia)",
-            "en" to "Banking and Insurance Transactions Tax (Turkey)",
-            "es" to "Impuesto sobre Transacciones Bancarias y Cambiarias (Turquía)",
-            "de" to "Bank- und Versicherungstransaktionssteuer (Türkei)",
-            "fr" to "Taxe sur les transactions bancaires et de change (Turquie)",
-            "ja" to "銀行・保険取引税（トルコ）",
-        )
-        val summaries = mapOf(
-            "pt_BR" to "Tributo turco sobre compra de moeda estrangeira somado à tarifa da Wise.",
-            "en" to "Turkish foreign exchange levy applied to currency purchases, combined with Wise's fee estimate.",
-            "es" to "Tributo turco sobre operaciones cambiarias combinado con la tarifa de Wise.",
-            "de" to "Türkische Devisentransaktionssteuer kombiniert mit der geschätzten Wise-Gebühr.",
-            "fr" to "Taxe turque sur les opérations de change combinée aux frais Wise.",
-            "ja" to "トルコの外貨購入に課される取引税とWise手数料の概算合計です。",
-        )
-        return WiseTaxMeta(
-            acronym = "BSMV",
-            shortTag = "${tr(l, "wise_fees")} + BSMV",
-            localName = "Banka ve Sigorta Muameleleri Vergisi (Türkiye)",
             translatedName = trNames[l] ?: "",
             summary = summaries[l] ?: summaries.getValue("en"),
         )
