@@ -72,6 +72,7 @@ fun SettingsScreenDialog(
     settings: AndroidAppSettings,
     pendingUpdate: ReleaseUpdateInfo?,
     autoUpdateError: String,
+    catalogVersion: String,
     onCatalogRestored: () -> Unit,
     onUpdateSettings: (AndroidAppSettings) -> Unit,
     onTriggerUpdate: (ReleaseUpdateInfo) -> Unit,
@@ -291,7 +292,7 @@ fun SettingsScreenDialog(
                                         Column(Modifier.weight(1f)) {
                                             Text(tr(lang, "catalog_title"))
                                             Text(
-                                                "${tr(lang, "catalog_in_use")}: ${Catalog.version}",
+                                                "${tr(lang, "catalog_in_use")}: $catalogVersion",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )

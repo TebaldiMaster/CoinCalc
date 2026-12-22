@@ -2021,6 +2021,7 @@ fun CoinCalcScreen() {
                         settings = settings,
                         pendingUpdate = pendingUpdate,
                         autoUpdateError = autoUpdateErrorMsg,
+                        catalogVersion = catalogVersion,
                         onCatalogRestored = {
                             catalogVersion = Catalog.version
                             recalculate(settings)
