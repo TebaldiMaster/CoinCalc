@@ -23,7 +23,10 @@ enum cc_v1_operation {
     CC_V1_EXPRESSION = 9,
     CC_V1_HISTORY_CHANGE = 10,
     CC_V1_SCALED_CONVERSION = 11,
-    CC_V1_CARD_PURCHASE = 12
+    CC_V1_CARD_PURCHASE = 12,
+    CC_V1_CATALOG_MANIFEST = 13,
+    CC_V1_CATALOG_FILE = 14,
+    CC_V1_CARD_RECORDS = 15
 };
 
 enum cc_v1_error {
@@ -34,6 +37,7 @@ enum cc_v1_error {
 };
 
 /* Input is 1–1024 UTF-8 bytes with LF-delimited fields. No final NUL is read.
+   CARD_PURCHASE accepts 16 KiB and the CATALOG and CARD_RECORDS operations 4 MiB.
    On success the return value is the number of output bytes, excluding the NUL.
    Call with output=NULL and capacity=0 to query the size, then provide len+1 bytes.
    On error (negative return value) the output buffer is unchanged.
