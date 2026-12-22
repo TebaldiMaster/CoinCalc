@@ -14,6 +14,22 @@ e este projeto adere ao [Versionamento Semântico (SemVer)](https://semver.org/s
 - **iOS (`.ipa` Sideload):** O sandbox da Apple proíbe instalação programática de `.ipa` fora da App Store; ao detectar atualização, o CoinCalc exibe um tutorial passo a passo (`AltStore` / `SideStore` / `Sideloadly`, com re-assinatura a cada 7 dias em contas gratuitas) apontando para as GitHub Releases.
 - **macOS (`.dmg`) e Windows Portátil (`.zip`):** Abre as GitHub Releases para download em vez de atualização silenciosa (`flatpak update` no Linux Flatpak). No macOS, se o Gatekeeper bloquear a 1ª abertura, clique com o Botão Direito → **Abrir** (`xattr -cr /Applications/coincalc.app`).
 
+## [0.5.3] - Não lançada
+
+### Novidades
+
+- **Modos Câmbio e Pagar:** Pagar estima uma compra no exterior com o cartão escolhido em cada moeda. O total tem um **?** que lista a cotação, o acréscimo do emissor, os impostos, os benefícios, as fontes, as datas e o que estiver faltando.
+- **Catálogo de tarifas de cartões:** cobre 62 mercados e 38 moedas, vem dentro do app e funciona sem internet. Quando a tarifa é desconhecida, o app mostra um subtotal e aceita os seus valores.
+- **Preferências de atualização:** escolha quando atualizar as cotações e as tarifas, para todos os cartões, para uma moeda ou para um cartão. É possível revisar, cancelar e restaurar uma cópia anterior do catálogo.
+- **Privacidade da Wise:** o valor digitado só é enviado à Wise em Câmbio com **Com imposto** marcado. Você pode pedir uma pergunta antes do envio ou nunca enviar.
+
+### Melhorias e correções
+
+- A Wise não é mais usada como fonte alternativa automática.
+- As taxas da Wise mostram só os impostos que a Wise diz cobrar, e incluem o imposto que a cotação dela omite em AED, INR, MXN e PHP.
+- Quando uma fonte falha, o app diz qual foi e por quê, e oferece tentar de novo, usar o último dado válido ou continuar offline.
+- O cálculo de todas as plataformas é feito no núcleo Rust compartilhado (ABI C 1.2).
+
 ## [0.5.2.1] - 2026-12-18
 
 ### Reestruturação técnica

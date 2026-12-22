@@ -12,6 +12,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **iOS (`.ipa` Sideload):** Apple's sandbox prohibits programmatic `.ipa` installation outside the App Store; CoinCalc displays a guided sideload tutorial (`AltStore` / `SideStore` / `Sideloadly`, with 7-day re-signing for free accounts) pointing to GitHub Releases.
 - **macOS (`.dmg`) & Portable Windows (`.zip`):** Opens GitHub Releases for manual download rather than silent background package replacement (`flatpak update` on Linux Flatpak). Bypass Gatekeeper on first macOS launch via Right-click → **Open** (`xattr -cr /Applications/coincalc.app`).
 
+## [0.5.3] - Unreleased
+
+### Features
+
+- **Exchange and Pay modes:** Pay estimates a purchase abroad for the card chosen in each currency. The total has a **?** that lists the quote, the issuer's markup, taxes, benefits, sources, dates, and anything that is missing.
+- **Card tariff catalog:** covers 62 markets and 38 currencies, comes inside the app, and works offline. Where a tariff is unknown, the app shows a subtotal and accepts your own values.
+- **Update preferences:** choose when to update quotes and card tariffs, for every card, a currency, or one card. You can review, cancel, and restore an earlier copy of the catalog.
+- **Wise privacy:** the amount you type is sent to Wise only in Exchange with **With tax** on. You can ask to be prompted first or never send it.
+
+### Improvements and fixes
+
+- Wise is no longer used as an automatic fallback source.
+- Wise fees now show only taxes that Wise says it charges, and include the tax that its quote leaves out for AED, INR, MXN, and PHP.
+- When a source fails, the app says which one and why, and offers to retry, use the last valid data, or continue offline.
+- The calculation for all platforms runs in the shared Rust core (C ABI 1.2).
+
 ## [0.5.2.1] - 2026-12-18
 
 ### Technical migration

@@ -43,13 +43,13 @@ Stable releases are recommended for everyday use. Experimental builds are marked
 
 The table includes historical packages. Official distribution of v0.5.2.1 for macOS and iOS is pending. For v0.5.2.1, use the installation instructions and SHA-256 checksums on the linked release pages.
 
-The shared Rust core exposes versioned C ABI 1.1. Linux uses GTK and Python, Android uses Jetpack Compose and Kotlin, and Windows, macOS and iOS use Flutter and Dart. The exchange and payment controls are planned for v0.5.3. [Development branches and repository layout](docs/repository-layout.md).
+The shared Rust core exposes versioned C ABI 1.2. Linux uses GTK and Python, Android uses Jetpack Compose and Kotlin, and Windows, macOS and iOS use Flutter and Dart. Version 0.5.3 is in development and adds the Exchange and Pay modes with a card tariff catalog. [Privacy policy](docs/privacy.md). [Development branches and repository layout](docs/repository-layout.md).
 
 ## Features
 
 - **Multi-Currency Converter (2 to 4 Columns):** Compare 2 currencies by default or add up to 4 simultaneous columns (`+`), remove extra columns (`×`), edit bidirectionally in any column, swap adjacent currencies (`⇄`), and automatically remember your last-used currencies.
 - **Multiple Live Rate Sources (Dual Fiat + Crypto Engine):**
-  - **Fiat:** **Wise** (with **With tax** toggle displaying currency-pair local acronyms such as `IOF`, `GST / TCS`, `BSMV`, live dual origin/destination deductions on edit/swap, wrapping text, and a **`?`** tax explainer), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (ECB)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada**, and **Open ExchangeRate-API**.
+  - **Fiat:** **Wise** (with **With tax** toggle displaying currency-pair local acronyms such as `IOF`, `VAT`, `IVA`, `GST`, live dual origin/destination deductions on edit/swap, wrapping text, and a **`?`** tax explainer), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (ECB)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada**, and **Open ExchangeRate-API**.
   - **Crypto & Stablecoins:** **CoinGecko**, **Binance**, **Kraken**, and **Yahoo Finance (Crypto)** supporting 12 established coins/stablecoins (`BTC`, `ETH`, `SOL`, `BNB`, `XRP`, `ADA`, `LTC`, `LINK`, `USDT`, `USDC`, `DAI`, `EURC`) plus **Pearl (`PEARL`)**.
   - **Simultaneous Execution & Auto-Fallback:** Both fiat and crypto sources run together so you can mix any currencies on screen, with automatic source fallback (optional toggle in Settings).
 - **Sub-Unit Scale Selector:** Switch units directly below fractional crypto columns (`BTC / mBTC / sat`, `ETH / mETH / Gwei`, `SOL / mSOL / lamport`, `LTC / mLTC / litoshi`).
