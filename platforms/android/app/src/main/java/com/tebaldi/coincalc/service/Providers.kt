@@ -274,8 +274,9 @@ suspend fun fetchCombinedRates(
                             }
                             if (q == null) continue
                             val rate = q.getDouble("rate")
-                            val fee = q.optDouble("fee", 0.0).takeIf { !it.isNaN() } ?: 0.0
-                            val received = q.optDouble("receivedAmount", (usedAmt - fee).coerceAtLeast(0.0) * rate)
+                            val quotedFee = q.optDouble("fee", 0.0).takeIf { !it.isNaN() } ?: 0.0
+                            val quotedReceived = q.optDouble("receivedAmount", (usedAmt - quotedFee).coerceAtLeast(0.0) * rate)
+                            val (fee, received) = addFeeTax(fiatBase, quotedFee, quotedReceived, rate)
                             val effRate = if (usedAmt > 0) received / usedAmt else rate
                             val feePct = if (rate > 0) ((1.0 - (effRate / rate)).coerceIn(0.0, 1.0)) * 100.0 else 0.0
                             val scaledFee = if (usedAmt == amt) fee else (if (usedAmt > 0) fee * (amt / usedAmt) else 0.0)

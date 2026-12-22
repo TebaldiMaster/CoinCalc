@@ -95,9 +95,12 @@ class CatalogCheck : Instrumentation() {
                 "total",
             ))
             eq("Wise taxes", listOf("BRL" to "USD", "USD" to "BRL", "AED" to "USD", "USD" to "AED",
-                "MXN" to "USD", "USD" to "MXN", "INR" to "USD", "USD" to "INR", "MXN" to "BRL", "TRY" to "USD", "USD" to "EUR")
+                "MXN" to "USD", "USD" to "MXN", "INR" to "USD", "USD" to "INR", "MXN" to "BRL", "PHP" to "USD", "USD" to "PHP", "TRY" to "USD", "USD" to "EUR")
                 .map { getWiseTaxMeta(it.first, it.second, "en").shortTag.substringAfter(" + ", "") },
-                listOf("IOF", "IOF", "VAT", "", "IVA", "", "GST", "", "IVA", "", ""))
+                listOf("IOF", "IOF", "VAT", "", "IVA", "", "GST", "", "IVA", "VAT", "", "", ""))
+            // Wise publishes 22.14 + 2.66 of VAT for 2,000 PHP; its quote has only 22.14.
+            eq("tax on the fee", addFeeTax("PHP", 22.14, 1977.86, 1.0).toList().map { "%.2f".format(java.util.Locale.US, it) }, listOf("24.80", "1975.20"))
+            eq("tax in the quote", addFeeTax("BRL", 45.11, 168.86, 0.17), 45.11 to 168.86)
             eq("Wise help", wiseCosts("BRL", "USD", 250.0, 0.176958, WiseFeeInfo(0.0, 4.511, 1000.0, 0.16897559), "pt_BR", "")!!.first,
                 "Taxas da Wise + IOF: -11.28 BRL / -2.00 USD (-4.51%)")
             eq("bundled copy only", copies(), emptyList<String>())

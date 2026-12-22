@@ -69,7 +69,34 @@ private val sourceTaxes = mapOf(
             "ja" to "メキシコペソを送金する場合、IVAはWiseの手数料に課されます。",
         ),
     ),
+    "PHP" to Triple(
+        "VAT" to "Value Added Tax (Philippines)",
+        mapOf(
+            "pt_BR" to "Imposto sobre Valor Agregado (Filipinas)",
+            "en" to "",
+            "es" to "Impuesto sobre el Valor Añadido (Filipinas)",
+            "de" to "Mehrwertsteuer (Philippinen)",
+            "fr" to "Taxe sur la valeur ajoutée (Philippines)",
+            "ja" to "付加価値税（フィリピン）",
+        ),
+        mapOf(
+            "pt_BR" to "A Wise cobra 12% de VAT sobre a própria tarifa de quem envia pesos filipinos.",
+            "en" to "Wise charges 12% VAT on its own fee when you send Philippine pesos.",
+            "es" to "Wise cobra un 12% de VAT sobre su propia tarifa al enviar pesos filipinos.",
+            "de" to "Wise berechnet 12% VAT auf die eigene Gebühr, wenn Sie philippinische Pesos senden.",
+            "fr" to "Wise applique 12% de VAT sur ses propres frais lorsque vous envoyez des pesos philippins.",
+            "ja" to "フィリピンペソを送金する場合、WiseはWise自身の手数料に12%のVATを課します。",
+        ),
+    ),
 )
+
+/** Percent charged on the fee, which the quote of Wise leaves out. The Brazilian tax is already in the quote. */
+private val feeTax = mapOf("AED" to 5, "INR" to 18, "MXN" to 16, "PHP" to 12)
+
+fun addFeeTax(base: String, fee: Double, received: Double, rate: Double): Pair<Double, Double> {
+    val tax = fee * (feeTax[base.uppercase()] ?: 0) / 100
+    return fee + tax to (received - tax * rate).coerceAtLeast(0.0)
+}
 
 fun getWiseTaxMeta(base: String, target: String, lang: String): WiseTaxMeta {
     val l = lang
@@ -148,7 +175,7 @@ fun wiseCosts(base: String, code: String, amount: Double, rate: Double, info: Wi
         "${t("wise_effective")} · 1 $base = ${shortRate(effective)} $code",
         "${t("wise_received")} · ${money(received.toDouble())} $code",
         if (sent == amount) t("wise_exact") else "${t("wise_scaled")} ${money(sent)} $base.",
-        t("wise_one_sum"),
+        feeTax[base]?.let { "${t("wise_tax_added")} $it%" } ?: t("wise_one_sum"),
         if (" + " in meta.shortTag) "**${meta.acronym}** · ${meta.localName}" else "",
         meta.translatedName, meta.summary,
     ).filter { it.isNotEmpty() }.joinToString("\n\n")
