@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "platforms" / "linux"))
-from coincalc.taxes import wise_costs
+from coincalc.taxes import add_fee_tax, get_wise_tax_info, wise_costs
 from coincalc import catalog as module, native_core, payments, settings, updates  # noqa: E402
 
 NUBANK = {"brand": "Mastercard", "bank": "Nubank", "product": "nu"}
@@ -337,6 +337,46 @@ class SelectionTest(CatalogCase):
         for lang in payments.LANGS:  # a missing translation returns the key
             for text in (cost.explain(lang, str, str, ""), wise_costs("BRL", "USD", 1000, 0.176958, info, lang, "")[1]):
                 self.assertNotRegex(text, r"\b(cost|card|wise)_")
+
+    def test_taxes_on_the_wise_fee_come_from_the_catalog(self):
+        for base, target, tax in (
+            ("BRL", "USD", "IOF"),
+            ("USD", "BRL", "IOF"),
+            ("AED", "USD", "VAT"),
+            ("USD", "AED", ""),
+            ("MXN", "USD", "IVA"),
+            ("USD", "MXN", ""),
+            ("INR", "USD", "GST"),
+            ("USD", "INR", ""),
+            ("MXN", "BRL", "IVA"),
+            ("PHP", "USD", "VAT"),
+            ("USD", "PHP", ""),
+            ("TRY", "USD", ""),
+            ("USD", "EUR", ""),
+        ):  # the same table is in the tests of the other apps
+            self.assertEqual(get_wise_tax_info(base, target, "en").short_tag, "Wise fees" + (f" + {tax}" if tax else ""))
+        # Wise publishes 22.14 + 2.66 of VAT for 2,000 PHP; its quote has only 22.14.
+        self.assertEqual([round(x, 2) for x in add_fee_tax("PHP", 22.14, 1977.86, 1)], [24.8, 1975.2])
+        self.assertEqual(add_fee_tax("BRL", 45.11, 168.86, 0.17), (45.11, 168.86))
+        self.assertEqual([module.catalog().wise_fee_tax(c) for c in ("AED", "INR", "MXN", "PHP", "BRL", "USD", "EUR")],
+                         ["5.00", "18.00", "16.00", "12.00", "", "", ""])
+
+        copy = module.catalog()
+        tax = next(t for t in copy.current.json("taxes")["rules"] if t["tax_rule_id"] == "ph.vat.wise_fee")
+        for change, expected in (
+            ({"rate_pct": "13.00"}, "13.00"),
+            ({"scheduled_revisions": [{"rate_pct": "14.00", "valid_from": "2020-01-01"}]}, "14.00"),
+            ({"scheduled_revisions": [{"rate_pct": "14.00", "valid_from": "2999-01-01"}]}, "12.00"),
+            ({"valid_until": "2020-01-01"}, ""), ({"status": "revoked"}, ""),
+        ):
+            with self.subTest(change):
+                copy.current.json = lambda key: {"rules": [tax | change]}
+                self.assertEqual(copy.wise_fee_tax("PHP"), expected)
+        # Without a tax in force, its name is not shown either.
+        self.assertEqual(get_wise_tax_info("PHP", "USD", "en").short_tag, "Wise fees")
+        copy.current.json = lambda key: {"rules": [tax]}
+        copy.revocations = [{"target_id": "ph.vat.wise_fee", "revoked_from": "2020-01-01"}]
+        self.assertEqual(copy.wise_fee_tax("PHP"), "")
 
     def test_choice_keeps_what_is_compatible(self):
         card = payments.choose("BRL", {"bank": "Santander"}, "brand", "Visa")

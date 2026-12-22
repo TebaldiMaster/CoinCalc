@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from .catalog import catalog
 from .i18n import tr
 from .native_core import run
 from .payments import short_rate
@@ -50,12 +51,12 @@ _CURRENCY_TAX_META: dict[str, dict[str, dict[str, str]]] = {
             "ja": "付加価値税（アラブ首長国連邦）",
         },
         "summary": {
-            "pt_BR": "A Wise cobra 5% de VAT sobre a própria tarifa de quem mora nos Emirados e envia dirhams.",
-            "en": "Wise charges 5% VAT on its own fee to UAE residents who send dirhams.",
-            "es": "Wise cobra un 5% de VAT sobre su propia tarifa a los residentes de los Emiratos que envían dírhams.",
-            "de": "Wise berechnet Einwohnern der Emirate, die Dirham senden, 5% VAT auf die eigene Gebühr.",
-            "fr": "Wise applique 5% de VAT sur ses propres frais aux résidents des Émirats qui envoient des dirhams.",
-            "ja": "UAE居住者がディルハムを送金する場合、WiseはWise自身の手数料に5%のVATを課します。",
+            "pt_BR": "A Wise cobra VAT sobre a própria tarifa de quem mora nos Emirados e envia dirhams.",
+            "en": "Wise charges VAT on its own fee to UAE residents who send dirhams.",
+            "es": "Wise cobra VAT sobre su propia tarifa a los residentes de los Emiratos que envían dírhams.",
+            "de": "Wise berechnet Einwohnern der Emirate, die Dirham senden, VAT auf die eigene Gebühr.",
+            "fr": "Wise applique la VAT sur ses propres frais aux résidents des Émirats qui envoient des dirhams.",
+            "ja": "UAE居住者がディルハムを送金する場合、WiseはWise自身の手数料にVATを課します。",
         },
     },
     "INR": {
@@ -110,12 +111,12 @@ _CURRENCY_TAX_META: dict[str, dict[str, dict[str, str]]] = {
             "ja": "付加価値税（フィリピン）",
         },
         "summary": {
-            "pt_BR": "A Wise cobra 12% de VAT sobre a própria tarifa de quem envia pesos filipinos.",
-            "en": "Wise charges 12% VAT on its own fee when you send Philippine pesos.",
-            "es": "Wise cobra un 12% de VAT sobre su propia tarifa al enviar pesos filipinos.",
-            "de": "Wise berechnet 12% VAT auf die eigene Gebühr, wenn Sie philippinische Pesos senden.",
-            "fr": "Wise applique 12% de VAT sur ses propres frais lorsque vous envoyez des pesos philippins.",
-            "ja": "フィリピンペソを送金する場合、WiseはWise自身の手数料に12%のVATを課します。",
+            "pt_BR": "A Wise cobra VAT sobre a própria tarifa de quem envia pesos filipinos.",
+            "en": "Wise charges VAT on its own fee when you send Philippine pesos.",
+            "es": "Wise cobra VAT sobre su propia tarifa al enviar pesos filipinos.",
+            "de": "Wise berechnet VAT auf die eigene Gebühr, wenn Sie philippinische Pesos senden.",
+            "fr": "Wise applique la VAT sur ses propres frais lorsque vous envoyez des pesos philippins.",
+            "ja": "フィリピンペソを送金する場合、WiseはWise自身の手数料にVATを課します。",
         },
     },
 }
@@ -154,12 +155,9 @@ _GENERIC_FEE_META = {
 }
 
 
-# Percent charged on the fee, which the quote of Wise leaves out. The Brazilian tax is already in the quote.
-_FEE_TAX = {"AED": 5, "INR": 18, "MXN": 16, "PHP": 12}
-
-
 def add_fee_tax(base: str, fee: float, received: float, rate: float) -> tuple[float, float]:
-    tax = fee * _FEE_TAX.get(base.upper(), 0) / 100
+    """Add the tax that the quote of Wise leaves out. The Brazilian one is already in the quote."""
+    tax = fee * float(catalog().wise_fee_tax(base) or 0) / 100
     return fee + tax, max(0.0, received - tax * rate)
 
 
@@ -167,8 +165,8 @@ def get_wise_tax_info(base: str, target: str, lang: str) -> TaxInfo:
     """Return dynamic tax acronym, tag and localized explanation for a Wise pair."""
     l = lang if lang in _GENERIC_FEE_META else "en"
     for code in (base.upper(), target.upper()):
-        # Only the Brazilian tax is also charged from who receives.
-        if code in _CURRENCY_TAX_META and code in (base.upper(), "BRL"):
+        # The Brazilian tax is charged in both directions. The others only from who sends, while the catalog has them in force.
+        if code == "BRL" or (code == base.upper() and code in _CURRENCY_TAX_META and catalog().wise_fee_tax(code)):
             meta = _CURRENCY_TAX_META[code]
             acr = meta["acronym"]["all"]
             local_name = meta["local_name"]["all"]
@@ -203,6 +201,7 @@ def wise_costs(base, code, amount, rate, info, lang, date) -> tuple[str, str]:
         return "", ""
     received, fee, effective = map(float, result.split("\n"))
     meta = get_wise_tax_info(base, code, lang)
+    added = catalog().wise_fee_tax(base)
     deduction = f"-{fee:,.2f} {base} / -{fee * rate:,.2f} {code} (-{percent:.2f}%)"
     named = [f"**{meta.short_tag.split(' + ')[1]}** · {meta.local_name}", meta.translated_name] if " + " in meta.short_tag else []
     return f"{meta.short_tag}: {deduction}", "\n\n".join(filter(None, (
@@ -213,4 +212,4 @@ def wise_costs(base, code, amount, rate, info, lang, date) -> tuple[str, str]:
         f"{t('wise_effective')} · 1 {base} = {short_rate(effective)} {code}",
         f"{t('wise_received')} · {received:,.2f} {code}",
         t("wise_exact") if sent == amount else f"{t('wise_scaled')} {sent:,.2f} {base}.",
-        f"{t('wise_tax_added')} {_FEE_TAX[base]}%" if base in _FEE_TAX else t("wise_one_sum"), *named, meta.summary)))
+        f"{t('wise_tax_added')} {short_rate(added)}%" if added else t("wise_one_sum"), *named, meta.summary)))

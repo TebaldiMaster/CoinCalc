@@ -9,6 +9,7 @@ import json
 import os
 import re
 import threading
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 
@@ -293,6 +294,18 @@ class Catalog:
     def tax_names(self) -> dict:
         """Name of each tax, in the language of its country."""
         return {r["tax_rule_id"]: f"{r['tax_code']} ({r['name']})" for r in self.current.json("taxes").get("rules", [])}
+
+    def wise_fee_tax(self, currency) -> str:
+        """Percent that Wise adds to its fee when this currency is sent, or "" without a tax in force."""
+        today = date.today().isoformat()  # shortcut: the day of the device, use the day of the country if a change matters by hours
+        for tax in self.current.json("taxes").get("rules", []):
+            # A currency code starts with the code of its country.
+            if (tax["tax_rule_id"].endswith(".wise_fee") and tax["market_iso"] == currency[:2].upper() and tax["status"] == "active"
+                    and not any(r["target_id"] == tax["tax_rule_id"] and r["revoked_from"] <= today for r in self.revocations)):
+                valid = [t for t in (tax, *tax.get("scheduled_revisions", []))
+                         if (t["valid_from"] or "") <= today <= (t.get("valid_until") or "9999")]
+                return max(valid, key=lambda t: t["valid_from"] or "", default={}).get("rate_pct", "")
+        return ""
 
     def source(self, rule) -> str:
         """Sites where the terms of this card are published."""

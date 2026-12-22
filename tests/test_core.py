@@ -287,26 +287,6 @@ class TestErrorsAndUpdater(unittest.TestCase):
         brl_pt = get_wise_tax_info("USD", "BRL", "pt_BR")
         self.assertEqual(brl_pt.acronym, "IOF")
         self.assertIn("IOF", brl_pt.short_tag)
-        for base, target, tax in (
-            ("BRL", "USD", "IOF"),
-            ("USD", "BRL", "IOF"),
-            ("AED", "USD", "VAT"),
-            ("USD", "AED", ""),
-            ("MXN", "USD", "IVA"),
-            ("USD", "MXN", ""),
-            ("INR", "USD", "GST"),
-            ("USD", "INR", ""),
-            ("MXN", "BRL", "IVA"),
-            ("PHP", "USD", "VAT"),
-            ("USD", "PHP", ""),
-            ("TRY", "USD", ""),
-            ("USD", "EUR", ""),
-        ):  # the same table is in the tests of the other apps
-            self.assertEqual(get_wise_tax_info(base, target, "en").short_tag, "Wise fees" + (f" + {tax}" if tax else ""))
-        # Wise publishes 22.14 + 2.66 of VAT for 2,000 PHP; its quote has only 22.14.
-        from coincalc.taxes import add_fee_tax
-        self.assertEqual([round(x, 2) for x in add_fee_tax("PHP", 22.14, 1977.86, 1)], [24.8, 1975.2])
-        self.assertEqual(add_fee_tax("BRL", 45.11, 168.86, 0.17), (45.11, 168.86))
         eur_en = get_wise_tax_info("USD", "EUR", "en")
         self.assertEqual(eur_en.acronym, "Wise Fee")
 
