@@ -1,6 +1,10 @@
 //! Itemizes a card purchase so every interface shows the same parts, origins and gaps.
 
-use crate::{calendar, expression, flag, money, wire_decimal, Error, Result};
+use crate::{
+    calendar, expression, flag, money,
+    terms::{self, State, Term},
+    wire_decimal, Error, Result,
+};
 use rust_decimal::Decimal;
 
 const HUNDRED: Decimal = Decimal::ONE_HUNDRED;
@@ -49,6 +53,11 @@ fn percent(text: &str, limit: Decimal) -> Result<Option<Decimal>> {
     Ok(Some(value))
 }
 
+fn business_days(text: &str) -> Result<u32> {
+    let days = text.parse().ok().filter(|d| *d <= 30);
+    days.ok_or(Error::Invalid)
+}
+
 fn share(base: Option<Decimal>, percent: Option<Decimal>) -> Result<Option<Decimal>> {
     match (base, percent) {
         (Some(base), Some(percent)) => base
@@ -62,6 +71,63 @@ fn share(base: Option<Decimal>, percent: Option<Decimal>) -> Result<Option<Decim
 fn add(left: Decimal, right: Option<Decimal>) -> Result<Decimal> {
     left.checked_add(right.unwrap_or_default())
         .ok_or(Error::Range)
+}
+
+fn optional_date(text: &str) -> Result<Option<i64>> {
+    if text.is_empty() {
+        return Ok(None);
+    }
+    calendar::date(text).map(Some).ok_or(Error::Invalid)
+}
+
+/// The revisions of the card tariff (`markup`) and of each tax, and the day to apply them.
+#[derive(Default)]
+struct Schedule<'a> {
+    clock: Option<(&'a str, i64, u32)>, // market, local day, commercial tolerance
+    terms: Vec<(&'a str, Vec<Term>)>,
+    revoked: Vec<(&'a str, i64)>,
+}
+
+/// The reason and the date that replace a percentage out of force.
+type Gap = Option<String>;
+
+impl<'a> Schedule<'a> {
+    /// Percentage in force for a target with revisions, and its notices. `None` without revisions.
+    fn resolve(
+        &self,
+        target: &str,
+        notices: &mut Vec<String>,
+    ) -> Result<Option<(Option<Decimal>, Gap)>> {
+        let Some((_, terms)) = self.terms.iter().find(|(id, _)| *id == target) else {
+            return Ok(None);
+        };
+        let (market, today, days) = self.clock.ok_or(Error::Invalid)?;
+        let revoked: Vec<_> = self
+            .revoked
+            .iter()
+            .filter(|(id, _)| *id == target)
+            .map(|(_, day)| *day)
+            .collect();
+        let tolerance = (target == "markup").then_some(days);
+        let state = terms::resolve(terms, &revoked, market, today, tolerance)?;
+        for (kind, day, value) in terms::news(terms, &state, today) {
+            let day = calendar::format(day);
+            notices.push(format!("notice\t{target}\t{kind}\t{day}\t{}", text(value)));
+        }
+        Ok(Some(match state {
+            State::InForce { term, deadline } => {
+                if let Some(day) = deadline {
+                    let day = calendar::format(day);
+                    notices.push(format!("notice\t{target}\tunconfirmed\t{day}\t"));
+                }
+                (terms[term].percent, None)
+            }
+            State::Out { reason, date } => {
+                let gap = format!("\t{reason}\t{}", calendar::format(date));
+                (None, Some(gap))
+            }
+        }))
+    }
 }
 
 struct Validity<'a> {
@@ -183,6 +249,7 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
     let mut validity = None;
     let mut markup = None;
     let mut taxes: Vec<Tax> = Vec::new();
+    let mut schedule = Schedule::default();
     for record in records {
         let fields: Vec<_> = record.split('\t').collect();
         match fields[..] {
@@ -202,7 +269,7 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
                 markup = Some((mode, value, label(origin)?, label(date)?));
             }
             ["tax", id, value, base @ ("converted_plus_markup" | "principal_only" | "markup_only"), origin, date]
-                if !id.is_empty() && taxes.iter().all(|t| t.id != id) =>
+                if !id.is_empty() && id != "markup" && taxes.iter().all(|t| t.id != id) =>
             {
                 taxes.push(Tax {
                     id: label(id)?,
@@ -221,13 +288,37 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
                 validity = Some(Validity {
                     market: label(market)?,
                     now: calendar::minutes(now).ok_or(Error::Invalid)?,
-                    days: days
-                        .parse()
-                        .ok()
-                        .filter(|d| *d <= 30)
-                        .ok_or(Error::Invalid)?,
+                    days: business_days(days)?,
                     allow_reference: flag(reference)?,
                 });
+            }
+            ["terms", market, now, days] if schedule.clock.is_none() => {
+                let now = calendar::minutes(now).ok_or(Error::Invalid)?;
+                let today = calendar::today(market, now).ok_or(Error::Invalid)?;
+                schedule.clock = Some((market, today, business_days(days)?));
+            }
+            ["term", target, value, from, until, unconfirmed] => {
+                let term = Term {
+                    percent: percent(value, Decimal::ONE_THOUSAND)?,
+                    from: optional_date(from)?,
+                    until: optional_date(until)?,
+                    unconfirmed: optional_date(unconfirmed)?,
+                };
+                if matches!((term.from, term.until), (Some(from), Some(until)) if from > until) {
+                    return Err(Error::Invalid);
+                }
+                match schedule.terms.iter_mut().find(|(id, _)| *id == target) {
+                    // Two revisions cannot start on the same day.
+                    Some((_, terms)) if terms.iter().any(|t| t.from == term.from) => {
+                        return Err(Error::Invalid)
+                    }
+                    Some((_, terms)) => terms.push(term),
+                    None => schedule.terms.push((label(target)?, vec![term])),
+                }
+            }
+            ["revoked", target, day] => {
+                let day = calendar::date(day).ok_or(Error::Invalid)?;
+                schedule.revoked.push((label(target)?, day));
             }
             // Benefits follow the tax they change.
             ["benefit", kind, id, value] => {
@@ -249,7 +340,16 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
         }
     }
 
-    if official.is_empty() != validity.is_none() {
+    let known = |target: &str| {
+        (target == "markup" && markup.is_some()) || taxes.iter().any(|t| t.id == target)
+    };
+    if official.is_empty() != validity.is_none()
+        || schedule.terms.iter().any(|(target, _)| !known(target))
+        || schedule
+            .revoked
+            .iter()
+            .any(|(target, _)| !known(target) || schedule.terms.iter().all(|(id, _)| id != target))
+    {
         return Err(Error::Invalid);
     }
 
@@ -260,6 +360,7 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
     };
     let mut lines = Vec::new();
     let mut missing = Vec::new();
+    let mut notices = Vec::new();
 
     // The store already charges in the billing currency: nothing to convert or mark up.
     let same = purchase == billing;
@@ -305,9 +406,23 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
     } else {
         markup.unwrap_or(("added", None, "", ""))
     };
+    // An entered percentage wins, but the benefits still belong to the card tariff.
+    let mut markup_notices = Vec::new();
+    let (scheduled, gap) = schedule
+        .resolve("markup", &mut markup_notices)?
+        .unwrap_or_default();
+    let in_force = gap.is_none();
+    if mode == "embedded" && scheduled.is_some() {
+        return Err(Error::Invalid);
+    }
+    let entered = markup_percent.is_some();
+    let markup_percent = markup_percent.or(scheduled);
+    if !entered && !same {
+        notices.append(&mut markup_notices);
+    }
     let markup_amount = share(converted, markup_percent)?;
-    if mode == "added" && markup_percent.is_none() {
-        missing.push("missing\tmarkup".to_string());
+    if (mode == "added" && markup_percent.is_none()) || (!entered && !in_force) {
+        missing.push(format!("missing\tmarkup{}", gap.unwrap_or_default()));
     }
     lines.push(format!(
         "markup\t{mode}\t{}\t{}\t{origin}\t{date}",
@@ -325,14 +440,27 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
             "markup_only" => markup_amount,
             _ => with_markup,
         };
-        let charged = match (tax.percent, tax.cap) {
+        let (percent, gap) = match tax.percent {
+            Some(percent) => (Some(percent), None),
+            None => schedule.resolve(tax.id, &mut notices)?.unwrap_or_default(),
+        };
+        let (cap, tax_refund) = if in_force {
+            (tax.cap, tax.refund)
+        } else {
+            (None, None)
+        };
+        let charged = match (percent, cap) {
             (Some(percent), Some(cap)) => Some(percent.min(cap)),
             (percent, _) => percent,
         };
         let value = share(base, charged)?;
         // With an embedded markup, a tax on the markup alone has no known base.
         if charged.is_none() || (value.is_none() && converted.is_some()) {
-            missing.push(format!("missing\ttax\t{}", tax.id));
+            missing.push(format!(
+                "missing\ttax\t{}{}",
+                tax.id,
+                gap.unwrap_or_default()
+            ));
         }
         total = total.map(|sum| add(sum, value)).transpose()?;
         lines.push(format!(
@@ -344,8 +472,8 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
             tax.origin,
             tax.date
         ));
-        if tax.cap.is_some() {
-            let saved = match (share(base, tax.percent)?, value) {
+        if cap.is_some() {
+            let saved = match (share(base, percent)?, value) {
                 (Some(full), Some(value)) => Some(full - value),
                 _ => None,
             };
@@ -355,8 +483,8 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
                 money(saved)?
             ));
         }
-        if tax.refund.is_some() {
-            let refund = share(value, tax.refund)?;
+        if tax_refund.is_some() {
+            let refund = share(value, tax_refund)?;
             refunds = add(refunds, refund)?;
             has_refund |= refund.is_some();
             lines.push(format!(
@@ -385,6 +513,7 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
     if let (Some(total), true) = (total, has_refund) {
         result.push(format!("net\t{}", money(Some(total - refunds))?));
     }
+    result.append(&mut notices);
     result.append(&mut missing);
     Ok(result.join("\n"))
 }
@@ -483,6 +612,212 @@ mod tests {
                 BRL,
                 &[PTAX, &at(21, 0), other],
                 &["missing\trate\tofficial"],
+            );
+        }
+    }
+
+    const FEE: &str = "markup\tadded\t\tprofile\t";
+    const TAX: &str = "tax\tiof\t\tconverted_plus_markup\tprofile\t";
+
+    fn on(day: &str) -> String {
+        format!("terms\tBR\t{day}T15:00\t3")
+    }
+
+    #[test]
+    fn a_tariff_without_confirmation_has_a_short_tolerance() {
+        // Both end on Friday. The third business day after it is Wednesday.
+        for term in [
+            "term\tmarkup\t4\t\t2026-12-11\t",
+            "term\tmarkup\t4\t\t\t2026-12-11",
+        ] {
+            let end = term.ends_with("\t");
+            let first = if end {
+                "status\ttotal"
+            } else {
+                "notice\tmarkup\tunconfirmed\t2026-12-16\t"
+            };
+            check(
+                BRL,
+                &[ONLINE, FEE, term, &on("2026-12-11")],
+                &[first, "total\t104.00\tBRL"],
+            );
+            check(
+                BRL,
+                &[ONLINE, FEE, term, &on("2026-12-16")],
+                &[
+                    "status\ttotal",
+                    "total\t104.00\tBRL",
+                    "notice\tmarkup\tunconfirmed\t2026-12-16\t",
+                ],
+            );
+            check(
+                BRL,
+                &[ONLINE, FEE, term, &on("2026-12-17")],
+                &["status\tsubtotal", "missing\tmarkup\texpired\t2026-12-16"],
+            );
+        }
+        // The entered percentage replaces the expired one.
+        let entered = "markup\tadded\t2\tmanual\t";
+        check(
+            BRL,
+            &[
+                ONLINE,
+                entered,
+                "term\tmarkup\t4\t\t2026-12-11\t",
+                &on("2026-12-17"),
+            ],
+            &["status\ttotal", "total\t102.00\tBRL"],
+        );
+    }
+
+    #[test]
+    fn a_tax_follows_its_dates_without_tolerance() {
+        let old = "term\tiof\t3.5\t2025-05-23\t2026-12-31\t";
+        let new = "term\tiof\t3.8\t2027-01-01\t\t";
+        let known = "markup\tadded\t0\t\t";
+        check(
+            BRL,
+            &[ONLINE, known, TAX, old, new, &on("2026-12-31")],
+            &[
+                "total\t103.50\tBRL",
+                "notice\tiof\tscheduled\t2027-01-01\t3.8",
+            ],
+        );
+        // 23:59 in Brasília is still the old day.
+        check(
+            BRL,
+            &[
+                ONLINE,
+                known,
+                TAX,
+                old,
+                new,
+                "terms\tBR\t2027-01-01T02:59\t3",
+            ],
+            &["total\t103.50\tBRL"],
+        );
+        check(
+            BRL,
+            &[
+                ONLINE,
+                known,
+                TAX,
+                old,
+                new,
+                "terms\tBR\t2027-01-01T03:00\t3",
+            ],
+            &[
+                "total\t103.80\tBRL",
+                "notice\tiof\tchanged\t2027-01-01\t3.8",
+            ],
+        );
+        let later = run(BRL, &[ONLINE, known, TAX, old, new, &on("2027-01-31")]);
+        assert!(!later.iter().any(|l| l.starts_with("notice")), "{later:#?}");
+        // Unknown is not exempt.
+        check(
+            BRL,
+            &[ONLINE, known, TAX, old, &on("2027-01-01")],
+            &["status\tsubtotal", "missing\ttax\tiof\texpired\t2026-12-31"],
+        );
+        check(
+            BRL,
+            &[ONLINE, known, TAX, new, &on("2026-12-31")],
+            &["missing\ttax\tiof\tscheduled\t2027-01-01"],
+        );
+    }
+
+    #[test]
+    fn a_revocation_stops_the_use_from_its_date() {
+        let fee = "term\tmarkup\t4\t\t\t";
+        let tax = "term\tiof\t3.5\t2025-05-23\t\t";
+        let revoked = ["revoked\tmarkup\t2026-12-22", "revoked\tiof\t2026-12-22"];
+        let refund = "benefit\ttax_cashback\tiof\t100";
+        check(
+            BRL,
+            &[
+                ONLINE,
+                FEE,
+                TAX,
+                refund,
+                fee,
+                tax,
+                revoked[0],
+                revoked[1],
+                &on("2026-12-21"),
+            ],
+            &["status\ttotal", "total\t107.64\tBRL", "net\t104.00"],
+        );
+        let result = run(
+            BRL,
+            &[
+                ONLINE,
+                FEE,
+                TAX,
+                refund,
+                fee,
+                tax,
+                revoked[0],
+                &on("2026-12-22"),
+            ],
+        );
+        for line in [
+            "status\tsubtotal",
+            "total\t103.50\tBRL",
+            "missing\tmarkup\trevoked\t2026-12-22",
+        ] {
+            assert!(result.iter().any(|l| l == line), "{line} in {result:#?}");
+        }
+        assert!(!result
+            .iter()
+            .any(|l| l.starts_with("net") || l.starts_with("benefit")));
+        check(
+            BRL,
+            &[ONLINE, FEE, TAX, fee, tax, revoked[1], &on("2026-12-22")],
+            &[
+                "status\tsubtotal",
+                "total\t104.00\tBRL",
+                "missing\ttax\tiof\trevoked\t2026-12-22",
+            ],
+        );
+        // A later revision can be used. A revoked tariff has no tolerance.
+        let next = "term\tmarkup\t5\t2026-12-22\t\t";
+        check(
+            BRL,
+            &[ONLINE, FEE, fee, next, revoked[0], &on("2026-12-22")],
+            &["total\t105.00\tBRL"],
+        );
+        let embedded = "markup\tembedded\t\tprofile\t";
+        check(
+            BRL,
+            &[
+                ONLINE,
+                embedded,
+                "term\tmarkup\t\t\t\t",
+                revoked[0],
+                &on("2026-12-22"),
+            ],
+            &["status\tsubtotal", "missing\tmarkup\trevoked\t2026-12-22"],
+        );
+    }
+
+    #[test]
+    fn rejects_incomplete_schedules() {
+        let (fee, now) = ("term\tmarkup\t4\t\t\t", on("2026-12-22"));
+        for records in [
+            vec![FEE, fee],
+            vec![fee, &now],
+            vec![FEE, fee, fee, &now],
+            vec![FEE, fee, &now, &now],
+            vec![FEE, "revoked\tmarkup\t2026-12-22", &now],
+            vec![TAX, "term\tiof\t3\t\t\t2026-12-01", &now],
+            vec![FEE, "term\tmarkup\t4\t2026-12-02\t2026-12-01\t", &now],
+            vec![FEE, fee, "terms\tXX\t2026-12-22T15:00\t3"],
+            vec!["markup\tembedded\t\t\t", fee, &now],
+        ] {
+            assert_eq!(
+                purchase("20", BRL, &records),
+                Err(Error::Invalid),
+                "{records:?}"
             );
         }
     }

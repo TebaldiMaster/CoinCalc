@@ -3,6 +3,7 @@ mod card;
 mod expression;
 mod market;
 mod money;
+mod terms;
 
 use std::{panic, ptr, slice, str};
 
