@@ -43,13 +43,13 @@ As versões estáveis são recomendadas para o uso diário. As experimentais lev
 
 A tabela inclui pacotes históricos. A distribuição oficial da v0.5.2.1 para macOS e iOS está pendente. Para a v0.5.2.1, consulte as instruções de instalação e os checksums SHA-256 nas páginas das releases.
 
-O núcleo compartilhado em Rust expõe a ABI C versionada 1.1. O Linux usa GTK e Python, o Android usa Jetpack Compose e Kotlin, e Windows, macOS e iOS usam Flutter e Dart. Os controles Câmbio e Pagar estão previstos para a v0.5.3. [Branches de desenvolvimento e estrutura do repositório](../docs/repository-layout.md).
+O núcleo compartilhado em Rust expõe a ABI C versionada 1.2. O Linux usa GTK e Python, o Android usa Jetpack Compose e Kotlin, e Windows, macOS e iOS usam Flutter e Dart. A v0.5.3 está em desenvolvimento e acrescenta os modos Câmbio e Pagar, com um catálogo de tarifas de cartões. [Política de privacidade](privacy.pt-BR.md). [Branches de desenvolvimento e estrutura do repositório](../docs/repository-layout.md).
 
 ## Funcionalidades
 
 - **Conversor Multi-Moedas (2 a 4 Colunas):** Compare 2 moedas por padrão ou adicione até 4 colunas simultâneas (`+`), remova colunas extras (`×`), edite em qualquer coluna de forma bidirecional, inverta moedas adjacentes (`⇄`) e recupere automaticamente as últimas moedas usadas.
 - **Múltiplas Fontes Simultâneas (Fiduciária + Cripto):**
-  - **Fiduciárias:** **Wise** (com opção **Com imposto** exibindo sigla local conforme o par — `IOF`, `GST / TCS`, `BSMV`, dedução ao vivo nas duas moedas com quebra de linha dinâmica e ícone **`?`** explicativo), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (BCE)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada** e **Open ExchangeRate-API**.
+  - **Fiduciárias:** **Wise** (com opção **Com imposto** exibindo sigla local conforme o par — `IOF`, `VAT`, `IVA`, `GST`, dedução ao vivo nas duas moedas com quebra de linha dinâmica e ícone **`?`** explicativo), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (BCE)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada** e **Open ExchangeRate-API**.
   - **Criptomoedas e Stablecoins:** **CoinGecko**, **Binance**, **Kraken** e **Yahoo Finance (Crypto)** com 12 moedas consolidadas (`BTC`, `ETH`, `SOL`, `BNB`, `XRP`, `ADA`, `LTC`, `LINK`, `USDT`, `USDC`, `DAI`, `EURC`) + **Pearl (`PEARL`)**.
   - **Execução Simultânea e Troca Automática:** Ambas as fontes rodam juntas para misturar fiduciárias e criptos na mesma tela, com fallback automático configurável.
 - **Switch de Escala (Subunidades):** Seletor de escala abaixo das criptos fracionadas (`BTC / mBTC / sat`, `ETH / mETH / Gwei`, `SOL / mSOL / lamport`, `LTC / mLTC / litoshi`).
