@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from .currencies import is_crypto
 from .paths import ROOT_DIR
 
 
@@ -49,6 +50,7 @@ class AppSettings:
     source_view: str = "fiat"      # fiat | crypto (UI toggle only; both run simultaneously)
     cards: dict[str, dict[str, str]] = field(default_factory=dict)
     wise_with_tax: bool = False
+    wise_share_amount: bool = True       # send the typed amount to Wise, only while its tax option applies
     keypad_visible: bool = False
     chart_period: str = "year"     # hour | day | week | 15d | month | 3m | 6m | year | decade | 15y | 20y | 30y | custom
     chart_custom_start: str = ""   # YYYY-MM-DD
@@ -119,6 +121,11 @@ class AppSettings:
             return obj
         except Exception:
             return cls()
+
+    def wise_tax_applies(self, paying: bool) -> bool:
+        """Wise deductions exist only for a fiat exchange with Wise selected."""
+        return (self.wise_with_tax and not paying and self.source == "wise" and self.source_view != "crypto"
+                and not any(is_crypto(code) for code in self.currencies))
 
     def save(self) -> None:
         DATA_DIR.mkdir(parents=True, exist_ok=True)

@@ -624,7 +624,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._compact_fiat_dd.set_visible(is_fiat_view)
             self._compact_crypto_dd.set_visible(not is_fiat_view)
         info = PROVIDER_MAP.get(self.settings.source)
-        self.tax_check.set_visible(not self.pay_mode and is_fiat_view and bool(info and info.supports_tax_option))
+        self.tax_check.set_visible(not self.pay_mode and is_fiat_view and bool(info and info.supports_tax_option)
+                                   and not any(is_crypto(code) for code in self.settings.currencies))
 
     def _update_translations(self) -> None:
         lang = self.settings.language
@@ -676,7 +677,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             return
         base_w, base_h = self._simple_size
         has_scales = any(col.scale_box.get_visible() for col in self._columns)
-        has_tax_row = self.pay_mode or (self.settings.source == "wise" and self.settings.wise_with_tax)
+        has_tax_row = self.pay_mode or self.settings.wise_tax_applies(self.pay_mode)
         if has_scales and has_tax_row:
             base_h = max(base_h, 436)
         elif has_scales:
@@ -737,6 +738,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._syncing_header_sources = False
         self.settings.save()
         self._update_tax_visibility()
+        self._recalculate_all()
 
     def _on_source_changed(self, dropdown: Gtk.DropDown, _pspec) -> None:
         if self._syncing_header_sources:
@@ -1015,7 +1017,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             col.set_active(i == idx)
         self._recalculate_all()
 
-        if self.settings.source == "wise" and not self.pay_mode and self.settings.wise_with_tax:
+        if self.settings.wise_tax_applies(self.pay_mode) and self.settings.wise_share_amount:
             if self._wise_debounce_id:
                 GLib.source_remove(self._wise_debounce_id)
             self._wise_debounce_id = GLib.timeout_add(450, self._debounced_wise_refresh)
@@ -1240,7 +1242,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             effective_rate = rate
             tax_note = ""
             tax_tip = ""
-            if self.settings.source == "wise" and not self.pay_mode and self.settings.wise_with_tax and self._wise_fees:
+            if self.settings.wise_tax_applies(self.pay_mode) and self._wise_fees:
                 wf = self._wise_fees.get(col.code) if active_code == self._base_currency else None
                 if wf:
                     effective_rate = wf.get("effective_rate", rate)
@@ -1327,7 +1329,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         amt = evaluate_expression(self._columns[active_idx].get_value_text()) if self._columns else 1000.0
         scale = get_scale_factor(base, self._columns[active_idx].scale_name) if self._columns else 1.0
         send_amt = (amt * scale) if (amt is not None and amt > 0) else 1000.0
-        with_tax = not self.pay_mode and self.settings.wise_with_tax
+        share_amount = self.settings.wise_tax_applies(self.pay_mode) and self.settings.wise_share_amount
 
         auto_fallback = self.settings.auto_fallback_source
 
@@ -1335,7 +1337,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self.spinner.set_visible(True)
         self.spinner.start()
         self.status_label.set_text(tr(self.settings.language, "updating"))
-        log_event("FETCH", f"fiat={source} crypto={crypto_source} base={base} all={currencies} tax={with_tax}")
+        log_event("FETCH", f"fiat={source} crypto={crypto_source} base={base} all={currencies} share_amount={share_amount}")
 
         def _worker() -> None:
             try:
@@ -1345,7 +1347,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                     currencies=currencies,
                     active_code=base,
                     send_amount=send_amt,
-                    with_tax=with_tax,
+                    share_amount=share_amount,
                     auto_fallback=auto_fallback,
                 )
                 GLib.idle_add(self._on_rates_fetched, seq, source, res, None, used_fiat, used_crypto)

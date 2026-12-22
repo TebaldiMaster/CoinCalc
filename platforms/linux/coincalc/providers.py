@@ -171,8 +171,9 @@ def _http_get_json(url: str) -> Any:
     return json.loads(_http_get(url))
 
 
-def fetch_wise_rates(base: str, targets: list[str], send_amount: float, with_tax: bool) -> QuoteResult:
-    amount = send_amount if send_amount > 0 else 1000.0
+def fetch_wise_rates(base: str, targets: list[str], send_amount: float, share_amount: bool) -> QuoteResult:
+    # The typed amount leaves the device only when the caller allows it.
+    amount = send_amount if share_amount and send_amount > 0 else 1000.0
     rates: dict[str, float] = {base: 1.0}
     wise_fees: dict[str, dict[str, float]] = {}
 
@@ -441,9 +442,9 @@ def fetch_boc_rates(base: str, targets: list[str]) -> QuoteResult:
     )
 
 
-def fetch_rates(source: str, base: str, targets: list[str], send_amount: float = 1000.0, with_tax: bool = False) -> QuoteResult:
+def fetch_rates(source: str, base: str, targets: list[str], send_amount: float = 1000.0, share_amount: bool = False) -> QuoteResult:
     if source == "wise":
-        return fetch_wise_rates(base, targets, send_amount, with_tax)
+        return fetch_wise_rates(base, targets, send_amount, share_amount)
     if source == "yahoo":
         return fetch_yahoo_rates(base, targets)
     if source == "awesome":
@@ -532,7 +533,7 @@ def fetch_combined_rates(
     currencies: list[str],
     active_code: str,
     send_amount: float = 1000.0,
-    with_tax: bool = False,
+    share_amount: bool = False,
     auto_fallback: bool = True,
 ) -> tuple[QuoteResult, str, str]:
     """Fetch fiat and crypto rates simultaneously; optionally fall back to compatible sources."""
@@ -548,7 +549,7 @@ def fetch_combined_rates(
         last_err: Exception | None = None
         for cand in fiat_candidates:
             try:
-                res = fetch_rates(cand, active_code, targets, send_amount=send_amount, with_tax=with_tax)
+                res = fetch_rates(cand, active_code, targets, send_amount=send_amount, share_amount=share_amount)
                 if all(c in res.rates for c in currencies):
                     return res, cand, used_crypto
                 if not auto_fallback:
@@ -566,7 +567,7 @@ def fetch_combined_rates(
     last_fiat_err: Exception | None = None
     for cand in fiat_candidates:
         try:
-            r = fetch_rates(cand, fiat_base, fiat_targets, send_amount=send_amount, with_tax=with_tax)
+            r = fetch_rates(cand, fiat_base, fiat_targets, send_amount=send_amount, share_amount=share_amount)
             if all(fc in r.rates for fc in fiat_codes) and ("USD" in r.rates or fiat_base == "USD"):
                 fiat_res = r
                 used_fiat = cand
