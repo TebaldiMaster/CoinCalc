@@ -74,6 +74,24 @@ ERROR_CATALOG: dict[str, ErrorCatalogEntry] = {
         description="Não foi possível gravar na área de transferência do sistema.",
         policy="retryable",
     ),
+    "CC-DATA-009": ErrorCatalogEntry(
+        code="CC-DATA-009",
+        short_name="SOURCE_READ_STALLED",
+        description="A fonte oficial de um cartão não pôde ser lida há mais de 48 horas.",
+        policy="cache_fallback",
+    ),
+    "CC-DATA-010": ErrorCatalogEntry(
+        code="CC-DATA-010",
+        short_name="SOURCE_RULE_REVOKED",
+        description="Tarifa ou imposto de um cartão revogado pela fonte oficial.",
+        policy="user_action_required",
+    ),
+    "CC-SRC-013": ErrorCatalogEntry(
+        code="CC-SRC-013",
+        short_name="INVALID_RESPONSE",
+        description="A fonte respondeu com erro ou com dados inválidos.",
+        policy="retryable / cache_fallback",
+    ),
     "CC-CRASH-001": ErrorCatalogEntry(
         code="CC-CRASH-001",
         short_name="UNHANDLED_EXCEPTION",

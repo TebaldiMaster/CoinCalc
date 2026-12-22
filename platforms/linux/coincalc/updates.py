@@ -1,5 +1,7 @@
 """What the start of the app or a user action updates, and the request that does it."""
+import ssl
 import threading
+import urllib.error
 from dataclasses import dataclass, field
 
 from .catalog import catalog
@@ -45,6 +47,15 @@ def authorize_cards(cards_in_use, cards):
         catalog().authorize(pending)
 
 
+def failure_kind(error) -> str:
+    """offline if the source was not reached, or invalid if its answer cannot be used."""
+    if isinstance(error, urllib.error.URLError) and isinstance(getattr(error, "reason", None), Exception):
+        error = error.reason
+    if isinstance(error, OSError) and not isinstance(error, (urllib.error.HTTPError, ssl.SSLError)):
+        return "offline"
+    return "invalid"
+
+
 class Cancelled(Exception):
     pass
 
@@ -85,15 +96,15 @@ class Update:
         return True
 
     def run(self, jobs, update_catalog):
-        """Runs in a worker thread. Results by key, as (value, error), or None if cancelled.
+        """Runs in a worker thread. Results by key, as (value, exception), or None if cancelled.
         Nothing is applied before every answer arrived."""
         results = {}
 
         def attempt(key, job):
             try:
-                results[key] = job(), ""
+                results[key] = job(), None
             except Exception as error:
-                results[key] = None, str(error)
+                results[key] = None, error
 
         threads = [threading.Thread(target=attempt, args=item, daemon=True) for item in jobs.items()]
         for thread in threads:

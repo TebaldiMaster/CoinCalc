@@ -176,6 +176,7 @@ def fetch_wise_rates(base: str, targets: list[str], send_amount: float, share_am
     amount = send_amount if share_amount and send_amount > 0 else 1000.0
     rates: dict[str, float] = {base: 1.0}
     wise_fees: dict[str, dict[str, float]] = {}
+    failure: Exception = ValueError("Wise did not return quotes for selected currencies")
 
     def _query_wise(tgt: str, query_amt: float) -> dict[str, Any] | None:
         url = (
@@ -200,8 +201,9 @@ def fetch_wise_rates(base: str, targets: list[str], send_amount: float, share_am
         used_amt = amount
         try:
             q = _query_wise(tgt, amount)
-        except Exception:
+        except Exception as exc:
             q = None
+            failure = exc
         if q is None and amount != 1000.0:
             try:
                 q = _query_wise(tgt, 1000.0)
@@ -226,7 +228,7 @@ def fetch_wise_rates(base: str, targets: list[str], send_amount: float, share_am
         }
 
     if len(rates) <= 1 and any(t != base for t in targets):
-        raise ValueError("Wise did not return quotes for selected currencies")
+        raise failure
 
     return QuoteResult(
         base=base,
@@ -465,6 +467,7 @@ def _fetch_crypto_usd_prices(crypto_source: str, crypto_codes: list[str]) -> dic
     if not crypto_codes:
         return {}
     prices: dict[str, float] = {}
+    failure: Exception | None = None
 
     if crypto_source == "coingecko":
         ids = [get_currency(c).coingecko_id for c in crypto_codes if get_currency(c).coingecko_id]
@@ -475,9 +478,8 @@ def _fetch_crypto_usd_prices(crypto_source: str, crypto_codes: list[str]) -> dic
                 cg_id = get_currency(c).coingecko_id
                 if cg_id in data and "usd" in data[cg_id]:
                     prices[c] = float(data[cg_id]["usd"])
-        return prices
 
-    if crypto_source == "binance":
+    elif crypto_source == "binance":
         for c in crypto_codes:
             if c in ("USDT", "USDC"):
                 prices[c] = 1.0
@@ -487,11 +489,10 @@ def _fetch_crypto_usd_prices(crypto_source: str, crypto_codes: list[str]) -> dic
                 data = _http_get_json(f"https://api.binance.com/api/v3/ticker/price?symbol={sym}")
                 if "price" in data:
                     prices[c] = float(data["price"])
-            except Exception:
-                pass
-        return prices
+            except Exception as exc:
+                failure = exc
 
-    if crypto_source == "kraken":
+    elif crypto_source == "kraken":
         pair_map = {
             "BTC": "XBTUSD", "ETH": "ETHUSD", "SOL": "SOLUSD", "XRP": "XRPUSD",
             "ADA": "ADAUSD", "LTC": "LTCUSD", "LINK": "LINKUSD", "USDT": "USDTZUSD",
@@ -506,11 +507,10 @@ def _fetch_crypto_usd_prices(crypto_source: str, crypto_codes: list[str]) -> dic
                 if res:
                     first_val = next(iter(res.values()))
                     prices[c] = float(first_val["c"][0])
-            except Exception:
-                pass
-        return prices
+            except Exception as exc:
+                failure = exc
 
-    if crypto_source == "yahoo_crypto":
+    elif crypto_source == "yahoo_crypto":
         for c in crypto_codes:
             try:
                 url = f"https://query1.finance.yahoo.com/v8/finance/chart/{c}-USD?range=1d&interval=15m"
@@ -520,10 +520,11 @@ def _fetch_crypto_usd_prices(crypto_source: str, crypto_codes: list[str]) -> dic
                     price = res[0].get("meta", {}).get("regularMarketPrice")
                     if price is not None:
                         prices[c] = float(price)
-            except Exception:
-                pass
-        return prices
+            except Exception as exc:
+                failure = exc
 
+    if failure and not prices:
+        raise failure
     return prices
 
 
@@ -591,18 +592,20 @@ def fetch_combined_rates(
 
     crypto_candidates = [crypto_source] + ([s for s in ("coingecko", "binance", "yahoo_crypto", "kraken") if s != crypto_source] if auto_fallback else [])
     crypto_usd: dict[str, float] = {}
+    crypto_err: Exception | None = None
     for ccand in crypto_candidates:
-        c_prices = _fetch_crypto_usd_prices(ccand, crypto_codes)
-        if all(c in c_prices for c in crypto_codes):
+        try:
+            c_prices = _fetch_crypto_usd_prices(ccand, crypto_codes)
+        except Exception as exc:
+            crypto_err = exc
+            continue
+        if len(c_prices) > len(crypto_usd):
             crypto_usd = c_prices
             used_crypto = ccand
+        if all(c in crypto_usd for c in crypto_codes):
             break
-        if not auto_fallback:
-            crypto_usd = c_prices
-            used_crypto = ccand
-            break
-    if not crypto_usd and crypto_codes:
-        crypto_usd = _fetch_crypto_usd_prices(crypto_source, crypto_codes)
+    if not crypto_usd:
+        raise crypto_err or ValueError("Unable to fetch crypto prices")
 
     usd_per_currency.update(crypto_usd)
 

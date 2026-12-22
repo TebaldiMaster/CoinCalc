@@ -64,11 +64,14 @@ def _differ(rules) -> bool:
     return len({json.dumps([r.get(k) for k in (*COMMERCIAL[1:], "tax_rule_ids")], sort_keys=True) for r in rules}) > 1
 
 
-def _accept(origin, installed, package):
+def _accept(origin, installed, package, download=False):
     result = run(13, origin, installed.version, installed.digest, json.dumps(package))
     (status, *head), *files = (line.split("\t") for line in (result or "rejected\tinvalid").split("\n"))
     if status != "accepted":
         log_event("CATALOG_REJECTED", f"{origin}: {head[0]}")
+        # An index older than the local one is not a failure of the server.
+        if download and head[0] != "regressive":
+            raise ValueError(f"Catalog rejected: {head[0]}")
         return None
     return _Package(*head, {key: (sha, int(size), version) for _, key, sha, size, version in files}, package)
 
@@ -106,6 +109,7 @@ class Catalog:
         state = _read_json(self._dir / "state.json")
         self.applied: dict[str, dict] = state.get("applied", {})  # rule ID -> version and rule
         self.revocations: list[dict] = state.get("revocations", [])
+        self._notified: list[str] = state.get("notified", [])  # incidents already shown
 
         self.current = _Package()
         self._bundled = _accept("bundled", self.current, {"manifest": _read(BUNDLED / "manifest.json")}) or _Package()
@@ -113,7 +117,8 @@ class Catalog:
             self.current = self._bundled
         else:
             self._bundled.texts.clear()
-        saved = _read_json(self._dir / "active.json")
+        active = self._dir / "active.json"
+        saved = _read_json(active)
         # Newest first. A package without a trusted signature is dropped.
         self._packages = [p for content in saved.get("packages", []) if (p := _accept("signed", _Package(), content))]
         after_app = lambda package: _accept("signed", self._bundled, package.content)
@@ -121,11 +126,16 @@ class Catalog:
         self._highest = self._packages[0] if self._packages and after_app(self._packages[0]) else self._bundled
         self._choice = ""  # digest of the download in use. Empty is the copy inside the app.
         chosen = next((p for p in self._packages if p.digest == saved.get("use")), None)
+        # The copy in use could not be read. The app uses its own one until the person chooses.
+        self.damaged = not self.current.texts or active.exists() and not chosen and (
+            not saved or saved.get("use") != saved.get("app"))
         # An updated app replaces a download that is older than its own copy.
         if chosen and (saved.get("app") == self._bundled.digest or after_app(chosen)):
             self._choice = chosen.digest
             if self._fill(chosen):
                 self.current = chosen
+            else:
+                self.damaged = True
         self._keep_revocations()
 
     def _fill(self, package, fetch=lambda key: ""):
@@ -147,7 +157,8 @@ class Catalog:
 
     def _write_state(self, applied):
         with self._state_lock:
-            _write(self._dir / "state.json", json.dumps({"applied": applied, "revocations": self.revocations}))
+            _write(self._dir / "state.json", json.dumps({
+                "applied": applied, "revocations": self.revocations, "notified": self._notified}))
 
     def _activate(self, package, packages):
         for key, (sha, *_) in package.files.items() if package is not self._bundled else ():
@@ -157,6 +168,7 @@ class Catalog:
         _write(self._dir / "active.json", json.dumps({
             "use": package.digest, "app": self._bundled.digest, "packages": [p.content for p in packages]}))
         self._packages, self._choice, self.current = packages, package.digest, package
+        self.damaged = False
 
     def _save_state(self):
         try:
@@ -176,19 +188,20 @@ class Catalog:
     def update(self, http_get, backups=3, ready=lambda: True) -> bool:
         """Compares the published index and downloads only the changed files. True if the catalog changed.
         `backups` is how many previous downloads stay, besides the one in use and the copy inside the app.
-        `ready` is called before the first change. If it returns False, nothing changes."""
+        `ready` is called before the first change. If it returns False, nothing changes.
+        Raises an exception if the answer cannot be used."""
         with self._lock:
             latest = f"{RELEASES}/latest/download"
             content = {"manifest": http_get(f"{latest}/manifest.json"),
                        "signatures": http_get(f"{latest}/manifest.sig.json")}
-            package = _accept("signed", self._highest, content)
+            package = _accept("signed", self._highest, content, download=True)
             # The newest one stays unused after a restore, but is downloaded again if it was in use and got damaged.
             damaged = package and package.digest == self._choice != self.current.digest
             if not package or package.digest == self._highest.digest and not damaged:
                 return False
             folder = f"{RELEASES}/download/data-v{package.version}"
             if not self._fill(package, lambda key: http_get(f"{folder}/{key.replace('/', '-')}.json")):
-                return False
+                raise ValueError("Catalog rejected: file")
             previous = [p for p in self._packages if p.digest != package.digest and self._fill(p)][:backups]
             if not ready():
                 return False
@@ -207,7 +220,7 @@ class Catalog:
         copies = [p for p in self._packages if p.digest != self._bundled.digest and self._fill(p)]
         if self._bundled.texts:  # verified when the app started
             copies.append(self._bundled)
-        return [p for p in copies if p.digest != self.current.digest]
+        return [p for p in copies if self.damaged or p.digest != self.current.digest]
 
     def restore(self, digest) -> bool:
         """Uses another copy until a newer catalog is published. False if that copy is not usable."""
@@ -263,6 +276,19 @@ class Catalog:
         """Applies the newest downloaded terms to these cards only."""
         self.applied = self.applied | self.current.terms(rule_ids)
         self._save_state()
+
+    def incident(self, rule_ids):
+        """An incident of these rules that was not shown yet and needs a window, or None."""
+        listed = {f"{i['incident_id']} {i['error_code']}": i for i in self.current.json("incidents").get("incidents", [])
+                  if i["prompt_error_dialog"]}
+        found = next((k for k, i in listed.items()
+                      if k not in self._notified and set(rule_ids) & set(i["affected_rule_ids"])), None)
+        # One that ended and comes back is shown again.
+        notified = [k for k in self._notified if k in listed] + ([found] if found else [])
+        if notified != self._notified:
+            self._notified = notified
+            self._save_state()
+        return listed.get(found)
 
     def purchase_data(self, rule, iso) -> str:
         """What the core needs from the catalog to calculate a purchase."""

@@ -55,8 +55,9 @@ DEFAULT_EXTRA_CURRENCIES = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "USD", "BR
 from ..paths import ROOT_DIR
 from ..catalog import catalog
 from ..payments import card_cost, card_id, migrate, needs_ptax, preference, ptax_key, selected, MARKETS
-from ..updates import Update, authorize_cards, card_in_use, plan
+from ..updates import Update, authorize_cards, card_in_use, failure_kind, plan
 from .payment_editor import PaymentEditor, preference_menu
+from .recovery import notice_dialog, restore_dialog
 
 class CoinCalcWindow(Adw.ApplicationWindow):
     """Main CoinCalc window with multi-column converter, keypad, and chart."""
@@ -95,6 +96,10 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._columns: list[CurrencyColumn] = []
         self._simple_size: tuple[int, int] = (760, 380)
         self._last_error: AppErrorReport | None = None
+        self._failures: dict[str, Exception] = {}  # the last answer of rates, official or tariffs, if it failed
+        self._failed_cards: list = []
+        self._chart_shown: tuple = ()
+        self._stay_offline = False  # chosen by the person, until the refresh button or the end of the app
         catalog()  # loaded here, before a worker thread needs it
         self._cards_seen = self._complete_cards()
         self._window_scale: float = 1.0
@@ -127,6 +132,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         # Auto-fetch rates, pending crash recovery, shortcut prompt, and update check on startup
         GLib.idle_add(self.refresh_rates, "open")
         GLib.idle_add(self._check_pending_crash)
+        if catalog().damaged:
+            GLib.idle_add(restore_dialog, self, self.settings, self._on_catalog_restored)
         GLib.idle_add(self._prompt_first_desktop_shortcut)
         if self.settings.auto_check_updates:
             GLib.idle_add(self._start_startup_update_check)
@@ -287,7 +294,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self.report_err_btn.add_css_class("flat")
         self.report_err_btn.add_css_class("coincalc-report-btn")
         self.report_err_btn.set_visible(False)
-        self.report_err_btn.connect("clicked", lambda _b: self._show_error_report_dialog())
+        self.report_err_btn.connect(
+            "clicked", lambda _b: self._show_failures() if self._failures else self._show_error_report_dialog())
         status_box.append(self.report_err_btn)
 
         main_box.append(status_box)
@@ -454,6 +462,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         new = [code for code, card in self._cards_seen.items() if seen.get(code) != card]
         if new:
             self.refresh_rates("select", new, "official" if self._needs_official() else "")
+            GLib.idle_add(self._show_incident)
 
     def _complete_cards(self):
         cards = self.settings.cards
@@ -515,6 +524,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._update_window_geometry()
         self._recalculate_all()
         self.refresh_rates()
+        GLib.idle_add(self._show_incident)
 
     def _update_responsive_header(self) -> None:
         w = self.get_width() or self.get_default_size()[0] or 760
@@ -656,7 +666,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self.help_btn.set_tooltip_text(f"{tr(lang, 'help_tooltip')} (Ctrl+H)")
         self.add_col_btn.set_tooltip_text(tr(lang, "add_currency"))
         self.offline_pill.set_text(tr(lang, "offline_cache"))
-        self.report_err_btn.set_label(tr(lang, "report_error_btn"))
+        self._sync_report_button()
         self.mode_btn.set_tooltip_text(f"{tr(lang, 'show_charts')} (Ctrl+G)")
         self.keypad.update_translations(tr(lang, "collapse_keypad"))
         for col in self._columns:
@@ -1200,6 +1210,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
         for idx, col in enumerate(self._columns):
             col.payment_details = ""
+            col.unofficial = False
+            col.official_date = ""
             col.tax_help_btn.set_visible(not self.pay_mode)
             if hasattr(col, "fallback_box"):
                 col.fallback_box.set_visible(False)
@@ -1234,6 +1246,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                                   self.settings.quote_days)
                 if quote:
                     col.card_box.set_label(selected(col.code, self.settings.cards.get(col.code, {}))["brand"])
+                    col.unofficial = quote.unofficial
+                    col.official_date = quote.official_date
                     col.fallback_box.set_visible(quote.unofficial)
             if quote and quote.display is None:
                 card = card_id(col.code, self.settings.cards.get(col.code, {}))
@@ -1353,6 +1367,10 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         open, refresh (the button), select (a currency, source or card), typing, or follow (the rest).
         `codes` are the currencies of the cards just selected. `quotes` is rates, official or empty."""
         s = self.settings
+        if event == "refresh":
+            self._stay_offline = False
+        elif self._stay_offline:
+            return False
         if event in ("follow", "typing"):
             # Selecting Wise with tax already authorizes its quotes, which depend on the amount.
             if s.rate_update != "ask" or s.wise_tax_applies(self.pay_mode):
@@ -1394,6 +1412,104 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._ask_update(now, ask, cards, start)
         else:
             start(now)
+        return False
+
+    def _on_catalog_restored(self, ok: bool) -> bool:
+        lang = self.settings.language
+        self._toast_overlay.add_toast(Adw.Toast.new(tr(lang, "catalog_restored" if ok else "catalog_restore_failed")))
+        if ok:
+            self._on_catalog_changed()
+            self._recalculate_all()
+        return False
+
+    def _source_names(self) -> str:
+        names = [p.name for p in PROVIDERS if p.id == self.settings.source]
+        if any(is_crypto(code) for code in self.settings.currencies):
+            names += [p.name for p in CRYPTO_PROVIDERS if p.id == self.settings.crypto_source]
+        return " / ".join(names)
+
+    def _failure_text(self, key, error) -> tuple[str, bool]:
+        """What failed and why, with the saved data that can still be used, if any."""
+        t = lambda name: tr(self.settings.language, name)
+        saved = alternative = ""
+        if key == "rates":
+            title = f"{t('prefs_quotes')} · {self._source_names()}"
+            if self._rates and all(code in self._rates for code in self.settings.currencies):
+                origin = next((p.name for p in PROVIDERS if p.id == self._rate_source), self._rate_source)
+                saved = f"{origin} · {self._date_text(self._updated_at)}"
+        elif key == "official":
+            title = f"{t('card_official')} · Banco Central do Brasil (PTAX)"
+            # The core refuses a quote that is older than the limit.
+            if not any(col.unofficial for col in self._columns):
+                saved = self._date_text(next((col.official_date for col in self._columns if col.official_date), ""))
+            alternative = t("failure_official")
+        else:
+            title = f"{t('prefs_tariffs')} · CoinCalc-Data (GitHub)"
+            if catalog().current.texts:
+                saved = f"{catalog().current.version} · {self._date_text(catalog().current.date)}"
+            alternative = t("failure_tariffs")
+        lines = [title, t(f"failure_{failure_kind(error)}")]
+        lines.append(f"{t('failure_saved')}: {saved}" if saved else f"{t('failure_none')} {alternative}".strip())
+        return "\n".join(lines), bool(saved)
+
+    def _show_failures(self) -> None:
+        if not self._failures or self._has_window():
+            return
+        t = lambda key: tr(self.settings.language, key)
+        texts, saved = zip(*(self._failure_text(*item) for item in self._failures.items()))
+        body = "\n\n".join(texts)
+        offline = "offline" in map(failure_kind, self._failures.values())
+        responses = [("cancel", t("cancel_btn")), ("retry", t("failure_retry"))]
+        if any(saved):
+            responses.insert(1, ("offline", t("failure_stay_offline")) if offline else ("last", t("failure_use_last")))
+
+        def answered(response):
+            if response == "retry":
+                keys = self._failures
+                self._start_update(Update("rates" in keys, "official" in keys, "tariffs" in keys,
+                                          self._failed_cards if "tariffs" in keys else []))
+            elif response == "feedback":
+                self._report("CC-NET-001" if offline else "CC-SRC-013", body,
+                             "\n".join(f"{key}: {error}" for key, error in self._failures.items()))
+            elif response in ("last", "offline"):
+                self._failures.clear()
+                self._sync_report_button()
+                if response == "offline":
+                    self._stay_offline = True
+                    self._toast_overlay.add_toast(Adw.Toast.new(t("failure_offline_on")))
+        notice_dialog(self, self.settings.language, t("failure_title"), body, responses, answered)
+
+    def _report(self, code, summary, details="") -> None:
+        """Opens the form. Nothing is sent before the person confirms it there."""
+        self._last_error = AppErrorReport(
+            code=code, summary=summary, details=details, source=f"{self.settings.source} / {self.settings.crypto_source}",
+            currencies=",".join(self.settings.currencies))
+        self._show_error_report_dialog()
+
+    def _has_window(self) -> bool:
+        return any(w.get_transient_for() is self and w.get_visible() for w in Gtk.Window.list_toplevels())
+
+    def _sync_report_button(self) -> None:
+        self.report_err_btn.set_label(tr(self.settings.language, "failure_details" if self._failures else "report_error_btn"))
+        self.report_err_btn.set_visible(bool(self._failures or self._last_error))
+
+    def _show_incident(self) -> bool:
+        """An incident of the published data that affects a card on the screen, once."""
+        if not self.pay_mode or self._has_window():
+            return False
+        for code in self.settings.currencies[1:]:
+            card = card_in_use(code, self.settings.cards) if code in MARKETS else None
+            incident = card and catalog().incident(card.rules)
+            if not incident:
+                continue
+            t = lambda key: tr(self.settings.language, key)
+            error = incident["error_code"]
+            revoked = incident["failure_class"] == "confirmed_revocation"
+            text = t("incident_revoked") + " " + t("card_enter_manual") if revoked else t("incident_stalled")
+            body = f"{card.label}\n{text}\n{error_subject_line(error)}"
+            notice_dialog(self, self.settings.language, t("incident_title"), body, [("cancel", "OK")],
+                          lambda name: self._report(error, body, incident["incident_id"]) if name == "feedback" else None)
+            break
         return False
 
     def _ask_update(self, now, ask, cards, start) -> None:
@@ -1462,9 +1578,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         if "tariffs" in results:
             changed, error = results["tariffs"]
             if error:
-                log_event("CATALOG_ERR", error)
-                if update.user and update.cards:
-                    self._toast_overlay.add_toast(Adw.Toast.new(tr(self.settings.language, "update_tariffs_failed")))
+                log_event("CATALOG_ERR", str(error))
+                self._failed_cards = update.cards
             else:
                 authorize_cards(update.cards, self.settings.cards)
             if changed:
@@ -1474,12 +1589,23 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             if quote:
                 self._on_ptax(currencies[0], quote)
             else:
-                log_event("PTAX_ERR", error)
+                log_event("PTAX_ERR", str(error))
         # An answer for another selection is not used.
-        if "rates" in results and source == self.settings.source and set(self.settings.currencies) <= set(currencies):
+        if source != self.settings.source or not set(self.settings.currencies) <= set(currencies):
+            results.pop("rates", None)
+        if "rates" in results:
             value, error = results["rates"]
-            self._on_rates_fetched(source, *(value or (None, source, "")), error)
+            self._on_rates_fetched(source, *(value or (None, source, "")), str(error or ""))
         self._recalculate_all()
+        for key, (_, error) in results.items():
+            self._failures.pop(key, None)
+            if error:
+                self._failures[key] = error
+        self._sync_report_button()
+        # The start of the app and typing only change the status bar.
+        if update.user and any(error for _, error in results.values()):
+            self._show_failures()
+        self._show_incident()
         return False
 
     def _cancel_updates(self) -> bool:
@@ -1628,19 +1754,9 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         else:
             log_event("FETCH_ERR", f"source={source} err={err}")
             self._is_offline = True
-            self._last_error = AppErrorReport(
-                code="CC-NET-001",
-                summary=ERROR_CODES["CC-NET-001"],
-                details=err or "Unknown network error",
-                source=f"{source} / {self.settings.crypto_source}",
-                currencies=",".join(self.settings.currencies),
-            )
-            self._recalculate_all()
             self._update_status_label()
-            self.report_err_btn.set_visible(True)
             if not self._rates:
-                self.status_label.set_text(f"{tr(self.settings.language, 'error_fetch')} [CC-NET-001]")
-            self._show_error_report_dialog()
+                self.status_label.set_text(tr(self.settings.language, "failure_title"))
         return False
 
     def _check_pending_crash(self) -> bool:
@@ -1877,6 +1993,12 @@ class CoinCalcWindow(Adw.ApplicationWindow):
     def _refresh_chart(self) -> None:
         if self.settings.mode != "advanced" or not self._chart_ready:
             return
+        if self._stay_offline:
+            shown = (*self.settings.currencies, self.settings.chart_period)
+            if shown != self._chart_shown:
+                self._hist_seq += 1
+                self.chart.set_data(*self.settings.currencies[:2], [], self.settings.source)
+            return
         if len(self.settings.currencies) > 2:
             self.chart.set_disabled_multi()
             return
@@ -1986,6 +2108,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         if resolved_period and resolved_period != self.chart.period:
             self.chart.sync_period_selection(resolved_period)
         self.chart.update_source_support(source, has_crypto=has_crypto, auto_mode=auto_mode)
+        self._chart_shown = (base, target, self.settings.chart_period)
         self.chart.set_data(base, target, pts, source, support_source_id=source if auto_mode else support_source)
         if len(pts) < 2 and hist_err:
             log_event("HIST_ERR", f"source={source} pair={base}->{target} err={hist_err}")
@@ -1996,8 +2119,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 source=source,
                 currencies=f"{base}->{target}",
             )
-            self.report_err_btn.set_visible(True)
-            self._show_error_report_dialog()
+            self._sync_report_button()  # the chart itself says that it has no data
         return False
 
     # --- Updates & Settings ---

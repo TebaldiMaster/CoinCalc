@@ -134,6 +134,11 @@ class Cost:
         return self.lines[0][1] if self.lines else "unavailable"
 
     @property
+    def official_date(self):
+        """Date of the official quote in use. Empty without one."""
+        return next((row[5] for row in self.rows("rate") if row[0] not in ("manual", "reference")), "")
+
+    @property
     def display(self):
         return self.rows("display")[0][0] if self.status != "unavailable" else None
 
@@ -160,8 +165,9 @@ class Cost:
         lines = [line(*row) for row in self.rows("notice")]
         for row in self.rows("missing"):
             target, *reason = row if row[0] == "markup" else row[1:]
-            if row[0] != "rate" and reason:
-                lines.append(f"{line(target, *reason)}. {tr(lang, 'card_enter_manual')}")
+            if row[0] != "rate":
+                why = line(target, *reason) if reason else line(target, "missing", "").strip()
+                lines.append(f"{why}. {tr(lang, 'card_enter_manual')}")
         return lines
 
     def rate_text(self, lang, provider_name, date_text):

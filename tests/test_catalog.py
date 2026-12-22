@@ -2,9 +2,12 @@
 import hashlib
 import json
 import shutil
+import socket
+import ssl
 import sys
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -107,17 +110,18 @@ class CatalogTest(CatalogCase):
         before = module.catalog().current.version
         for broken in (files | {"taxes.json": files["taxes.json"] + " "},  # tampered
                        {k: v for k, v in files.items() if k != "taxes.json"},  # interrupted
-                       next_release({}, "2026.01.01-r1")):  # older
+                       files | {"manifest.json": "{"}):
             get, _ = self.server(broken)
-            try:
-                self.assertFalse(module.catalog().update(get))
-            except KeyError:
-                pass
+            with self.assertRaises((KeyError, ValueError)):
+                module.catalog().update(get)
             self.assertEqual(module.catalog().current.version, before)
             self.assertEqual(self.restart().current.version, before)
+        # An older index is not a failure.
+        self.assertFalse(module.catalog().update(self.server(next_release({}, "2026.01.01-r1"))[0]))
         self.trust = False
         get, _ = self.server(files)
-        self.assertFalse(module.catalog().update(get))
+        with self.assertRaises(ValueError):
+            module.catalog().update(get)
 
     def test_damaged_store_falls_back_to_the_app_copy_and_keeps_revocations(self):
         bundled = module.catalog().current.version
@@ -128,7 +132,38 @@ class CatalogTest(CatalogCase):
         catalog = self.restart()
         self.assertEqual(catalog.current.version, bundled)
         self.assertEqual([r["target_id"] for r in catalog.revocations], ["x"])
+        self.assertTrue(catalog.damaged)
         self.assertTrue(catalog.update(get))
+        self.assertFalse(catalog.damaged)
+
+    def test_a_damaged_catalog_waits_for_the_choice(self):
+        self.assertFalse(module.catalog().damaged)
+        original = module.catalog().current.version
+        for n in (1, 2):
+            module.catalog().update(self.server(self.release(n, f"{n}.50"))[0])
+        self.assertFalse(self.restart().damaged)
+        folder = settings.DATA_DIR / "catalog"
+        sha = module.catalog().current.files["currencies/BRL"][0]
+        (folder / "files" / f"{sha}.json").write_text("{}")
+        for _ in range(2):  # closing the window changes nothing
+            self.assertTrue(self.restart().damaged)
+            self.assertEqual(self.versions(), ["2099.01.01-r1", original])
+        self.assertTrue(module.catalog().restore(module.catalog().backups()[1].digest))
+        self.assertFalse(self.restart().damaged)
+        (folder / "active.json").write_text("{")
+        self.assertTrue(self.restart().damaged)
+        self.assertEqual(self.versions(), [original])
+
+    def test_an_incident_is_shown_once(self):
+        rule = self.nubank()[0]
+        incident = {"incident_id": "inc.card_rule.x", "error_code": "CC-DATA-010", "prompt_error_dialog": True,
+                    "affected_rule_ids": [rule]}
+        silent = incident | {"incident_id": "inc.y", "error_code": "CC-DATA-012", "prompt_error_dialog": False}
+        for n, listed in ((1, [silent, incident]), (2, []), (3, [incident])):
+            module.catalog().update(self.server(next_release({"incidents": {"incidents": listed}}, f"2099.01.01-r{n}"))[0])
+            self.assertIsNone(module.catalog().incident(["other"]))
+            self.assertEqual(module.catalog().incident([rule]), incident if listed else None)
+            self.assertIsNone(self.restart().incident([rule]))
 
     def release(self, number, percent):
         """A signed release where Nubank charges this percentage."""
@@ -197,7 +232,7 @@ class CatalogTest(CatalogCase):
         self.assertEqual(self.versions(), ["2099.01.01-r3", "2099.01.01-r2", original])
         self.assertFalse(module.catalog().restore(damaged.digest))
         self.trust = False  # signatures that the core does not accept
-        self.assertEqual([self.restart().current.version, self.versions()], [original, []])
+        self.assertEqual([self.restart().current.version, self.versions()], [original, [original]])  # waits for the choice
 
     def test_failed_write_keeps_the_copy_in_use(self):
         module.catalog().update(self.server(self.release(1, "1.50"))[0])
@@ -374,7 +409,7 @@ class UpdateTest(CatalogCase):
         before = self.markup(INTER), self.markup(NUBANK)
         request, cards = self.request(("BRL", NUBANK))
         results, requests = self.run_update(request, next_release(self.changed()))
-        self.assertEqual(results["tariffs"], (True, ""))
+        self.assertEqual(results["tariffs"], (True, None))
         self.assertEqual(sum("BRL" in url for url in requests), 1)
         self.assertEqual(self.markup(NUBANK), before[1])  # nothing before the answer is applied
         updates.authorize_cards(request.cards, cards | {"BRL": INTER})
@@ -412,8 +447,16 @@ class UpdateTest(CatalogCase):
     def test_a_failure_does_not_stop_the_other_answers(self):
         request, _ = self.request(("BRL", NUBANK))
         results, _ = self.run_update(request, {}, {"rates": lambda: 5, "official": lambda: 1 / 0})
-        self.assertEqual(results["rates"], (5, ""))
+        self.assertEqual(results["rates"], (5, None))
         self.assertTrue(results["tariffs"][1] and results["official"][1])
+
+    def test_causes_of_a_failure(self):
+        unreachable = urllib.error.URLError(socket.gaierror(-2, "Name or service not known"))
+        for error in (unreachable, TimeoutError(), ConnectionResetError()):
+            self.assertEqual(updates.failure_kind(error), "offline")
+        for error in (urllib.error.HTTPError("https://x", 404, "Not Found", {}, None), json.JSONDecodeError("", "", 0),
+                      urllib.error.URLError(ssl.SSLCertVerificationError(1, "self-signed")), KeyError("rates")):
+            self.assertEqual(updates.failure_kind(error), "invalid")
 
 
 if __name__ == "__main__":
