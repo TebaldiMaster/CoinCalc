@@ -383,6 +383,26 @@ class Catalog {
   Map<String, String> get taxNames =>
       {for (final r in _current.list('taxes', 'rules')) r['tax_rule_id'] as String: '${r['tax_code']} (${r['name']})'};
 
+  /// Percent that Wise adds to its fee when this currency is sent, or '' without a tax in force.
+  String wiseFeeTax(String currency) {
+    // shortcut: the day of the device, use the day of the country if a change matters by hours
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    bool until(Object? day) => today.compareTo(day as String? ?? '9999') <= 0;
+    bool since(Object? day) => today.compareTo(day as String? ?? '') >= 0;
+    for (final tax in _current.list('taxes', 'rules')) {
+      final id = tax['tax_rule_id'] as String;
+      // A currency code starts with the code of its country.
+      if (!id.endsWith('.wise_fee') || !currency.toUpperCase().startsWith(tax['market_iso'] as String)) continue;
+      if (tax['status'] != 'active' || revocations.any((r) => r['target_id'] == id && since(r['revoked_from']))) continue;
+      final valid = [tax, ...((tax['scheduled_revisions'] as List?) ?? const []).cast<Rule>()]
+          .where((t) => since(t['valid_from']) && until(t['valid_until']))
+          .toList()
+        ..sort((a, b) => (a['valid_from'] as String? ?? '').compareTo(b['valid_from'] as String? ?? ''));
+      return valid.isEmpty ? '' : valid.last['rate_pct'] as String;
+    }
+    return '';
+  }
+
   /// Sites where the terms of this card are published.
   String source(Rule rule) => {
         for (final s in _current.list('metadata', 'sources'))

@@ -1,3 +1,4 @@
+import 'catalog.dart';
 import 'i18n.dart';
 import 'native_core.dart';
 import 'payments.dart';
@@ -33,12 +34,12 @@ const _sourceTaxes = {
       'ja': '付加価値税（アラブ首長国連邦）',
     },
     {
-      'pt_BR': 'A Wise cobra 5% de VAT sobre a própria tarifa de quem mora nos Emirados e envia dirhams.',
-      'en': 'Wise charges 5% VAT on its own fee to UAE residents who send dirhams.',
-      'es': 'Wise cobra un 5% de VAT sobre su propia tarifa a los residentes de los Emiratos que envían dírhams.',
-      'de': 'Wise berechnet Einwohnern der Emirate, die Dirham senden, 5% VAT auf die eigene Gebühr.',
-      'fr': 'Wise applique 5% de VAT sur ses propres frais aux résidents des Émirats qui envoient des dirhams.',
-      'ja': 'UAE居住者がディルハムを送金する場合、WiseはWise自身の手数料に5%のVATを課します。',
+      'pt_BR': 'A Wise cobra VAT sobre a própria tarifa de quem mora nos Emirados e envia dirhams.',
+      'en': 'Wise charges VAT on its own fee to UAE residents who send dirhams.',
+      'es': 'Wise cobra VAT sobre su propia tarifa a los residentes de los Emiratos que envían dírhams.',
+      'de': 'Wise berechnet Einwohnern der Emirate, die Dirham senden, VAT auf die eigene Gebühr.',
+      'fr': 'Wise applique la VAT sur ses propres frais aux résidents des Émirats qui envoient des dirhams.',
+      'ja': 'UAE居住者がディルハムを送金する場合、WiseはWise自身の手数料にVATを課します。',
     },
   ),
   'INR': (
@@ -93,21 +94,19 @@ const _sourceTaxes = {
       'ja': '付加価値税（フィリピン）',
     },
     {
-      'pt_BR': 'A Wise cobra 12% de VAT sobre a própria tarifa de quem envia pesos filipinos.',
-      'en': 'Wise charges 12% VAT on its own fee when you send Philippine pesos.',
-      'es': 'Wise cobra un 12% de VAT sobre su propia tarifa al enviar pesos filipinos.',
-      'de': 'Wise berechnet 12% VAT auf die eigene Gebühr, wenn Sie philippinische Pesos senden.',
-      'fr': 'Wise applique 12% de VAT sur ses propres frais lorsque vous envoyez des pesos philippins.',
-      'ja': 'フィリピンペソを送金する場合、WiseはWise自身の手数料に12%のVATを課します。',
+      'pt_BR': 'A Wise cobra VAT sobre a própria tarifa de quem envia pesos filipinos.',
+      'en': 'Wise charges VAT on its own fee when you send Philippine pesos.',
+      'es': 'Wise cobra VAT sobre su propia tarifa al enviar pesos filipinos.',
+      'de': 'Wise berechnet VAT auf die eigene Gebühr, wenn Sie philippinische Pesos senden.',
+      'fr': 'Wise applique la VAT sur ses propres frais lorsque vous envoyez des pesos philippins.',
+      'ja': 'フィリピンペソを送金する場合、WiseはWise自身の手数料にVATを課します。',
     },
   ),
 };
 
-/// Percent charged on the fee, which the quote of Wise leaves out. The Brazilian tax is already in the quote.
-const _feeTax = {'AED': 5, 'INR': 18, 'MXN': 16, 'PHP': 12};
-
+/// Add the tax that the quote of Wise leaves out. The Brazilian one is already in the quote.
 (double, double) addFeeTax(String base, double fee, double received, double rate) {
-  final tax = fee * (_feeTax[base.toUpperCase()] ?? 0) / 100;
+  final tax = fee * (double.tryParse(catalog.wiseFeeTax(base)) ?? 0) / 100;
   return (fee + tax, (received - tax * rate).clamp(0.0, double.infinity));
 }
 
@@ -116,7 +115,7 @@ WiseTaxMeta getWiseTaxMeta(String base, String target, String lang) {
   final pair = {base.toUpperCase(), target.toUpperCase()};
 
   final source = _sourceTaxes[base.toUpperCase()];
-  if (source != null) {
+  if (source != null && catalog.wiseFeeTax(base).isNotEmpty) {
     return WiseTaxMeta(
       acronym: source.$1,
       shortTag: '${tr(l, 'wise_fees')} + ${source.$1}',
@@ -182,6 +181,7 @@ WiseTaxMeta getWiseTaxMeta(String base, String target, String lang) {
   if (result == null) return null;
   final [received, fee, effective, ...] = result.split('\n');
   final meta = getWiseTaxMeta(base, code, lang);
+  final added = catalog.wiseFeeTax(base);
   final deduction =
       '-${money(double.parse(fee))} $base / -${money(double.parse(fee) * rate)} $code (-${info.feePct.toStringAsFixed(2)}%)';
   return (
@@ -195,7 +195,7 @@ WiseTaxMeta getWiseTaxMeta(String base, String target, String lang) {
       '${t('wise_effective')} · 1 $base = ${shortRate(effective)} $code',
       '${t('wise_received')} · ${money(double.parse(received))} $code',
       sent == amount ? t('wise_exact') : '${t('wise_scaled')} ${money(sent)} $base.',
-      _feeTax.containsKey(base) ? '${t('wise_tax_added')} ${_feeTax[base]}%' : t('wise_one_sum'),
+      added.isEmpty ? t('wise_one_sum') : '${t('wise_tax_added')} ${shortRate(added)}%',
       if (meta.shortTag.contains(' + ')) '**${meta.acronym}** · ${meta.localName}',
       meta.translatedName,
       meta.summary,
