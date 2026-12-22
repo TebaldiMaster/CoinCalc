@@ -145,20 +145,41 @@ data class ReleaseUpdateInfo(
 private const val MAX_JSON_BYTES = 2 * 1024 * 1024
 private const val MAX_APK_BYTES = 80 * 1024 * 1024
 
-/** Latest closing PTAX for USD, with the time published by the Central Bank. */
-suspend fun fetchOfficialPtax(): CachedQuote = withContext(Dispatchers.IO) {
+/**
+ * Latest closing PTAX, with the time published by the Central Bank.
+ * The rates are BRL per USD. For another [base], they include the currencies per USD from the table of the
+ * same day. The table can come out later than the closing, so a previous day may be used.
+ */
+suspend fun fetchOfficialPtax(base: String): CachedQuote = withContext(Dispatchers.IO) {
     val now = Date()
     val fmt = SimpleDateFormat("MM-dd-yyyy", Locale.US)
-    val rows = JSONObject(httpGet(
+    val value = JSONObject(httpGet(
         "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)" +
             "?@moeda='USD'&@dataInicial='${fmt.format(Date(now.time - 10L * 86400_000L))}'&@dataFinalCotacao='${fmt.format(now)}'" +
             "&%24filter=tipoBoletim%20eq%20'Fechamento'&%24format=json",
     )).getJSONArray("value")
-    val row = (0 until rows.length()).map { rows.getJSONObject(it) }.maxBy { it.getString("dataHoraCotacao") }
-    CachedQuote("USD", mapOf("BRL" to row.getDouble("cotacaoVenda")), row.getString("dataHoraCotacao").take(19))
+    val rows = (0 until value.length()).map { value.getJSONObject(it) }.sortedByDescending { it.getString("dataHoraCotacao") }
+    for (row in rows.take(3)) {
+        val date = row.getString("dataHoraCotacao").take(19)
+        val usd = "BRL" to row.getDouble("cotacaoVenda")
+        if (base == "USD") return@withContext CachedQuote("USD", mapOf(usd), date)
+        try {
+            // The server rejects requests for JSON here.
+            val table = httpGet("https://www4.bcb.gov.br/Download/fechamento/${date.take(10).replace("-", "")}.csv", "text/csv, */*")
+            val rates = table.lines().filter { it.isNotBlank() }.associate { line ->
+                // Type A is quoted per USD, type B is USD per unit. Both sides match the selling rate in BRL.
+                val cells = line.replace(',', '.').split(";")
+                cells[3] to if (cells[2] == "A") cells[6].toDouble() else 1 / cells[7].toDouble()
+            }.filterValues { it.isFinite() && it > 0 }
+            return@withContext CachedQuote("USD", rates + usd, date)
+        } catch (e: Exception) {
+            SessionLogger.log("PTAX_TABLE_ERR", "${date.take(10)} ${e.message}")
+        }
+    }
+    error("No closing PTAX available")
 }
 
-private fun httpGet(urlStr: String): String {
+private fun httpGet(urlStr: String, accept: String = "application/json"): String {
     val parsed = URI(urlStr)
     if (parsed.scheme != "https" || parsed.host.isNullOrBlank()) {
         throw SecurityException("Only HTTPS URLs are allowed")
@@ -168,7 +189,7 @@ private fun httpGet(urlStr: String): String {
     conn.connectTimeout = 10_000
     conn.readTimeout = 10_000
     conn.setRequestProperty("User-Agent", "CoinCalc/0.5.3 (Android)")
-    conn.setRequestProperty("Accept", "application/json")
+    conn.setRequestProperty("Accept", accept)
     try {
         val code = conn.responseCode
         if (conn.url.protocol != "https") throw SecurityException("Unsafe non-HTTPS redirect")

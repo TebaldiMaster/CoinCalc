@@ -183,7 +183,9 @@ fun CoinCalcScreen() {
             var wiseFees by remember { mutableStateOf<Map<String, WiseFeeInfo>>(emptyMap()) }
             var rateSource by remember { mutableStateOf(settings.fiatSource) }
             var updatedAt by remember { mutableStateOf("") }
-            var ptax by remember { mutableStateOf(store.loadCachedRates("official_bcb")) }
+            var ptax by remember {
+                mutableStateOf(listOf("USD", "").associate { ptaxKey(it) to store.loadCachedRates(ptaxKey(it)) })
+            }
             var ptaxAttempt by remember { mutableStateOf(0L) }
             var isOffline by remember { mutableStateOf(false) }
             var loading by remember { mutableStateOf(false) }
@@ -294,7 +296,7 @@ fun CoinCalcScreen() {
                         // A manual rate must work even without an online one.
                         val code = curSettings.currencies[i]
                         val quote = cardQuote(activeCode, code, values[active], activeScale, colScale, curSettings.decimals,
-                            r, rateSource, updatedAt, curSettings.cards[code].orEmpty(), ptax)
+                            r, rateSource, updatedAt, curSettings.cards[code].orEmpty(), ptax[ptaxKey(activeCode)])
                         if (quote != null) {
                             values[i] = quote.display ?: "—"
                             continue
@@ -317,10 +319,12 @@ fun CoinCalcScreen() {
                 ptaxAttempt = android.os.SystemClock.elapsedRealtime()
                 scope.launch {
                     try {
-                        val quote = fetchOfficialPtax()
-                        if (quote.updatedAt >= ptax?.updatedAt.orEmpty()) {
-                            store.saveCachedRates("official_bcb", quote.base, quote.rates, quote.updatedAt)
-                            ptax = quote
+                        val base = curSettings.currencies.first()
+                        val key = ptaxKey(base)
+                        val quote = fetchOfficialPtax(base)
+                        if (quote.updatedAt >= ptax[key]?.updatedAt.orEmpty()) {
+                            store.saveCachedRates(key, quote.base, quote.rates, quote.updatedAt)
+                            ptax = ptax + (key to quote)
                         }
                         recalculate(settings)
                     } catch (e: kotlinx.coroutines.CancellationException) {
@@ -809,7 +813,7 @@ fun CoinCalcScreen() {
                             val card = settings.cards[code].orEmpty()
                             val quote = cardQuote(base, code, values.firstOrNull().orEmpty(),
                                 getScaleFactor(base, settings.columnScales[0]), getScaleFactor(code, settings.columnScales[idx]),
-                                settings.decimals, getPairRate(base, code), rateSource, updatedAt, card, ptax)
+                                settings.decimals, getPairRate(base, code), rateSource, updatedAt, card, ptax[ptaxKey(base)])
                             if (base in markets && code in markets) {
                                 var expanded by remember(code) { mutableStateOf(false) }
                                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {

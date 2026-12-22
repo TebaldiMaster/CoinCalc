@@ -46,9 +46,17 @@ class CardQuote(private val provider: String, result: String?, hasContract: Bool
         return tr(lang, if (waiting) "card_waiting" else "card_no_official") + expired
     }
 
+    /** The card network converts to USD. The Central Bank table stands in for its rate. */
+    private fun estimated(rate: List<String>) = rate[0] == "central_bank" && rate[3] == "USD"
+
     /** The quote in use, with its origin, date and age. */
     fun rateText(lang: String, date: (String) -> String): String = (rows("rate").flatMap {
-        val label = when (it[0]) { "manual" -> "card_manual"; "reference" -> "card_reference"; else -> "card_official" }
+        val label = when {
+            it[0] == "manual" -> "card_manual"
+            it[0] == "reference" -> "card_reference"
+            estimated(it) -> "card_estimate"
+            else -> "card_official"
+        }
         listOfNotNull(
             "${tr(lang, label)} · 1 ${it[2]} = ${it[4]} ${it[3]}",
             if (it[0] == "manual") null
@@ -66,7 +74,8 @@ class CardQuote(private val provider: String, result: String?, hasContract: Bool
             "$amount $base → ${rows("converted").first()[0]} $code" +
             rows("markup").map { cost("card_spread", it[1], it[2]) } +
             rows("tax").map { cost("card_tax", it[1], it[3]) } +
-            listOf(total, tr(lang, "card_updated"), tr(lang, "card_privacy"))
+            listOfNotNull(total, if (rows("rate").any(::estimated)) tr(lang, "card_estimate_help") else null,
+                tr(lang, "card_updated"), tr(lang, "card_privacy"))
         ).joinToString("\n\n")
     }
 }
@@ -98,9 +107,12 @@ private fun officialSteps(base: String, code: String, p: Map<String, String>): L
         p["bank"] == "Inter" -> listOf(listOf("issuer", "inter", base, code))
         p["bank"] != "Nubank" -> listOf(listOf("network", network, base, code))
         base == "USD" -> listOf(ptax)
-        else -> listOf(listOf("network", network, base, "USD"), ptax)
+        else -> listOf(listOf("central_bank", "bcb", base, "USD"), ptax)
     }
 }
+
+/** Rate cache entry with the official quote for purchases in this currency. */
+fun ptaxKey(base: String) = if (base == "USD") "official_bcb" else "official_bcb_table"
 
 fun needsPtax(s: AndroidAppSettings) = s.currencies.drop(1).any { code ->
     officialSteps(s.currencies.first(), code, s.cards[code].orEmpty()).any { it[1] == "bcb" }
@@ -122,6 +134,9 @@ fun cardQuote(
         rate?.takeIf { it.isFinite() && it > 0 }?.let { records += listOf("rate", "reference", source, base, code, it, date) }
         if (steps.isNotEmpty()) {
             ptax?.let { records += listOf("rate", "central_bank", "bcb", "USD", "BRL", it.rates["BRL"] ?: "", it.updatedAt) }
+            ptax?.rates?.get(base)?.takeIf { base != "USD" }?.let {
+                records += listOf("rate", "central_bank", "bcb", base, "USD", String.format(Locale.US, "%.8g", 1 / it), ptax.updatedAt)
+            }
             steps.forEach { records += listOf("official") + it }
             val now = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)
                 .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
