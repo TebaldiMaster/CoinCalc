@@ -1,6 +1,8 @@
+🌐 [English](privacy.md) | **Português (Brasil)** | [Español](privacy.es.md) | [Deutsch](privacy.de.md) | [Français](privacy.fr.md) | [日本語](privacy.ja.md)
+
 # Política de privacidade do CoinCalc
 
-Vale para os apps CoinCalc 0.5.3. Atualizada em 22/12/2026. [English](privacy.md)
+Vale para os apps CoinCalc 0.5.3. Atualizada em 22/12/2026.
 
 O CoinCalc não tem conta, anúncios nem rastreamento de uso. Ele nunca precisa do número do seu cartão. Não digite esse número em nenhum lugar do app.
 
@@ -15,14 +17,12 @@ Para remover esses dados, limpe os dados do app ou apague a pasta de dados dele.
 
 ## O que o app envia
 
-Cada serviço abaixo recebe o seu endereço IP, como em qualquer conexão à internet, e a maioria dos pedidos inclui o nome e a versão do app.
+Cada serviço abaixo recebe o seu endereço IP, como em qualquer conexão à internet. A maioria dos pedidos inclui o nome e a versão do app.
 
-| Serviço | Quando | O que recebe |
-| --- | --- | --- |
-| Fontes de cotação e gráficos (Yahoo Finance, AwesomeAPI, Frankfurter, Banco Central do Brasil, Bank of Canada, ExchangeRate-API, CoinGecko, Binance, Kraken) | Ao atualizar cotações ou gráficos | Moedas e datas ou período |
-| Wise | Só quando você seleciona a Wise | Moedas e um valor: 1.000, ou o valor digitado no caso descrito abaixo |
-| GitHub | Ao procurar atualizações do app ou um novo catálogo de tarifas | O arquivo pedido. O catálogo é dividido por moeda, então o GitHub pode saber a moeda, mas não o emissor nem o cartão |
-| Formspree | Só quando você toca em Enviar em um formulário de feedback ou de erro | Sua mensagem, seu e-mail se você informar, a versão do app e o sistema. Relatos de erro incluem também a fonte, as moedas e o registro recente |
+- **Fontes de cotação e gráficos** (Yahoo Finance, AwesomeAPI, Frankfurter, Banco Central do Brasil, Bank of Canada, ExchangeRate-API, CoinGecko, Binance, Kraken): ao atualizar cotações ou gráficos. Recebem as moedas e as datas ou o período.
+- **Wise:** só quando você a seleciona. Recebe as moedas e um valor: 1.000, ou o valor digitado no caso descrito abaixo.
+- **GitHub:** quando o app procura atualizações ou um novo catálogo de tarifas. Recebe o nome do arquivo pedido. O catálogo é dividido por moeda, então o GitHub pode saber a moeda, mas não o emissor nem o cartão.
+- **Formspree:** só quando você toca em Enviar em um formulário de feedback ou de erro. Recebe sua mensagem, seu e-mail se você informar, a versão do app e o sistema. Relatos de erro incluem também a fonte, as moedas e o registro recente.
 
 ## O valor enviado à Wise
 
@@ -32,7 +32,7 @@ Em **Configurações → Comportamento do App → Cotações cambiais** você po
 
 ## Registros nos relatos de erro
 
-Os relatos de erro incluem o registro recente. O app troca o caminho da sua pasta de usuário, mas não remove mais nada dele. O registro lista fontes, moedas e mensagens de erro. No Windows, uma mensagem de erro pode incluir o endereço do pedido que falhou, que em casos raros contém o valor enviado à Wise. Ao abrir uma issue no GitHub pelo app, os e-mails também são removidos.
+O registro lista fontes, moedas e mensagens de erro. O app oculta o caminho da sua pasta de usuário e o valor enviado à Wise, mas não remove mais nada. Ao abrir uma issue no GitHub pelo app, os e-mails também são ocultados.
 
 ## Suas escolhas
 

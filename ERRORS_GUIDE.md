@@ -34,5 +34,5 @@
    - Every error dialog, crash prompt, and feedback section provides a **Submit GitHub issue** action opening `https://github.com/TebaldiMaster/CoinCalc/issues/new` externally (never an in-app browser).
    - If Formspree returns an HTTP error, quota exhaustion, or network failure, CoinCalc prompts *"This email could not be sent. Would you like to submit a GitHub issue instead?"*; clicking **Yes** launches the pre-filled external GitHub Issue tab (PII-redacted), and **Cancel** closes both dialogs cleanly.
 3. **Log Sanitization & 7-Day Auto-Pruning:**
-   - Before writing logs, the path of the user folder is replaced (`sanitize_log_text` / `sanitizeLogText`). Emails are also redacted in GitHub issue URLs. Nothing else is removed, so never log personal data, tokens, or typed amounts.
+   - Before writing logs, the path of the user folder and the amount sent to Wise are replaced (`sanitize_log_text` / `sanitizeLogText`). Emails are also redacted in GitHub issue URLs. Nothing else is removed, so never log personal data, tokens, or typed amounts.
    - Session log retention defaults to **Delete logs after 7 days** enabled (dependent toggle directly below **Save logs across sessions**; users can turn off auto-deletion to retain logs indefinitely).

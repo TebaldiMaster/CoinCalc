@@ -25,7 +25,7 @@ To update them, build and validate in CoinCalc-Data, then copy `dist/v1/` to the
 
 After a change in `core/`, apply the same commit to the core and platform branches. Regenerate `core/src/holidays.txt` every year with `core/tools/holidays_table.py`. On Android, `platforms/android/scripts/test-catalog.sh` checks the catalog in an emulator.
 
-A change in what the apps store or send must also update the [privacy policy](privacy.md) in both languages.
+A change in what the apps store or send must also update the [privacy policy](privacy.md) in the six languages. The three apps show these same files under Help, below the license: Linux reads `docs/`, and Android and Flutter have links to them in their assets.
 
 The approved decisions about card tariffs, updates and privacy are in [card-tariff-decisions.pt-BR.md](card-tariff-decisions.pt-BR.md) (Portuguese).
 

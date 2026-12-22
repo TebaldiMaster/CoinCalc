@@ -43,7 +43,7 @@
 
 表には過去のパッケージも含まれています。macOSとiOS向けv0.5.2.1の正式配布は準備中です。v0.5.2.1のインストール手順とSHA-256チェックサムは、各リリースページをご覧ください。
 
-共有Rustコアはバージョン管理されたC ABI 1.2を提供します。LinuxはGTKとPython、AndroidはJetpack ComposeとKotlin、Windows、macOS、iOSはFlutterとDartを使用します。v0.5.3は開発中で、両替モードと支払いモード、カード手数料カタログを追加します。[プライバシーポリシー（英語）](privacy.md)。 [開発ブランチとリポジトリ構成](../docs/repository-layout.md).
+共有Rustコアはバージョン管理されたC ABI 1.2を提供します。LinuxはGTKとPython、AndroidはJetpack ComposeとKotlin、Windows、macOS、iOSはFlutterとDartを使用します。v0.5.3は開発中で、両替モードと支払いモード、カード手数料カタログを追加します。[プライバシーポリシー](privacy.ja.md)。 [開発ブランチとリポジトリ構成](../docs/repository-layout.md).
 
 ## 主な機能
 
