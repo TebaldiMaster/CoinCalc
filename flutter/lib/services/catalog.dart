@@ -7,7 +7,6 @@ import 'native_core.dart';
 const _releases = 'https://github.com/TebaldiMaster/CoinCalc-Data/releases';
 
 /// Previous downloads kept, besides the one in use and the copy inside the app.
-const _backups = 3;
 
 /// Terms of the issuer: another version of them needs authorization for each card.
 /// Everything else in a rule, like its taxes, follows the newest catalog.
@@ -177,7 +176,8 @@ class Catalog {
 
   /// Compares the published index and downloads only the changed files. True if the catalog changed.
   /// The requests have no data about the purchase or the cards.
-  Future<bool> update(Future<String> Function(String url) get) async {
+  /// [backups] is how many previous downloads stay, besides the one in use and the copy inside the app.
+  Future<bool> update(Future<String> Function(String url) get, [int backups = 3]) async {
     if (_updating) return false;
     _updating = true;
     try {
@@ -198,7 +198,7 @@ class Catalog {
         for (final p in _packages)
           if (p.digest != next.digest && await _fill(p, prefs)) p,
       ];
-      await _activate(next, [next, ...previous.take(_backups)], prefs);
+      await _activate(next, [next, ...previous.take(backups)], prefs);
       _highest = next;
       await _keepRevocations();
       final used = {for (final p in _packages) for (final file in p.files.values) _fileKey(file.sha)};

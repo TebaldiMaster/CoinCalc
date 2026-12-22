@@ -21,7 +21,12 @@ class AppSettings {
   String sourceView = 'fiat';
   Map<String, Map<String, String>> cards = {};
   bool wiseWithTax = false;
-  bool wiseShareAmount = true; // send the typed amount to Wise, only while its tax option applies
+  Map<String, Map<String, String>> cardPrefs = {}; // '' (every card), currency or card ID
+  String wiseShare = 'tax'; // tax | ask | never: send the typed amount, only while its tax option applies
+  bool? wiseConsent; // answer to 'ask', not saved: valid until the app closes
+  String rateUpdate = 'always'; // always | click | ask
+  int quoteDays = 3; // business days that a stored official quote is valid
+  int catalogBackups = 3; // previous catalogs, besides the one in use and the copy inside the app
   bool keypadVisible = false;
   String chartPeriod = 'year';
   String chartCustomStart = '';
@@ -50,6 +55,9 @@ class AppSettings {
   bool wiseTaxAvailable(bool paying) =>
       !paying && source == 'wise' && sourceView != 'crypto' && !currencies.any(isCrypto);
   bool wiseTaxApplies(bool paying) => wiseWithTax && wiseTaxAvailable(paying);
+  bool sharesAmount(bool paying) =>
+      wiseTaxApplies(paying) && (wiseShare == 'tax' || wiseShare == 'ask' && wiseConsent == true);
+  bool asksToShare(bool paying) => wiseTaxApplies(paying) && wiseShare == 'ask' && wiseConsent == null;
   bool showDesktopShortcutBtn = true;
   bool desktopShortcutPrompted = false;
 
@@ -74,15 +82,28 @@ class AppSettings {
     source = prefs.getString('source') ?? 'wise';
     cryptoSource = prefs.getString('cryptoSource') ?? 'coingecko';
     sourceView = prefs.getString('sourceView') ?? 'fiat';
-    try {
-      final raw = jsonDecode(prefs.getString('cards')??'{}') as Map;
-      cards = raw.map((k,v)=>MapEntry(k.toString(), Map<String,String>.from(v)));
-      for (final card in cards.values) {
-        if (card['fallback'] == 'once') card.remove('fallback'); // valid until the app closes
+    Map<String, Map<String, String>> maps(String name) {
+      try {
+        final raw = jsonDecode(prefs.getString(name) ?? '{}') as Map;
+        final saved = raw.map((k, v) => MapEntry(k.toString(), Map<String, String>.from(v)));
+        for (final card in saved.values) {
+          if (card['fallback'] == 'once') card.remove('fallback'); // valid until the app closes
+        }
+        return saved;
+      } catch (_) {
+        return {};
       }
-    } catch (_) {cards = {};}
+    }
+
+    cards = maps('cards');
+    cardPrefs = maps('cardPrefs');
     wiseWithTax = prefs.getBool('wiseWithTax') ?? false;
-    wiseShareAmount = prefs.getBool('wiseShareAmount') ?? true;
+    final share = prefs.getString('wiseShare') ?? 'tax';
+    wiseShare = const ['tax', 'ask', 'never'].contains(share) ? share : 'ask';
+    final update = prefs.getString('rateUpdate') ?? 'always';
+    rateUpdate = const ['always', 'click', 'ask'].contains(update) ? update : 'always';
+    quoteDays = (prefs.getInt('quoteDays') ?? 3).clamp(0, 30);
+    catalogBackups = (prefs.getInt('catalogBackups') ?? 3).clamp(0, 10);
     keypadVisible = prefs.getBool('keypadVisible') ?? false;
     chartPeriod = prefs.getString('chartPeriod') ?? 'year';
     chartCustomStart = prefs.getString('chartCustomStart') ?? '';
@@ -146,7 +167,11 @@ class AppSettings {
     await prefs.setString('sourceView', sourceView);
     await prefs.setString('cards', jsonEncode(cards));
     await prefs.setBool('wiseWithTax', wiseWithTax);
-    await prefs.setBool('wiseShareAmount', wiseShareAmount);
+    await prefs.setString('cardPrefs', jsonEncode(cardPrefs));
+    await prefs.setString('wiseShare', wiseShare);
+    await prefs.setString('rateUpdate', rateUpdate);
+    await prefs.setInt('quoteDays', quoteDays);
+    await prefs.setInt('catalogBackups', catalogBackups);
     await prefs.setBool('keypadVisible', keypadVisible);
     await prefs.setString('chartPeriod', chartPeriod);
     await prefs.setString('chartCustomStart', chartCustomStart);

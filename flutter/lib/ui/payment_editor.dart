@@ -5,6 +5,44 @@ import '../services/markets.dart';
 import '../services/payments.dart';
 import '../services/settings_service.dart';
 
+/// Menu for the first scope. The others are where it can inherit from, before the global one.
+class PreferenceMenu extends StatelessWidget {
+  final AppSettings settings;
+  final String name;
+  final List<String> scopes;
+  final VoidCallback changed;
+  const PreferenceMenu(this.settings, this.name, this.scopes, this.changed, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = settings;
+    String t(String k) => tr(s.language, k);
+    final (inherited, origin) = preference(s.cardPrefs, name, scopes.sublist(1));
+    final own = s.cardPrefs[scopes.first]?[name] ?? '';
+    final choices = cardPreferences[name]!;
+    return DropdownButtonFormField<String>(
+      key: ValueKey('${scopes.first}/$name/$own'),
+      initialValue: choices.contains(own) ? own : '',
+      isExpanded: true,
+      decoration: InputDecoration(labelText: t('card_$name')),
+      items: [
+        DropdownMenuItem(
+            value: '',
+            child: Text(
+                '${t('card_inherit')} (${origin.isEmpty ? 'Global' : origin}) · ${t('card_${name}_$inherited')}',
+                softWrap: true)),
+        for (final c in choices) DropdownMenuItem(value: c, child: Text(t('card_${name}_$c'), softWrap: true)),
+      ],
+      onChanged: (v) {
+        if (v == null) return;
+        setPreference(s.cardPrefs, scopes.first, name, v);
+        s.save();
+        changed();
+      },
+    );
+  }
+}
+
 class PaymentEditor extends StatelessWidget {
   final AppSettings settings;
   final String code;
@@ -26,6 +64,8 @@ class PaymentEditor extends StatelessWidget {
     final bank = card['bank']!;
     final known = networksFor(code, country);
     final products = catalog.products(code, country, brand, bank);
+    final id = cardId(code, p);
+    final typed = s.cardPrefs[id] ?? const {};
     void save() {
       s.save();
       changed();
@@ -115,9 +155,9 @@ class PaymentEditor extends StatelessWidget {
                 ].join('/')),
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                initialValue: key == 'rate' && p['pair'] != s.currencies.first
+                initialValue: key == 'rate' && typed['pair'] != s.currencies.first
                     ? ''
-                    : p[key] ?? '',
+                    : typed[key] ?? '',
                 decoration: InputDecoration(
                     labelText: t('card_$key'), hintText: t('card_missing')),
                 autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -126,13 +166,27 @@ class PaymentEditor extends StatelessWidget {
                     ? '—'
                     : null,
                 onChanged: (v) {
-                  p.addAll(selectedCard(code, p)); // the panel stays on the card shown while typing
-                  p[key] = v.trim();
-                  if (key == 'rate') p['pair'] = s.currencies.first;
+                  setPreference(s.cardPrefs, id, key, v.trim());
+                  if (key == 'rate') setPreference(s.cardPrefs, id, 'pair', s.currencies.first);
                   save();
                 },
               )
-          ])
+          ]),
+      ExpansionTile(
+          key: ValueKey('$code/prefs'),
+          tilePadding: EdgeInsets.zero,
+          expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+          title: Text(t('card_prefs')),
+          children: [
+            Text('$code · ${t('card_prefs_all')}', style: Theme.of(context).textTheme.titleSmall),
+            for (final name in cardPreferences.keys) PreferenceMenu(s, name, [code], changed),
+            if (!const ['', 'other'].contains(bank)) ...[
+              const SizedBox(height: 12),
+              Text([bank, if (products[card['product']] != null) products[card['product']]].join(' · '),
+                  style: Theme.of(context).textTheme.titleSmall),
+              for (final name in cardPreferences.keys) PreferenceMenu(s, name, [id, code], changed),
+            ],
+          ]),
     ]);
   }
 }

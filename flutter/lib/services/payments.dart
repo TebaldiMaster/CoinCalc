@@ -17,8 +17,17 @@ const brands = [
 const fallbacks = ['ask', 'once', 'always', 'wait'];
 const badges = ['●●', 'VISA', 'AMEX', 'UP', 'JCB', 'DISC', 'DC', 'ELO'];
 
-/// Values typed for one card. They do not follow the selection to another one.
-const _manual = ['tax', 'spread', 'rate', 'pair', 'fallback'];
+/// What a currency or a card can change. The first value is the default.
+const cardPreferences = {
+  'update': ['always', 'click', 'ask'],
+  'fallback': fallbacks,
+};
+
+/// Values typed for one card.
+const _manual = ['tax', 'spread', 'rate', 'pair'];
+
+/// Preferences and typed costs by scope: '' (every card), currency or card ID.
+typedef CardPrefs = Map<String, Map<String, String>>;
 
 /// Products saved before the catalog.
 const _oldProducts = {'nu': 'br.nubank.gold', 'sapphire': 'us.chase.sapphire_preferred'};
@@ -65,8 +74,7 @@ Map<String, String> selectedCard(String code, Map<String, String> prefs) {
   var bank = prefs['bank'] ?? '';
   if (!const ['', 'other'].contains(bank) &&
       (saved != network || !issuersFor(code, iso, network).contains(bank))) {
-    // Typed costs still apply to a card that is not in the list.
-    bank = ['tax', 'spread', 'rate'].any((k) => (prefs[k] ?? '').isNotEmpty) ? 'other' : '';
+    bank = '';
   }
   final product = _oldProducts[prefs['product']] ?? prefs['product'] ?? '';
   return {
@@ -80,10 +88,52 @@ Map<String, String> selectedCard(String code, Map<String, String> prefs) {
 
 /// The preferences after this choice, with what is still compatible.
 Map<String, String> chooseCard(String code, Map<String, String> prefs, String key, String value) {
-  final card = selectedCard(code, prefs)..removeWhere((k, _) => _manual.contains(k));
+  final card = selectedCard(code, prefs);
   card[key] = value;
   if (key == 'country' && card['bank'] != 'other') card.remove('bank'); // other issuers, even with the same name
   return selectedCard(code, card)..removeWhere((_, v) => v.isEmpty);
+}
+
+/// Stable key of the selected card, for what the user saved about it.
+String cardId(String code, Map<String, String> prefs) {
+  final card = selectedCard(code, prefs);
+  final rule = catalog
+      .cards(code, card['country']!)
+      .where((c) => c.network == card['brand'] && c.issuer == card['bank'])
+      .firstOrNull
+      ?.rule;
+  return [code, card['country'], card['brand'], rule?['issuer_id'] ?? card['bank'], card['product']].join('/');
+}
+
+/// The value of the most specific scope that has one, and that scope. '' is the global one.
+(String, String) preference(CardPrefs saved, String key, [List<String> scopes = const []]) {
+  final choices = cardPreferences[key]!;
+  for (final scope in [...scopes, '']) {
+    final value = saved[scope]?[key];
+    if (choices.contains(value)) return (value!, scope);
+  }
+  return (choices.first, '');
+}
+
+/// An empty value inherits again.
+void setPreference(CardPrefs saved, String scope, String key, String value) {
+  final own = saved.putIfAbsent(scope, () => {});
+  value.isEmpty ? own.remove(key) : own[key] = value;
+}
+
+/// What was typed for a card was saved with the selection. Moves it to the key of that card.
+void migrateCards(Map<String, Map<String, String>> cards, CardPrefs saved) {
+  cards.forEach((code, card) {
+    final old = {for (final key in [..._manual, 'fallback']) key: card.remove(key) ?? ''}
+      ..removeWhere((_, value) => value.isEmpty);
+    if (old['fallback'] == 'ask') old.remove('fallback'); // it was the default, not a choice
+    if (old.isEmpty) return;
+    final typed = ['tax', 'spread', 'rate'].any(old.containsKey);
+    if (typed && (card['bank'] ?? '').isNotEmpty && selectedCard(code, card)['bank'] == '') {
+      card['bank'] = 'other'; // typed costs still apply to a card that is not in the list
+    }
+    saved[cardId(code, card)] = old;
+  });
 }
 
 double? cardNumber(String? raw, {bool rate = false}) {
@@ -176,13 +226,19 @@ class CardQuote {
 }
 
 /// The selected card in the catalog: its rules, and the lines that describe its costs to the core.
-(List<Rule>, List<String>) _cardRecords(String base, String code, Map<String, String> prefs, [int tolerance = 3]) {
+(List<Rule>, List<String>) _cardRecords(String base, String code, Map<String, String> prefs,
+    [CardPrefs saved = const {}, int tolerance = 3, int quoteDays = 3]) {
   final p = selectedCard(code, prefs);
   final iso = p['country']!;
   final rules = catalog.rules(code, iso, p['brand']!, p['bank']!, p['product']!);
   final now = DateTime.now().toUtc().toIso8601String().substring(0, 16);
-  final allowed = ['once', 'always'].contains(p['fallback']) ? 1 : 0;
-  final header = [base, code, iso, now, tolerance, cardNumber(p['spread']) ?? '', cardNumber(p['tax']) ?? '', allowed];
+  final id = cardId(code, p);
+  final typed = saved[id] ?? const {};
+  final allowed = ['once', 'always'].contains(preference(saved, 'fallback', [id, code]).$1) ? 1 : 0;
+  final header = [
+    base, code, iso, now, tolerance, quoteDays, //
+    cardNumber(typed['spread']) ?? '', cardNumber(typed['tax']) ?? '', allowed,
+  ];
   final result = NativeCore.run(15, [header.join('\t'), catalog.purchaseData(rules.firstOrNull, iso)]);
   return (rules, result?.split('\n') ?? const []);
 }
@@ -199,8 +255,8 @@ bool needsPtax(List<String> currencies, Map<String, Map<String, String>> cards) 
           code != base && markets.containsKey(code) && _usesPtax(_cardRecords(base, code, cards[code] ?? const {}).$2));
 }
 
-/// [ptax] is the stored official quote, as saved in the rate cache.
-/// [tolerance] is in business days, for a card tariff that could not be confirmed again.
+/// [ptax] is the stored official quote, as saved in the rate cache, and is valid for [quoteDays].
+/// [tolerance] is for a card tariff that could not be confirmed again. Both are in business days.
 CardQuote? cardQuote(
     String base,
     String code,
@@ -213,7 +269,9 @@ CardQuote? cardQuote(
     String date,
     Map<String, String> prefs,
     Map<String, dynamic>? ptax,
-    [int tolerance = 3]) {
+    [CardPrefs saved = const {},
+    int tolerance = 3,
+    int quoteDays = 3]) {
   if (!markets.containsKey(base) || !markets.containsKey(code)) return null;
   final records = [[baseScale, codeScale, decimals, base, code].join('\t')];
   void add(List<Object> fields) => records.add(fields.join('\t'));
@@ -221,9 +279,10 @@ CardQuote? cardQuote(
   final p = selectedCard(code, prefs);
   final bank = p['bank']!;
   if (base != code) {
-    final (rules, costs) = _cardRecords(base, code, p, tolerance);
+    final (rules, costs) = _cardRecords(base, code, p, saved, tolerance, quoteDays);
     records.addAll(costs);
-    final custom = p['pair'] == base ? cardNumber(p['rate'], rate: true) : null;
+    final typed = saved[cardId(code, p)] ?? const {};
+    final custom = typed['pair'] == base ? cardNumber(typed['rate'], rate: true) : null;
     if (custom != null) add(['rate', 'manual', '', base, code, custom, '']);
     if (ptax != null && _usesPtax(costs)) {
       add(['rate', 'central_bank', 'bcb', 'USD', 'BRL', ptax['rates']['BRL'], ptax['updatedAt']]);

@@ -280,7 +280,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = widget.settings;
     if (!s.wiseTaxApplies(_paying)) return null;
     final base = s.currencies[s.activeColumn];
-    if (!s.wiseShareAmount) return base;
+    if (!s.sharesAmount(_paying)) return base;
     final amount = MathEvaluator.evaluate(_controllers[s.activeColumn].text);
     return amount == null ? null : '$base ${amount * getScaleFactor(base, s.columnScales['${s.activeColumn}'])}';
   }
@@ -288,11 +288,37 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Quotes the new amount after a pause in typing.
   void _queueWiseQuery() {
     _wiseTimer?.cancel();
+    if (widget.settings.asksToShare(_paying)) _askWiseShare();
     final query = _wiseQuery();
     if (query == null || query == _wiseQueried) return;
     _wiseTimer = Timer(const Duration(milliseconds: 450), () {
       if (mounted && _wiseQuery() != _wiseQueried) _refreshRates(withHistory: false);
     });
+  }
+
+  bool _askingWise = false;
+
+  /// Until there is an answer, the amount is not sent.
+  Future<void> _askWiseShare() async {
+    if (_askingWise) return;
+    _askingWise = true;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final s = widget.settings;
+    final answer = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr(s.language, 'wise_ask_title')),
+        content: Text(tr(s.language, 'wise_ask_body')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr(s.language, 'wise_ask_no'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr(s.language, 'wise_ask_yes'))),
+        ],
+      ),
+    );
+    _askingWise = false;
+    s.wiseConsent = answer ?? false;
+    if (mounted) _queueWiseQuery();
   }
 
   int _quoteRequest = 0;
@@ -305,7 +331,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (last != null && DateTime.now().difference(last).inSeconds < 60) return;
     _catalogAttempt = DateTime.now();
     try {
-      if (await catalog.update(getText) && mounted) _recalculateAll();
+      if (await catalog.update(getText, widget.settings.catalogBackups) && mounted) _recalculateAll();
     } catch (e) {
       await SessionLogger.log('CATALOG_ERR', e.toString());
     }
@@ -339,6 +365,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _refreshRates({bool withHistory = true}) async {
     final request = ++_quoteRequest;
     _wiseTimer?.cancel();
+    if (widget.settings.asksToShare(_paying)) _askWiseShare();
     _wiseQueried = _wiseQuery();
     _refreshPtax();
     _refreshCatalog();
@@ -356,7 +383,7 @@ class _HomeScreenState extends State<HomeScreen> {
         currencies: s.currencies,
         activeCode: base,
         sendAmount: amt,
-        shareAmount: s.wiseTaxApplies(_paying) && s.wiseShareAmount,
+        shareAmount: s.sharesAmount(_paying),
         autoFallback: s.autoFallbackSource,
       );
       if (!mounted || request != _quoteRequest) return;
@@ -1021,7 +1048,9 @@ class _HomeScreenState extends State<HomeScreen> {
         _updatedAt,
         s.cards[code] ?? {},
         _ptax[ptaxKey(base)],
-        s.tariffToleranceDays);
+        s.cardPrefs,
+        s.tariffToleranceDays,
+        s.quoteDays);
   }
 
   Widget _paymentSummary(int idx) {
@@ -1030,33 +1059,18 @@ class _HomeScreenState extends State<HomeScreen> {
     final result = _controllers[idx].text;
     final quote = _cardQuote(idx);
     if (result.isEmpty || quote == null) return const SizedBox.shrink();
-    final fallback = s.cards[code]?['fallback'] ?? 'ask';
+    final scopes = [cardId(code, s.cards[code] ?? const {}), code];
     // A validity date has no time.
     String dateText(String raw) => raw.length == 10
         ? formatAppDate(DateTime.parse(raw), s.language, s.dateFormat)
         : formatAppDateTime(raw, s.language, s.dateFormat, s.timeFormat);
     final menu = Padding(
       padding: const EdgeInsets.only(top: 8),
-      child: DropdownButtonFormField<String>(
-        key: ValueKey('$code/$fallback'),
-        initialValue: fallbacks.contains(fallback) ? fallback : 'ask',
-        isExpanded: true,
-        decoration: InputDecoration(labelText: tr(s.language, 'card_fallback')),
-        items: [
-          for (final f in fallbacks)
-            DropdownMenuItem(value: f, child: Text(tr(s.language, 'card_fallback_$f'), softWrap: true)),
-        ],
-        onChanged: (v) {
-          if (v == null) return;
-          s.cards.putIfAbsent(code, () => {})['fallback'] = v;
-          s.save();
-          _recalculateAll();
-        },
-      ),
+      child: PreferenceMenu(s, 'fallback', scopes, _recalculateAll),
     );
     if (quote.display == null) {
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(quote.notice(s.language, fallback == 'wait', dateText)),
+        Text(quote.notice(s.language, preference(s.cardPrefs, 'fallback', scopes).$1 == 'wait', dateText)),
         if (quote.unofficial) menu,
       ]);
     }

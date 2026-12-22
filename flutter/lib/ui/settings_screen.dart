@@ -8,6 +8,7 @@ import '../services/changelog_utils.dart';
 import '../services/date_time_format.dart';
 import '../services/i18n.dart';
 import '../services/logger.dart';
+import '../services/payments.dart';
 import '../services/providers.dart';
 import '../services/settings_service.dart';
 import 'markdown_dialog.dart';
@@ -240,6 +241,70 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
     setState(() {});
   }
 
+  /// The menu has its own line, because the options are long for a narrow screen.
+  Widget _menu(String title, String prefix, List<String> values, String current, void Function(String) choose,
+      [String? help]) {
+    final lang = widget.settings.language;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: DropdownButtonFormField<String>(
+        key: ValueKey('$title/$current'),
+        initialValue: current,
+        isExpanded: true,
+        decoration: InputDecoration(
+            labelText: tr(lang, title), helperText: help == null ? null : tr(lang, help), helperMaxLines: 4),
+        items: [
+          for (final v in values) DropdownMenuItem(value: v, child: Text(tr(lang, '${prefix}_$v'), softWrap: true)),
+        ],
+        onChanged: (v) {
+          if (v == null) return;
+          choose(v);
+          _save();
+        },
+      ),
+    );
+  }
+
+  Widget _count(String title, String help, int value, int max, void Function(int) change) {
+    final lang = widget.settings.language;
+    Widget button(IconData icon, String sign, int next) => IconButton(
+          tooltip: '${tr(lang, title)} $sign',
+          icon: Icon(icon),
+          onPressed: next < 0 || next > max
+              ? null
+              : () {
+                  change(next);
+                  _save();
+                },
+        );
+    return ListTile(
+      title: Text(tr(lang, title)),
+      subtitle: Text(tr(lang, help)),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        button(Icons.remove, '−', value - 1),
+        Text('$value'),
+        button(Icons.add, '+', value + 1),
+      ]),
+    );
+  }
+
+  Widget _globalPreference(String key) {
+    final saved = widget.settings.cardPrefs;
+    return _menu('card_$key', 'card_$key', cardPreferences[key]!, preference(saved, key).$1,
+        (v) => setPreference(saved, '', key, v), 'card_prefs_sub');
+  }
+
+  Widget _reset(VoidCallback reset) => Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: TextButton(
+          onPressed: () {
+            reset();
+            _save();
+          },
+          child: Text(tr(widget.settings.language, 'prefs_reset')),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final s = widget.settings;
@@ -304,6 +369,38 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                           },
                         ),
                       ),
+                    ExpansionTile(title: Text(tr(lang, 'prefs_quotes')), children: [
+                      _menu('card_update', 'card_update', cardPreferences['update']!, s.rateUpdate, (v) => s.rateUpdate = v),
+                      _count('quote_days', 'business_days_sub', s.quoteDays, 30, (v) => s.quoteDays = v),
+                      _globalPreference('fallback'),
+                      _menu('wise_share', 'wise_share', const ['tax', 'ask', 'never'], s.wiseShare, (v) {
+                        s.wiseShare = v;
+                        s.wiseConsent = null;
+                      }, 'wise_share_sub'),
+                      _reset(() {
+                        final initial = AppSettings();
+                        s.rateUpdate = initial.rateUpdate;
+                        s.quoteDays = initial.quoteDays;
+                        s.wiseShare = initial.wiseShare;
+                        setPreference(s.cardPrefs, '', 'fallback', '');
+                      }),
+                    ]),
+                    ExpansionTile(title: Text(tr(lang, 'prefs_tariffs')), children: [
+                      _globalPreference('update'),
+                      _count('tariff_days', 'business_days_sub', s.tariffToleranceDays, 30, (v) => s.tariffToleranceDays = v),
+                      _count('catalog_backups', 'catalog_backups_sub', s.catalogBackups, 10, (v) => s.catalogBackups = v),
+                      ListTile(
+                        title: Text(tr(lang, 'catalog_title')),
+                        subtitle: Text('${tr(lang, 'catalog_in_use')}: ${catalog.version}'),
+                        trailing: OutlinedButton(onPressed: _restoreCatalog, child: Text(tr(lang, 'catalog_restore'))),
+                      ),
+                      _reset(() {
+                        final initial = AppSettings();
+                        s.tariffToleranceDays = initial.tariffToleranceDays;
+                        s.catalogBackups = initial.catalogBackups;
+                        setPreference(s.cardPrefs, '', 'update', '');
+                      }),
+                    ]),
                   ],
                 ),
               ),
@@ -363,12 +460,6 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                           }
                         },
                       ),
-                    ),
-                    const Divider(height: 1),
-                    ListTile(
-                      title: Text(tr(lang, 'catalog_title')),
-                      subtitle: Text('${tr(lang, 'catalog_in_use')}: ${catalog.version}'),
-                      trailing: OutlinedButton(onPressed: _restoreCatalog, child: Text(tr(lang, 'catalog_restore'))),
                     ),
                   ],
                 ),
