@@ -66,25 +66,21 @@ fn easter(year: i64) -> i64 {
 /// The first `weekday` (0 is Monday) of the month on or after a day, at a minute of standard time.
 struct Change(i64, i64, i64, i64);
 
-struct Market {
+struct Market<'a> {
     /// Standard time, in minutes from UTC.
     offset: i64,
     /// Start and end of daylight saving time.
     summer: Option<(Change, Change)>,
     weekend: [i64; 2],
-    holidays: Holidays,
+    code: &'a str,
 }
 
-#[derive(PartialEq)]
-enum Holidays {
-    Brazil,
-    Target,
-    /// shortcut: weekends only, so a deadline can end early on a holiday. Add the national calendar if that matters.
-    Unknown,
-}
+/// `US2027 0101 0118 ...`: weekdays without banking, from tools/holidays_table.py.
+/// shortcut: 2026 to 2035, later years have only weekends. Run the tool every year.
+const HOLIDAYS: &str = include_str!("holidays.txt");
 
 /// Civil time of the financial center. `EU` stands for the euro area as a whole.
-fn market(code: &str) -> Option<Market> {
+fn market(code: &str) -> Option<Market<'_>> {
     let hours = match code {
         "NZ" => 12,
         "AU" => 10,
@@ -123,17 +119,11 @@ fn market(code: &str) -> Option<Market> {
         "IL" | "SA" => [4, 5],
         _ => [5, 6],
     };
-    let holidays = match code {
-        "BR" => Holidays::Brazil,
-        "AT" | "BE" | "BG" | "CY" | "DE" | "EE" | "ES" | "EU" | "FI" | "FR" | "GR" | "HR"
-        | "IE" | "IT" | "LT" | "LU" | "LV" | "MT" | "NL" | "PT" | "SI" | "SK" => Holidays::Target,
-        _ => Holidays::Unknown,
-    };
     Some(Market {
         offset,
         summer,
         weekend,
-        holidays,
+        code,
     })
 }
 
@@ -142,7 +132,7 @@ fn weekday(day: i64) -> i64 {
     (day + 3).rem_euclid(7)
 }
 
-impl Market {
+impl Market<'_> {
     fn today(&self, now: i64) -> i64 {
         let standard = now + self.offset;
         let (year, _, _) = from_days(standard.div_euclid(1440));
@@ -168,9 +158,9 @@ impl Market {
         let (year, month, of_month) = from_days(day);
         let from_easter = day - easter(year);
         let fixed = (month, of_month);
-        match self.holidays {
+        match self.code {
             // National bank holidays, with Carnival and Corpus Christi.
-            Holidays::Brazil => {
+            "BR" => {
                 !matches!(from_easter, -48 | -47 | -2 | 60)
                     && !matches!(
                         fixed,
@@ -186,11 +176,18 @@ impl Market {
                     && !(fixed == (11, 20) && year >= 2024)
             }
             // TARGET closing days.
-            Holidays::Target => {
+            "EU" => {
                 !matches!(from_easter, -2 | 1)
                     && !matches!(fixed, (1, 1) | (5, 1) | (12, 25) | (12, 26))
             }
-            Holidays::Unknown => true,
+            code => {
+                let key = format!("{code}{year} ");
+                let date = format!("{month:02}{of_month:02}");
+                !HOLIDAYS
+                    .lines()
+                    .find_map(|line| line.strip_prefix(&key))
+                    .is_some_and(|days| days.split(' ').any(|day| day == date))
+            }
         }
     }
 }
@@ -255,7 +252,22 @@ mod tests {
         check("BR", "2026-12-22", "2026-12-22T02:59", None); // still the 21st in Brasília
         check("XX", "2026-12-21", "2026-12-21T12:00", None);
         check("EU", "2026-07-01", "2026-07-01T22:30", Some(1)); // summer time
+        check("US", "2026-12-24", "2026-12-29T15:00", Some(2)); // Christmas on Friday
         check("SA", "2026-12-24", "2026-12-27T12:00", Some(1)); // Friday and Saturday off
+    }
+
+    #[test]
+    fn a_deadline_skips_national_holidays() {
+        let check = |code, day: &str, expected: &str| {
+            let end = add_business_days(code, date(day).unwrap(), 3).unwrap();
+            assert_eq!(format(end), expected, "{code}");
+        };
+        check("BR", "2026-12-23", "2026-12-29");
+        check("ZA", "2026-12-23", "2026-12-29"); // 26 December is a Saturday
+        check("GB", "2026-12-23", "2026-12-30"); // and moves to Monday
+        check("CN", "2027-02-04", "2027-02-17"); // Spring Festival
+        check("FR", "2027-07-13", "2027-07-19"); // not a TARGET closing day
+        check("FR", "2027-03-25", "2027-04-01"); // only a TARGET closing day
     }
 
     #[test]
