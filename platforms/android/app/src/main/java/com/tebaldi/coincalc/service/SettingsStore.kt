@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import com.tebaldi.coincalc.model.isCrypto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -63,6 +64,7 @@ data class AndroidAppSettings(
     val sourceView: String = "fiat",
     val cards: Map<String, Map<String, String>> = emptyMap(),
     val wiseWithTax: Boolean = false,
+    val wiseShareAmount: Boolean = true, // send the typed amount to Wise, only while its tax option applies
     val chartPeriod: String = "year",
     val chartCustomStart: String = "",
     val chartCustomEnd: String = "",
@@ -85,7 +87,11 @@ data class AndroidAppSettings(
     val dateFormat: String = "auto", // auto | eu | us
     val timeFormat: String = "auto", // auto | 24h | 12h
     val zoomPercent: Int = 100,
-)
+) {
+    /** Wise deductions exist only for a fiat exchange with Wise selected. */
+    fun wiseTaxApplies(paying: Boolean) = wiseWithTax && !paying && fiatSource == "wise" && sourceView != "crypto" &&
+        currencies.none { isCrypto(it) }
+}
 
 data class CachedQuote(
     val base: String,
@@ -400,6 +406,7 @@ class SettingsStore(context: Context) {
                 }
             }.getOrDefault(emptyMap()).also { onceCleared = true },
             wiseWithTax = prefs.getBoolean("wiseWithTax", false),
+            wiseShareAmount = prefs.getBoolean("wiseShareAmount", true),
             chartPeriod = prefs.getString("chartPeriod", "year") ?: "year",
             chartCustomStart = prefs.getString("chartCustomStart", "") ?: "",
             chartCustomEnd = prefs.getString("chartCustomEnd", "") ?: "",
@@ -449,6 +456,7 @@ class SettingsStore(context: Context) {
             .putString("sourceView", s.sourceView)
             .putString("cards", JSONObject(s.cards).toString())
             .putBoolean("wiseWithTax", s.wiseWithTax)
+            .putBoolean("wiseShareAmount", s.wiseShareAmount)
             .putString("chartPeriod", s.chartPeriod)
             .putString("chartCustomStart", s.chartCustomStart)
             .putString("chartCustomEnd", s.chartCustomEnd)

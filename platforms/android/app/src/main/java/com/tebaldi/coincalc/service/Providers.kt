@@ -223,7 +223,7 @@ suspend fun fetchCombinedRates(
     currencies: List<String>,
     activeCode: String,
     sendAmount: Double,
-    withTax: Boolean,
+    shareAmount: Boolean,
     autoFallback: Boolean = true,
 ): QuoteResult = withContext(Dispatchers.IO) {
     val fiatCodes = currencies.filter { !isCrypto(it) }
@@ -247,7 +247,8 @@ suspend fun fetchCombinedRates(
             val ok = runCatching {
                 when (cand) {
                     "wise" -> {
-                        val amt = if (sendAmount > 0) sendAmount else 1000.0
+                        // The typed amount leaves the device only when the caller allows it.
+                        val amt = if (shareAmount && sendAmount > 0) sendAmount else 1000.0
                         fun queryWise(tgt: String, qAmt: Double): JSONObject? = runCatching {
                             val json = JSONObject(httpGet("https://api.wise.com/v4/comparisons/?sourceCurrency=${enc(fiatBase)}&targetCurrency=${enc(tgt)}&sendAmount=$qAmt"))
                             val providers = json.optJSONArray("providers") ?: return null

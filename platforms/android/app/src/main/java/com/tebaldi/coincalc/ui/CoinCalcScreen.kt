@@ -63,6 +63,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.content.FileProvider
 import com.tebaldi.coincalc.model.*
 import com.tebaldi.coincalc.service.*
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -307,7 +308,7 @@ fun CoinCalcScreen() {
                         values[i] = "—"
                         continue
                     }
-                    val usedRate = if (curSettings.fiatSource == "wise" && !paying && curSettings.wiseWithTax && activeCode == quoteBase) {
+                    val usedRate = if (curSettings.wiseTaxApplies(paying) && activeCode == quoteBase) {
                         effectiveRates[curSettings.currencies[i]] ?: r
                     } else r
                     values[i] = NativeCore.convert(values[active], usedRate, activeScale, colScale, curSettings.decimals) ?: "—"
@@ -452,8 +453,20 @@ fun CoinCalcScreen() {
             }
 
             val quoteRequest = remember { java.util.concurrent.atomic.AtomicLong() }
-            fun refresh(curSettings: AndroidAppSettings = settings) {
+            /** What a Wise quote with deductions depends on, or null when it does not apply. */
+            fun wiseQuery(curSettings: AndroidAppSettings): String? {
+                if (!curSettings.wiseTaxApplies(paying)) return null
+                val active = curSettings.activeColumn.coerceIn(0, curSettings.currencies.lastIndex)
+                val base = curSettings.currencies[active]
+                if (!curSettings.wiseShareAmount) return base
+                val amount = MathEvaluator.evaluate(values.getOrNull(active).orEmpty()) ?: return null
+                return "$base ${amount * getScaleFactor(base, curSettings.columnScales[active])}"
+            }
+
+            var wiseQueried by remember { mutableStateOf<String?>(null) }
+            fun refresh(curSettings: AndroidAppSettings = settings, withHistory: Boolean = true) {
                 val request = quoteRequest.incrementAndGet()
+                wiseQueried = wiseQuery(curSettings)
                 refreshPtax(curSettings)
                 scope.launch {
                     loading = true
@@ -469,7 +482,7 @@ fun CoinCalcScreen() {
                             curSettings.currencies,
                             base,
                             amt,
-                            !paying && curSettings.wiseWithTax,
+                            curSettings.wiseTaxApplies(paying) && curSettings.wiseShareAmount,
                             curSettings.autoFallbackSource,
                         )
                         if (request != quoteRequest.get()) return@launch
@@ -516,10 +529,17 @@ fun CoinCalcScreen() {
                     } finally {
                         if (request == quoteRequest.get()) {
                             loading = false
-                            refreshHistory()
+                            if (withHistory) refreshHistory()
                         }
                     }
                 }
+            }
+
+            val currentWiseQuery = wiseQuery(settings)
+            LaunchedEffect(currentWiseQuery) {
+                if (currentWiseQuery == null) return@LaunchedEffect
+                delay(450) // wait for a pause in typing
+                if (currentWiseQuery != wiseQueried) refresh(withHistory = false)
             }
 
             fun selectMode(pay: Boolean) {
@@ -871,7 +891,7 @@ fun CoinCalcScreen() {
                             } else Text(tr(lang, "card_unavailable"))
                         }
                         val wf = wiseFees[cur.code]
-                        if (settings.fiatSource == "wise" && !paying && settings.wiseWithTax && idx != settings.activeColumn && wf != null && (wf.fee > 0 || wf.feePct > 0)) {
+                        if (settings.wiseTaxApplies(paying) && idx != settings.activeColumn && wf != null && (wf.fee > 0 || wf.feePct > 0)) {
                             val activeCur = getCurrency(settings.currencies[settings.activeColumn])
                             val activeAmt = (MathEvaluator.evaluate(values.getOrNull(settings.activeColumn) ?: "0") ?: 0.0) *
                                 getScaleFactor(activeCur.code, settings.columnScales[settings.activeColumn])
@@ -1138,7 +1158,7 @@ fun CoinCalcScreen() {
                 }
 
                 val wiseTaxOption: @Composable () -> Unit = {
-                    if (!paying && sourceCategory == "fiat" && settings.fiatSource == "wise") {
+                    if (settings.copy(wiseWithTax = true).wiseTaxApplies(paying)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(
                                 checked = settings.wiseWithTax,
@@ -1188,7 +1208,10 @@ fun CoinCalcScreen() {
                                             verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                                         ) {
-                                            CategorySelector(lang, sourceCategory, paying) { persist(settings.copy(sourceView = it)) }
+                                            CategorySelector(lang, sourceCategory, paying) {
+                                                persist(settings.copy(sourceView = it))
+                                                recalculate()
+                                            }
                                             ModeSelector(lang, paying) { selectMode(it) }
                                             wiseTaxOption()
                                             var expanded by remember { mutableStateOf(false) }
@@ -1528,6 +1551,7 @@ fun CoinCalcScreen() {
                                 Text(tr(lang, "quote_source_title"), style = MaterialTheme.typography.titleMedium)
                                 WalletSwitch(lang, "cat_fiat", "cat_crypto", sourceCategory == "crypto", paying) {
                                     persist(settings.copy(sourceView = if (it) "crypto" else "fiat"))
+                                    recalculate()
                                 }
                                 Box(modifier = Modifier.fillMaxWidth()) {
                                     OutlinedButton(
