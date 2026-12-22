@@ -23,12 +23,12 @@ private val sourceTaxes = mapOf(
             "ja" to "付加価値税（アラブ首長国連邦）",
         ),
         mapOf(
-            "pt_BR" to "A Wise cobra 5% de VAT sobre a própria tarifa de quem mora nos Emirados e envia dirhams.",
-            "en" to "Wise charges 5% VAT on its own fee to UAE residents who send dirhams.",
-            "es" to "Wise cobra un 5% de VAT sobre su propia tarifa a los residentes de los Emiratos que envían dírhams.",
-            "de" to "Wise berechnet Einwohnern der Emirate, die Dirham senden, 5% VAT auf die eigene Gebühr.",
-            "fr" to "Wise applique 5% de VAT sur ses propres frais aux résidents des Émirats qui envoient des dirhams.",
-            "ja" to "UAE居住者がディルハムを送金する場合、WiseはWise自身の手数料に5%のVATを課します。",
+            "pt_BR" to "A Wise cobra VAT sobre a própria tarifa de quem mora nos Emirados e envia dirhams.",
+            "en" to "Wise charges VAT on its own fee to UAE residents who send dirhams.",
+            "es" to "Wise cobra VAT sobre su propia tarifa a los residentes de los Emiratos que envían dírhams.",
+            "de" to "Wise berechnet Einwohnern der Emirate, die Dirham senden, VAT auf die eigene Gebühr.",
+            "fr" to "Wise applique la VAT sur ses propres frais aux résidents des Émirats qui envoient des dirhams.",
+            "ja" to "UAE居住者がディルハムを送金する場合、WiseはWise自身の手数料にVATを課します。",
         ),
     ),
     "INR" to Triple(
@@ -80,21 +80,19 @@ private val sourceTaxes = mapOf(
             "ja" to "付加価値税（フィリピン）",
         ),
         mapOf(
-            "pt_BR" to "A Wise cobra 12% de VAT sobre a própria tarifa de quem envia pesos filipinos.",
-            "en" to "Wise charges 12% VAT on its own fee when you send Philippine pesos.",
-            "es" to "Wise cobra un 12% de VAT sobre su propia tarifa al enviar pesos filipinos.",
-            "de" to "Wise berechnet 12% VAT auf die eigene Gebühr, wenn Sie philippinische Pesos senden.",
-            "fr" to "Wise applique 12% de VAT sur ses propres frais lorsque vous envoyez des pesos philippins.",
-            "ja" to "フィリピンペソを送金する場合、WiseはWise自身の手数料に12%のVATを課します。",
+            "pt_BR" to "A Wise cobra VAT sobre a própria tarifa de quem envia pesos filipinos.",
+            "en" to "Wise charges VAT on its own fee when you send Philippine pesos.",
+            "es" to "Wise cobra VAT sobre su propia tarifa al enviar pesos filipinos.",
+            "de" to "Wise berechnet VAT auf die eigene Gebühr, wenn Sie philippinische Pesos senden.",
+            "fr" to "Wise applique la VAT sur ses propres frais lorsque vous envoyez des pesos philippins.",
+            "ja" to "フィリピンペソを送金する場合、WiseはWise自身の手数料にVATを課します。",
         ),
     ),
 )
 
-/** Percent charged on the fee, which the quote of Wise leaves out. The Brazilian tax is already in the quote. */
-private val feeTax = mapOf("AED" to 5, "INR" to 18, "MXN" to 16, "PHP" to 12)
-
+/** Add the tax that the quote of Wise leaves out. The Brazilian one is already in the quote. */
 fun addFeeTax(base: String, fee: Double, received: Double, rate: Double): Pair<Double, Double> {
-    val tax = fee * (feeTax[base.uppercase()] ?: 0) / 100
+    val tax = fee * (Catalog.wiseFeeTax(base).toDoubleOrNull() ?: 0.0) / 100
     return fee + tax to (received - tax * rate).coerceAtLeast(0.0)
 }
 
@@ -102,7 +100,7 @@ fun getWiseTaxMeta(base: String, target: String, lang: String): WiseTaxMeta {
     val l = lang
     val pair = setOf(base.uppercase(), target.uppercase())
 
-    sourceTaxes[base.uppercase()]?.let { (name, translated, summary) ->
+    sourceTaxes[base.uppercase()]?.takeIf { Catalog.wiseFeeTax(base).isNotEmpty() }?.let { (name, translated, summary) ->
         return WiseTaxMeta(
             acronym = name.first,
             shortTag = "${tr(l, "wise_fees")} + ${name.first}",
@@ -166,6 +164,7 @@ fun wiseCosts(base: String, code: String, amount: Double, rate: Double, info: Wi
     val result = NativeCore.run(3, *fields.map { String.format(Locale.US, "%.12f", it) }.toTypedArray()) ?: return null
     val (received, fee, effective) = result.split("\n")
     val meta = getWiseTaxMeta(base, code, lang)
+    val added = Catalog.wiseFeeTax(base)
     val deduction = "-${money(fee.toDouble())} $base / -${money(fee.toDouble() * rate)} $code (-${money(info.feePct)}%)"
     return "${meta.shortTag}: $deduction" to listOf(
         "## $base → $code",
@@ -175,7 +174,7 @@ fun wiseCosts(base: String, code: String, amount: Double, rate: Double, info: Wi
         "${t("wise_effective")} · 1 $base = ${shortRate(effective)} $code",
         "${t("wise_received")} · ${money(received.toDouble())} $code",
         if (sent == amount) t("wise_exact") else "${t("wise_scaled")} ${money(sent)} $base.",
-        feeTax[base]?.let { "${t("wise_tax_added")} $it%" } ?: t("wise_one_sum"),
+        if (added.isEmpty()) t("wise_one_sum") else "${t("wise_tax_added")} ${shortRate(added)}%",
         if (" + " in meta.shortTag) "**${meta.acronym}** · ${meta.localName}" else "",
         meta.translatedName, meta.summary,
     ).filter { it.isNotEmpty() }.joinToString("\n\n")

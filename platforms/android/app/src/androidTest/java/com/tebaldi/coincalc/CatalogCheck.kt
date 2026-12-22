@@ -145,10 +145,22 @@ class CatalogCheck : Instrumentation() {
             val current = field("current").get(Catalog)!!
             @Suppress("UNCHECKED_CAST")
             val texts = current.javaClass.getDeclaredField("texts").apply { isAccessible = true }.get(current) as MutableMap<String, String>
+            val parsed = current.javaClass.getDeclaredField("parsed").apply { isAccessible = true }.get(current) as MutableMap<*, *>
+            fun feeTax(change: String): String {
+                val tax = JSONObject("""{"tax_rule_id": "ph.vat.wise_fee", "market_iso": "PH", "rate_pct": "12.00", "status": "active", "valid_from": null}""")
+                JSONObject(change).let { c -> c.keys().forEach { tax.put(it, c.get(it)) } }
+                texts["taxes"] = JSONObject().put("rules", org.json.JSONArray().put(tax)).toString()
+                parsed.clear()
+                return Catalog.wiseFeeTax("PHP")
+            }
+            eq("Wise fee tax", listOf("{}", """{"scheduled_revisions": [{"rate_pct": "14.00", "valid_from": "2020-01-01"}]}""",
+                """{"scheduled_revisions": [{"rate_pct": "14.00", "valid_from": "2999-01-01"}]}""", """{"valid_until": "2020-01-01"}""",
+                """{"status": "revoked"}""").map(::feeTax), listOf("12.00", "14.00", "12.00", "", ""))
+            eq("tax not in force", getWiseTaxMeta("PHP", "USD", "en").shortTag, "Wise fees")
             fun incidents(vararg ids: String) {
                 texts["incidents"] = JSONObject(mapOf("incidents" to org.json.JSONArray(ids.map { JSONObject(mapOf("incident_id" to it,
                     "error_code" to "CC-DATA-010", "prompt_error_dialog" to (it != "silent"), "affected_rule_ids" to org.json.JSONArray(ids()))) }))).toString()
-                (current.javaClass.getDeclaredField("parsed").apply { isAccessible = true }.get(current) as MutableMap<*, *>).clear()
+                parsed.clear()
             }
             fun shown() = Catalog.incident(ids())?.getString("incident_id")
             incidents("silent", "a")
