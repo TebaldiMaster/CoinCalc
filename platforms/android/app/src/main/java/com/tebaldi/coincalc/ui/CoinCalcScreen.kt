@@ -296,7 +296,8 @@ fun CoinCalcScreen() {
                         // A manual rate must work even without an online one.
                         val code = curSettings.currencies[i]
                         val quote = cardQuote(activeCode, code, values[active], activeScale, colScale, curSettings.decimals,
-                            r, rateSource, updatedAt, curSettings.cards[code].orEmpty(), ptax[ptaxKey(activeCode)])
+                            r, rateSource, updatedAt, curSettings.cards[code].orEmpty(), ptax[ptaxKey(activeCode)],
+                            curSettings.tariffToleranceDays)
                         if (quote != null) {
                             values[i] = quote.display ?: "—"
                             continue
@@ -813,7 +814,8 @@ fun CoinCalcScreen() {
                             val card = settings.cards[code].orEmpty()
                             val quote = cardQuote(base, code, values.firstOrNull().orEmpty(),
                                 getScaleFactor(base, settings.columnScales[0]), getScaleFactor(code, settings.columnScales[idx]),
-                                settings.decimals, getPairRate(base, code), rateSource, updatedAt, card, ptax[ptaxKey(base)])
+                                settings.decimals, getPairRate(base, code), rateSource, updatedAt, card, ptax[ptaxKey(base)],
+                                settings.tariffToleranceDays)
                             if (base in markets && code in markets) {
                                 var expanded by remember(code) { mutableStateOf(false) }
                                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {
@@ -828,7 +830,11 @@ fun CoinCalcScreen() {
                                         }
                                     }
                                 }
-                                val dateText = { raw: String -> formatAppDateTime(raw, lang, settings.dateFormat, settings.timeFormat) }
+                                val dateText = { raw: String ->
+                                    // A validity date has no time.
+                                    parseIsoDateOnly(raw)?.let { formatAppDate(it, lang, settings.dateFormat) }
+                                        ?: formatAppDateTime(raw, lang, settings.dateFormat, settings.timeFormat)
+                                }
                                 val rateText = quote?.rateText(lang, dateText).orEmpty()
                                 val result = values.getOrNull(idx).orEmpty()
                                 if (quote?.display != null && result.isNotBlank() && result != "—") {

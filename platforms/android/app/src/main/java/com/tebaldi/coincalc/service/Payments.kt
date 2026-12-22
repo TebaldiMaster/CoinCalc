@@ -49,7 +49,17 @@ class CardQuote(private val provider: String, result: String?, hasContract: Bool
     /** The card network converts to USD. The Central Bank table stands in for its rate. */
     private fun estimated(rate: List<String>) = rate[0] == "central_bank" && rate[3] == "USD"
 
-    /** The quote in use, with its origin, date and age. */
+    /** Changes of the card tariff and taxes, and why a percentage is unknown. */
+    private fun validity(lang: String, date: (String) -> String): List<String> {
+        fun line(target: String, reason: String, day: String, percent: String = "") =
+            tr(lang, if (target == "markup") "card_spread" else "card_tax") +
+                (if (percent.isEmpty()) "" else " · $percent%") + " · ${tr(lang, "card_$reason")} ${date(day)}"
+        return rows("notice").map { line(it[0], it[1], it[2], it[3]) } +
+            rows("missing").filter { it[0] != "rate" }.map { if (it[0] == "tax") it.drop(1) else it }
+                .filter { it.size > 1 }.map { "${line(it[0], it[1], it[2])}. ${tr(lang, "card_enter_manual")}" }
+    }
+
+    /** The quote in use, with its origin, date and age, and the notices about the costs. */
     fun rateText(lang: String, date: (String) -> String): String = (rows("rate").flatMap {
         val label = when {
             it[0] == "manual" -> "card_manual"
@@ -63,7 +73,8 @@ class CardQuote(private val provider: String, result: String?, hasContract: Bool
             else (kFiatProviders.firstOrNull { p -> p.id == it[1] }?.name ?: it[1]) + " · " +
                 (if (it[5].isEmpty()) tr(lang, "card_missing") else date(it[5])),
         )
-    } + rows("age").filter { it[0] != "0" }.map { "${tr(lang, "card_lag")} · ${it[0]}" }).joinToString("\n")
+    } + rows("age").filter { it[0] != "0" }.map { "${tr(lang, "card_lag")} · ${it[0]}" } +
+        validity(lang, date)).joinToString("\n")
 
     fun breakdown(lang: String, rateText: String, total: String): String {
         val (amount, base) = rows("purchase").first()
@@ -118,10 +129,11 @@ fun needsPtax(s: AndroidAppSettings) = s.currencies.drop(1).any { code ->
     officialSteps(s.currencies.first(), code, s.cards[code].orEmpty()).any { it[1] == "bcb" }
 }
 
-/** [ptax] is the stored official quote. */
+/** [ptax] is the stored official quote. [tolerance] is in business days, for a card tariff not confirmed again. */
 fun cardQuote(
     base: String, code: String, expression: String, baseScale: Double, codeScale: Double, decimals: Int,
     rate: Double?, source: String, date: String, p: Map<String, String>, ptax: CachedQuote?,
+    tolerance: Int = 3,
 ): CardQuote? {
     if (base !in markets || code !in markets) return null
     val records = mutableListOf(listOf(baseScale, codeScale, decimals, base, code))
@@ -129,6 +141,8 @@ fun cardQuote(
     val steps = officialSteps(base, code, p)
     if (base != code) {
         val iso = countryOf(code, p)
+        val now = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
         val custom = if (p["pair"] == base) cardNumber(p["rate"], true) else null
         custom?.let { records += listOf("rate", "manual", "", base, code, it, "") }
         rate?.takeIf { it.isFinite() && it > 0 }?.let { records += listOf("rate", "reference", source, base, code, it, date) }
@@ -138,18 +152,18 @@ fun cardQuote(
                 records += listOf("rate", "central_bank", "bcb", base, "USD", String.format(Locale.US, "%.8g", 1 / it), ptax.updatedAt)
             }
             steps.forEach { records += listOf("official") + it }
-            val now = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)
-                .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
             records += listOf("validity", iso, now, 3, if (p["fallback"] in listOf("once", "always")) 1 else 0)
         }
         val manualSpread = !p["spread"].isNullOrEmpty()
-        val spread = if (manualSpread) cardNumber(p["spread"]) else profile(code, p)
-        records += listOf("markup", "added", spread ?: "", if (manualSpread) "manual" else "profile", "")
+        records += listOf("markup", "added", cardNumber(p["spread"]) ?: "", if (manualSpread) "manual" else "profile", "")
         val iof = iso == "BR" && code == "BRL"
         val profileTax = iof && p["tax"].isNullOrEmpty()
-        records += listOf("tax", if (iof) "br.iof.credit_intl" else "local",
-            (if (profileTax) 3.5 else cardNumber(p["tax"])) ?: "", "converted_plus_markup",
-            if (profileTax) "profile" else "manual", "")
+        records += listOf("tax", if (iof) "br.iof.credit_intl" else "local", cardNumber(p["tax"]) ?: "",
+            "converted_plus_markup", if (p["tax"].isNullOrEmpty()) "profile" else "manual", "")
+        val terms = listOfNotNull(
+            profile(code, p)?.takeIf { !manualSpread }?.let { listOf("term", "markup", it, "", "", "") },
+            if (profileTax) listOf("term", "br.iof.credit_intl", 3.5, "2025-05-23", "", "") else null)
+        if (terms.isNotEmpty()) records += listOf(listOf("terms", iso, now, tolerance)) + terms
         provider = listOfNotNull(p["brand"] ?: brands.first(), iso, p["bank"]?.takeIf { it.isNotEmpty() && it != "other" },
             if (steps.isNotEmpty() && p["bank"] == "Nubank") "PTAX · nubank.com.br/contratos" else null).joinToString(" · ")
     }

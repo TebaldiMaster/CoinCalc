@@ -76,6 +76,7 @@ data class AndroidAppSettings(
     val persistLogs: Boolean = false,
     val deleteLogsAfter7Days: Boolean = true,
     val autoFallbackSource: Boolean = true,
+    val tariffToleranceDays: Int = 3, // business days without reconfirmation of a card tariff
     val chartFallbackMode: String = "manual", // manual | auto
     val chartSourceSync: String = "auto", // auto | manual
     val chartSource: String = "",
@@ -412,6 +413,7 @@ class SettingsStore(context: Context) {
             persistLogs = prefs.getBoolean("persistLogs", false),
             deleteLogsAfter7Days = prefs.getBoolean("deleteLogsAfter7Days", true),
             autoFallbackSource = prefs.getBoolean("autoFallbackSource", true),
+            tariffToleranceDays = prefs.getInt("tariffToleranceDays", 3).coerceIn(0, 30),
             chartFallbackMode = (prefs.getString("chartFallbackMode", "manual") ?: "manual").let { if (it in listOf("manual", "auto")) it else "manual" },
             chartSourceSync = (prefs.getString("chartSourceSync", "auto") ?: "auto").let { if (it in listOf("auto", "manual")) it else "auto" },
             chartSource = prefs.getString("chartSource", "") ?: "",
@@ -460,6 +462,7 @@ class SettingsStore(context: Context) {
             .putBoolean("persistLogs", s.persistLogs)
             .putBoolean("deleteLogsAfter7Days", s.deleteLogsAfter7Days)
             .putBoolean("autoFallbackSource", s.autoFallbackSource)
+            .putInt("tariffToleranceDays", s.tariffToleranceDays)
             .putString("chartFallbackMode", s.chartFallbackMode)
             .putString("chartSourceSync", s.chartSourceSync)
             .putString("chartSource", s.chartSource)
