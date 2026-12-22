@@ -134,6 +134,22 @@ dynamic _listGet(dynamic obj, int idx) => (obj is List && idx >= 0 && idx < obj.
 
 const int _kMaxResponseBytes = 2 * 1024 * 1024;
 
+/// Latest closing PTAX for USD, with the time published by the Central Bank.
+Future<QuoteResult> fetchOfficialPtax() async {
+  String fmt(DateTime d) => '${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}-${d.year}';
+  final end = DateTime.now();
+  final data = await _getJson('https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/'
+      'CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)'
+      "?@moeda='USD'&@dataInicial='${fmt(end.subtract(const Duration(days: 10)))}'&@dataFinalCotacao='${fmt(end)}'"
+      "&%24filter=tipoBoletim%20eq%20'Fechamento'&%24format=json");
+  final row = (data['value'] as List).reduce((a, b) =>
+      (a['dataHoraCotacao'] as String).compareTo(b['dataHoraCotacao'] as String) >= 0 ? a : b);
+  return QuoteResult(
+      base: 'USD',
+      rates: {'BRL': (row['cotacaoVenda'] as num).toDouble()},
+      updatedAt: (row['dataHoraCotacao'] as String).substring(0, 19));
+}
+
 Future<dynamic> _getJson(String url) async {
   final uri = Uri.parse(url);
   if (uri.scheme != 'https' || uri.host.isEmpty) {

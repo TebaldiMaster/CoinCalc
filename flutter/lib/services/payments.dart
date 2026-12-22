@@ -1,6 +1,7 @@
 import 'markets.dart';
 import 'i18n.dart';
 import 'native_core.dart';
+import 'providers.dart';
 
 const brands = [
   'Mastercard',
@@ -11,6 +12,7 @@ const brands = [
   'Discover',
   'Diners Club'
 ];
+const fallbacks = ['ask', 'once', 'always', 'wait'];
 const badges = ['●●', 'VISA', 'AMEX', 'UP', 'JCB', 'DISC', 'DC'];
 String countryFor(String code, Map<String, String> card) {
   final list = markets[code];
@@ -54,7 +56,8 @@ double? cardNumber(String? raw, {bool rate = false}) {
 class CardQuote {
   final String provider;
   final List<List<String>> _lines;
-  CardQuote(this.provider, String? result)
+  final bool _hasContract;
+  CardQuote(this.provider, String? result, [this._hasContract = false])
       : _lines = [
           for (final line in result?.split('\n') ?? const <String>[]) line.split('\t')
         ];
@@ -66,18 +69,41 @@ class CardQuote {
   String? get display => status == 'unavailable' ? null : _rows('display').first[0];
   bool get partial => status != 'total';
 
-  String explanation(String lang, String source, String total) {
+  /// The contract requires an official rate and none is in use.
+  bool get unofficial =>
+      _hasContract && _lines.isNotEmpty && _rows('age').isEmpty && !_rows('rate').any((r) => r[0] == 'manual');
+
+  /// Why there is no total.
+  String notice(String lang, bool waiting, String Function(String) date) {
+    final missing = _rows('missing').where((r) => r[0] == 'rate' && r.length > 1);
+    if (missing.isEmpty) return tr(lang, 'card_missing');
+    final expired =
+        missing.first[1] == 'expired' ? ' · ${tr(lang, 'card_official')} · ${date(missing.first[2])}' : '';
+    return tr(lang, waiting ? 'card_waiting' : 'card_no_official') + expired;
+  }
+
+  /// The quote in use, with its origin, date and age.
+  String rateText(String lang, String Function(String) date) {
+    const labels = {'manual': 'card_manual', 'reference': 'card_reference'};
+    return [
+      for (final r in _rows('rate')) ...[
+        '${tr(lang, labels[r[0]] ?? 'card_official')} · 1 ${r[2]} = ${r[4]} ${r[3]}',
+        if (r[0] != 'manual') '${getProvider(r[1]).name} · ${r[5].isEmpty ? tr(lang, 'card_missing') : date(r[5])}',
+      ],
+      for (final r in _rows('age'))
+        if (r[0] != '0') '${tr(lang, 'card_lag')} · ${r[0]}',
+    ].join('\n');
+  }
+
+  String explanation(String lang, String rateText, String total) {
     String t(String k) => tr(lang, k);
     final purchase = _rows('purchase').first;
     final code = _rows('total').first[1];
-    final rates = _rows('rate');
     String cost(String key, String percent, String amount) =>
         '${t(key)} · ${amount.isEmpty ? t('card_missing') : '$percent% · $amount $code'}';
     return [
       provider,
-      if (rates.any((r) => r[0] != 'manual')) source,
-      for (final r in rates)
-        '${t(r[0] == 'manual' ? 'card_manual' : 'card_reference')} · 1 ${r[2]} = ${r[4]} ${r[3]}',
+      if (rateText.isNotEmpty) rateText,
       '${purchase[0]} ${purchase[1]} → ${_rows('converted').first[0]} $code',
       for (final r in _rows('markup')) cost('card_spread', r[1], r[2]),
       for (final r in _rows('tax')) cost('card_tax', r[1], r[3]),
@@ -88,6 +114,46 @@ class CardQuote {
   }
 }
 
+/// Known markup of the selected card, or null.
+double? _profile(String code, Map<String, String> p) {
+  final iso = countryFor(code, p);
+  final brand = p['brand'] ?? brands.first;
+  final bank = p['bank'];
+  if (code == 'BRL' && iso == 'BR' && brand == 'Mastercard') {
+    if (bank == 'Nubank' && p['product'] == 'nu') return 4.0;
+    if (bank == 'Inter') return 4.99;
+  }
+  if (code == 'JPY' && iso == 'JP' && bank == 'Rakuten Card' &&
+      ['Mastercard', 'Visa', 'American Express', 'JCB'].contains(brand)) {
+    return 3.63;
+  }
+  if (code == 'USD' && iso == 'US') {
+    if (bank == 'Capital One' && ['Visa', 'Mastercard'].contains(brand)) return 0.0;
+    if (bank == 'Chase' && brand == 'Visa' && p['product'] == 'sapphire') return 0.0;
+  }
+  return null;
+}
+
+/// Quotes that the card contract requires, in conversion order. Empty without a known contract.
+List<List<String>> _officialSteps(String base, String code, Map<String, String> p) {
+  if (base == code || !markets.containsKey(base) || !markets.containsKey(code) || _profile(code, p) == null) {
+    return const [];
+  }
+  final network = (p['brand'] ?? brands.first).toLowerCase().replaceAll(' ', '_');
+  const ptax = ['central_bank', 'bcb', 'USD', 'BRL'];
+  if (p['bank'] == 'Inter') return [['issuer', 'inter', base, code]];
+  if (p['bank'] != 'Nubank') return [['network', network, base, code]];
+  return [
+    if (base != 'USD') ['network', network, base, 'USD'],
+    ptax,
+  ];
+}
+
+bool needsPtax(List<String> currencies, Map<String, Map<String, String>> cards) =>
+    currencies.skip(1).any((code) =>
+        _officialSteps(currencies.first, code, cards[code] ?? const {}).any((step) => step[1] == 'bcb'));
+
+/// [ptax] is the stored official quote, as saved in the rate cache.
 CardQuote? cardQuote(
     String base,
     String code,
@@ -98,40 +164,33 @@ CardQuote? cardQuote(
     double? rate,
     String source,
     String date,
-    Map<String, String> p) {
+    Map<String, String> p,
+    Map<String, dynamic>? ptax) {
   if (!markets.containsKey(base) || !markets.containsKey(code)) return null;
   final records = <List<Object>>[
     [baseScale, codeScale, decimals, base, code]
   ];
   var provider = code;
+  final steps = _officialSteps(base, code, p);
   if (base != code) {
     final iso = countryFor(code, p);
-    final brand = p['brand'] ?? brands.first;
-    final nu = iso == 'BR' &&
-        brand == 'Mastercard' &&
-        p['bank'] == 'Nubank' &&
-        p['product'] == 'nu';
     final custom = p['pair'] == base ? cardNumber(p['rate'], rate: true) : null;
     if (custom != null) records.add(['rate', 'manual', '', base, code, custom, '']);
     if (rate != null && rate > 0 && rate.isFinite) {
       records.add(['rate', 'reference', source, base, code, rate, date]);
     }
-    final manualSpread = (p['spread'] ?? '').isNotEmpty;
-    var spread = cardNumber(p['spread']);
-    if (!manualSpread) {
-      if (nu) {
-        spread = 4.0;
-      } else if (code == 'BRL' && iso == 'BR' && brand == 'Mastercard' && p['bank'] == 'Inter') {
-        spread = 4.99;
-      } else if (code == 'JPY' && iso == 'JP' && p['bank'] == 'Rakuten Card' &&
-          ['Mastercard', 'Visa', 'American Express', 'JCB'].contains(brand)) {
-        spread = 3.63;
-      } else if (code == 'USD' && iso == 'US' && p['bank'] == 'Capital One' && ['Visa', 'Mastercard'].contains(brand)) {
-        spread = 0.0;
-      } else if (code == 'USD' && iso == 'US' && p['bank'] == 'Chase' && brand == 'Visa' && p['product'] == 'sapphire') {
-        spread = 0.0;
+    if (steps.isNotEmpty) {
+      if (ptax != null) {
+        records.add(['rate', 'central_bank', 'bcb', 'USD', 'BRL', ptax['rates']['BRL'], ptax['updatedAt']]);
       }
+      for (final step in steps) {
+        records.add(['official', ...step]);
+      }
+      final now = DateTime.now().toUtc().toIso8601String().substring(0, 16);
+      records.add(['validity', iso, now, 3, ['once', 'always'].contains(p['fallback']) ? 1 : 0]);
     }
+    final manualSpread = (p['spread'] ?? '').isNotEmpty;
+    final spread = manualSpread ? cardNumber(p['spread']) : _profile(code, p);
     records.add(['markup', 'added', spread ?? '', manualSpread ? 'manual' : 'profile', '']);
     final iof = iso == 'BR' && code == 'BRL';
     final profileTax = iof && (p['tax'] ?? '').isEmpty;
@@ -144,12 +203,12 @@ CardQuote? cardQuote(
       ''
     ]);
     provider = [
-      brand,
+      p['brand'] ?? brands.first,
       iso,
       if ((p['bank'] ?? '').isNotEmpty && p['bank'] != 'other') p['bank']!,
-      if (nu) 'PTAX · nubank.com.br/contratos'
+      if (steps.isNotEmpty && p['bank'] == 'Nubank') 'PTAX · nubank.com.br/contratos'
     ].join(' · ');
   }
-  return CardQuote(provider,
-      NativeCore.run(12, [expression, for (final r in records) r.join('\t')]));
+  return CardQuote(
+      provider, NativeCore.run(12, [expression, for (final r in records) r.join('\t')]), steps.isNotEmpty);
 }

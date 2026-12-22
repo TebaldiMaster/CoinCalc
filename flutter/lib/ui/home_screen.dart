@@ -206,6 +206,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadCacheAndRefresh() async {
     final source = widget.settings.source;
+    _ptax ??= await widget.settings.loadCachedRates('official_bcb');
     final cached = await widget.settings.loadCachedRates(source);
     if (!mounted || source != widget.settings.source) return;
     if (cached != null) {
@@ -266,9 +267,35 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   int _quoteRequest = 0;
+  Map<String, dynamic>? _ptax;
+  DateTime? _ptaxAttempt;
+
+  /// Fetches the official rate only when a selected card requires it.
+  Future<void> _refreshPtax() async {
+    final s = widget.settings;
+    if (!_paying || !needsPtax(s.currencies, s.cards)) return;
+    _ptaxAttempt = DateTime.now();
+    try {
+      final quote = await fetchOfficialPtax();
+      if (quote.updatedAt.compareTo((_ptax?['updatedAt'] as String?) ?? '') >= 0) {
+        _ptax = {'base': quote.base, 'rates': quote.rates, 'updatedAt': quote.updatedAt};
+        await s.saveCachedRates('official_bcb', quote.base, quote.rates, quote.updatedAt);
+      }
+      if (mounted) _recalculateAll();
+    } catch (e) {
+      await SessionLogger.log('PTAX_ERR', e.toString());
+    }
+  }
+
+  void _onCardChanged() {
+    _recalculateAll();
+    final last = _ptaxAttempt;
+    if (last == null || DateTime.now().difference(last).inSeconds > 60) _refreshPtax();
+  }
 
   Future<void> _refreshRates() async {
     final request = ++_quoteRequest;
+    _refreshPtax();
     final s = widget.settings;
     final base = s.currencies[s.activeColumn];
     final rawAmt = MathEvaluator.evaluate(_controllers[s.activeColumn].text) ?? 1000.0;
@@ -946,7 +973,8 @@ class _HomeScreenState extends State<HomeScreen> {
         _getPairRate(base, code),
         _rateSource.isEmpty ? s.source : _rateSource,
         _updatedAt,
-        s.cards[code] ?? {});
+        s.cards[code] ?? {},
+        _ptax);
   }
 
   Widget _paymentSummary(int idx) {
@@ -954,21 +982,45 @@ class _HomeScreenState extends State<HomeScreen> {
     final code = s.currencies[idx];
     final result = _controllers[idx].text;
     final quote = _cardQuote(idx);
-    if (result == '—') return Text(tr(s.language, 'card_missing'));
-    if (result.isEmpty || quote?.display == null) return const SizedBox.shrink();
-    final label = tr(s.language, quote!.partial ? 'card_partial' : 'card_total');
+    if (result.isEmpty || quote == null) return const SizedBox.shrink();
+    final fallback = s.cards[code]?['fallback'] ?? 'ask';
+    String dateText(String raw) => formatAppDateTime(raw, s.language, s.dateFormat, s.timeFormat);
+    final menu = Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: DropdownButtonFormField<String>(
+        key: ValueKey('$code/$fallback'),
+        initialValue: fallbacks.contains(fallback) ? fallback : 'ask',
+        isExpanded: true,
+        decoration: InputDecoration(labelText: tr(s.language, 'card_fallback')),
+        items: [
+          for (final f in fallbacks)
+            DropdownMenuItem(value: f, child: Text(tr(s.language, 'card_fallback_$f'), softWrap: true)),
+        ],
+        onChanged: (v) {
+          if (v == null) return;
+          s.cards.putIfAbsent(code, () => {})['fallback'] = v;
+          s.save();
+          _recalculateAll();
+        },
+      ),
+    );
+    if (quote.display == null) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(quote.notice(s.language, fallback == 'wait', dateText)),
+        if (quote.unofficial) menu,
+      ]);
+    }
+    final rateText = quote.rateText(s.language, dateText);
+    final label = tr(s.language, quote.partial ? 'card_partial' : 'card_total');
     final total = '$label · $result $code';
     final title = tr(s.language, 'card_costs');
-    return Row(children: [
-      Expanded(child: Text(total)),
+    final summary = Row(children: [
+      Expanded(child: Text('$total\n$rateText'.trim())),
       IconButton(
         tooltip: title,
         icon: const Icon(Icons.help_outline),
         onPressed: () {
-          final date = _updatedAt.isEmpty ? tr(s.language, 'card_missing')
-              : formatAppDateTime(_updatedAt, s.language, s.dateFormat, s.timeFormat);
-          final source = getProvider(_rateSource.isEmpty ? s.source : _rateSource).name;
-          final text = quote.explanation(s.language, '$source · $date', total);
+          final text = quote.explanation(s.language, rateText, total);
           showDialog<void>(context: context, builder: (ctx) => AlertDialog(
             title: Text(title),
             scrollable: true,
@@ -978,6 +1030,9 @@ class _HomeScreenState extends State<HomeScreen> {
         },
       ),
     ]);
+    return quote.unofficial
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [summary, menu])
+        : summary;
   }
 
   Widget _modeSelector(String lang, [StateSetter? dialogState]) => SegmentedButton<bool>(
@@ -1712,7 +1767,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     key: ValueKey(cur.code),
                     title: Text(s.cards[cur.code]?['brand'] ?? 'Mastercard'),
                     childrenPadding: const EdgeInsets.all(8),
-                    children: [PaymentEditor(s, cur.code, _recalculateAll)],
+                    children: [PaymentEditor(s, cur.code, _onCardChanged)],
                   )),
                   _paymentSummary(idx),
                 ])
@@ -1801,7 +1856,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     }
                     final otherCode = s.currencies[neighborIdx];
                     final unitRate = _getPairRate(cur.code, otherCode);
-                    if (unitRate == null) return const SizedBox.shrink();
+                    if (unitRate == null || _paying) return const SizedBox.shrink();
                     return Text(
                       '1 ${cur.code} = ${MathEvaluator.formatAmount(unitRate, s.decimals)} $otherCode',
                       overflow: TextOverflow.ellipsis,

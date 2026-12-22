@@ -69,6 +69,9 @@ class AppSettings {
     try {
       final raw = jsonDecode(prefs.getString('cards')??'{}') as Map;
       cards = raw.map((k,v)=>MapEntry(k.toString(), Map<String,String>.from(v)));
+      for (final card in cards.values) {
+        if (card['fallback'] == 'once') card.remove('fallback'); // valid until the app closes
+      }
     } catch (_) {cards = {};}
     wiseWithTax = prefs.getBool('wiseWithTax') ?? false;
     keypadVisible = prefs.getBool('keypadVisible') ?? false;

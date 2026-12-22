@@ -28,7 +28,7 @@ class PaymentEditor extends StatelessWidget {
 
     void choose(String key, String value) {
       if (key == 'country' || key == 'brand') p.remove('bank');
-      for (final f in ['product', 'spread', 'tax', 'rate', 'pair']) {
+      for (final f in ['product', 'spread', 'tax', 'rate', 'pair', 'fallback']) {
         p.remove(f);
       }
       p[key] = value;
