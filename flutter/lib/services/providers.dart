@@ -9,18 +9,16 @@ class ProviderInfo {
   final String id;
   final String name;
   final Set<String> supportedPeriods;
-  final bool supportsTaxOption;
 
   const ProviderInfo({
     required this.id,
     required this.name,
     required this.supportedPeriods,
-    this.supportsTaxOption = false,
   });
 }
 
 const List<ProviderInfo> kProviders = [
-  ProviderInfo(id: 'wise', name: 'Wise', supportedPeriods: {}, supportsTaxOption: true),
+  ProviderInfo(id: 'wise', name: 'Wise', supportedPeriods: {}),
   ProviderInfo(id: 'yahoo', name: 'Yahoo Finance', supportedPeriods: {'hour', 'day', 'week', '15d', 'month', '3m', '6m', 'year', 'decade', '15y', '20y', 'custom'}),
   ProviderInfo(id: 'awesome', name: 'AwesomeAPI', supportedPeriods: {'week', '15d', 'month', '3m', '6m', 'year'}),
   ProviderInfo(id: 'frankfurter', name: 'Frankfurter (BCE)', supportedPeriods: {'week', '15d', 'month', '3m', '6m', 'year', 'decade', '15y', '20y', 'custom'}),
@@ -194,9 +192,10 @@ Future<QuoteResult> fetchRates({
   required String base,
   required List<String> targets,
   double sendAmount = 1000.0,
-  bool withTax = false,
+  bool shareAmount = false,
 }) async {
-  final amt = sendAmount > 0 ? sendAmount : 1000.0;
+  // The typed amount leaves the device only when the caller allows it.
+  final amt = shareAmount && sendAmount > 0 ? sendAmount : 1000.0;
   final rates = <String, double>{base: 1.0};
   final wiseFees = <String, WiseFeeInfo>{};
 
@@ -389,7 +388,7 @@ Future<QuoteResult> fetchCombinedRates({
   required List<String> currencies,
   required String activeCode,
   double sendAmount = 1000.0,
-  bool withTax = false,
+  bool shareAmount = false,
   bool autoFallback = true,
 }) async {
   final fiatCodes = currencies.where((c) => !isCrypto(c)).toList();
@@ -408,7 +407,7 @@ Future<QuoteResult> fetchCombinedRates({
           base: activeCode,
           targets: fiatCodes.where((c) => c != activeCode).toList(),
           sendAmount: sendAmount,
-          withTax: withTax,
+          shareAmount: shareAmount,
         );
         if (currencies.every((c) => res.rates.containsKey(c)) || !autoFallback) {
           return QuoteResult(base: res.base, rates: res.rates, updatedAt: res.updatedAt, wiseFees: res.wiseFees, usedFiatSource: cand, usedCryptoSource: usedCrypto);
@@ -427,7 +426,7 @@ Future<QuoteResult> fetchCombinedRates({
   Object? lastFiatErr;
   for (final cand in fiatCandidates) {
     try {
-      final r = await fetchRates(source: cand, base: fiatBase, targets: fiatTargets, sendAmount: sendAmount, withTax: withTax);
+      final r = await fetchRates(source: cand, base: fiatBase, targets: fiatTargets, sendAmount: sendAmount, shareAmount: shareAmount);
       if ((fiatCodes.every((c) => r.rates.containsKey(c)) && (fiatBase == 'USD' || r.rates.containsKey('USD'))) || !autoFallback) {
         fiatRes = r;
         usedFiat = cand;

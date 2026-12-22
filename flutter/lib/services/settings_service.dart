@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/currency.dart';
 
 class AppSettings {
   String language = 'pt_BR';
@@ -20,6 +21,7 @@ class AppSettings {
   String sourceView = 'fiat';
   Map<String, Map<String, String>> cards = {};
   bool wiseWithTax = false;
+  bool wiseShareAmount = true; // send the typed amount to Wise, only while its tax option applies
   bool keypadVisible = false;
   String chartPeriod = 'year';
   String chartCustomStart = '';
@@ -43,6 +45,11 @@ class AppSettings {
   String dateFormat = 'auto'; // auto | eu | us
   String timeFormat = 'auto'; // auto | 24h | 12h
   int zoomPercent = 100;
+
+  /// Wise deductions exist only for a fiat exchange with Wise selected.
+  bool wiseTaxAvailable(bool paying) =>
+      !paying && source == 'wise' && sourceView != 'crypto' && !currencies.any(isCrypto);
+  bool wiseTaxApplies(bool paying) => wiseWithTax && wiseTaxAvailable(paying);
   bool showDesktopShortcutBtn = true;
   bool desktopShortcutPrompted = false;
 
@@ -75,6 +82,7 @@ class AppSettings {
       }
     } catch (_) {cards = {};}
     wiseWithTax = prefs.getBool('wiseWithTax') ?? false;
+    wiseShareAmount = prefs.getBool('wiseShareAmount') ?? true;
     keypadVisible = prefs.getBool('keypadVisible') ?? false;
     chartPeriod = prefs.getString('chartPeriod') ?? 'year';
     chartCustomStart = prefs.getString('chartCustomStart') ?? '';
@@ -138,6 +146,7 @@ class AppSettings {
     await prefs.setString('sourceView', sourceView);
     await prefs.setString('cards', jsonEncode(cards));
     await prefs.setBool('wiseWithTax', wiseWithTax);
+    await prefs.setBool('wiseShareAmount', wiseShareAmount);
     await prefs.setBool('keypadVisible', keypadVisible);
     await prefs.setString('chartPeriod', chartPeriod);
     await prefs.setString('chartCustomStart', chartCustomStart);

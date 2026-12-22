@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -60,6 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _wiseTimer?.cancel();
     _scrollCtrl.dispose();
     for (final fn in _focusNodes) {
       fn.dispose();
@@ -259,13 +261,37 @@ class _HomeScreenState extends State<HomeScreen> {
         continue;
       }
       var effectiveRate = rate;
-      if (s.source == 'wise' && !_paying && s.wiseWithTax && _wiseFees.containsKey(s.currencies[i]) && activeCode == _baseCurrency) {
+      if (s.wiseTaxApplies(_paying) && _wiseFees.containsKey(s.currencies[i]) && activeCode == _baseCurrency) {
         effectiveRate = _wiseFees[s.currencies[i]]!.effectiveRate;
       }
       _controllers[i].text = NativeCore.convert(
           _controllers[active].text, effectiveRate, activeScale, colScale, s.decimals) ?? '—';
     }
     if (mounted) setState(() {});
+    _queueWiseQuery();
+  }
+
+  Timer? _wiseTimer;
+  String? _wiseQueried;
+
+  /// What a Wise quote with deductions depends on, or null when it does not apply.
+  String? _wiseQuery() {
+    final s = widget.settings;
+    if (!s.wiseTaxApplies(_paying)) return null;
+    final base = s.currencies[s.activeColumn];
+    if (!s.wiseShareAmount) return base;
+    final amount = MathEvaluator.evaluate(_controllers[s.activeColumn].text);
+    return amount == null ? null : '$base ${amount * getScaleFactor(base, s.columnScales['${s.activeColumn}'])}';
+  }
+
+  /// Quotes the new amount after a pause in typing.
+  void _queueWiseQuery() {
+    _wiseTimer?.cancel();
+    final query = _wiseQuery();
+    if (query == null || query == _wiseQueried) return;
+    _wiseTimer = Timer(const Duration(milliseconds: 450), () {
+      if (mounted && _wiseQuery() != _wiseQueried) _refreshRates(withHistory: false);
+    });
   }
 
   int _quoteRequest = 0;
@@ -297,8 +323,10 @@ class _HomeScreenState extends State<HomeScreen> {
     if (last == null || DateTime.now().difference(last).inSeconds > 60) _refreshPtax();
   }
 
-  Future<void> _refreshRates() async {
+  Future<void> _refreshRates({bool withHistory = true}) async {
     final request = ++_quoteRequest;
+    _wiseTimer?.cancel();
+    _wiseQueried = _wiseQuery();
     _refreshPtax();
     final s = widget.settings;
     final base = s.currencies[s.activeColumn];
@@ -314,7 +342,7 @@ class _HomeScreenState extends State<HomeScreen> {
         currencies: s.currencies,
         activeCode: base,
         sendAmount: amt,
-        withTax: !_paying && s.wiseWithTax,
+        shareAmount: s.wiseTaxApplies(_paying) && s.wiseShareAmount,
         autoFallback: s.autoFallbackSource,
       );
       if (!mounted || request != _quoteRequest) return;
@@ -376,7 +404,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } finally {
       if (mounted && request == _quoteRequest) {
         setState(() => _loading = false);
-        _refreshHistory();
+        if (withHistory) _refreshHistory();
       }
     }
   }
@@ -1103,7 +1131,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   s.sourceView = sel.first;
                   s.save();
                   setDlg(() {});
-                  setState(() {});
+                  _recalculateAll();
                 },
               ),
               const SizedBox(height: 8),
@@ -1138,7 +1166,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   }
                 },
               ),
-              if (!_paying && s.sourceView == 'fiat' && s.source == 'wise')
+              if (s.wiseTaxAvailable(_paying))
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
@@ -1175,7 +1203,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final s = widget.settings;
     final lang = s.language;
-    final providerInfo = getProvider(s.source);
     final screenW = MediaQuery.sizeOf(context).width;
     final isNarrowHeader = screenW < 900 || screenW < MediaQuery.sizeOf(context).height;
 
@@ -1246,7 +1273,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           onSelectionChanged: (sel) {
                             s.sourceView = sel.first;
                             s.save();
-                            setState(() {});
+                            _recalculateAll();
                           },
                         ),
                         const SizedBox(width: 8),
@@ -1292,7 +1319,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
             actions: [
-              if (!isNarrowHeader && !_paying && s.sourceView == 'fiat' && providerInfo.supportsTaxOption)
+              if (!isNarrowHeader && s.wiseTaxAvailable(_paying))
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -1805,7 +1832,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             const SizedBox(height: 6),
-            if (s.source == 'wise' && !_paying && s.wiseWithTax && idx != s.activeColumn && _wiseFees.isNotEmpty)
+            if (s.wiseTaxApplies(_paying) && idx != s.activeColumn && _wiseFees.isNotEmpty)
               Builder(builder: (_) {
                 final activeCode = s.currencies[s.activeColumn];
                 final wf = _wiseFees[s.currencies[idx]] ?? _wiseFees[activeCode] ?? _wiseFees.values.first;
