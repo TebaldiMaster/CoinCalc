@@ -318,3 +318,9 @@ def apply_theme(
             Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
         )
     _css_provider.load_from_data(css.encode("utf-8"))
+
+
+def set_tip(widget: Gtk.Widget, text: str | None) -> None:
+    """Tooltip of a widget without a visible label. Screen readers use it as the name."""
+    widget.set_tooltip_text(text)
+    widget.update_property([Gtk.AccessibleProperty.LABEL], [text or ""])

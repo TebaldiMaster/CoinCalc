@@ -1,6 +1,7 @@
 """Same editor in the converter and preferences. Values belong to a billing currency."""
 from gi.repository import Gtk
 from ..i18n import tr
+from .theme import set_tip
 from ..catalog import catalog
 from ..payments import (NETWORKS, BADGES, MARKETS, LANGS, PREFERENCES, card_id, choose, issuers, networks, number,
                         preference, selected, set_preference)
@@ -16,7 +17,7 @@ def preference_menu(settings, key, scopes, changed):
         [f"{tr(lang, 'card_inherit')} ({origin or 'Global'}) · {name(inherited)}", *map(name, values[1:])])
     current = saved.get(scopes[0], {}).get(key)
     menu.set_selected(values.index(current) if current in values else 0)
-    menu.set_tooltip_text(tr(lang, f"card_{key}"))
+    set_tip(menu, tr(lang, f"card_{key}"))
 
     def select(menu, _pspec):
         set_preference(saved, scopes[0], key, values[menu.get_selected()])
@@ -63,7 +64,7 @@ class PaymentEditor(Gtk.Box):
             values = list(entries)
             dd = Gtk.DropDown.new_from_strings(list(entries.values()))
             dd.set_selected(values.index(current) if current in values else 0)
-            dd.set_tooltip_text(t(label))
+            set_tip(dd, t(label))
             dd.connect("notify::selected", lambda w, _: change(key, values[w.get_selected()]))
             row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             row.append(Gtk.Label(label=t(label), xalign=0))

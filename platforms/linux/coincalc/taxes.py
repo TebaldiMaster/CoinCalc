@@ -2,11 +2,15 @@
 
 from dataclasses import dataclass
 
+from .i18n import tr
+from .native_core import run
+from .payments import short_rate
+
 
 @dataclass(frozen=True)
 class TaxInfo:
     acronym: str
-    short_tag: str      # e.g. "IOF (imposto)"
+    short_tag: str      # e.g. "Taxas da Wise + IOF"
     local_name: str     # e.g. "Imposto sobre Operações Financeiras (Brasil)"
     translated_name: str
     summary: str
@@ -76,15 +80,6 @@ _CURRENCY_TAX_META: dict[str, dict[str, dict[str, str]]] = {
     },
 }
 
-_TAX_WORD = {
-    "pt_BR": "imposto",
-    "en": "tax",
-    "es": "impuesto",
-    "de": "Steuer",
-    "fr": "taxe",
-    "ja": "税",
-}
-
 _GENERIC_FEE_META = {
     "pt_BR": (
         "Taxa Wise",
@@ -121,10 +116,10 @@ _GENERIC_FEE_META = {
 
 def get_wise_tax_info(base: str, target: str, lang: str) -> TaxInfo:
     """Return dynamic tax acronym, tag and localized explanation for a Wise pair."""
-    l = lang if lang in _TAX_WORD else "en"
-    tax_word = _TAX_WORD[l]
+    l = lang if lang in _GENERIC_FEE_META else "en"
     for code in (base.upper(), target.upper()):
-        if code in _CURRENCY_TAX_META:
+        # The Turkish tax is only for who buys another currency with liras.
+        if code in _CURRENCY_TAX_META and (code != "TRY" or code == base.upper()):
             meta = _CURRENCY_TAX_META[code]
             acr = meta["acronym"]["all"]
             local_name = meta["local_name"]["all"]
@@ -132,7 +127,7 @@ def get_wise_tax_info(base: str, target: str, lang: str) -> TaxInfo:
             summary = meta["summary"].get(l, meta["summary"]["en"])
             return TaxInfo(
                 acronym=acr,
-                short_tag=f"{acr} ({tax_word})",
+                short_tag=f"{tr(l, 'wise_fees')} + {acr}",
                 local_name=local_name,
                 translated_name=translated,
                 summary=summary,
@@ -141,8 +136,32 @@ def get_wise_tax_info(base: str, target: str, lang: str) -> TaxInfo:
     tag, local, summ = _GENERIC_FEE_META.get(l, _GENERIC_FEE_META["en"])
     return TaxInfo(
         acronym=tag,
-        short_tag=f"{tag} ({tax_word})",
+        short_tag=tr(l, "wise_fees"),
         local_name=local,
         translated_name="",
         summary=summ,
     )
+
+
+def wise_costs(base, code, amount, rate, info, lang, date) -> tuple[str, str]:
+    """What Wise deducts in this direction: one line, and the explanation in Markdown."""
+    t = lambda key: tr(lang, key)
+    sent, percent = float(info["send"]), float(info["fee_pct"])
+    reported = float(info.get("fee") or 0) if sent == amount else 0
+    fields = (amount, sent, rate, reported or sent * percent / 100, sent * float(info["effective_rate"]))
+    result = run(3, *(f"{value:.12f}" for value in fields))  # the quote was for the amount in `sent`
+    if not result:
+        return "", ""
+    received, fee, effective = map(float, result.split("\n"))
+    meta = get_wise_tax_info(base, code, lang)
+    deduction = f"-{fee:,.2f} {base} / -{fee * rate:,.2f} {code} (-{percent:.2f}%)"
+    named = [f"**{meta.short_tag.split(' + ')[1]}** · {meta.local_name}", meta.translated_name] if " + " in meta.short_tag else []
+    return f"{meta.short_tag}: {deduction}", "\n\n".join(filter(None, (
+        f"# {base} → {code}",
+        f"{t('wise_sent')} · {amount:,.2f} {base}",
+        f"{t('wise_quote')} · 1 {base} = {short_rate(rate)} {code}", date,
+        f"{meta.short_tag} · {deduction}",
+        f"{t('wise_effective')} · 1 {base} = {short_rate(effective)} {code}",
+        f"{t('wise_received')} · {received:,.2f} {code}",
+        t("wise_exact") if sent == amount else f"{t('wise_scaled')} {sent:,.2f} {base}.",
+        t("wise_one_sum"), *named, meta.summary)))

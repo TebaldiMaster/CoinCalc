@@ -160,9 +160,9 @@ class TestErrorsAndUpdater(unittest.TestCase):
 
     def test_wise_tax_and_chart_cascade(self) -> None:
         t_brl = get_wise_tax_info("USD", "BRL", "pt_BR")
-        self.assertEqual(t_brl.short_tag, "IOF (imposto)")
+        self.assertEqual(t_brl.short_tag, "Taxas da Wise + IOF")
         t_eur = get_wise_tax_info("USD", "EUR", "en")
-        self.assertIn("(tax)", t_eur.short_tag)
+        self.assertEqual(t_eur.short_tag, "Wise fees")
 
         fiat_union = supported_periods_for_category(False)
         self.assertIn("30y", fiat_union)
@@ -289,8 +289,8 @@ class TestErrorsAndUpdater(unittest.TestCase):
         self.assertIn("IOF", brl_pt.short_tag)
         inr_en = get_wise_tax_info("USD", "INR", "en")
         self.assertIn("GST", inr_en.acronym)
-        try_pt = get_wise_tax_info("EUR", "TRY", "pt_BR")
-        self.assertEqual(try_pt.acronym, "BSMV")
+        self.assertEqual(get_wise_tax_info("TRY", "EUR", "pt_BR").acronym, "BSMV")
+        self.assertNotEqual(get_wise_tax_info("EUR", "TRY", "pt_BR").acronym, "BSMV")
         eur_en = get_wise_tax_info("USD", "EUR", "en")
         self.assertEqual(eur_en.acronym, "Wise Fee")
 

@@ -26,7 +26,7 @@ from ..providers import (
     HistoryPoint,
     supported_periods_for_category,
 )
-from .theme import parse_hex_rgb
+from .theme import parse_hex_rgb, set_tip
 
 PERIOD_KEYS = ["hour", "day", "week", "15d", "month", "3m", "6m", "year", "decade", "15y", "20y", "30y", "custom"]
 
@@ -70,7 +70,7 @@ class _DateSegmentPicker(Gtk.Box):
         # App built-in calendar popover
         self.cal_btn = Gtk.MenuButton()
         self.cal_btn.set_icon_name("x-office-calendar-symbolic")
-        self.cal_btn.set_tooltip_text(tr(lang, "custom_pick_date"))
+        set_tip(self.cal_btn, tr(lang, "custom_pick_date"))
         pop = Gtk.Popover()
         self.calendar = Gtk.Calendar()
         self.calendar.connect("day-selected", self._on_calendar_day_selected)
@@ -113,7 +113,7 @@ class _DateSegmentPicker(Gtk.Box):
     def set_format(self, lang: str, date_format: str) -> None:
         self.lang = lang
         self.date_format = date_format
-        self.cal_btn.set_tooltip_text(tr(lang, "custom_pick_date"))
+        set_tip(self.cal_btn, tr(lang, "custom_pick_date"))
         self._apply_format_and_iso()
 
     def set_invalid(self, invalid: bool) -> None:

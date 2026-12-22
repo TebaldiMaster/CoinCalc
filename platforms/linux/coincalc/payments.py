@@ -1,5 +1,5 @@
 """Card terms for each issuer. The Rust core calculates and itemizes the purchase."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from decimal import Decimal
 from math import isfinite
@@ -118,6 +118,15 @@ def number(text, limit=1e12):
         return None
 
 
+def money(text):
+    return f"{Decimal(text):,}"
+
+
+def short_rate(text):
+    """At most 8 significant digits. The calculation uses all of them."""
+    return f"{Decimal(f'{Decimal(text):.8g}').normalize():f}"
+
+
 @dataclass(frozen=True)
 class Cost:
     bank: str
@@ -125,6 +134,9 @@ class Cost:
     # The contract requires an official rate and none is in use.
     unofficial: bool = False
     issuer: str = ""
+    taxes: dict = field(default_factory=dict)  # names
+    source: str = ""  # sites with the terms of the card, and when they were checked
+    checked: str = ""
 
     def rows(self, name):
         return [line[1:] for line in self.lines if line[0] == name]
@@ -170,36 +182,68 @@ class Cost:
                 lines.append(f"{why}. {tr(lang, 'card_enter_manual')}")
         return lines
 
-    def rate_text(self, lang, provider_name, date_text):
-        """The quote in use, with its origin, date and age, and the notices about the costs."""
+    def _rates(self, lang, provider_name, date_text):
+        """The quote in use, with its origin, date and age."""
         lines = []
         for kind, source, src, tgt, rate, date in self.rows("rate"):
             label = {"manual": "card_manual", "reference": "card_reference"}.get(kind, "card_official")
             if self._estimated(kind, tgt):
                 label = "card_estimate"
-            lines.append(f"{tr(lang, label)} · 1 {src} = {rate} {tgt}")
+            lines.append(f"{tr(lang, label)} · 1 {src} = {short_rate(rate)} {tgt}")
             if kind != "manual":
                 name = self.issuer if kind == "issuer" else "ECB" if source == "ecb" else provider_name(source)
                 lines.append(f"{name} · {date_text(date) or tr(lang, 'card_missing')}")
-        lines += [f"{tr(lang, 'card_lag')} · {age}" for (age,) in self.rows("age") if age != "0"]
-        return "\n".join(lines + self._validity(lang, date_text))
+        return lines + [f"{tr(lang, 'card_lag')} · {age}" for (age,) in self.rows("age") if age != "0"]
 
-    def explain(self, lang, rate_text, total):
+    def rate_text(self, lang, provider_name, date_text):
+        """The quote in use and the notices about the costs."""
+        return "\n".join(self._rates(lang, provider_name, date_text) + self._validity(lang, date_text))
+
+    def _costs(self, lang):
+        """Each known cost and benefit. The unknown ones are in the notices."""
         t = lambda key: tr(lang, key)
-        money = lambda text: f"{Decimal(text):,}"
+        code = self.rows("total")[0][1]
+        missing = [row[0] for row in self.rows("missing")]
+
+        def line(label, percent, amount, origin, base=""):
+            value = f"{percent}%" + (f" {t(base)}" if base else "")
+            if origin == "catalog" and base and float(percent) == 0:
+                value += f" ({t('cost_exempt')})"
+            return " · ".join(filter(None, (label, value, amount and f"{money(amount)} {code}", t(f"cost_{origin}"))))
+
+        lines = []
+        for kind, percent, amount, origin, *_ in self.rows("markup"):
+            if kind == "none":
+                lines.append(t("cost_same_currency"))
+            elif kind == "embedded" and "markup" not in missing:
+                lines.append(f"{t('cost_markup')} · {t('cost_embedded')}")
+            elif percent:
+                lines.append(line(t("cost_markup"), percent, amount, origin))
+        for tax, percent, base, amount, origin, *_ in self.rows("tax"):
+            if percent:
+                lines.append(line(self.taxes.get(tax, t("cost_tax_local")), percent, amount, origin, f"cost_on_{base}"))
+        lines += [f"{t(f'cost_{kind}')} · {money(amount)} {code}" for kind, _, amount in self.rows("benefit") if amount]
+        return lines + [f"{t('cost_net')} · {money(net)} {code}" for (net,) in self.rows("net") if net]
+
+    def explain(self, lang, provider_name, date_text, total):
+        """`total` is the line with the result, or why there is none."""
+        t = lambda key: tr(lang, key)
+        if not self.rows("purchase"):
+            return ""
         base, base_code = self.rows("purchase")[0]
         code = self.rows("total")[0][1]
-
-        def line(key, percent, amount):
-            return f"{t(key)} · {f'{percent}% · {money(amount)} {code}' if amount else t('card_missing')}"
-
+        converted = self.rows("converted")[0][0]
         return "\n\n".join(filter(None, (
             self.bank,
-            rate_text.replace("\n", "\n\n"),
-            f"{money(base)} {base_code} → {money(self.rows('converted')[0][0])} {code}",
-            *(line("card_spread", percent, amount) for _, percent, amount, *_ in self.rows("markup")),
-            *(line("card_tax", percent, amount) for _, percent, _, amount, *_ in self.rows("tax")),
-            total, t("card_estimate_help") if any(self._estimated(r[0], r[3]) for r in self.rows("rate")) else "",
+            f"{t('cost_price')} · {money(base)} {base_code}",
+            *self._rates(lang, provider_name, date_text),
+            converted and base_code != code and f"{t('cost_converted')} · {money(converted)} {code}",
+            *self._costs(lang),
+            *self._validity(lang, date_text),
+            total,
+            self.status == "subtotal" and t("cost_partial_help"),
+            any(self._estimated(r[0], r[3]) for r in self.rows("rate")) and t("card_estimate_help"),
+            self.source and f"{t('cost_source')} · {self.source} · {t('cost_checked')} {date_text(self.checked)}",
             t("card_updated"), t("card_privacy"))))
 
 
@@ -241,6 +285,7 @@ def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, so
         return None
     records = []
     details = [code]
+    rules = []
     prefs = selected(code, prefs)
     bank = prefs["bank"]
     if base != code:
@@ -257,10 +302,10 @@ def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, so
         if rate and rate > 0 and isfinite(rate):
             records.append(f"rate\treference\t{source}\t{base}\t{code}\t{rate}\t{date}")
         details = [prefs["brand"], prefs["country"], bank if bank != "other" else "",
-                   rules[0]["product_name"] if len(rules) == 1 else "",
-                   "PTAX · nubank.com.br/contratos" if rules and bank == "Nubank" else ""]
+                   rules[0]["product_name"] if len(rules) == 1 else ""]
     result = run(12, expression, "\t".join(map(str, (base_scale, code_scale, decimals, base, code))), *records)
     lines = tuple(line.split("\t") for line in result.split("\n")) if result else ()
     unofficial = any(r.startswith("official\t") for r in records) and bool(lines) and not any(
         line[0] == "age" or line[:2] == ["rate", "manual"] for line in lines)
-    return Cost(" · ".join(filter(None, details)), lines, unofficial, bank)
+    return Cost(" · ".join(filter(None, details)), lines, unofficial, bank, catalog().tax_names(),
+                *((catalog().source(rules[0]), rules[0]["verified_at"]) if rules else ()))

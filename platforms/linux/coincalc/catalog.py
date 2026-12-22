@@ -290,6 +290,16 @@ class Catalog:
             self._save_state()
         return listed.get(found)
 
+    def tax_names(self) -> dict:
+        """Name of each tax, in the language of its country."""
+        return {r["tax_rule_id"]: f"{r['tax_code']} ({r['name']})" for r in self.current.json("taxes").get("rules", [])}
+
+    def source(self, rule) -> str:
+        """Sites where the terms of this card are published."""
+        sites = [s["domain"] for s in self.current.json("metadata").get("sources", [])
+                 if s["source_id"] in rule["source_ids"]]
+        return ", ".join(dict.fromkeys(site.removeprefix("www.") for site in sites))
+
     def purchase_data(self, rule, iso) -> str:
         """What the core needs from the catalog to calculate a purchase."""
         market = next((m for m in self.current.json("metadata").get("markets", []) if m["market_iso"] == iso), {})

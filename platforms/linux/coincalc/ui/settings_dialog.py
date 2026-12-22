@@ -23,7 +23,7 @@ from ..settings import AppSettings
 from ..updater import UpdateCheckResult, check_for_updates
 from .markdown_view import show_markdown_modal
 from .recovery import restore_dialog
-from .theme import ACCENT_PRESETS, sanitize_hex_color
+from .theme import ACCENT_PRESETS, sanitize_hex_color, set_tip
 
 ICON_PATH = ROOT_DIR / "assets" / "coincalc.svg"
 LICENSE_PATH = ROOT_DIR / "LICENSE"
@@ -307,7 +307,7 @@ class SettingsDialog(Adw.PreferencesWindow):
         for name, hex_val in ACCENT_PRESETS:
             btn = Gtk.Button()
             btn.add_css_class("coincalc-swatch")
-            btn.set_tooltip_text(name)
+            set_tip(btn, name)
             prov = Gtk.CssProvider()
             prov.load_from_data(f"button {{ background: {hex_val}; border: 2px solid alpha(#000, 0.2); }}".encode())
             btn.get_style_context().add_provider(prov, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)

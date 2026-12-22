@@ -10,7 +10,7 @@ from gi.repository import Gdk, GLib, Gtk, Pango
 from ..calculator import evaluate_expression, format_amount, is_math_expression
 from ..currencies import get_currency, is_crypto, search_currencies
 from ..i18n import tr
-from .theme import CHART_COLOR_PRESETS
+from .theme import CHART_COLOR_PRESETS, set_tip
 
 _CHART_COLOR_KEYS = [
     ("color_blue", "#3584e4"),
@@ -43,7 +43,7 @@ class CurrencyColumn(Gtk.Box):
         on_scale_changed: Callable[[int, str], None],
         display_mode: str = "code_name",
         on_toggle_keypad: Callable[[], None] | None = None,
-        on_wise_tax_help: Callable[[int], None] | None = None,
+        on_costs_help: Callable[[int], None] | None = None,
         on_chart_color_changed: Callable[[int, str], None] | None = None,
         chart_color: str = "#3584e4",
         disabled_currencies: set[str] | None = None,
@@ -62,7 +62,7 @@ class CurrencyColumn(Gtk.Box):
         self._on_copy_formatted = on_copy_formatted
         self._on_scale_changed = on_scale_changed
         self._on_toggle_keypad = on_toggle_keypad
-        self._on_wise_tax_help = on_wise_tax_help
+        self._on_costs_help = on_costs_help
         self._on_chart_color_changed = on_chart_color_changed
         self.chart_color = chart_color
         self._disabled_currencies: set[str] = set(disabled_currencies or ())
@@ -165,7 +165,7 @@ class CurrencyColumn(Gtk.Box):
         self.tax_help_btn.add_css_class("flat")
         self.tax_help_btn.add_css_class("circular")
         self.tax_help_btn.set_valign(Gtk.Align.START)
-        self.tax_help_btn.connect("clicked", lambda _b: self._on_wise_tax_help and self._on_wise_tax_help(self.index))
+        self.tax_help_btn.connect("clicked", lambda _b: self._on_costs_help and self._on_costs_help(self.index))
         self.tax_box.append(self.tax_help_btn)
         self.append(self.tax_box)
 
@@ -455,10 +455,7 @@ class CurrencyColumn(Gtk.Box):
 
     def set_tax_info(self, text: str, tooltip: str = "") -> None:
         self.tax_label.set_text(text)
-        if tooltip:
-            self.tax_help_btn.set_tooltip_text(tooltip)
-        else:
-            self.tax_help_btn.set_tooltip_text(tr(self.lang, "wise_tax_help_tooltip"))
+        set_tip(self.tax_help_btn, f"{tooltip} · {self.code}" if tooltip else None)
         self.tax_box.set_visible(bool(text))
 
     def update_translations(self, lang: str) -> None:
@@ -466,14 +463,13 @@ class CurrencyColumn(Gtk.Box):
         self.fiat_btn.set_label(tr(lang, "cat_fiat"))
         self.crypto_btn.set_label(tr(lang, "cat_crypto"))
         self._search_entry.set_placeholder_text(tr(lang, "search_currency"))
-        self.remove_btn.set_tooltip_text(tr(lang, "remove_currency"))
-        self.copy_val_btn.set_tooltip_text(tr(lang, "copy_value"))
-        self.copy_formula_btn.set_tooltip_text(tr(lang, "copy_formula"))
-        self.copy_fmt_btn.set_tooltip_text(tr(lang, "copy_formatted"))
+        set_tip(self.remove_btn, tr(lang, "remove_currency"))
+        set_tip(self.copy_val_btn, tr(lang, "copy_value"))
+        set_tip(self.copy_formula_btn, tr(lang, "copy_formula"))
+        set_tip(self.copy_fmt_btn, tr(lang, "copy_formatted"))
         self.chart_color_title.set_text(tr(lang, "chart_custom_color"))
         key = next((k for k, h in _CHART_COLOR_KEYS if h.lower() == self.chart_color.lower()), "color_blue")
         self._chart_color_lbl.set_text(tr(lang, key))
-        self.tax_help_btn.set_tooltip_text(tr(lang, "wise_tax_help_tooltip"))
         self.copied_label.set_text(tr(lang, "copied"))
         self._selector_label.set_text(self._format_selector_label(get_currency(self.code)))
         self._populate_list(search_currencies(self._search_entry.get_text(), self.category))
