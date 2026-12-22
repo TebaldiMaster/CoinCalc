@@ -2,7 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import json
 import math
 from typing import Any
@@ -390,13 +390,13 @@ def fetch_bcb_rates(base: str, targets: list[str]) -> QuoteResult:
     )
 
 
-def fetch_official_ptax(base: str) -> QuoteResult:
-    """Latest closing PTAX, with the time published by the Central Bank.
+def fetch_official_ptax(base: str, day: str = "") -> QuoteResult:
+    """Latest closing PTAX, or the one in force on `day`, with the time published by the Central Bank.
 
     `rates` holds BRL per USD. For another `base`, it also holds the currencies per USD from the table
     of the same day. The table can come out later than the closing, so a previous day may be used.
     """
-    end = datetime.now()
+    end = datetime.fromisoformat(day) if day else datetime.now()
     url = _bcb_url("USD", end - timedelta(days=10), end).replace(
         "&%24top=50", "&%24filter=tipoBoletim%20eq%20'Fechamento'")
     rows = sorted(_http_get_json(url)["value"], key=lambda v: v["dataHoraCotacao"], reverse=True)
@@ -418,6 +418,43 @@ def fetch_official_ptax(base: str) -> QuoteResult:
         except (OSError, ValueError, ZeroDivisionError) as exc:
             log_event("PTAX_TABLE_ERR", f"{date[:10]} {exc}")
     raise ValueError("No closing PTAX available")
+
+
+def fetch_day_rates(source: str, base: str, targets: list[str], day: str, auto_fallback: bool,
+                    ecb: bool = False) -> dict[str, tuple[float, str, str]]:
+    """The rate, its date and its source for each target on `day`, or on the last day with a quote before it.
+    Targets without a quote are left out. `ecb` starts with the table of the European Central Bank."""
+    end = datetime.fromisoformat(day)
+    # More than 21 days, for Yahoo to answer with one quote per day, also for old dates.
+    start = (end - timedelta(days=25)).strftime("%Y-%m-%d")
+    oldest = (end - timedelta(days=10)).strftime("%Y-%m-%d")
+    sources = dict.fromkeys((["frankfurter"] if ecb else []) + [source] +
+                            (["frankfurter", "yahoo"] if auto_fallback else []))
+    found: dict[str, tuple[float, str, str]] = {}
+    failure = None
+    for name in sources:
+        if "custom" not in PROVIDER_MAP[name].supported_periods:
+            continue
+        for target in targets:
+            if target in found or target == base:
+                continue
+            try:
+                points = fetch_history(name, base, target, "custom", start, day)
+            except (OSError, ValueError, KeyError) as exc:
+                log_event("DAY_RATE_ERR", f"{name} {base}->{target} {day} {exc}")
+                failure = exc
+                continue
+            for point in reversed(points):
+                # Yahoo dates a day by its start in London. The others use the local date.
+                date = (datetime.fromtimestamp(point.timestamp + 7200, timezone.utc) if name == "yahoo"
+                        else datetime.fromtimestamp(point.timestamp)).strftime("%Y-%m-%d")
+                if date <= day:
+                    if date >= oldest:
+                        found[target] = (point.value, date, name)
+                    break
+    if failure and not found:
+        raise failure
+    return found
 
 
 def fetch_boc_rates(base: str, targets: list[str]) -> QuoteResult:

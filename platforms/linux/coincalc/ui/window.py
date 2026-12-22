@@ -1,6 +1,7 @@
 """Main Adwaita ApplicationWindow for CoinCalc."""
 
 import threading
+from datetime import date
 
 import gi
 
@@ -34,6 +35,7 @@ from ..providers import (
     _http_get as http_get,
     effective_chart_source,
     fetch_combined_rates,
+    fetch_day_rates,
     fetch_official_ptax,
     fetch_history,
     probe_available_chart_sources,
@@ -54,7 +56,7 @@ DEFAULT_EXTRA_CURRENCIES = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "USD", "BR
 
 from ..paths import ROOT_DIR
 from ..catalog import catalog
-from ..payments import card_cost, card_id, migrate, needs_ptax, preference, ptax_key, selected, MARKETS
+from ..payments import card_cost, card_id, migrate, needs_official, preference, ptax_key, selected, MARKETS
 from ..updates import Update, authorize_cards, card_in_use, failure_kind, plan
 from .payment_editor import PaymentEditor, preference_menu
 from .recovery import notice_dialog, restore_dialog
@@ -167,6 +169,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self.source_pill.append(src_view_box)
 
         self.pay_mode = False
+        self.purchase_day = ""  # empty for today, not saved
+        self._past = {}  # quotes of that date
         self.mode_groups = []
         self.source_pill.append(self._mode_selector())
 
@@ -434,10 +438,58 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._sync_fallback(col)
         else:
             col.fallback_box.set_visible(False)
+        if col.index == 0 and not hasattr(col, "day_btn"):
+            col.day_btn = Gtk.MenuButton()
+            col.insert_child_after(col.day_btn, col.tax_box)
+        if hasattr(col, "day_btn"):
+            col.day_btn.set_visible(self.pay_mode and col.index == 0)
+            self._sync_day(col)
         col.crypto_btn.set_sensitive(not self.pay_mode)
         origin = (col.index == 0) != self.pay_mode
         label = tr(self.settings.language, "currency_origin" if origin else "currency_destination")
         col.role_label.set_text(label if col.index == 0 else f"{label} {col.index}")
+
+    def _sync_day(self, col):
+        """The date of the purchase, and the calendar to change it."""
+        t = lambda key: tr(self.settings.language, key)
+        col.day_btn.set_label(
+            f"{t('purchase_date')} · {self._date_text(self.purchase_day) or t('purchase_today')}")
+        calendar = Gtk.Calendar()
+        if self.purchase_day:
+            calendar.select_day(GLib.DateTime.new_from_iso8601(f"{self.purchase_day}T12:00:00Z", None))
+        today = Gtk.Button(label=t("purchase_today"))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        box.append(calendar)
+        box.append(today)
+        popover = Gtk.Popover(child=box)
+        col.day_btn.set_popover(popover)
+
+        def choose(day):
+            popover.popdown()
+            if day > date.today().isoformat():
+                self._toast_overlay.add_toast(Adw.Toast.new(t("custom_date_future")))
+                return
+            self._set_purchase_day("" if day == date.today().isoformat() else day)
+        calendar.connect("day-selected", lambda c: choose(c.get_date().format("%Y-%m-%d")))
+        today.connect("clicked", lambda _b: choose(date.today().isoformat()))
+
+    def _set_purchase_day(self, day):
+        if day == self.purchase_day:
+            return
+        self.purchase_day = day
+        GLib.idle_add(self._sync_day, self._columns[0])  # after the calendar closes
+        self._recalculate_all()
+        if not self._stay_offline:  # choosing the date asks for its quotes
+            self._start_update(Update(rates=True, official=self._needs_official()))
+
+    def _day(self):
+        """Date of the purchase when it is not today."""
+        return self.purchase_day if self.pay_mode else ""
+
+    def _past_quotes(self):
+        """The quotes of that date for this purchase currency, or none."""
+        same = (self._past.get("day"), self._past.get("base")) == (self._day(), self.settings.currencies[0])
+        return self._past if same else {}
 
     def _sync_fallback(self, col):
         """What to do without an official rate, for the card in this column."""
@@ -471,7 +523,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
     def _needs_official(self):
         """The official rate is only for a selected card that requires it."""
         codes = self.settings.currencies
-        return self.pay_mode and needs_ptax(codes[0], self.settings.cards, codes[1:])
+        return self.pay_mode and needs_official(codes[0], self.settings.cards, codes[1:])
 
     def _on_catalog_changed(self):
         self._refresh_editors()  # another catalog can have other issuers
@@ -1238,12 +1290,18 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             rate = self._get_pair_rate(active_code, col.code)
             quote = None
             if self.pay_mode:
+                day, past = self._day(), self._past_quotes()
+                source, updated_at = self._rate_source, self._updated_at
+                ptax = self.cache.get_provider(ptax_key(active_code))
+                if day:  # never the quotes of today
+                    rate, updated_at, source = past.get("rates", {}).get(col.code, (None, "", ""))
+                    ptax = past.get("ptax")
                 # A manual rate must work even without an online one.
                 quote = card_cost(active_code, col.code, expression, active_scale, col_scale, decimals,
-                                  rate, self._rate_source, self._updated_at,
-                                  self.settings.cards.get(col.code, {}), self.cache.get_provider(ptax_key(active_code)),
+                                  rate, source, updated_at,
+                                  self.settings.cards.get(col.code, {}), ptax,
                                   self.settings.card_prefs, self.settings.tariff_tolerance_days,
-                                  self.settings.quote_days)
+                                  self.settings.quote_days, day)
                 if quote:
                     col.card_box.set_label(selected(col.code, self.settings.cards.get(col.code, {}))["brand"])
                     col.unofficial = quote.unofficial
@@ -1319,6 +1377,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         # Without an update, the rates can still be from the previous source.
         source = self._rate_source or self.settings.source
         src_name = PROVIDER_MAP[source].name if source in PROVIDER_MAP else source
+        if self._day():
+            src_name = f"{tr(self.settings.language, 'purchase_date')} · {self._date_text(self._day())}"
         return f"{src_col.get_value_text()} {src_col.code} = {tgt_col.get_value_text()} {tgt_col.code} ({src_name})"
 
     def _ask_wise_share(self) -> None:
@@ -1412,7 +1472,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         saved = alternative = ""
         if key == "rates":
             title = f"{t('prefs_quotes')} · {self._source_names()}"
-            if self._rates and all(code in self._rates for code in self.settings.currencies):
+            if not self._day() and self._rates and all(code in self._rates for code in self.settings.currencies):
                 origin = next((p.name for p in PROVIDERS if p.id == self._rate_source), self._rate_source)
                 saved = f"{origin} · {self._date_text(self._updated_at)}"
         elif key == "official":
@@ -1537,20 +1597,25 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         currencies = list(self.settings.currencies)
         backups = self.settings.catalog_backups
         jobs = {}
-        if update.rates:
+        day = self._day()
+        if update.rates and day:
+            ecb = needs_official(currencies[0], self.settings.cards, currencies[1:], "ecb")
+            fallback = self.settings.auto_fallback_source
+            jobs["rates"] = lambda: fetch_day_rates(source, currencies[0], currencies[1:], day, fallback, ecb)
+        elif update.rates:
             jobs["rates"] = self._rates_job()
         if update.official:
-            jobs["official"] = lambda: fetch_official_ptax(currencies[0])
+            jobs["official"] = lambda: fetch_official_ptax(currencies[0], day)
 
         def worker():
             results = update.run(jobs, lambda checked, ready: catalog().update(checked(http_get), backups, ready))
             if results is not None:
-                GLib.idle_add(self._on_update_done, update, results, source, currencies)
+                GLib.idle_add(self._on_update_done, update, results, source, currencies, day)
 
         threading.Thread(target=worker, daemon=True).start()
         self._sync_progress()
 
-    def _on_update_done(self, update, results, source, currencies) -> bool:
+    def _on_update_done(self, update, results, source, currencies, day) -> bool:
         self._updates = [other for other in self._updates if other is not update]
         self._sync_progress()
         if "tariffs" in results:
@@ -1562,7 +1627,18 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 authorize_cards(update.cards, self.settings.cards)
             if changed:
                 self._on_catalog_changed()
-        if "official" in results:
+        if day != self._day() or day and currencies[0] != self.settings.currencies[0]:  # the date changed meanwhile
+            results = {key: answer for key, answer in results.items() if key == "tariffs"}
+        elif day:
+            past = {"day": day, "base": currencies[0], **self._past_quotes()}
+            for key, (value, error) in results.items():
+                if key == "tariffs" or error:
+                    continue
+                past["ptax" if key == "official" else "rates"] = (
+                    {"rates": value.rates, "updated_at": value.updated_at} if key == "official"
+                    else past.get("rates", {}) | value)
+            self._past = past
+        if "official" in results and not day:
             quote, error = results["official"]
             if quote:
                 self._on_ptax(currencies[0], quote)
@@ -1571,7 +1647,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         # An answer for another selection is not used.
         if source != self.settings.source or not set(self.settings.currencies) <= set(currencies):
             results.pop("rates", None)
-        if "rates" in results:
+        if "rates" in results and not day:
             value, error = results["rates"]
             self._on_rates_fetched(source, *(value or (None, source, "")), str(error or ""))
         self._recalculate_all()

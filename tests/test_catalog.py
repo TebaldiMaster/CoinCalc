@@ -8,12 +8,15 @@ import sys
 import tempfile
 import unittest
 import urllib.error
+from datetime import datetime
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "platforms" / "linux"))
 from coincalc.taxes import add_fee_tax, get_wise_tax_info, wise_costs
-from coincalc import catalog as module, native_core, payments, settings, updates  # noqa: E402
+from coincalc import catalog as module, native_core, payments, providers, settings, updates  # noqa: E402
+from coincalc.i18n import tr  # noqa: E402
 
 NUBANK = {"brand": "Mastercard", "bank": "Nubank", "product": "nu"}
 INTER = {"brand": "Mastercard", "bank": "Inter"}
@@ -337,6 +340,38 @@ class SelectionTest(CatalogCase):
         for lang in payments.LANGS:  # a missing translation returns the key
             for text in (cost.explain(lang, str, str, ""), wise_costs("BRL", "USD", 1000, 0.176958, info, lang, "")[1]):
                 self.assertNotRegex(text, r"\b(cost|card|wise)_")
+
+    def test_an_earlier_purchase_never_uses_the_quotes_of_today(self):
+        card = {"country": "BR", "brand": "Mastercard", "bank": "Nubank", "product": "br.nubank.gold"}
+        def cost(day, ptax, rate=None, prefs=card, base="USD", code="BRL", source="yahoo"):
+            return payments.card_cost(base, code, "100", 1, 1, 2, rate, source, day, prefs, ptax, day=day)
+
+        ptax = lambda rate, date: {"rates": {"BRL": rate}, "updated_at": f"{date} 13:00:00"}
+        past = cost("2026-02-17", ptax(5, "2026-02-13"))  # Carnival: the last closing before it
+        self.assertEqual((past.status, past.official_date[:10]), ("total", "2026-02-13"))
+        self.assertIn(tr("en", "card_day_costs"), past.rate_text("en", str, str))
+        for quote in (None, ptax(5, "2026-12-21"), ptax(5, "2026-01-05")):  # none, later, and too old
+            missing = cost("2026-02-17", quote)
+            self.assertIsNone(missing.display)
+            self.assertEqual(missing.notice("en", False, str), tr("en", "card_no_day"))
+        unknown = cost("2026-02-17", None, prefs={})  # no card and no quote
+        self.assertIn(tr("en", "card_no_day"), unknown.explain("en", str, str, unknown.notice("en", False, str)))
+        self.assertEqual(cost("2025-01-10", ptax(5, "2025-01-10")).status, "subtotal")  # before the current IOF
+        self.assertNotIn(tr("en", "card_day_costs"), cost("", ptax(5, "2026-12-21")).rate_text("en", str, str))
+        euro = next(r for r in module.catalog().current.json("currencies/EUR")["rules"]
+                    if r["fx_model"]["base_rate_kind"] == "central_bank_ecb")
+        name = next(n for n, b, r in module.catalog().cards("EUR", euro["market_iso"]) if r["rule_id"] == euro["rule_id"])
+        bank = next(b for n, b, r in module.catalog().cards("EUR", euro["market_iso"]) if r["rule_id"] == euro["rule_id"])
+        prefs = {"country": euro["market_iso"], "brand": name, "bank": bank, "product": euro["product_id"]}
+        self.assertEqual(cost("2026-02-17", None, 0.8, prefs, "USD", "EUR", "frankfurter").official_date, "2026-02-17")
+
+    def test_rate_of_a_day(self):
+        point = lambda day, value: providers.HistoryPoint(int(datetime.fromisoformat(day).timestamp()), day, value)
+        answers = {"BRL": [point("2026-02-12", 4), point("2026-02-13", 5), point("2026-02-18", 6)], "ARS": [point("2026-01-20", 9)]}
+        with patch.object(providers, "fetch_history", lambda name, base, target, *_: answers.get(target, [])):
+            self.assertEqual(providers.fetch_day_rates("erapi", "USD", ["BRL", "ARS", "CLP"], "2026-02-17", True),
+                             {"BRL": (5, "2026-02-13", "frankfurter")})
+            self.assertEqual(providers.fetch_day_rates("erapi", "USD", ["BRL"], "2026-02-17", False), {})
 
     def test_taxes_on_the_wise_fee_come_from_the_catalog(self):
         for base, target, tax in (

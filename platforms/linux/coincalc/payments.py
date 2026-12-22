@@ -137,6 +137,9 @@ class Cost:
     taxes: dict = field(default_factory=dict)  # names
     source: str = ""  # sites with the terms of the card, and when they were checked
     checked: str = ""
+    day: str = ""  # date of the purchase, empty for today
+    settlement: bool = False  # the contract uses the rate of a later day
+    no_day: bool = False  # no quote was found for that date
 
     def rows(self, name):
         return [line[1:] for line in self.lines if line[0] == name]
@@ -156,6 +159,8 @@ class Cost:
 
     def notice(self, lang, waiting, date_text):
         """Why there is no total."""
+        if self.no_day:
+            return tr(lang, "card_no_day")
         missing = next((row for row in self.rows("missing") if row[0] == "rate" and len(row) > 1), None)
         if not missing:
             return tr(lang, "card_missing")
@@ -176,10 +181,15 @@ class Cost:
 
         lines = [line(*row) for row in self.rows("notice")]
         for row in self.rows("missing"):
-            target, *reason = row if row[0] == "markup" else row[1:]
             if row[0] != "rate":
+                target, *reason = row if row[0] == "markup" else row[1:]
                 why = line(target, *reason) if reason else line(target, "missing", "").strip()
                 lines.append(f"{why}. {tr(lang, 'card_enter_manual')}")
+        stored = any(row[1] and "catalog" in row for name in ("markup", "tax") for row in self.rows(name))
+        if self.day and stored and (not self.checked or self.day < self.checked):
+            lines.append(tr(lang, "card_day_costs"))
+        if self.day and self.settlement:
+            lines.append(tr(lang, "card_day_settlement"))
         return lines
 
     def _rates(self, lang, provider_name, date_text):
@@ -247,7 +257,7 @@ class Cost:
             t("card_updated"), t("card_privacy"))))
 
 
-def card_records(base, code, prefs, saved={}, tolerance=3, quote_days=3):
+def card_records(base, code, prefs, saved={}, tolerance=3, quote_days=3, day=""):
     """The selected card in the catalog: its rules, and the lines that describe its costs to the core.
     `saved` has the preferences and the typed costs of each card."""
     prefs = selected(code, prefs)
@@ -255,7 +265,8 @@ def card_records(base, code, prefs, saved={}, tolerance=3, quote_days=3):
     rules = catalog().rules(code, iso, prefs["brand"], prefs["bank"], prefs["product"])
     card = card_id(code, prefs)
     known = lambda key: "" if (value := number(saved.get(card, {}).get(key), 1000)) is None else value
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M")
+    # At 10:59 UTC every market is on the same date, so the core uses what was in force on the day of the purchase.
+    now = f"{day}T10:59" if day else datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M")
     allowed = int(preference(saved, "fallback", card, code)[0] in ("once", "always"))
     result = run(15, "\t".join(map(str, (
         base, code, iso, now, tolerance, quote_days, known("spread"), known("tax"), allowed))),
@@ -263,8 +274,8 @@ def card_records(base, code, prefs, saved={}, tolerance=3, quote_days=3):
     return rules, result.split("\n") if result else []
 
 
-def _uses_ptax(records):
-    return any(record.startswith("official\tcentral_bank\tbcb\t") for record in records)
+def _uses(records, bank):
+    return any(record.startswith(f"official\tcentral_bank\t{bank}\t") for record in records)
 
 
 def ptax_key(base):
@@ -272,15 +283,16 @@ def ptax_key(base):
     return "official_bcb" if base == "USD" else "official_bcb_table"
 
 
-def needs_ptax(base, cards, codes):
+def needs_official(base, cards, codes, bank="bcb"):
     return base in MARKETS and any(
-        _uses_ptax(card_records(base, code, cards.get(code, {}))[1]) for code in codes if code in MARKETS and code != base)
+        _uses(card_records(base, code, cards.get(code, {}))[1], bank) for code in codes if code in MARKETS and code != base)
 
 
 def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, source, date, prefs, ptax=None,
-              saved={}, tolerance=3, quote_days=3):
+              saved={}, tolerance=3, quote_days=3, day=""):
     """`ptax` is the stored official quote, as saved in the rate cache, and is valid for `quote_days`.
-    `tolerance` is for a card tariff that could not be confirmed again. Both are in business days."""
+    `tolerance` is for a card tariff that could not be confirmed again. Both are in business days.
+    With `day`, the date of an earlier purchase, `rate` and `ptax` are the ones of that date."""
     if base not in MARKETS or code not in MARKETS:
         return None
     records = []
@@ -289,16 +301,18 @@ def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, so
     prefs = selected(code, prefs)
     bank = prefs["bank"]
     if base != code:
-        rules, records = card_records(base, code, prefs, saved, tolerance, quote_days)
+        rules, records = card_records(base, code, prefs, saved, tolerance, quote_days, day)
         typed = saved.get(card_id(code, prefs), {})
         custom = number(typed.get("rate")) if typed.get("pair") == base else None
         if custom:
             records.append(f"rate\tmanual\t\t{base}\t{code}\t{custom}\t")
-        if ptax and _uses_ptax(records):
+        if ptax and _uses(records, "bcb"):
             line = "rate\tcentral_bank\tbcb\t{}\t{}\t{}\t" + ptax["updated_at"]
             records.append(line.format("USD", "BRL", ptax["rates"]["BRL"]))
             if base != "USD" and ptax["rates"].get(base):
                 records.append(line.format(base, "USD", f"{1 / ptax['rates'][base]:.8g}"))
+        if day and source == "frankfurter" and rate and _uses(records, "ecb"):  # Frankfurter publishes the ECB table
+            records.append(f"rate\tcentral_bank\tecb\t{base}\t{code}\t{rate}\t{date}")
         if rate and rate > 0 and isfinite(rate):
             records.append(f"rate\treference\t{source}\t{base}\t{code}\t{rate}\t{date}")
         details = [prefs["brand"], prefs["country"], bank if bank != "other" else "",
@@ -308,4 +322,6 @@ def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, so
     unofficial = any(r.startswith("official\t") for r in records) and bool(lines) and not any(
         line[0] == "age" or line[:2] == ["rate", "manual"] for line in lines)
     return Cost(" · ".join(filter(None, details)), lines, unofficial, bank, catalog().tax_names(),
-                *((catalog().source(rules[0]), rules[0]["verified_at"]) if rules else ()))
+                *((catalog().source(rules[0]), rules[0]["verified_at"]) if rules else ("", "")), day,
+                bool(rules) and rules[0]["fx_model"]["quote_timing"] == "settlement_date",
+                bool(day and not rate) and base != code)
