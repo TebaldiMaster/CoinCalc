@@ -1814,7 +1814,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Column(children: [
                   Card(child: ExpansionTile(
                     key: ValueKey(cur.code),
-                    title: Text(s.cards[cur.code]?['brand'] ?? 'Mastercard'),
+                    title: Text(selectedCard(cur.code, s.cards[cur.code] ?? const {})['brand']!),
                     childrenPadding: const EdgeInsets.all(8),
                     children: [PaymentEditor(s, cur.code, _onCardChanged)],
                   )),

@@ -11,37 +11,79 @@ const brands = [
   'UnionPay',
   'JCB',
   'Discover',
-  'Diners Club'
+  'Diners Club',
+  'Elo'
 ];
 const fallbacks = ['ask', 'once', 'always', 'wait'];
-const badges = ['●●', 'VISA', 'AMEX', 'UP', 'JCB', 'DISC', 'DC'];
-String countryFor(String code, Map<String, String> card) {
-  final list = markets[code];
-  return list?.containsKey(card['country']) == true
-      ? card['country']!
-      : (list?.keys.first ?? '');
+const badges = ['●●', 'VISA', 'AMEX', 'UP', 'JCB', 'DISC', 'DC', 'ELO'];
+
+/// Values typed for one card. They do not follow the selection to another one.
+const _manual = ['tax', 'spread', 'rate', 'pair', 'fallback'];
+
+/// Products saved before the catalog.
+const _oldProducts = {'nu': 'br.nubank.gold', 'sapphire': 'us.chase.sapphire_preferred'};
+
+/// Issuing country, or empty while the user has not chosen one of the countries of this currency.
+String _countryFor(String code, Map<String, String> card) {
+  final choices = markets[code]?.keys ?? const <String>[];
+  if (choices.contains(card['country'])) return card['country']!;
+  // The first country was the default when only the bank was saved.
+  final legacy = !const ['', 'other'].contains(card['bank'] ?? '');
+  return choices.isNotEmpty && (legacy || choices.length == 1) ? choices.first : '';
 }
 
-List<String> issuersFor(String code, String iso, String brand) {
-  final banks = markets[code]?[iso]?.last ?? const <String>[];
-  return banks.where((bank) {
-    if (code == 'JPY' && iso == 'JP' && ['American Express', 'JCB'].contains(brand)) {
-      return bank == 'Rakuten Card';
-    }
-    if (brand == 'American Express')
-      return [
-        'American Express',
-        'Bradesco',
-        'Banco do Brasil',
-        'Santander',
-        'Swisscard',
-        'ICBC'
-      ].contains(bank);
-    if (brand == 'Visa' || brand == 'Mastercard')
-      return bank != 'American Express' &&
-          (brand != 'Visa' || !['Nubank', 'Inter'].contains(bank));
-    return bank.contains(brand);
-  }).toList();
+/// Networks with a known card. None in a country without data.
+List<String> networksFor(String code, String iso) {
+  final known = {for (final c in catalog.cards(code, iso)) c.network};
+  return brands.where(known.contains).toList();
+}
+
+/// Issuers with a known tariff. The most used ones come first.
+List<String> issuersFor(String code, String iso, String network) {
+  if (iso.isEmpty) return const [];
+  final order = markets[code]?[iso]?.last ?? const <String>[];
+  int rank(String bank) => order.contains(bank) ? order.indexOf(bank) : order.length;
+  return {
+    for (final c in catalog.cards(code, iso))
+      if (c.network == network) c.issuer
+  }.toList()
+    ..sort((a, b) => rank(a) != rank(b) ? rank(a) - rank(b) : a.compareTo(b));
+}
+
+/// The saved card, without the parts that are not available. The saved preference does not change,
+/// so it is valid again if the catalog includes that card later.
+Map<String, String> selectedCard(String code, Map<String, String> prefs) {
+  final iso = _countryFor(code, prefs);
+  final known = networksFor(code, iso);
+  final available = known.isEmpty ? brands : known;
+  final saved = prefs['brand'] ?? brands.first;
+  final network = available.contains(saved)
+      ? saved
+      : available.contains(brands.first)
+          ? brands.first
+          : available.first;
+  var bank = prefs['bank'] ?? '';
+  if (!const ['', 'other'].contains(bank) &&
+      (saved != network || !issuersFor(code, iso, network).contains(bank))) {
+    // Typed costs still apply to a card that is not in the list.
+    bank = ['tax', 'spread', 'rate'].any((k) => (prefs[k] ?? '').isNotEmpty) ? 'other' : '';
+  }
+  final product = _oldProducts[prefs['product']] ?? prefs['product'] ?? '';
+  return {
+    ...prefs,
+    'country': iso,
+    'brand': network,
+    'bank': bank,
+    'product': catalog.products(code, iso, network, bank).containsKey(product) ? product : '',
+  };
+}
+
+/// The preferences after this choice, with what is still compatible.
+Map<String, String> chooseCard(String code, Map<String, String> prefs, String key, String value) {
+  final card = selectedCard(code, prefs)..removeWhere((k, _) => _manual.contains(k));
+  card[key] = value;
+  if (key == 'country' && card['bank'] != 'other') card.remove('bank'); // other issuers, even with the same name
+  return selectedCard(code, card)..removeWhere((_, v) => v.isEmpty);
 }
 
 double? cardNumber(String? raw, {bool rate = false}) {
@@ -134,9 +176,10 @@ class CardQuote {
 }
 
 /// The selected card in the catalog: its rules, and the lines that describe its costs to the core.
-(List<Rule>, List<String>) _cardRecords(String base, String code, Map<String, String> p, [int tolerance = 3]) {
-  final iso = countryFor(code, p);
-  final rules = catalog.rules(code, iso, p['brand'] ?? brands.first, p['bank'] ?? '', p['product'] ?? '');
+(List<Rule>, List<String>) _cardRecords(String base, String code, Map<String, String> prefs, [int tolerance = 3]) {
+  final p = selectedCard(code, prefs);
+  final iso = p['country']!;
+  final rules = catalog.rules(code, iso, p['brand']!, p['bank']!, p['product']!);
   final now = DateTime.now().toUtc().toIso8601String().substring(0, 16);
   final allowed = ['once', 'always'].contains(p['fallback']) ? 1 : 0;
   final header = [base, code, iso, now, tolerance, cardNumber(p['spread']) ?? '', cardNumber(p['tax']) ?? '', allowed];
@@ -168,14 +211,15 @@ CardQuote? cardQuote(
     double? rate,
     String source,
     String date,
-    Map<String, String> p,
+    Map<String, String> prefs,
     Map<String, dynamic>? ptax,
     [int tolerance = 3]) {
   if (!markets.containsKey(base) || !markets.containsKey(code)) return null;
   final records = [[baseScale, codeScale, decimals, base, code].join('\t')];
   void add(List<Object> fields) => records.add(fields.join('\t'));
   var provider = code;
-  final bank = p['bank'] ?? '';
+  final p = selectedCard(code, prefs);
+  final bank = p['bank']!;
   if (base != code) {
     final (rules, costs) = _cardRecords(base, code, p, tolerance);
     records.addAll(costs);
@@ -190,8 +234,8 @@ CardQuote? cardQuote(
     }
     if (rate != null && rate > 0 && rate.isFinite) add(['rate', 'reference', source, base, code, rate, date]);
     provider = [
-      p['brand'] ?? brands.first,
-      countryFor(code, p),
+      p['brand'],
+      if (p['country']!.isNotEmpty) p['country'],
       if (bank.isNotEmpty && bank != 'other') bank,
       if (rules.length == 1) rules.first['product_name'],
       if (rules.isNotEmpty && bank == 'Nubank') 'PTAX · nubank.com.br/contratos'

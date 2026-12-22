@@ -1,4 +1,4 @@
-// Issuer candidates by ISO country. CLDR names. See docs/issuers.md.
+// Countries of each currency and the most used issuers, which come first in the list. The catalog decides which ones are shown. CLDR names. See docs/issuers.md.
 const markets = <String, Map<String, List<List<String>>>>{
   "BRL": {"BR": [["Brasil", "Brazil", "Brasil", "Brasilien", "Brésil", "ブラジル"], ["Itaú", "Nubank", "Bradesco", "Banco do Brasil", "Santander", "Inter"]]},
   "USD": {"US": [["Estados Unidos", "United States", "Estados Unidos", "Vereinigte Staaten", "États-Unis", "アメリカ合衆国"], ["Chase", "American Express", "Capital One", "Citi", "Bank of America", "Wells Fargo"]], "EC": [["Equador", "Ecuador", "Ecuador", "Ecuador", "Équateur", "エクアドル"], ["Diners Club", "Banco del Pacífico", "Banco Pichincha", "Banco Guayaquil", "Produbanco"]], "SV": [["El Salvador", "El Salvador", "El Salvador", "El Salvador", "Salvador", "エルサルバドル"], ["Banco Agrícola", "Banco Cuscatlán", "BAC", "Davivienda", "Promerica"]], "PA": [["Panamá", "Panama", "Panamá", "Panama", "Panama", "パナマ"], ["BAC", "Banco General", "Banistmo", "Global Bank", "Banesco"]]},

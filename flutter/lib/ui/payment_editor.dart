@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/catalog.dart';
 import '../services/i18n.dart';
 import '../services/markets.dart';
 import '../services/payments.dart';
@@ -19,19 +20,22 @@ class PaymentEditor extends StatelessWidget {
     final p = s.cards.putIfAbsent(code, () => {});
     final locale =
         ['pt_BR', 'en', 'es', 'de', 'fr', 'ja'].indexOf(s.language).clamp(0, 5);
-    final brand = p['brand'] ?? brands.first;
-    final country = countryFor(code, p);
+    final card = selectedCard(code, p);
+    final brand = card['brand']!;
+    final country = card['country']!;
+    final bank = card['bank']!;
+    final known = networksFor(code, country);
+    final products = catalog.products(code, country, brand, bank);
     void save() {
       s.save();
       changed();
     }
 
     void choose(String key, String value) {
-      if (key == 'country' || key == 'brand') p.remove('bank');
-      for (final f in ['product', 'spread', 'tax', 'rate', 'pair', 'fallback']) {
-        p.remove(f);
-      }
-      p[key] = value;
+      final next = chooseCard(code, p, key, value);
+      p
+        ..clear()
+        ..addAll(next);
       save();
     }
 
@@ -39,7 +43,7 @@ class PaymentEditor extends StatelessWidget {
             String current) =>
         DropdownButtonFormField<String>(
           key: ValueKey(
-              [code, brand, country, p['bank'], key, current].join('/')),
+              [code, brand, country, bank, key, current].join('/')),
           initialValue:
               labels.containsKey(current) ? current : labels.keys.first,
           isExpanded: true,
@@ -65,15 +69,20 @@ class PaymentEditor extends StatelessWidget {
                 visualDensity: VisualDensity.compact,
                 label: Text(badges[i], semanticsLabel: brands[i]),
                 selected: brand == brands[i],
-                onSelected: (v) {
-                  if (v) choose('brand', brands[i]);
-                },
+                onSelected: known.isEmpty || known.contains(brands[i])
+                    ? (v) {
+                        if (v) choose('brand', brands[i]);
+                      }
+                    : null,
               ))
       ]),
       select(
           'country',
           'issuing_country',
-          {for (final e in countries.entries) e.key: e.value.first[locale]},
+          {
+            if (countries.length > 1) '': t('card_unknown'),
+            for (final e in countries.entries) e.key: e.value.first[locale]
+          },
           country),
       select(
           'bank',
@@ -83,14 +92,12 @@ class PaymentEditor extends StatelessWidget {
             for (final b in issuersFor(code, country, brand)) b: b,
             'other': t('card_other')
           },
-          p['bank'] ?? ''),
-      if (p['bank'] == 'Nubank')
-        select('product', 'card_product',
-            {'': t('card_unknown'), 'nu': t('card_nu')}, p['product'] ?? ''),
-      if (code == 'USD' && country == 'US' && brand == 'Visa' && p['bank'] == 'Chase')
-        select('product', 'card_product',
-            {'': t('card_unknown'), 'sapphire': 'Sapphire Preferred'}, p['product'] ?? ''),
+          bank),
+      if (products.isNotEmpty)
+        select('product', 'card_product', {'': t('card_unknown'), ...products}, card['product']!),
       ExpansionTile(
+          key: ValueKey([code, bank == 'other'].join('/')),
+          initiallyExpanded: bank == 'other',
           tilePadding: EdgeInsets.zero,
           title: Text(t('card_adjust')),
           children: [
@@ -102,8 +109,8 @@ class PaymentEditor extends StatelessWidget {
                   code,
                   brand,
                   country,
-                  p['bank'],
-                  p['product'],
+                  bank,
+                  card['product'],
                   key
                 ].join('/')),
                 keyboardType:
@@ -119,6 +126,7 @@ class PaymentEditor extends StatelessWidget {
                     ? '—'
                     : null,
                 onChanged: (v) {
+                  p.addAll(selectedCard(code, p)); // the panel stays on the card shown while typing
                   p[key] = v.trim();
                   if (key == 'rate') p['pair'] = s.currencies.first;
                   save();

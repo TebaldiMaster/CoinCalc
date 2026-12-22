@@ -13,12 +13,6 @@ const _backups = 3;
 /// Everything else in a rule, like its taxes, follows the newest catalog.
 const _commercial = ['revision', 'fx_model', 'benefit', 'valid_from', 'valid_until', 'scheduled_revisions'];
 
-/// Products saved before the catalog.
-const _oldProducts = {
-  'nu': ['br.nubank.gold', 'br.nubank.platinum_comum'],
-  'sapphire': ['us.chase.sapphire_preferred'],
-};
-
 typedef _File = ({String sha, String bytes, String version});
 typedef Rule = Map<String, dynamic>;
 
@@ -279,31 +273,49 @@ class Catalog {
 
   static String _terms(Rule rule, Iterable<String> keys) => jsonEncode([for (final k in keys) rule[k]]);
 
-  /// Rules of the selected card with the terms applied to it. Empty if unknown or if its products differ.
-  List<Rule> rules(String code, String iso, String network, String bank, String product) {
-    final issuerId = _current
-        .list('metadata', 'issuers')
-        .where((i) => i['market_iso'] == iso && i['brand_name'] == bank)
-        .firstOrNull?['issuer_id'];
-    final networkId =
-        _current.list('metadata', 'networks').where((n) => n['display_name'] == network).firstOrNull?['network_id'];
+  /// Cards billed in this currency, with the terms applied to each one. An empty [iso] means every issuing country.
+  List<({String network, String issuer, Rule rule})> cards(String code, String iso) {
+    Map<dynamic, String> names(String list, String id, String name) =>
+        {for (final e in _current.list('metadata', list)) e[id]: e[name] as String};
+    final issuers = names('issuers', 'issuer_id', 'brand_name');
+    final networks = names('networks', 'network_id', 'display_name');
     final rules = {for (final r in _current.list('currencies/$code', 'rules')) r['rule_id'] as String: r};
     // A rule that left the catalog keeps the terms already applied.
     applied.forEach((id, entry) {
       final old = entry['rule'] as Rule;
       rules[id] = {...(rules[id] ?? old), for (final k in _commercial) k: old[k]};
     });
-    final products = _oldProducts[product] ?? [product];
-    final found = rules.values
-        .where((r) =>
-            issuerId != null &&
-            r['issuer_id'] == issuerId &&
-            r['network_id'] == networkId &&
-            r['market_iso'] == iso &&
-            r['billing_currency'] == code &&
-            (product.isEmpty || products.contains(r['product_id'])))
-        .toList();
-    if ({for (final r in found) _terms(r, [..._commercial.skip(1), 'tax_rule_ids'])}.length != 1) return const [];
+    return [
+      for (final r in rules.values)
+        if (r['billing_currency'] == code && (iso.isEmpty || r['market_iso'] == iso))
+          (network: networks[r['network_id']] ?? '', issuer: issuers[r['issuer_id']] ?? '', rule: r),
+    ];
+  }
+
+  List<Rule> _cardsOf(String code, String iso, String network, String bank) => [
+        for (final c in cards(code, iso))
+          if (c.network == network && c.issuer == bank) c.rule,
+      ];
+
+  static bool _differ(List<Rule> rules) =>
+      {for (final r in rules) _terms(r, [..._commercial.skip(1), 'tax_rule_ids'])}.length > 1;
+
+  /// Product ID to name, only if the terms change between the cards of this issuer.
+  Map<String, String> products(String code, String iso, String network, String bank) {
+    final found = _cardsOf(code, iso, network, bank);
+    return {
+      if (_differ(found))
+        for (final r in found) r['product_id'] as String: r['product_name'] as String,
+    };
+  }
+
+  /// Rules of the selected card with the terms applied to it. Empty if unknown or if its products differ.
+  List<Rule> rules(String code, String iso, String network, String bank, String product) {
+    final found = [
+      for (final r in _cardsOf(code, iso, network, bank))
+        if (product.isEmpty || r['product_id'] == product) r,
+    ];
+    if (_differ(found)) return const [];
     final firstUse = [for (final r in found) r['rule_id'] as String].where((id) => !applied.containsKey(id)).toList();
     if (firstUse.isNotEmpty) authorize(firstUse);
     return found;
