@@ -65,6 +65,7 @@ class CatalogCheck : Instrumentation() {
             eq("terms wait for authorization", listOf(nu(), inter()), listOf(before, interBefore))
             eq("pending", Catalog.pending(ids()).size, ids().size)
             eq("updates 2 and 3", listOf(Catalog.update(from(2)), Catalog.update(from(3))), listOf(true, true))
+            eq("older refused before a restart", Catalog.update(from(2)), false)
             Catalog.authorize(ids())
             eq("authorized", listOf(nu(), inter(), copies()), listOf("3.50", interBefore, listOf("2", "1", original)))
             restart()
