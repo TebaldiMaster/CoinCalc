@@ -1,0 +1,92 @@
+package com.tebaldi.coincalc
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.os.Bundle
+import com.tebaldi.coincalc.service.*
+import org.json.JSONObject
+import java.io.File
+
+/** Downloads, authorizes and restores catalogs signed by the throwaway key of `scripts/test-catalog.sh`. */
+class CatalogCheck : Instrumentation() {
+    private val out = StringBuilder()
+    private var failed = 0
+    override fun onCreate(arguments: Bundle?) { super.onCreate(arguments); start() }
+    private fun eq(name: String, got: Any?, want: Any?) {
+        if (got != want) failed++
+        out.append(if (got == want) "ok   " else "FAIL ").append(name).append(": ").append(got)
+        if (got != want) out.append(" (expected ").append(want).append(")")
+        out.append("\n")
+    }
+    private fun field(name: String) = Catalog::class.java.getDeclaredField(name).apply { isAccessible = true }
+    private fun restart() {
+        val empty = field("current").get(Catalog)!!.javaClass.declaredConstructors.first { it.parameterCount == 4 }.apply { isAccessible = true }
+            .newInstance("", "", emptyMap<String, Any>(), JSONObject())
+        field("dir").set(Catalog, null); field("current").set(Catalog, empty); field("bundled").set(Catalog, empty)
+        field("highest").set(Catalog, empty); field("choice").set(Catalog, ""); field("packages").set(Catalog, emptyList<Any>())
+        field("applied").set(Catalog, emptyMap<String, Any>()); field("revocations").set(Catalog, emptyList<Any>())
+        Catalog.load(targetContext)
+    }
+    private fun release(n: Int, name: String) =
+        context.assets.open("releases/$n/$name").use { it.readBytes().decodeToString() }
+    private fun sha(n: Int, key: String) =
+        JSONObject(release(n, "manifest.json")).getJSONObject("files").getJSONObject(key).getString("sha256")
+    private val requests = mutableListOf<String>()
+    private fun from(n: Int, change: (String, String) -> String = { _, t -> t }): (String) -> String = { url ->
+        requests += url
+        val name = url.substringAfterLast('/')
+        change(name, release(n, name))
+    }
+    private fun markup(bank: String, product: String) =
+        Catalog.rules("BRL", "BR", "Mastercard", bank, product).firstOrNull()?.getJSONObject("fx_model")
+            ?.let { if (it.isNull("markup_pct")) it.getString("markup_mode") else it.getString("markup_pct") }
+    private fun nu() = markup("Nubank", "nu")
+    private fun inter() = markup("Inter", "br.inter.gold")
+    private fun ids() = Catalog.rules("BRL", "BR", "Mastercard", "Nubank", "nu").map { it.getString("rule_id") }
+    private fun copies() = Catalog.backups().map { it.version.removePrefix("2099.01.0").removeSuffix("-r1") }
+    private fun revoked() = (field("revocations").get(Catalog) as List<*>).size
+
+    override fun onStart() {
+        try {
+            val home = File(targetContext.filesDir, "catalog").apply { deleteRecursively() }
+            restart()
+            val original = Catalog.version
+            val before = nu()
+            val interBefore = inter()
+            eq("bundled copy only", copies(), emptyList<String>())
+            eq("tampered", Catalog.update(from(1) { n, s -> if (n == "taxes.json") "$s " else s }), false)
+            eq("interrupted", runCatching { Catalog.update(from(1) { n, s -> if (n == "taxes.json") error("network") else s }) }.isFailure, true)
+            eq("unsigned", Catalog.update(from(1) { n, s -> if (n == "manifest.sig.json") "{}" else s }), false)
+            eq("version kept", Catalog.version, original)
+            requests.clear()
+            eq("update 1", Catalog.update(from(1)), true)
+            eq("only the changed files", requests.map { it.substringAfterLast('/') },
+                listOf("manifest.json", "manifest.sig.json", "currencies-BRL.json", "revocations.json", "taxes.json"))
+            eq("terms wait for authorization", listOf(nu(), inter()), listOf(before, interBefore))
+            eq("pending", Catalog.pending(ids()).size, ids().size)
+            eq("updates 2 and 3", listOf(Catalog.update(from(2)), Catalog.update(from(3))), listOf(true, true))
+            Catalog.authorize(ids())
+            eq("authorized", listOf(nu(), inter(), copies()), listOf("3.50", interBefore, listOf("2", "1", original)))
+            restart()
+            eq("restarted", listOf(Catalog.version, nu(), inter(), revoked()), listOf("2099.01.03-r1", "3.50", interBefore, 1))
+            eq("unknown copy", Catalog.restore("0".repeat(64)), false)
+            eq("restore 1", Catalog.restore(Catalog.backups()[1].digest), true)
+            for (moment in listOf("now", "restarted")) {
+                eq("$moment: terms go back", listOf(Catalog.version, nu(), inter(), revoked()), listOf("2099.01.01-r1", "1.50", interBefore, 1))
+                eq("$moment: 3 not reapplied, 2 refused", listOf(Catalog.update(from(3)), Catalog.update(from(2))), listOf(false, false))
+                restart()
+            }
+            File(home, "files/${sha(2, "currencies/BRL")}.json").writeText("{}"); restart()
+            eq("damaged copy not listed", copies(), listOf("3", original))
+            eq("restore bundled", Catalog.restore(Catalog.backups().last().digest), true); restart()
+            eq("bundled in use", listOf(Catalog.version, nu(), Catalog.update(from(3))), listOf(original, before, false))
+            Catalog.restore(Catalog.backups().first().digest); restart()
+            eq("back to 3 without its terms", listOf(Catalog.version, nu()), listOf("2099.01.03-r1", before))
+            File(home, "files/${sha(3, "taxes")}.json").writeText("{}"); restart()
+            eq("damaged copy in use", Catalog.version, original)
+            eq("downloaded again", listOf(Catalog.update(from(3)), Catalog.version), listOf(true, "2099.01.03-r1"))
+            home.deleteRecursively()
+        } catch (e: Throwable) { failed++; out.append(e.stackTraceToString()) }
+        finish(if (failed == 0) Activity.RESULT_OK else Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "$out${if (failed == 0) "COINCALC_CATALOG_OK" else "$failed failed"}\n") })
+    }
+}
