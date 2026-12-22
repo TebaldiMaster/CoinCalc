@@ -59,7 +59,7 @@ fun PaymentEditor(s: AndroidAppSettings, code: String, change: (AndroidAppSettin
     val locale = Locale.forLanguageTag(lang.replace('_','-'))
     fun save(next: Map<String,String>) = change(s.copy(cards = s.cards + (code to next)))
     fun choose(key: String, value: String) {
-        val cleared = card - listOf("product","spread","tax","rate","pair")
+        val cleared = card - listOf("product","spread","tax","rate","pair","fallback")
         val next = if (key == "brand" || key == "country") cleared - "bank" else cleared
         save(next + (key to value))
     }

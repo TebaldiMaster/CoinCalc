@@ -183,6 +183,8 @@ fun CoinCalcScreen() {
             var wiseFees by remember { mutableStateOf<Map<String, WiseFeeInfo>>(emptyMap()) }
             var rateSource by remember { mutableStateOf(settings.fiatSource) }
             var updatedAt by remember { mutableStateOf("") }
+            var ptax by remember { mutableStateOf(store.loadCachedRates("official_bcb")) }
+            var ptaxAttempt by remember { mutableStateOf(0L) }
             var isOffline by remember { mutableStateOf(false) }
             var loading by remember { mutableStateOf(false) }
             var history by remember { mutableStateOf<List<HistoryPoint>>(emptyList()) }
@@ -292,7 +294,7 @@ fun CoinCalcScreen() {
                         // A manual rate must work even without an online one.
                         val code = curSettings.currencies[i]
                         val quote = cardQuote(activeCode, code, values[active], activeScale, colScale, curSettings.decimals,
-                            r, rateSource, updatedAt, curSettings.cards[code].orEmpty())
+                            r, rateSource, updatedAt, curSettings.cards[code].orEmpty(), ptax)
                         if (quote != null) {
                             values[i] = quote.display ?: "—"
                             continue
@@ -306,6 +308,26 @@ fun CoinCalcScreen() {
                         effectiveRates[curSettings.currencies[i]] ?: r
                     } else r
                     values[i] = NativeCore.convert(values[active], usedRate, activeScale, colScale, curSettings.decimals) ?: "—"
+                }
+            }
+
+            /** Fetches the official rate only when a selected card requires it. */
+            fun refreshPtax(curSettings: AndroidAppSettings) {
+                if (!paying || !needsPtax(curSettings)) return
+                ptaxAttempt = android.os.SystemClock.elapsedRealtime()
+                scope.launch {
+                    try {
+                        val quote = fetchOfficialPtax()
+                        if (quote.updatedAt >= ptax?.updatedAt.orEmpty()) {
+                            store.saveCachedRates("official_bcb", quote.base, quote.rates, quote.updatedAt)
+                            ptax = quote
+                        }
+                        recalculate(settings)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        SessionLogger.log("PTAX_ERR", e.message ?: "Network failure")
+                    }
                 }
             }
 
@@ -427,6 +449,7 @@ fun CoinCalcScreen() {
             val quoteRequest = remember { java.util.concurrent.atomic.AtomicLong() }
             fun refresh(curSettings: AndroidAppSettings = settings) {
                 val request = quoteRequest.incrementAndGet()
+                refreshPtax(curSettings)
                 scope.launch {
                     loading = true
                     SessionLogger.log("FETCH", "fiat=${curSettings.fiatSource} crypto=${curSettings.cryptoSource}")
@@ -786,7 +809,7 @@ fun CoinCalcScreen() {
                             val card = settings.cards[code].orEmpty()
                             val quote = cardQuote(base, code, values.firstOrNull().orEmpty(),
                                 getScaleFactor(base, settings.columnScales[0]), getScaleFactor(code, settings.columnScales[idx]),
-                                settings.decimals, getPairRate(base, code), rateSource, updatedAt, card)
+                                settings.decimals, getPairRate(base, code), rateSource, updatedAt, card, ptax)
                             if (base in markets && code in markets) {
                                 var expanded by remember(code) { mutableStateOf(false) }
                                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {
@@ -797,34 +820,44 @@ fun CoinCalcScreen() {
                                         if (expanded) PaymentEditor(settings, code) { next ->
                                             persist(next)
                                             recalculate(next)
+                                            if (android.os.SystemClock.elapsedRealtime() - ptaxAttempt > 60_000) refreshPtax(next)
                                         }
                                     }
                                 }
+                                val dateText = { raw: String -> formatAppDateTime(raw, lang, settings.dateFormat, settings.timeFormat) }
+                                val rateText = quote?.rateText(lang, dateText).orEmpty()
                                 val result = values.getOrNull(idx).orEmpty()
                                 if (quote?.display != null && result.isNotBlank() && result != "—") {
                                     val total = tr(lang, if (quote.partial) "card_partial" else "card_total") + " · $result $code"
                                     var details by remember(base, code) { mutableStateOf(false) }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(total, Modifier.weight(1f))
+                                        Text("$total\n$rateText".trim(), Modifier.weight(1f))
                                         IconButton(onClick = { details = true }) {
                                             Icon(Icons.Default.HelpOutline, tr(lang, "card_costs"))
                                         }
                                     }
                                     if (details) {
-                                        val source = kFiatProviders.firstOrNull { it.id == rateSource }?.name ?: rateSource
-                                        val date = if (updatedAt.isBlank()) tr(lang, "card_missing")
-                                            else formatAppDateTime(updatedAt, lang, settings.dateFormat, settings.timeFormat)
                                         AlertDialog(
                                             onDismissRequest = { details = false },
                                             title = { Text(tr(lang, "card_costs")) },
                                             text = {
-                                                Text(quote.breakdown(lang, "$source · $date", total),
+                                                Text(quote.breakdown(lang, rateText, total),
                                                     Modifier.verticalScroll(rememberScrollState()))
                                             },
                                             confirmButton = { TextButton(onClick = { details = false }) { Text("OK") } }
                                         )
                                     }
-                                } else if (result == "—") Text(tr(lang, "card_missing"))
+                                } else if (result == "—") {
+                                    Text(quote?.notice(lang, card["fallback"] == "wait", dateText) ?: tr(lang, "card_missing"))
+                                }
+                                if (quote?.unofficial == true) {
+                                    CardMenu(tr(lang, "card_fallback"), fallbacks.associateWith { tr(lang, "card_fallback_$it") },
+                                        card["fallback"] ?: "ask") {
+                                        val next = settings.copy(cards = settings.cards + (code to card + ("fallback" to it)))
+                                        persist(next)
+                                        recalculate(next)
+                                    }
+                                }
                             } else Text(tr(lang, "card_unavailable"))
                         }
                         val wf = wiseFees[cur.code]
@@ -864,7 +897,7 @@ fun CoinCalcScreen() {
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             val neighborIdx = if (idx == 0) 1 else 0
                             val neighborCode = settings.currencies.getOrNull(neighborIdx)
-                            val unitRate = neighborCode?.let { getPairRate(code, it) }
+                            val unitRate = neighborCode?.takeIf { !paying }?.let { getPairRate(code, it) }
                             Text(
                                 text = if (unitRate != null && neighborCode != null && code != neighborCode) {
                                     "1 $code = ${MathEvaluator.formatAmount(unitRate, settings.decimals)} $neighborCode"

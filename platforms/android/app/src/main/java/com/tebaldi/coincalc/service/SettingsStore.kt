@@ -341,6 +341,8 @@ fun openExternalGithubIssue(
 }
 
 class SettingsStore(context: Context) {
+    private companion object { var onceCleared = false }
+
     private val prefs = context.applicationContext.getSharedPreferences("coincalc_prefs", Context.MODE_PRIVATE)
 
     fun load(): AndroidAppSettings {
@@ -392,8 +394,10 @@ class SettingsStore(context: Context) {
                 obj.keys().asSequence().associateWith { code ->
                     val fields = obj.getJSONObject(code)
                     fields.keys().asSequence().associateWith { fields.getString(it) }
+                        // "once" is valid until the app closes, not until the screen rotates.
+                        .filterNot { !onceCleared && it.key == "fallback" && it.value == "once" }
                 }
-            }.getOrDefault(emptyMap()),
+            }.getOrDefault(emptyMap()).also { onceCleared = true },
             wiseWithTax = prefs.getBoolean("wiseWithTax", false),
             chartPeriod = prefs.getString("chartPeriod", "year") ?: "year",
             chartCustomStart = prefs.getString("chartCustomStart", "") ?: "",

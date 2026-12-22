@@ -145,6 +145,19 @@ data class ReleaseUpdateInfo(
 private const val MAX_JSON_BYTES = 2 * 1024 * 1024
 private const val MAX_APK_BYTES = 80 * 1024 * 1024
 
+/** Latest closing PTAX for USD, with the time published by the Central Bank. */
+suspend fun fetchOfficialPtax(): CachedQuote = withContext(Dispatchers.IO) {
+    val now = Date()
+    val fmt = SimpleDateFormat("MM-dd-yyyy", Locale.US)
+    val rows = JSONObject(httpGet(
+        "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)" +
+            "?@moeda='USD'&@dataInicial='${fmt.format(Date(now.time - 10L * 86400_000L))}'&@dataFinalCotacao='${fmt.format(now)}'" +
+            "&%24filter=tipoBoletim%20eq%20'Fechamento'&%24format=json",
+    )).getJSONArray("value")
+    val row = (0 until rows.length()).map { rows.getJSONObject(it) }.maxBy { it.getString("dataHoraCotacao") }
+    CachedQuote("USD", mapOf("BRL" to row.getDouble("cotacaoVenda")), row.getString("dataHoraCotacao").take(19))
+}
+
 private fun httpGet(urlStr: String): String {
     val parsed = URI(urlStr)
     if (parsed.scheme != "https" || parsed.host.isNullOrBlank()) {
