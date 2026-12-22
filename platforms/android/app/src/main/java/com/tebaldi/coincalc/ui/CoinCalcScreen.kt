@@ -2021,6 +2021,10 @@ fun CoinCalcScreen() {
                         settings = settings,
                         pendingUpdate = pendingUpdate,
                         autoUpdateError = autoUpdateErrorMsg,
+                        onCatalogRestored = {
+                            catalogVersion = Catalog.version
+                            recalculate(settings)
+                        },
                         onUpdateSettings = { next ->
                             val needRefresh = next.fiatSource != settings.fiatSource ||
                                 next.cryptoSource != settings.cryptoSource ||

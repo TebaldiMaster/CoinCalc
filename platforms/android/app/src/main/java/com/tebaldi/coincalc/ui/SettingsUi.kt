@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,7 +36,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tebaldi.coincalc.R
 import com.tebaldi.coincalc.service.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val ACCENT_PRESETS = listOf(
     0xFF3584E4L,
@@ -69,6 +72,7 @@ fun SettingsScreenDialog(
     settings: AndroidAppSettings,
     pendingUpdate: ReleaseUpdateInfo?,
     autoUpdateError: String,
+    onCatalogRestored: () -> Unit,
     onUpdateSettings: (AndroidAppSettings) -> Unit,
     onTriggerUpdate: (ReleaseUpdateInfo) -> Unit,
     onClose: () -> Unit,
@@ -91,6 +95,7 @@ fun SettingsScreenDialog(
     var showFeedbackFailPrompt by remember { mutableStateOf<String?>(null) }
     var colorPickerRequest by remember { mutableStateOf<Pair<Long, (Long) -> Unit>?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+    var catalogCopies by remember { mutableStateOf<List<Catalog.Copy>?>(null) }
 
     val baseBg = MaterialTheme.colorScheme.background
     val isDarkBg = baseBg.luminance() < 0.45f
@@ -281,6 +286,19 @@ fun SettingsScreenDialog(
                                                 }
                                             }
                                         }
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                        Column(Modifier.weight(1f)) {
+                                            Text(tr(lang, "catalog_title"))
+                                            Text(
+                                                "${tr(lang, "catalog_in_use")}: ${Catalog.version}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                        OutlinedButton(onClick = {
+                                            scope.launch { catalogCopies = withContext(Dispatchers.IO) { Catalog.backups() } }
+                                        }) { Text(tr(lang, "catalog_restore"), maxLines = 1) }
                                     }
                                 }
                             }
@@ -930,6 +948,58 @@ fun SettingsScreenDialog(
                 }
             },
             confirmButton = { TextButton(onClick = { showAbout = false }) { Text("OK") } },
+        )
+    }
+
+    catalogCopies?.let { copies ->
+        var chosen by remember(copies) { mutableStateOf<String?>(null) }
+        AlertDialog(
+            onDismissRequest = { catalogCopies = null },
+            containerColor = opaqueCard,
+            title = { Text(tr(lang, "catalog_restore_title")) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr(lang, if (copies.isEmpty()) "catalog_no_copy" else "catalog_restore_body"))
+                    copies.forEach { copy ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().selectable(
+                                selected = chosen == copy.digest,
+                                role = Role.RadioButton,
+                                onClick = { chosen = copy.digest },
+                            ),
+                        ) {
+                            RadioButton(selected = chosen == copy.digest, onClick = null, modifier = Modifier.padding(8.dp))
+                            Column {
+                                val origin = if (copy.fromApp) "catalog_from_app" else "catalog_from_download"
+                                Text("${tr(lang, origin)} · ${copy.version}")
+                                Text(
+                                    formatAppDateTime(copy.date, lang, settings.dateFormat, settings.timeFormat),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            dismissButton = {
+                if (copies.isNotEmpty()) TextButton(onClick = { catalogCopies = null }) { Text(tr(lang, "update_cancel")) }
+            },
+            confirmButton = {
+                if (copies.isEmpty()) TextButton(onClick = { catalogCopies = null }) { Text("OK") }
+                else TextButton(enabled = chosen != null, onClick = {
+                    val digest = chosen ?: return@TextButton
+                    catalogCopies = null
+                    scope.launch {
+                        val restored = withContext(Dispatchers.IO) {
+                            runCatching { Catalog.restore(digest) }
+                                .onFailure { SessionLogger.log("CATALOG_ERR", it.message ?: "") }.getOrDefault(false)
+                        }
+                        if (restored) onCatalogRestored()
+                        snackbarHostState.showSnackbar(tr(lang, if (restored) "catalog_restored" else "catalog_restore_failed"))
+                    }
+                }) { Text(tr(lang, "catalog_restore")) }
+            },
         )
     }
 

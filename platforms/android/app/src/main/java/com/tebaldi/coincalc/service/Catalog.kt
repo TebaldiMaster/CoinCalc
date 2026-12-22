@@ -7,6 +7,9 @@ import java.io.File
 
 private const val RELEASES = "https://github.com/TebaldiMaster/CoinCalc-Data/releases"
 
+/** Previous downloads kept, besides the one in use and the copy inside the app. */
+private const val BACKUPS = 3
+
 /** Terms of the issuer: another version of them needs authorization for each card.
  *  Everything else in a rule, like its taxes, follows the newest catalog. */
 private val commercial = listOf("revision", "fx_model", "benefit", "valid_from", "valid_until", "scheduled_revisions")
@@ -22,34 +25,57 @@ private fun JSONArray?.objects(): List<JSONObject> = this?.let { a -> List(a.len
 /** Card catalog: the copy inside the app, the newest verified download and the tariff applied to each card.
  *
  *  The Rust core decides what is valid. Files in the local store are named by their SHA-256, and
- *  replacing `active.json` is what activates a download, so an interruption changes nothing. */
+ *  replacing `active.json` is what activates a download, so an interruption changes nothing.
+ *  That file also lists the previous downloads, which can be restored. */
 object Catalog {
+    /** Another copy that can be used. [date] is the one of its publication. */
+    class Copy(val digest: String, val version: String, val date: String, val fromApp: Boolean)
+
     private class CatalogFile(val sha: String, val bytes: String, val version: String)
 
-    private class Bundle(val version: String = "", val digest: String = "", val files: Map<String, CatalogFile> = emptyMap()) {
+    private class Bundle(
+        val version: String = "",
+        val digest: String = "",
+        val files: Map<String, CatalogFile> = emptyMap(),
+        val content: JSONObject = JSONObject(), // the manifest and its signatures, as published
+    ) {
         val texts = mutableMapOf<String, String>()
         private val parsed = mutableMapOf<String, JSONObject>()
 
         @Synchronized
         fun json(key: String): JSONObject = parsed.getOrPut(key) { JSONObject(texts[key] ?: "{}") }
+
+        fun rules(ruleIds: Collection<String>) = files.keys.filter { it.startsWith("currencies/") }
+            .flatMap { json(it).optJSONArray("rules").objects() }
+            .filter { it.getString("rule_id") in ruleIds }
+
+        /** These rules, as they are stored for the cards that use them. */
+        fun terms(ruleIds: Collection<String>) = rules(ruleIds).associate { rule ->
+            val version = files["currencies/${rule.getString("billing_currency")}"]?.version
+            rule.getString("rule_id") to JSONObject().put("version", version).put("rule", rule)
+        }
     }
 
     private val stateLock = Any()
     @Volatile private var dir: File? = null
     @Volatile private var current = Bundle()
+    @Volatile private var bundled = Bundle()
+    @Volatile private var packages: List<Bundle> = emptyList() // downloads, newest first
+    private var highest = Bundle() // a download must be newer than this one, even while an older copy is in use
+    private var choice = "" // digest of the download in use; empty is the copy inside the app
     @Volatile private var applied: Map<String, JSONObject> = emptyMap() // rule ID -> version and rule
     @Volatile private var revocations: List<JSONObject> = emptyList()
 
     val version get() = current.version
 
-    private fun accept(origin: String, content: JSONObject): Bundle? {
-        val lines = (NativeCore.run(13, origin, current.version, current.digest, content) ?: "rejected\tinvalid")
+    private fun accept(origin: String, installed: Bundle, content: JSONObject): Bundle? {
+        val lines = (NativeCore.run(13, origin, installed.version, installed.digest, content) ?: "rejected\tinvalid")
             .split("\n").map { it.split("\t") }
         if (lines[0][0] != "accepted") {
             SessionLogger.log("CATALOG_REJECTED", "$origin: ${lines[0][1]}")
             return null
         }
-        return Bundle(lines[0][1], lines[0][2], lines.drop(1).associate { it[1] to CatalogFile(it[2], it[3], it[4]) })
+        return Bundle(lines[0][1], lines[0][2], lines.drop(1).associate { it[1] to CatalogFile(it[2], it[3], it[4]) }, content)
     }
 
     private fun readFile(file: File) = if (file.exists()) file.readText() else ""
@@ -77,18 +103,27 @@ object Catalog {
         revocations = state.optJSONArray("revocations").objects()
 
         fun asset(name: String) = context.assets.open("catalog/$name").use { it.readBytes().decodeToString() }
-        accept("bundled", JSONObject().put("manifest", asset("manifest.json")))
-            ?.takeIf { fill(it) { key -> asset("$key.json") } }?.let { current = it }
-        val active = File(dir, "active.json")
-        if (active.exists()) {
-            // Older than the copy of an updated app: rejected.
-            accept("signed", readJson(active))?.takeIf { fill(it) { "" } }?.let { current = it }
+        accept("bundled", Bundle(), JSONObject().put("manifest", asset("manifest.json")))?.let {
+            bundled = it
+            if (fill(it) { key -> asset("$key.json") }) current = it else it.texts.clear()
         }
+        val saved = readJson(File(dir, "active.json"))
+        // A package without a trusted signature is dropped.
+        packages = saved.optJSONArray("packages").objects().mapNotNull { accept("signed", Bundle(), it) }
+        fun afterApp(next: Bundle) = accept("signed", bundled, next.content) != null
+        highest = packages.firstOrNull()?.takeIf(::afterApp) ?: bundled
+        // An updated app replaces a download that is older than its own copy.
+        packages.firstOrNull { it.digest == saved.optString("use") }
+            ?.takeIf { saved.optString("app") == bundled.digest || afterApp(it) }
+            ?.let {
+                choice = it.digest
+                if (fill(it)) current = it
+            }
         keepRevocations()
     }
 
     /** Reads every file from the current package, the store or [fetch]. False if one is not valid. */
-    private fun fill(next: Bundle, fetch: (String) -> String): Boolean = next.files.all { (key, file) ->
+    private fun fill(next: Bundle, fetch: (String) -> String = { "" }): Boolean = next.files.all { (key, file) ->
         fun valid(text: String) = text.isNotEmpty() && NativeCore.run(14, file.sha, file.bytes, JSONObject.quote(text)) == "1"
         val text = if (current.files[key]?.sha == file.sha) current.texts[key]
             else readFile(stored(file.sha)).takeIf(::valid) ?: fetch(key).takeIf(::valid)
@@ -96,13 +131,29 @@ object Catalog {
         text != null
     }
 
+    private fun writeState(applied: Map<String, JSONObject>) {
+        // Not the lock of update: the interface must not wait for a download.
+        synchronized(stateLock) {
+            write(File(dir, "state.json"),
+                JSONObject().put("applied", JSONObject(applied)).put("revocations", JSONArray(revocations)).toString())
+        }
+    }
+
+    private fun activate(next: Bundle, downloads: List<Bundle>) {
+        if (next !== bundled) next.files.forEach { (key, file) ->
+            val text = next.texts.getValue(key)
+            if (readFile(stored(file.sha)) != text) write(stored(file.sha), text)
+        }
+        write(File(dir, "active.json"), JSONObject().put("use", next.digest).put("app", bundled.digest)
+            .put("packages", JSONArray(downloads.map { it.content })).toString())
+        packages = downloads
+        choice = next.digest
+        current = next
+    }
+
     private fun saveState() {
         try {
-            // Not the lock of update: the interface must not wait for a download.
-            synchronized(stateLock) {
-                write(File(dir, "state.json"),
-                    JSONObject().put("applied", JSONObject(applied)).put("revocations", JSONArray(revocations)).toString())
-            }
+            writeState(applied)
         } catch (e: Exception) { // still valid until the app closes
             SessionLogger.log("CATALOG_ERR", e.message ?: "")
         }
@@ -126,21 +177,50 @@ object Catalog {
         if (dir == null) return false
         val latest = "$RELEASES/latest/download"
         val content = JSONObject().put("manifest", get("$latest/manifest.json")).put("signatures", get("$latest/manifest.sig.json"))
-        val next = accept("signed", content) ?: return false
-        if (next.digest == current.digest) return false
+        val next = accept("signed", highest, content) ?: return false
+        // The newest one stays unused after a restore, but is downloaded again if it was in use and got damaged.
+        val damaged = next.digest == choice && next.digest != current.digest
+        if (next.digest == highest.digest && !damaged) return false
         val folder = "$RELEASES/download/data-v${next.version}"
         if (!fill(next) { key -> get("$folder/${key.replace('/', '-')}.json") }) return false
-        next.files.forEach { (key, file) ->
-            val text = next.texts.getValue(key)
-            if (readFile(stored(file.sha)) != text) write(stored(file.sha), text)
-        }
-        write(File(dir, "active.json"), content.toString())
-        current = next
+        activate(next, listOf(next) + packages.filter { it.digest != next.digest && fill(it) }.take(BACKUPS))
+        highest = next
         keepRevocations()
-        val used = next.files.values.map { "${it.sha}.json" }.toSet()
+        val used = packages.flatMap { it.files.values }.map { "${it.sha}.json" }.toSet()
         File(dir, "files").listFiles()?.filter { it.name !in used }?.forEach { it.delete() }
         SessionLogger.log("CATALOG_OK", next.version)
         return true
+    }
+
+    private fun usable(): List<Bundle> {
+        val downloads = packages.filter { it.digest != bundled.digest && fill(it) }
+        // The copy inside the app was verified when it started.
+        return (if (bundled.texts.isEmpty()) downloads else downloads + bundled).filter { it.digest != current.digest }
+    }
+
+    /** The other copies that can be used, newest download first and then the copy inside the app. */
+    @Synchronized
+    fun backups(): List<Copy> = usable().map {
+        Copy(it.digest, it.version, JSONObject(it.content.getString("manifest")).getString("generated_at"), it === bundled)
+    }
+
+    /** Uses another copy until a newer catalog is published. False if that copy is not usable. */
+    @Synchronized
+    fun restore(digest: String): Boolean {
+        val next = usable().firstOrNull { it.digest == digest } ?: return false
+        // No card stays with terms newer than this copy. Older ones still need authorization to change.
+        val newer = applied.filterValues { isNewer(it.getString("version"), next.version) }.keys
+        val reverted = applied - newer + next.terms(newer)
+        writeState(reverted)
+        activate(next, packages)
+        applied = reverted
+        SessionLogger.log("CATALOG_RESTORED", next.version)
+        return true
+    }
+
+    private fun isNewer(version: String, other: String): Boolean {
+        fun numbers(text: String) = Regex("\\d+").findAll(text).map { it.value.toInt() }.toList()
+        return numbers(version).zip(numbers(other)).firstOrNull { (a, b) -> a != b }?.let { (a, b) -> a > b } == true
     }
 
     private fun terms(rule: JSONObject, keys: List<String>) = keys.map { rule.opt(it).toString() }
@@ -176,7 +256,7 @@ object Catalog {
     }
 
     /** Rules whose newest terms are not the ones applied. */
-    fun pending(ruleIds: Collection<String>): List<String> = newest(ruleIds).filter { rule ->
+    fun pending(ruleIds: Collection<String>): List<String> = current.rules(ruleIds).filter { rule ->
         applied[rule.getString("rule_id")]?.let {
             terms(it.getJSONObject("rule"), commercial) != terms(rule, commercial)
         } == true
@@ -184,17 +264,8 @@ object Catalog {
 
     /** Applies the newest downloaded terms to these cards only. */
     fun authorize(ruleIds: Collection<String>) {
-        applied = applied + newest(ruleIds).associate { rule ->
-            val version = current.files["currencies/${rule.getString("billing_currency")}"]?.version
-            rule.getString("rule_id") to JSONObject().put("version", version).put("rule", rule)
-        }
+        applied = applied + current.terms(ruleIds)
         saveState()
-    }
-
-    private fun newest(ruleIds: Collection<String>) = current.let { now ->
-        now.files.keys.filter { it.startsWith("currencies/") }
-            .flatMap { now.json(it).optJSONArray("rules").objects() }
-            .filter { it.getString("rule_id") in ruleIds }
     }
 
     /** What the core needs from the catalog to calculate a purchase. */
