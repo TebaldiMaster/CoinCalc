@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from math import isfinite
 
-from .catalog import catalog
+from .catalog import catalog, on_day
 from .markets import MARKETS
 from .native_core import run
 from .i18n import tr
@@ -140,6 +140,7 @@ class Cost:
     day: str = ""  # date of the purchase, empty for today
     settlement: bool = False  # the contract uses the rate of a later day
     no_day: bool = False  # no quote was found for that date
+    change_seen: str = ""  # the tariff changed near that date, on a day that the issuer did not state
 
     def rows(self, name):
         return [line[1:] for line in self.lines if line[0] == name]
@@ -188,6 +189,8 @@ class Cost:
         stored = any(row[1] and "catalog" in row for name in ("markup", "tax") for row in self.rows(name))
         if self.day and stored and (not self.checked or self.day < self.checked):
             lines.append(tr(lang, "card_day_costs"))
+        if self.change_seen:
+            lines.append(tr(lang, "card_day_change").format(d=date_text(self.change_seen)))
         if self.day and self.settlement:
             lines.append(tr(lang, "card_day_settlement"))
         return lines
@@ -263,6 +266,7 @@ def card_records(base, code, prefs, saved={}, tolerance=3, quote_days=3, day="")
     prefs = selected(code, prefs)
     iso = prefs["country"]
     rules = catalog().rules(code, iso, prefs["brand"], prefs["bank"], prefs["product"])
+    rules = [on_day(rule, day) for rule in rules]
     card = card_id(code, prefs)
     known = lambda key: "" if (value := number(saved.get(card, {}).get(key), 1000)) is None else value
     # At 10:59 UTC every market is on the same date, so the core uses what was in force on the day of the purchase.
@@ -270,7 +274,7 @@ def card_records(base, code, prefs, saved={}, tolerance=3, quote_days=3, day="")
     allowed = int(preference(saved, "fallback", card, code)[0] in ("once", "always"))
     result = run(15, "\t".join(map(str, (
         base, code, iso, now, tolerance, quote_days, known("spread"), known("tax"), allowed))),
-                 catalog().purchase_data(rules[0] if rules else None, iso))
+                 catalog().purchase_data(rules[0] if rules else None, iso, day))
     return rules, result.split("\n") if result else []
 
 
@@ -324,4 +328,4 @@ def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, so
     return Cost(" · ".join(filter(None, details)), lines, unofficial, bank, catalog().tax_names(),
                 *((catalog().source(rules[0]), rules[0]["verified_at"]) if rules else ("", "")), day,
                 bool(rules) and rules[0]["fx_model"]["quote_timing"] == "settlement_date",
-                bool(day and not rate) and base != code)
+                bool(day and not rate) and base != code, rules[0].get("change_seen", "") if rules else "")

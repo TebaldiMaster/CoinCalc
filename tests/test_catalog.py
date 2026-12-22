@@ -356,7 +356,11 @@ class SelectionTest(CatalogCase):
             self.assertEqual(missing.notice("en", False, str), tr("en", "card_no_day"))
         unknown = cost("2026-02-17", None, prefs={})  # no card and no quote
         self.assertIn(tr("en", "card_no_day"), unknown.explain("en", str, str, unknown.notice("en", False, str)))
-        self.assertEqual(cost("2025-01-10", ptax(5, "2025-01-10")).status, "subtotal")  # before the current IOF
+        # Each purchase pays the IOF of its date. The catalog starts on 2022-07-29.
+        for day, percent in (("2022-07-28", None), ("2022-12-30", "6.38"), ("2023-01-03", "5.38"), ("2024-06-03", "4.38"),
+                             ("2025-05-22", "3.38"), ("2025-05-23", "3.50"), ("2026-02-13", "3.50")):
+            quote = cost(day, ptax(5, day))
+            self.assertEqual((quote.status, float(quote.rows("tax")[0][1] or 0)), ("total" if percent else "subtotal", float(percent or 0)), day)
         self.assertNotIn(tr("en", "card_day_costs"), cost("", ptax(5, "2026-12-21")).rate_text("en", str, str))
         euro = next(r for r in module.catalog().current.json("currencies/EUR")["rules"]
                     if r["fx_model"]["base_rate_kind"] == "central_bank_ecb")
@@ -364,6 +368,24 @@ class SelectionTest(CatalogCase):
         bank = next(b for n, b, r in module.catalog().cards("EUR", euro["market_iso"]) if r["rule_id"] == euro["rule_id"])
         prefs = {"country": euro["market_iso"], "brand": name, "bank": bank, "product": euro["product_id"]}
         self.assertEqual(cost("2026-02-17", None, 0.8, prefs, "USD", "EUR", "frankfurter").official_date, "2026-02-17")
+
+    def test_an_earlier_purchase_uses_the_tariff_of_its_date(self):
+        card = {"country": "BR", "brand": "Mastercard", "bank": "Nubank", "product": "br.nubank.gold"}
+        rule = module.catalog().rules("BRL", "BR", "Mastercard", "Nubank", "br.nubank.gold")[0]
+        rule = next(r for r in module.catalog().current.json("currencies/BRL")["rules"] if r["rule_id"] == rule["rule_id"])
+        self.addCleanup(module.catalog.cache_clear)
+        rule["history"] = [{k: rule[k] for k in ("revision", "fx_model", "benefit", "valid_from", "scheduled_revisions")}
+                           | {"verified_at": "2026-01-01", "replaced_on": "2026-06-10", "end_detected": True}]
+        rule |= {"fx_model": rule["fx_model"] | {"markup_pct": "9"}, "valid_from": "2026-06-10", "revision": 2}
+        def cost(day):
+            return payments.card_cost("USD", "BRL", "100", 1, 1, 2, None, "", "", card,
+                                      {"rates": {"BRL": 5}, "updated_at": f"{day or datetime.now().date()} 13:00:00"}, day=day)
+        costs, change = tr("en", "card_day_costs"), "changed around 2026-06-10"
+        for day, percent, unsure, near in (("2025-12-30", 4, True, False), ("2026-02-13", 4, False, False), ("2026-06-09", 4, False, True),
+                                           ("2026-06-10", 9, True, True), ("2026-12-01", 9, True, False), ("", 9, False, False)):
+            quote = cost(day)
+            text = quote.rate_text("en", str, str)
+            self.assertEqual((float(quote.rows("markup")[0][1]), costs in text, change in text), (percent, unsure, near), day)
 
     def test_rate_of_a_day(self):
         point = lambda day, value: providers.HistoryPoint(int(datetime.fromisoformat(day).timestamp()), day, value)

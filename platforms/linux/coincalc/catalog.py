@@ -22,7 +22,17 @@ BUNDLED = ROOT_DIR / "assets" / "catalog"
 RELEASES = "https://github.com/TebaldiMaster/CoinCalc-Data/releases"
 # Terms of the issuer: another version of them needs authorization for each card.
 # Everything else in a rule, like its taxes, follows the newest catalog.
-COMMERCIAL = ("revision", "fx_model", "benefit", "valid_from", "valid_until", "scheduled_revisions")
+COMMERCIAL = ("revision", "fx_model", "benefit", "valid_from", "valid_until", "scheduled_revisions", "history")
+
+
+def on_day(rule, day):
+    """The card rule or tax with the terms of that day. `change_seen` is the date of a change near it, if the issuer gave none."""
+    history = rule.get("history") or []
+    if not day or not history:
+        return rule
+    near = lambda end: abs((date.fromisoformat(end) - date.fromisoformat(day)).days) <= 31
+    seen = next((e["replaced_on"] for e in history if e.get("end_detected") and near(e["replaced_on"])), "")
+    return rule | next((e for e in history if day < e["replaced_on"]), {}) | {"change_seen": seen}
 
 
 class _Package:
@@ -313,12 +323,12 @@ class Catalog:
                  if s["source_id"] in rule["source_ids"]]
         return ", ".join(dict.fromkeys(site.removeprefix("www.") for site in sites))
 
-    def purchase_data(self, rule, iso) -> str:
-        """What the core needs from the catalog to calculate a purchase."""
+    def purchase_data(self, rule, iso, day="") -> str:
+        """What the core needs from the catalog to calculate a purchase, today or on an earlier `day`."""
         market = next((m for m in self.current.json("metadata").get("markets", []) if m["market_iso"] == iso), {})
         return json.dumps({
             "rule": rule, "tax_rule_ids": market.get("default_tax_rule_ids", []),
-            "taxes": self.current.json("taxes").get("rules", []), "revocations": self.revocations,
+            "taxes": [on_day(t, day) for t in self.current.json("taxes").get("rules", [])], "revocations": self.revocations,
             "feeds": self.current.json("rates/latest").get("feeds", {})})
 
 
