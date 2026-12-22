@@ -5,7 +5,7 @@ Android/Kotlin and Flutter/Dart. It builds as a shared or static library.
 Platform adapters supply data fetched from quote providers or release sources
 and handle network I/O, credentials, caching, localization and installation.
 
-## ABI 1.1
+## ABI 1.2
 
 Include [coincalc_core.h](include/coincalc_core.h). The high and low halves of
 `cc_abi_version()` identify the major and minor versions. Existing `cc_v1_*`
@@ -32,10 +32,59 @@ untouched. The caller owns both buffers. Calls have no shared state.
 | EXPRESSION | One arithmetic expression (256 characters maximum) | Result |
 | HISTORY_CHANGE | Positive starting quote, positive ending quote | Percentage change |
 | SCALED_CONVERSION (1.1) | Expression, rate, source scale, target scale, decimal places | Fixed-scale converted amount |
+| CARD_PURCHASE (1.2) | See [Card purchase](#card-purchase) | See [Card purchase](#card-purchase) |
 
 Scaled conversion also accepts scientific notation for machine-provided rates
 and scales. A signed expression keeps its sign, and a zero effective rate
 yields zero received. The result is rounded once, after conversion and scaling.
+
+## Card purchase
+
+One request returns the whole itemization of a card purchase, so the interfaces
+only format it. Lines are separated by LF and their fields by TAB. An empty
+field is an unknown value, never zero.
+
+| Request line | Fields |
+| --- | --- |
+| First | Expression with the purchase amount |
+| Second | Source scale, target scale, decimal places, purchase currency, billing currency |
+| `rate` | Kind (`manual`, `issuer`, `network`, `central_bank` or `reference`), source, from, to, units of `to` per unit of `from`, date |
+| `markup` | `added` or `embedded`, %, origin, date |
+| `tax` | ID, %, base (`converted_plus_markup`, `principal_only` or `markup_only`), origin, date |
+| `benefit` | `tax_cashback` (refund %) or `effective_tax_cap` (maximum %), tax ID, % |
+
+Send every `rate` line in conversion order, at most one `markup`, one `tax` per
+applicable tax, and each `benefit` after its tax. Omit taxes that do not apply.
+Send an applicable tax with an unknown percentage as an empty field.
+
+| Result line | Fields |
+| --- | --- |
+| `status` | `total`, `subtotal` (something is missing) or `unavailable` (no rate) |
+| `display` | Amount to pay in the target scale |
+| `total` | Amount to pay, billing currency |
+| `purchase` | Amount, purchase currency |
+| `rate` | The rates used, with the same fields as the request |
+| `converted` | Amount in the billing currency |
+| `markup` | `added`, `embedded` or `none`, %, amount, origin, date |
+| `tax` | ID, % charged, base, amount, origin, date |
+| `benefit` | Kind, tax ID, amount |
+| `net` | Total after the refunds, which the issuer credits later |
+| `missing` | `rate`, `markup`, or `tax` and its ID |
+
+`net`, `rate`, `tax`, `benefit` and `missing` appear only when they apply.
+
+- A manual rate for the exact pair and direction replaces the other rates, so a
+  manual calculation does not need an online rate. The other rates must link the
+  two currencies in order, directly or through an intermediate currency.
+- With the same purchase and billing currency, the store has already converted
+  the price. Rates and markup are ignored.
+- An embedded markup is already in the rate and takes no percentage. A tax on
+  the markup alone is then missing, because its base is unknown.
+- Each tax applies to its own base. Taxes do not apply to each other.
+- `effective_tax_cap` lowers the tax charged. `tax_cashback` leaves the total
+  unchanged and is deducted only in `net`.
+- Amounts are rounded once, from the exact values. The rounded parts can
+  therefore differ from the rounded total by a unit in the last place.
 
 ## Calculation rules
 
@@ -76,5 +125,5 @@ python3 tests/precision.py target/release/libcoincalc_core.so
 ```
 
 The C program exercises the exported binary interface, buffer contracts and
-representative calculations. The Python test compares 2,000 calculations with
+representative calculations. The Python test compares 3,000 calculations with
 the standard library's independent Decimal implementation.
