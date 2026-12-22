@@ -145,7 +145,7 @@ fun SettingsScreenDialog(
                         title = { Text("${tr(lang, "settings")} · v$ANDROID_APP_VERSION") },
                         navigationIcon = {
                             IconButton(onClick = onClose) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = tr(lang, "go_back"))
                             }
                         },
                     )

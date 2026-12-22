@@ -1,5 +1,7 @@
 package com.tebaldi.coincalc.service
 
+import java.util.Locale
+
 data class WiseTaxMeta(
     val acronym: String,
     val shortTag: String,
@@ -8,18 +10,8 @@ data class WiseTaxMeta(
     val summary: String,
 )
 
-private val TAX_WORD = mapOf(
-    "pt_BR" to "imposto",
-    "en" to "tax",
-    "es" to "impuesto",
-    "de" to "Steuer",
-    "fr" to "taxe",
-    "ja" to "税",
-)
-
 fun getWiseTaxMeta(base: String, target: String, lang: String): WiseTaxMeta {
-    val l = if (lang in TAX_WORD) lang else "en"
-    val tw = TAX_WORD[l] ?: "tax"
+    val l = lang
     val pair = setOf(base.uppercase(), target.uppercase())
 
     if ("BRL" in pair) {
@@ -41,7 +33,7 @@ fun getWiseTaxMeta(base: String, target: String, lang: String): WiseTaxMeta {
         )
         return WiseTaxMeta(
             acronym = "IOF",
-            shortTag = "IOF ($tw)",
+            shortTag = "${tr(l, "wise_fees")} + IOF",
             localName = "Imposto sobre Operações Financeiras (Brasil)",
             translatedName = trNames[l] ?: "",
             summary = summaries[l] ?: summaries.getValue("en"),
@@ -67,14 +59,15 @@ fun getWiseTaxMeta(base: String, target: String, lang: String): WiseTaxMeta {
         )
         return WiseTaxMeta(
             acronym = "GST / TCS",
-            shortTag = "GST / TCS ($tw)",
+            shortTag = "${tr(l, "wise_fees")} + GST / TCS",
             localName = "Goods and Services Tax / Tax Collected at Source (India)",
             translatedName = trNames[l] ?: "",
             summary = summaries[l] ?: summaries.getValue("en"),
         )
     }
 
-    if ("TRY" in pair) {
+    // Only who buys another currency with liras pays this tax.
+    if (base.uppercase() == "TRY") {
         val trNames = mapOf(
             "pt_BR" to "Imposto sobre Transações Bancárias e de Câmbio (Turquia)",
             "en" to "Banking and Insurance Transactions Tax (Turkey)",
@@ -93,7 +86,7 @@ fun getWiseTaxMeta(base: String, target: String, lang: String): WiseTaxMeta {
         )
         return WiseTaxMeta(
             acronym = "BSMV",
-            shortTag = "BSMV ($tw)",
+            shortTag = "${tr(l, "wise_fees")} + BSMV",
             localName = "Banka ve Sigorta Muameleleri Vergisi (Türkiye)",
             translatedName = trNames[l] ?: "",
             summary = summaries[l] ?: summaries.getValue("en"),
@@ -111,9 +104,34 @@ fun getWiseTaxMeta(base: String, target: String, lang: String): WiseTaxMeta {
     val g = generic[l] ?: generic.getValue("en")
     return WiseTaxMeta(
         acronym = g.first,
-        shortTag = "${g.first} ($tw)",
+        shortTag = tr(l, "wise_fees"),
         localName = g.second,
         translatedName = "",
         summary = g.third,
     )
+}
+
+/** What Wise deducts in this direction: one line, and the explanation in Markdown. */
+fun wiseCosts(base: String, code: String, amount: Double, rate: Double, info: WiseFeeInfo, lang: String, date: String): Pair<String, String>? {
+    fun t(key: String) = tr(lang, key)
+    fun money(value: Double) = String.format(Locale.US, "%,.2f", value)
+    val sent = info.send // the quote was for this amount
+    val reported = info.fee.takeIf { it > 0 && sent == amount }
+    val fields = listOf(amount, sent, rate, reported ?: (sent * info.feePct / 100), sent * info.effectiveRate)
+    val result = NativeCore.run(3, *fields.map { String.format(Locale.US, "%.12f", it) }.toTypedArray()) ?: return null
+    val (received, fee, effective) = result.split("\n")
+    val meta = getWiseTaxMeta(base, code, lang)
+    val deduction = "-${money(fee.toDouble())} $base / -${money(fee.toDouble() * rate)} $code (-${money(info.feePct)}%)"
+    return "${meta.shortTag}: $deduction" to listOf(
+        "## $base → $code",
+        "${t("wise_sent")} · ${money(amount)} $base",
+        "${t("wise_quote")} · 1 $base = ${shortRate(rate.toString())} $code", date,
+        "${meta.shortTag} · $deduction",
+        "${t("wise_effective")} · 1 $base = ${shortRate(effective)} $code",
+        "${t("wise_received")} · ${money(received.toDouble())} $code",
+        if (sent == amount) t("wise_exact") else "${t("wise_scaled")} ${money(sent)} $base.",
+        t("wise_one_sum"),
+        if (" + " in meta.shortTag) "**${meta.acronym}** · ${meta.localName}" else "",
+        meta.translatedName, meta.summary,
+    ).filter { it.isNotEmpty() }.joinToString("\n\n")
 }

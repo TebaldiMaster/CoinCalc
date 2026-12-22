@@ -317,6 +317,17 @@ object Catalog {
         return found?.value
     }
 
+    /** Name of each tax, in the language of its country. */
+    fun taxNames() = current.json("taxes").optJSONArray("rules").objects()
+        .associate { it.getString("tax_rule_id") to "${it.getString("tax_code")} (${it.getString("name")})" }
+
+    /** Sites where the terms of this card are published. */
+    fun source(rule: JSONObject): String {
+        val ids = rule.getJSONArray("source_ids").let { a -> List(a.length()) { a.getString(it) } }
+        return current.json("metadata").optJSONArray("sources").objects().filter { it.getString("source_id") in ids }
+            .map { it.getString("domain").removePrefix("www.") }.distinct().joinToString(", ")
+    }
+
     /** What the core needs from the catalog to calculate a purchase. */
     fun purchaseData(rule: JSONObject?, iso: String): JSONObject {
         val now = current

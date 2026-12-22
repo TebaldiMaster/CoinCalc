@@ -2,11 +2,15 @@
 package com.tebaldi.coincalc.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -128,4 +132,20 @@ fun PaymentEditor(s: AndroidAppSettings, code: String, change: (AndroidAppSettin
             }
         }
     }
+}
+
+/** What was charged, and a button with the explanation, which is Markdown. */
+@Composable
+fun CostSummary(text: String, title: String, details: String) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(text, Modifier.weight(1f))
+        if (details.isNotEmpty()) IconButton(onClick = { open = true }) { Icon(Icons.Default.HelpOutline, title) }
+    }
+    if (open && details.isNotEmpty()) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(title) },
+        text = { MarkdownBlockView(details, Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton(onClick = { open = false }) { Text("OK") } },
+    )
 }

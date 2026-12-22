@@ -79,6 +79,23 @@ class CatalogCheck : Instrumentation() {
             eq("compatible choices", listOf("Santander", "Nubank").map { chooseCard("BRL", mapOf("bank" to it), "brand", "Visa") },
                 listOf(mapOf("country" to "BR", "brand" to "Visa", "bank" to "Santander"), mapOf("country" to "BR", "brand" to "Visa")))
             eq("card menu", listOf("Nubank", "Inter").map { Catalog.products("BRL", "BR", "Mastercard", it).size }, listOf(4, 0))
+            // The same text is expected in the tests of the other apps.
+            val black = mapOf("bank" to "Nubank", "product" to "br.nubank.ultravioleta_black")
+            val manual = mapOf(cardId("BRL", black) to mapOf("rate" to "5.5", "pair" to "USD"))
+            val costs = cardQuote("USD", "BRL", "1000", 1.0, 1.0, 2, 5.6, "erapi", "2026-12-22", black, null, manual)!!
+            eq("help", costs.breakdown("pt_BR", { it }, "total").split("\n\n").take(9), listOf(
+                "Mastercard · BR · Nubank · Ultravioleta Black",
+                "Preço · 1,000.00 USD",
+                "Cotação informada · 1 USD = 5.5 BRL",
+                "Valor convertido · 5,500.00 BRL",
+                "Acréscimo · 3.5% · 192.50 BRL · taxa armazenada",
+                "IOF (Imposto sobre Operações Financeiras) · 3.5% sobre o valor convertido com acréscimo · 199.24 BRL · taxa armazenada",
+                "Benefício: imposto devolvido depois pelo emissor · 199.24 BRL",
+                "Valor líquido após a devolução · 5,692.50 BRL",
+                "total",
+            ))
+            eq("Wise help", wiseCosts("BRL", "USD", 250.0, 0.176958, WiseFeeInfo(0.0, 4.511, 1000.0, 0.16897559), "pt_BR", "")!!.first,
+                "Taxas da Wise + IOF: -11.28 BRL / -2.00 USD (-4.51%)")
             eq("bundled copy only", copies(), emptyList<String>())
             eq("tampered", runCatching { Catalog.update(from(1) { n, s -> if (n == "taxes.json") "$s " else s }) }.exceptionOrNull()?.message, "Catalog rejected: file")
             eq("interrupted", runCatching { Catalog.update(from(1) { n, s -> if (n == "taxes.json") error("network") else s }) }.isFailure, true)

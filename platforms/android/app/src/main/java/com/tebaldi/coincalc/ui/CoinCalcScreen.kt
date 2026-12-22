@@ -227,7 +227,6 @@ fun CoinCalcScreen() {
             var lastAddedFiat by remember { mutableStateOf<String?>(null) }
             var userSelectedChartPeriod by remember { mutableStateOf(false) }
             var pendingBottomChartSrc by remember { mutableStateOf<String?>(null) }
-            var showWiseTaxHelp by remember { mutableStateOf<WiseTaxMeta?>(null) }
             var paying by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
             val sourceCategory = if (paying) "fiat" else settings.sourceView
             var showCompactSourcesDialog by remember { mutableStateOf(false) }
@@ -505,7 +504,7 @@ fun CoinCalcScreen() {
                 recalculate(updatedSettings, res.rates)
                 if (missing.isNotEmpty()) {
                     errorCode = "CC-SRC-003"
-                    errorMsg = "Sem cotação na fonte selecionada: ${missing.joinToString()}"
+                    errorMsg = "${tr(settings.language, "quote_missing")}: ${missing.joinToString()}"
                 } else if (errorCode == "CC-SRC-003") {
                     errorCode = null
                     errorMsg = null
@@ -866,7 +865,7 @@ fun CoinCalcScreen() {
                                         refresh(next)
                                     },
                                 ) {
-                                    Icon(Icons.Default.Close, contentDescription = "Remove", modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Close, contentDescription = tr(lang, "remove_currency"), modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
@@ -998,30 +997,18 @@ fun CoinCalcScreen() {
                                         } }
                                     }
                                 }
-                                val rateText = quote?.rateText(lang, ::dateText).orEmpty()
                                 val result = values.getOrNull(idx).orEmpty()
-                                if (quote?.display != null && result.isNotBlank() && result != "—") {
-                                    val total = tr(lang, if (quote.partial) "card_partial" else "card_total") + " · $result $code"
-                                    var details by remember(base, code) { mutableStateOf(false) }
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text("$total\n$rateText".trim(), Modifier.weight(1f))
-                                        IconButton(onClick = { details = true }) {
-                                            Icon(Icons.Default.HelpOutline, tr(lang, "card_costs"))
-                                        }
-                                    }
-                                    if (details) {
-                                        AlertDialog(
-                                            onDismissRequest = { details = false },
-                                            title = { Text(tr(lang, "card_costs")) },
-                                            text = {
-                                                Text(quote.breakdown(lang, rateText, total),
-                                                    Modifier.verticalScroll(rememberScrollState()))
-                                            },
-                                            confirmButton = { TextButton(onClick = { details = false }) { Text("OK") } }
-                                        )
-                                    }
-                                } else if (result == "—") {
-                                    Text(quote?.notice(lang, preference(settings.cardPrefs, "fallback", cardId(code, card), code).first == "wait", ::dateText) ?: tr(lang, "card_missing"))
+                                val summary = when {
+                                    quote?.display != null && result.isNotBlank() && result != "—" ->
+                                        tr(lang, if (quote.partial) "card_partial" else "card_total") + " · ${money(quote.display)} $code"
+                                    result == "—" -> quote?.notice(lang, preference(settings.cardPrefs, "fallback", cardId(code, card), code).first == "wait", ::dateText)
+                                        ?: tr(lang, "card_missing")
+                                    else -> ""
+                                }
+                                if (summary.isNotEmpty()) {
+                                    val rateText = if (result == "—") "" else quote?.rateText(lang, ::dateText).orEmpty()
+                                    CostSummary("$summary\n$rateText".trim(), "${tr(lang, "card_costs")} · $code",
+                                        quote?.breakdown(lang, ::dateText, summary).orEmpty())
                                 }
                                 if (quote?.unofficial == true) {
                                     PreferenceMenu(settings, "fallback", listOf(cardId(code, card), code)) { next ->
@@ -1032,37 +1019,14 @@ fun CoinCalcScreen() {
                             } else Text(tr(lang, "card_unavailable"))
                         }
                         val wf = wiseFees[cur.code]
-                        if (settings.wiseTaxApplies(paying) && idx != settings.activeColumn && wf != null && (wf.fee > 0 || wf.feePct > 0)) {
-                            val activeCur = getCurrency(settings.currencies[settings.activeColumn])
+                        val activeCode = settings.currencies[settings.activeColumn]
+                        // The fees are for one direction only.
+                        if (settings.wiseTaxApplies(paying) && idx != settings.activeColumn && activeCode == quoteBase && wf != null && wf.feePct > 0) {
                             val activeAmt = (MathEvaluator.evaluate(values.getOrNull(settings.activeColumn) ?: "0") ?: 0.0) *
-                                getScaleFactor(activeCur.code, settings.columnScales[settings.activeColumn])
-                            val feeValOrig = if (wf.send == activeAmt && wf.fee > 0) wf.fee else activeAmt * (wf.feePct / 100.0)
-                            val pairR = getPairRate(activeCur.code, cur.code) ?: 1.0
-                            val feeValTarget = feeValOrig * pairR
-                            val taxMeta = getWiseTaxMeta(activeCur.code, cur.code, lang)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text(
-                                    text = "${taxMeta.shortTag}: -${activeCur.symbol}${MathEvaluator.formatAmount(feeValOrig, 2)} / -${cur.symbol}${MathEvaluator.formatAmount(feeValTarget, 2)} (-${MathEvaluator.formatAmount(wf.feePct, 2)}%)",
-                                    fontSize = 12.sp,
-                                    color = accent,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                IconButton(
-                                    onClick = { showWiseTaxHelp = taxMeta },
-                                    modifier = Modifier.size(28.dp),
-                                ) {
-                                    Icon(
-                                        Icons.Default.HelpOutline,
-                                        contentDescription = tr(lang, "wise_tax_help_tooltip"),
-                                        tint = accent,
-                                        modifier = Modifier.size(16.dp),
-                                    )
-                                }
-                            }
+                                getScaleFactor(activeCode, settings.columnScales[settings.activeColumn])
+                            val costs = getPairRate(activeCode, code)?.takeIf { activeAmt > 0 }
+                                ?.let { wiseCosts(activeCode, code, activeAmt, it, wf, lang, dateText(updatedAt)) }
+                            costs?.let { (line, details) -> CostSummary(line, "${tr(lang, "wise_fees")} · $code", details) }
                         }
 
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -1401,7 +1365,7 @@ fun CoinCalcScreen() {
                                     else Icon(Icons.Default.Refresh, tr(lang, "update_ask_yes"))
                                 }
                                 IconButton(onClick = { showKeypad = !showKeypad }) {
-                                    Icon(Icons.Default.Calculate, "Calculator")
+                                    Icon(Icons.Default.Calculate, tr(lang, "keypad_toggle"))
                                 }
                                 IconButton(
                                     onClick = {
@@ -1456,7 +1420,7 @@ fun CoinCalcScreen() {
                                     if (idxB != null) {
                                         Box(modifier = Modifier.padding(top = 56.dp)) {
                                             IconButton(onClick = { swapColumns(idxA, idxB) }, modifier = Modifier.size(32.dp)) {
-                                                Icon(Icons.Default.SwapHoriz, contentDescription = "Swap", tint = fgColor)
+                                                Icon(Icons.Default.SwapHoriz, contentDescription = tr(lang, "swap_tooltip"), tint = fgColor)
                                             }
                                         }
                                         CurrencyCardBlock(idxB, settings.currencies[idxB], Modifier.weight(1f))
@@ -1498,7 +1462,7 @@ fun CoinCalcScreen() {
                                             onClick = { swapColumns(idx, idx + 1) },
                                             modifier = Modifier.size(36.dp),
                                         ) {
-                                            Icon(Icons.Default.SwapVert, contentDescription = "Swap", tint = fgColor)
+                                            Icon(Icons.Default.SwapVert, contentDescription = tr(lang, "swap_tooltip"), tint = fgColor)
                                         }
                                     }
                                 }
@@ -1834,30 +1798,6 @@ fun CoinCalcScreen() {
                         confirmButton = {
                             TextButton(onClick = { showHelpPopup = false }) { Text("OK") }
                         },
-                    )
-                }
-
-                // Wise local tax explainer modal
-                showWiseTaxHelp?.let { meta ->
-                    val mdText = buildString {
-                        appendLine("## ${meta.shortTag}")
-                        appendLine("- **${tr(lang, "wise_tax_local_label")}:** ${meta.localName}")
-                        if (meta.translatedName.isNotEmpty()) {
-                            appendLine("- **${tr(lang, "wise_tax_translated_label")}:** ${meta.translatedName}")
-                        }
-                        appendLine()
-                        appendLine(meta.summary)
-                    }
-                    AlertDialog(
-                        onDismissRequest = { showWiseTaxHelp = null },
-                        containerColor = opaqueSurface,
-                        title = { Text(meta.acronym) },
-                        text = {
-                            Box(modifier = Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                                MarkdownBlockView(markdown = mdText)
-                            }
-                        },
-                        confirmButton = { TextButton(onClick = { showWiseTaxHelp = null }) { Text("OK") } },
                     )
                 }
 

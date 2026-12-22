@@ -1,5 +1,9 @@
 package com.tebaldi.coincalc.service
 
+import java.math.BigDecimal
+import java.math.MathContext
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -114,6 +118,9 @@ fun cardNumber(text: String?, isRate: Boolean = false) =
 /** The itemized purchase returned by the Rust core. */
 class CardQuote(
     private val provider: String, result: String?, hasContract: Boolean = false, private val issuer: String = "",
+    private val taxes: Map<String, String> = emptyMap(), // names
+    private val source: String = "", // sites with the terms of the card, and when they were checked
+    private val checked: String = "",
 ) {
     private val lines = result?.split("\n")?.map { it.split("\t") }.orEmpty()
     private fun rows(name: String) = lines.filter { it[0] == name }.map { it.drop(1) }
@@ -149,8 +156,8 @@ class CardQuote(
                 .map { "${line(it[0], it.getOrElse(1) { "missing" }, it.getOrElse(2) { "" })}. ${tr(lang, "card_enter_manual")}" }
     }
 
-    /** The quote in use, with its origin, date and age, and the notices about the costs. */
-    fun rateText(lang: String, date: (String) -> String): String = (rows("rate").flatMap {
+    /** The quote in use, with its origin, date and age. */
+    private fun rates(lang: String, date: (String) -> String): List<String> = rows("rate").flatMap {
         val label = when {
             it[0] == "manual" -> "card_manual"
             it[0] == "reference" -> "card_reference"
@@ -158,32 +165,64 @@ class CardQuote(
             else -> "card_official"
         }
         listOfNotNull(
-            "${tr(lang, label)} · 1 ${it[2]} = ${it[4]} ${it[3]}",
+            "${tr(lang, label)} · 1 ${it[2]} = ${shortRate(it[4])} ${it[3]}",
             if (it[0] == "manual") null
             else when {
                 it[0] == "issuer" -> issuer
                 it[1] == "ecb" -> "ECB"
                 else -> kFiatProviders.firstOrNull { p -> p.id == it[1] }?.name ?: it[1]
-            } + " · " +
-                (if (it[5].isEmpty()) tr(lang, "card_missing") else date(it[5])),
+            } + " · " + (if (it[5].isEmpty()) tr(lang, "card_missing") else date(it[5])),
         )
-    } + rows("age").filter { it[0] != "0" }.map { "${tr(lang, "card_lag")} · ${it[0]}" } +
-        validity(lang, date)).joinToString("\n")
+    } + rows("age").filter { it[0] != "0" }.map { "${tr(lang, "card_lag")} · ${it[0]}" }
 
-    fun breakdown(lang: String, rateText: String, total: String): String {
-        val (amount, base) = rows("purchase").first()
+    /** The quote in use and the notices about the costs. */
+    fun rateText(lang: String, date: (String) -> String) = (rates(lang, date) + validity(lang, date)).joinToString("\n")
+
+    /** Each known cost and benefit. The unknown ones are in the notices. */
+    private fun costs(lang: String): List<String> {
         val code = rows("total").first()[1]
-        fun cost(key: String, percent: String, value: String) = tr(lang, key) + " · " +
-            if (value.isEmpty()) tr(lang, "card_missing") else "$percent% · $value $code"
-        return (listOf(provider, rateText).filter { it.isNotEmpty() } +
-            "$amount $base → ${rows("converted").first()[0]} $code" +
-            rows("markup").map { cost("card_spread", it[1], it[2]) } +
-            rows("tax").map { cost("card_tax", it[1], it[3]) } +
-            listOfNotNull(total, if (rows("rate").any(::estimated)) tr(lang, "card_estimate_help") else null,
-                tr(lang, "card_updated"), tr(lang, "card_privacy"))
-        ).joinToString("\n\n")
+        val unknownMarkup = rows("missing").any { it[0] == "markup" }
+        fun line(label: String, percent: String, amount: String, origin: String, base: String = ""): String {
+            val exempt = origin == "catalog" && base.isNotEmpty() && percent.toDouble() == 0.0
+            val value = "$percent%" + (if (base.isEmpty()) "" else " ${tr(lang, base)}") +
+                if (exempt) " (${tr(lang, "cost_exempt")})" else ""
+            return listOf(label, value, if (amount.isEmpty()) "" else "${money(amount)} $code", tr(lang, "cost_$origin"))
+                .filter { it.isNotEmpty() }.joinToString(" · ")
+        }
+        return rows("markup").mapNotNull { (kind, percent, amount, origin) ->
+            when {
+                kind == "none" -> tr(lang, "cost_same_currency")
+                kind == "embedded" && !unknownMarkup -> "${tr(lang, "cost_markup")} · ${tr(lang, "cost_embedded")}"
+                percent.isNotEmpty() -> line(tr(lang, "cost_markup"), percent, amount, origin)
+                else -> null
+            }
+        } + rows("tax").filter { it[1].isNotEmpty() }.map { (tax, percent, base, amount, origin) ->
+            line(taxes[tax] ?: tr(lang, "cost_tax_local"), percent, amount, origin, "cost_on_$base")
+        } + rows("benefit").filter { it[2].isNotEmpty() }.map { "${tr(lang, "cost_${it[0]}")} · ${money(it[2])} $code" } +
+            rows("net").filter { it[0].isNotEmpty() }.map { "${tr(lang, "cost_net")} · ${money(it[0])} $code" }
+    }
+
+    /** [total] is the line with the result, or why there is none. */
+    fun breakdown(lang: String, date: (String) -> String, total: String): String {
+        val (amount, base) = rows("purchase").firstOrNull() ?: return ""
+        val code = rows("total").first()[1]
+        val converted = rows("converted").first()[0]
+        return (listOf(provider, "${tr(lang, "cost_price")} · ${money(amount)} $base") + rates(lang, date) +
+            (if (converted.isEmpty() || base == code) "" else "${tr(lang, "cost_converted")} · ${money(converted)} $code") +
+            costs(lang) + validity(lang, date) + total +
+            (if (status == "subtotal") tr(lang, "cost_partial_help") else "") +
+            (if (rows("rate").any(::estimated)) tr(lang, "card_estimate_help") else "") +
+            (if (source.isEmpty()) "" else "${tr(lang, "cost_source")} · $source · ${tr(lang, "cost_checked")} ${date(checked)}") +
+            tr(lang, "card_updated") + tr(lang, "card_privacy")
+        ).filter { it.isNotEmpty() }.joinToString("\n\n")
     }
 }
+
+fun money(text: String) = DecimalFormat("#,##0.############################", DecimalFormatSymbols(Locale.US))
+    .apply { minimumFractionDigits = BigDecimal(text).scale().coerceAtLeast(0) }.format(BigDecimal(text))
+
+/** At most 8 significant digits. The calculation uses all of them. */
+fun shortRate(text: String): String = BigDecimal(text).round(MathContext(8)).stripTrailingZeros().toPlainString()
 
 /** The selected card in the catalog: its rules, and the lines that describe its costs to the core. */
 private fun cardRecords(
@@ -227,11 +266,13 @@ fun cardQuote(
     val records = mutableListOf(listOf(baseScale, codeScale, decimals, base, code).joinToString("\t"))
     fun add(vararg fields: Any) { records += fields.joinToString("\t") }
     var provider = code
+    var rule: JSONObject? = null
     val p = selectedCard(code, prefs)
     val bank = p.getValue("bank")
     if (base != code) {
         val (rules, costs) = cardRecords(base, code, p, saved, tolerance, quoteDays)
         records += costs
+        rule = rules.firstOrNull()
         val typed = saved[cardId(code, p)].orEmpty()
         val custom = if (typed["pair"] == base) cardNumber(typed["rate"], true) else null
         custom?.let { add("rate", "manual", "", base, code, it, "") }
@@ -243,9 +284,9 @@ fun cardQuote(
         }
         rate?.takeIf { it.isFinite() && it > 0 }?.let { add("rate", "reference", source, base, code, it, date) }
         provider = listOfNotNull(p["brand"], p["country"]?.takeIf { it.isNotEmpty() }, bank.takeIf { it.isNotEmpty() && it != "other" },
-            rules.singleOrNull()?.getString("product_name"),
-            if (rules.isNotEmpty() && bank == "Nubank") "PTAX · nubank.com.br/contratos" else null).joinToString(" · ")
+            rules.singleOrNull()?.getString("product_name")).joinToString(" · ")
     }
     val result = NativeCore.run(12, expression, *records.toTypedArray())
-    return CardQuote(provider, result, records.any { it.startsWith("official\t") }, bank)
+    return CardQuote(provider, result, records.any { it.startsWith("official\t") }, bank, Catalog.taxNames(),
+        rule?.let(Catalog::source).orEmpty(), rule?.getString("verified_at").orEmpty())
 }
