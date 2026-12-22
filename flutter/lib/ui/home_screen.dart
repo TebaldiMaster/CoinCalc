@@ -171,7 +171,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final (title, saved, alternative) = switch (key) {
       'rates' => (
           '${t('prefs_quotes')} · ${[s.source, if (s.currencies.any(isCrypto)) s.cryptoSource].map((id) => getProvider(id).name).join(' / ')}',
-          _rates.isNotEmpty && s.currencies.every(_rates.containsKey)
+          _day.isEmpty && _rates.isNotEmpty && s.currencies.every(_rates.containsKey)
               ? '${getProvider(_rateSource.isEmpty ? s.source : _rateSource).name} · ${_dateText(_updatedAt)}'
               : '',
           '',
@@ -461,6 +461,34 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   final Map<String, Map<String, dynamic>?> _ptax = {};
+  String _purchaseDay = ''; // empty for today, not saved
+  ({String day, String base, Map<String, dynamic>? ptax, Map<String, DayRate> rates})? _past;
+
+  /// Date of the purchase when it is not today.
+  String get _day => _paying ? _purchaseDay : '';
+
+  void _setPurchaseDay(String day) {
+    if (day == _purchaseDay) return;
+    _purchaseDay = day;
+    _recalculateAll();
+    // Choosing the date asks for its quotes.
+    if (!_stayOffline) _startUpdate(Update(rates: true, official: _needsOfficial), withHistory: false);
+    setState(() {});
+  }
+
+  Future<void> _pickPurchaseDay() async {
+    final today = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      helpText: tr(widget.settings.language, 'purchase_date'),
+      initialDate: DateTime.tryParse(_purchaseDay) ?? today,
+      firstDate: DateTime(1990),
+      lastDate: today,
+    );
+    if (picked == null || !mounted) return;
+    final day = picked.toIso8601String().substring(0, 10);
+    _setPurchaseDay(day == today.toIso8601String().substring(0, 10) ? '' : day);
+  }
 
   void _onCardChanged() {
     _recalculateAll();
@@ -476,7 +504,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// The official rate is only for a selected card that requires it.
-  bool get _needsOfficial => _paying && needsPtax(widget.settings.currencies, widget.settings.cards);
+  bool get _needsOfficial => _paying && needsOfficial(widget.settings.currencies, widget.settings.cards);
 
   /// Updates what the preferences allow. [event] is open, refresh (the button), select (a currency, source or card),
   /// typing, or follow (the rest). [codes] are the currencies of the cards just selected.
@@ -556,9 +584,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = widget.settings;
     final source = s.source, cryptoSource = s.cryptoSource;
     final currencies = [...s.currencies];
+    final day = _day;
     final jobs = <String, Future<Object?> Function()>{};
-    if (update.official) jobs['official'] = () => fetchOfficialPtax(currencies.first);
-    if (update.rates) {
+    if (update.official) jobs['official'] = () => fetchOfficialPtax(currencies.first, day);
+    if (update.rates && day.isNotEmpty) {
+      final ecb = needsOfficial(currencies, s.cards, 'ecb');
+      final fallback = s.autoFallbackSource;
+      jobs['rates'] = () => fetchDayRates(source, currencies.first, currencies.sublist(1), day, fallback, ecb);
+    } else if (update.rates) {
       _wiseQueried = _wiseQuery();
       final base = currencies[s.activeColumn];
       final amount = (MathEvaluator.evaluate(_controllers[s.activeColumn].text) ?? 1000.0) *
@@ -590,8 +623,22 @@ class _HomeScreenState extends State<HomeScreen> {
         if (changed == true) _cardsSeen = completeCards(s.cards);
       }
     }
+    if (day != _day || day.isNotEmpty && currencies.first != s.currencies.first) {
+      answers.removeWhere((key, _) => key != 'tariffs'); // the date changed meanwhile
+    } else if (day.isNotEmpty) {
+      final known = _past?.day == day && _past?.base == currencies.first ? _past : null;
+      final official = answers['official']?.$1, rates = answers['rates']?.$1;
+      _past = (
+        day: day,
+        base: currencies.first,
+        ptax: official is QuoteResult ? {'rates': official.rates, 'updatedAt': official.updatedAt} : known?.ptax,
+        rates: {...?known?.rates, if (rates is Map<String, DayRate>) ...rates},
+      );
+    }
     if (answers['official'] case (final value, final error)?) {
-      if (value is QuoteResult) {
+      if (day.isNotEmpty && error == null) {
+        // Already in _past.
+      } else if (value is QuoteResult) {
         final key = ptaxKey(currencies.first);
         if (value.updatedAt.compareTo((_ptax[key]?['updatedAt'] as String?) ?? '') >= 0) {
           _ptax[key] = {'base': value.base, 'rates': value.rates, 'updatedAt': value.updatedAt};
@@ -608,9 +655,9 @@ class _HomeScreenState extends State<HomeScreen> {
     if (answers['rates'] case (final value, final error)? when current) {
       if (value is QuoteResult) {
         await _applyRates(value);
-      } else {
+      } else if (error != null) {
         await SessionLogger.log('FETCH_ERR', error.toString());
-        _offline = true;
+        if (day.isEmpty) _offline = true;
       }
     }
     if (!mounted) return;
@@ -1308,6 +1355,9 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = widget.settings;
     final base = s.currencies.first;
     final code = s.currencies[idx];
+    final past = _past?.day == _day && _past?.base == base ? _past : null;
+    final dayRate = past?.rates[code];
+    final today = _day.isEmpty; // an earlier purchase never uses the quotes of today
     return cardQuote(
         base,
         code,
@@ -1315,14 +1365,15 @@ class _HomeScreenState extends State<HomeScreen> {
         getScaleFactor(base, s.columnScales['0']),
         getScaleFactor(code, s.columnScales['$idx']),
         s.decimals,
-        _getPairRate(base, code),
-        _rateSource.isEmpty ? s.source : _rateSource,
-        _updatedAt,
+        today ? _getPairRate(base, code) : dayRate?.rate,
+        today ? (_rateSource.isEmpty ? s.source : _rateSource) : dayRate?.source ?? '',
+        today ? _updatedAt : dayRate?.date ?? '',
         s.cards[code] ?? {},
-        _ptax[ptaxKey(base)],
+        today ? _ptax[ptaxKey(base)] : past?.ptax,
         s.cardPrefs,
         s.tariffToleranceDays,
-        s.quoteDays);
+        s.quoteDays,
+        _day);
   }
 
   Widget _paymentSummary(int idx) {
@@ -2097,6 +2148,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 _recalculateAll();
               },
             ),
+            if (_paying && idx == 0)
+              Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+                TextButton.icon(
+                  icon: const Icon(Icons.event, size: 18),
+                  label: Text('${tr(s.language, 'purchase_date')} · '
+                      '${_purchaseDay.isEmpty ? tr(s.language, 'purchase_today') : _dateText(_purchaseDay)}'),
+                  onPressed: _pickPurchaseDay,
+                ),
+                if (_purchaseDay.isNotEmpty)
+                  TextButton(onPressed: () => _setPurchaseDay(''), child: Text(tr(s.language, 'purchase_today'))),
+              ]),
             if (_paying && idx > 0)
               if (markets.containsKey(cur.code) && markets.containsKey(s.currencies.first))
                 Column(children: [
@@ -2201,7 +2263,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     final activeCode = s.currencies[s.activeColumn];
                     final srcVal = _controllers[s.activeColumn].text;
                     final tgtVal = _controllers[idx].text;
-                    final summary = '$srcVal $activeCode = $tgtVal ${cur.code} (${getProvider(isCrypto(cur.code) ? s.cryptoSource : _rateSource.isEmpty ? s.source : _rateSource).name})';
+                    final summary = '$srcVal $activeCode = $tgtVal ${cur.code} (${_day.isEmpty ? getProvider(isCrypto(cur.code) ? s.cryptoSource : _rateSource.isEmpty ? s.source : _rateSource).name : '${tr(s.language, 'purchase_date')} · ${_dateText(_day)}'})';
                     Clipboard.setData(ClipboardData(text: summary));
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(tr(s.language, 'copied_summary_toast')), duration: const Duration(seconds: 1)),

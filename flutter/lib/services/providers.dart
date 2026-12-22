@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:http/http.dart' as http;
 import '../models/currency.dart';
 import 'date_time_format.dart';
+import 'logger.dart';
 import 'taxes.dart';
 
 class ProviderInfo {
@@ -136,9 +137,9 @@ const int _kMaxResponseBytes = 2 * 1024 * 1024;
 /// Latest closing PTAX, with the time published by the Central Bank.
 /// The rates are BRL per USD. For another [base], they include the currencies per USD from the table of the
 /// same day. The table can come out later than the closing, so a previous day may be used.
-Future<QuoteResult> fetchOfficialPtax(String base) async {
+Future<QuoteResult> fetchOfficialPtax(String base, [String day = '']) async {
   String fmt(DateTime d) => '${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}-${d.year}';
-  final end = DateTime.now();
+  final end = DateTime.tryParse(day) ?? DateTime.now();
   final data = await _getJson('https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/'
       'CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)'
       "?@moeda='USD'&@dataInicial='${fmt(end.subtract(const Duration(days: 10)))}'&@dataFinalCotacao='${fmt(end)}'"
@@ -167,6 +168,44 @@ Future<QuoteResult> fetchOfficialPtax(String base) async {
     }
   }
   throw Exception('No closing PTAX available: $failure');
+}
+
+typedef DayRate = ({double rate, String date, String source});
+
+/// The rate for each target on [day], or on the last day with a quote before it. Targets without a quote are left out.
+/// [ecb] starts with the table of the European Central Bank.
+Future<Map<String, DayRate>> fetchDayRates(
+    String source, String base, List<String> targets, String day, bool autoFallback, bool ecb) async {
+  final end = DateTime.parse(day);
+  String iso(DateTime d) => d.toIso8601String().substring(0, 10);
+  // More than 21 days, for Yahoo to answer with one quote per day, also for old dates.
+  final start = iso(DateTime(end.year, end.month, end.day - 25));
+  final oldest = iso(DateTime(end.year, end.month, end.day - 10));
+  final sources = {if (ecb) 'frankfurter', source, if (autoFallback) ...['frankfurter', 'yahoo']};
+  final found = <String, DayRate>{};
+  Object? failure;
+  for (final name in sources.where((id) => getProvider(id).supportedPeriods.contains('custom'))) {
+    for (final target in targets.where((code) => code != base && !found.containsKey(code))) {
+      try {
+        final points = await fetchHistory(
+            source: name, base: base, target: target, period: 'custom', customStart: start, customEnd: day);
+        for (final point in points.reversed) {
+          // Yahoo dates a day by its start in London. The others use the local date.
+          final date = iso(name == 'yahoo'
+              ? DateTime.fromMillisecondsSinceEpoch((point.timestamp + 7200) * 1000, isUtc: true)
+              : DateTime.fromMillisecondsSinceEpoch(point.timestamp * 1000));
+          if (date.compareTo(day) > 0) continue;
+          if (date.compareTo(oldest) >= 0) found[target] = (rate: point.value, date: date, source: name);
+          break;
+        }
+      } catch (e) {
+        SessionLogger.log('DAY_RATE_ERR', '$name $base->$target $day $e');
+        failure = e;
+      }
+    }
+  }
+  if (failure != null && found.isEmpty) throw failure;
+  return found;
 }
 
 Future<dynamic> _getJson(String url) async => jsonDecode(await getText(url));

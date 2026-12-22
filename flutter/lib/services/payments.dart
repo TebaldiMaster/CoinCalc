@@ -165,8 +165,12 @@ class CardQuote {
   final String _issuer;
   final Map<String, String> _taxes; // names
   final String _source, _checked; // sites with the terms of the card, and when they were checked
+  final String _day; // date of the purchase, empty for today
+  final bool _settlement; // the contract uses the rate of a later day
+  final bool _noDay; // no quote was found for that date
   CardQuote(this.provider, String? result,
-      [this._hasContract = false, this._issuer = '', this._taxes = const {}, this._source = '', this._checked = ''])
+      [this._hasContract = false, this._issuer = '', this._taxes = const {}, this._source = '', this._checked = '',
+      this._day = '', this._settlement = false, this._noDay = false])
       : _lines = [
           for (final line in result?.split('\n') ?? const <String>[]) line.split('\t')
         ];
@@ -188,6 +192,7 @@ class CardQuote {
 
   /// Why there is no total.
   String notice(String lang, bool waiting, String Function(String) date) {
+    if (_noDay) return tr(lang, 'card_no_day');
     final missing = _rows('missing').where((r) => r[0] == 'rate' && r.length > 1);
     if (missing.isEmpty) return tr(lang, 'card_missing');
     final expired =
@@ -203,10 +208,13 @@ class CardQuote {
     String line(String target, String reason, String day, [String percent = '']) =>
         '${tr(lang, target == 'markup' ? 'card_spread' : 'card_tax')}${percent.isEmpty ? '' : ' · $percent%'}'
         ' · ${tr(lang, 'card_$reason')}${day.isEmpty ? '' : ' ${date(day)}'}';
+    final stored = [..._rows('markup'), ..._rows('tax')].any((r) => r[1].isNotEmpty && r.contains('catalog'));
     return [
       for (final r in _rows('notice')) line(r[0], r[1], r[2], r[3]),
       for (final r in _rows('missing').where((r) => r[0] != 'rate').map((r) => r[0] == 'tax' ? r.sublist(1) : r))
         '${r.length > 1 ? line(r[0], r[1], r[2]) : line(r[0], 'missing', '')}. ${tr(lang, 'card_enter_manual')}',
+      if (_day.isNotEmpty && stored && (_checked.isEmpty || _day.compareTo(_checked) < 0)) tr(lang, 'card_day_costs'),
+      if (_day.isNotEmpty && _settlement) tr(lang, 'card_day_settlement'),
     ];
   }
 
@@ -285,11 +293,12 @@ class CardQuote {
 
 /// The selected card in the catalog: its rules, and the lines that describe its costs to the core.
 (List<Rule>, List<String>) _cardRecords(String base, String code, Map<String, String> prefs,
-    [CardPrefs saved = const {}, int tolerance = 3, int quoteDays = 3]) {
+    [CardPrefs saved = const {}, int tolerance = 3, int quoteDays = 3, String day = '']) {
   final p = selectedCard(code, prefs);
   final iso = p['country']!;
   final rules = catalog.rules(code, iso, p['brand']!, p['bank']!, p['product']!);
-  final now = DateTime.now().toUtc().toIso8601String().substring(0, 16);
+  // At 10:59 UTC every market is on the same date, so the core uses what was in force on the day of the purchase.
+  final now = day.isNotEmpty ? '${day}T10:59' : DateTime.now().toUtc().toIso8601String().substring(0, 16);
   final id = cardId(code, p);
   final typed = saved[id] ?? const {};
   final allowed = ['once', 'always'].contains(preference(saved, 'fallback', [id, code]).$1) ? 1 : 0;
@@ -301,20 +310,22 @@ class CardQuote {
   return (rules, result?.split('\n') ?? const []);
 }
 
-bool _usesPtax(List<String> records) => records.any((r) => r.startsWith('official\tcentral_bank\tbcb\t'));
+bool _uses(List<String> records, String bank) =>
+    records.any((r) => r.startsWith('official\tcentral_bank\t$bank\t'));
 
 /// Rate cache entry with the official quote for purchases in this currency.
 String ptaxKey(String base) => base == 'USD' ? 'official_bcb' : 'official_bcb_table';
 
-bool needsPtax(List<String> currencies, Map<String, Map<String, String>> cards) {
+bool needsOfficial(List<String> currencies, Map<String, Map<String, String>> cards, [String bank = 'bcb']) {
   final base = currencies.first;
   return markets.containsKey(base) &&
       currencies.skip(1).any((code) =>
-          code != base && markets.containsKey(code) && _usesPtax(_cardRecords(base, code, cards[code] ?? const {}).$2));
+          code != base && markets.containsKey(code) && _uses(_cardRecords(base, code, cards[code] ?? const {}).$2, bank));
 }
 
 /// [ptax] is the stored official quote, as saved in the rate cache, and is valid for [quoteDays].
 /// [tolerance] is for a card tariff that could not be confirmed again. Both are in business days.
+/// With [day], the date of an earlier purchase, [rate] and [ptax] are the ones of that date.
 CardQuote? cardQuote(
     String base,
     String code,
@@ -329,7 +340,8 @@ CardQuote? cardQuote(
     Map<String, dynamic>? ptax,
     [CardPrefs saved = const {},
     int tolerance = 3,
-    int quoteDays = 3]) {
+    int quoteDays = 3,
+    String day = '']) {
   if (!markets.containsKey(base) || !markets.containsKey(code)) return null;
   final records = [[baseScale, codeScale, decimals, base, code].join('\t')];
   void add(List<Object> fields) => records.add(fields.join('\t'));
@@ -338,18 +350,21 @@ CardQuote? cardQuote(
   final p = selectedCard(code, prefs);
   final bank = p['bank']!;
   if (base != code) {
-    final (rules, costs) = _cardRecords(base, code, p, saved, tolerance, quoteDays);
+    final (rules, costs) = _cardRecords(base, code, p, saved, tolerance, quoteDays, day);
     records.addAll(costs);
     rule = rules.firstOrNull;
     final typed = saved[cardId(code, p)] ?? const {};
     final custom = typed['pair'] == base ? cardNumber(typed['rate'], rate: true) : null;
     if (custom != null) add(['rate', 'manual', '', base, code, custom, '']);
-    if (ptax != null && _usesPtax(costs)) {
+    if (ptax != null && _uses(costs, 'bcb')) {
       add(['rate', 'central_bank', 'bcb', 'USD', 'BRL', ptax['rates']['BRL'], ptax['updatedAt']]);
       final perUsd = ptax['rates'][base] as num?;
       if (base != 'USD' && perUsd != null) {
         add(['rate', 'central_bank', 'bcb', base, 'USD', (1 / perUsd).toStringAsPrecision(8), ptax['updatedAt']]);
       }
+    }
+    if (day.isNotEmpty && source == 'frankfurter' && rate != null && _uses(costs, 'ecb')) {
+      add(['rate', 'central_bank', 'ecb', base, code, rate, date]); // Frankfurter publishes the ECB table
     }
     if (rate != null && rate > 0 && rate.isFinite) add(['rate', 'reference', source, base, code, rate, date]);
     provider = [
@@ -361,5 +376,6 @@ CardQuote? cardQuote(
   }
   return CardQuote(provider, NativeCore.run(12, [expression, ...records]),
       records.any((r) => r.startsWith('official\t')), bank, catalog.taxNames,
-      rule == null ? '' : catalog.source(rule), rule?['verified_at'] ?? '');
+      rule == null ? '' : catalog.source(rule), rule?['verified_at'] ?? '',
+      day, rule?['fx_model']['quote_timing'] == 'settlement_date', day.isNotEmpty && rate == null && base != code);
 }

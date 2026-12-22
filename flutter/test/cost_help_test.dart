@@ -26,6 +26,16 @@ void main() => test('The help shows the result of the Rust core', () async {
         'Valor líquido após a devolução · 5,692.50 BRL',
         'total',
       ]);
+      // An earlier purchase uses the quote and the tax of its date, never the ones of today.
+      const gold = {'country': 'BR', 'brand': 'Mastercard', 'bank': 'Nubank', 'product': 'br.nubank.gold'};
+      CardQuote past(String day, String? closing) => cardQuote('USD', 'BRL', '100', 1, 1, 2, null, '', '', gold,
+          closing == null ? null : {'rates': {'BRL': 5.0}, 'updatedAt': '$closing 13:00:00'}, const {}, 3, 3, day)!;
+      expect(past('2026-02-17', '2026-02-13').status, 'total');
+      expect(past('2026-02-17', '2026-02-13').rateText('en', (d) => d), contains('may have been different on that date'));
+      expect(past('2025-01-10', '2025-01-10').status, 'subtotal');
+      for (final closing in [null, '2026-12-21', '2026-01-05']) {
+        expect(past('2026-02-17', closing).notice('en', false, (d) => d), startsWith('No rate for the purchase date.'));
+      }
       const info = WiseFeeInfo(fee: 0, feePct: 4.511, send: 1000, received: 168.98, effectiveRate: 0.16897559);
       expect(wiseCosts('BRL', 'USD', 250, 0.176958, info, 'pt_BR', '')!.$1, 'Taxas da Wise + IOF: -11.28 BRL / -2.00 USD (-4.51%)');
       expect([
