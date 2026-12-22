@@ -255,10 +255,17 @@ class SelectionTest(CatalogCase):
         self.assertEqual(payments.selected("BRL", NUBANK)["product"], "br.nubank.gold")
         self.assertEqual(self.markup(NUBANK), "4.00")
         self.assertEqual(payments.selected("USD", {"brand": "Visa", "bank": "Chase", "product": "sapphire"})["country"], "US")
-        # An issuer without a known tariff keeps only what the user typed, and the saved choice stays.
-        typed = {"bank": "Itaú", "spread": "5"}
-        self.assertEqual(payments.selected("BRL", typed)["bank"], "other")
-        self.assertEqual(typed, {"bank": "Itaú", "spread": "5"})
+        # What was typed goes to the key of each card. An issuer without a known tariff becomes "other".
+        cards = {"BRL": {"bank": "Itaú", "spread": "5"}, "USD": {"bank": "Itaú", "fallback": "ask"},
+                 "GBP": {"brand": "Mastercard", "country": "GB", "fallback": "wait"}}
+        saved = {}
+        payments.migrate(cards, saved)
+        self.assertEqual(saved, {"BRL/BR/Mastercard/other/": {"spread": "5"},
+                                 "GBP/GB/Mastercard//": {"fallback": "wait"}})
+        self.assertEqual(cards["BRL"], {"bank": "other"})
+        self.assertEqual(cards["USD"], {"bank": "Itaú"})
+        payments.migrate(cards, saved)
+        self.assertEqual(len(saved), 2)
         self.assertEqual(payments.selected("BRL", {"bank": "Itaú"})["bank"], "")
         self.assertEqual(payments.selected("BRL", {"brand": "JCB"})["brand"], "Mastercard")
 
@@ -270,13 +277,74 @@ class SelectionTest(CatalogCase):
         self.assertEqual((cost.status, cost.display), ("subtotal", "90.00"))
 
     def test_choice_keeps_what_is_compatible(self):
-        card = payments.choose("BRL", {"bank": "Santander", "spread": "5"}, "brand", "Visa")
+        card = payments.choose("BRL", {"bank": "Santander"}, "brand", "Visa")
         self.assertEqual(card, {"country": "BR", "brand": "Visa", "bank": "Santander"})
         self.assertNotIn("bank", payments.choose("BRL", NUBANK, "brand", "Visa"))
         portugal = payments.choose("EUR", {}, "country", "PT")
         self.assertEqual(portugal, {"country": "PT", "brand": "Mastercard"})
         self.assertNotIn("bank", payments.choose("EUR", {"country": "ES", "bank": "Santander"}, "country", "PT"))
         self.assertEqual(payments.choose("RUB", {}, "bank", "other")["bank"], "other")  # country without data
+
+
+class PreferenceTest(CatalogCase):
+    def test_the_most_specific_choice_wins(self):
+        saved, gold = {}, payments.card_id("BRL", NUBANK)
+        value = lambda *scopes: payments.preference(saved, "update", *scopes)
+        self.assertEqual(gold, "BRL/BR/Mastercard/br.nubank/br.nubank.gold")
+        self.assertEqual(value(gold, "BRL"), ("always", ""))
+        payments.set_preference(saved, "", "update", "click")
+        payments.set_preference(saved, "BRL", "update", "ask")
+        # A card never selected before already follows its currency.
+        self.assertEqual(value(payments.card_id("BRL", INTER), "BRL"), ("ask", "BRL"))
+        self.assertEqual(value(payments.card_id("EUR", {}), "EUR"), ("click", ""))
+        payments.set_preference(saved, gold, "update", "always")
+        self.assertEqual(value(gold, "BRL"), ("always", gold))
+        payments.set_preference(saved, gold, "update", "")  # inherits again
+        self.assertEqual(value(gold, "BRL"), ("ask", "BRL"))
+        saved["BRL"]["update"] = "unknown"
+        self.assertEqual(value(gold, "BRL"), ("click", ""))
+
+    def test_costs_belong_to_one_card(self):
+        gold = payments.card_id("BRL", NUBANK)
+        saved = {gold: {"spread": "9", "rate": "7", "pair": "EUR"}, "BRL": {"fallback": "always"}}
+        total = lambda card, base="USD", **days: payments.card_cost(
+            base, "BRL", "100", 1, 1, 2, 5.0, "ecb", "2026-12-22", card, None, saved, **days)
+        self.assertEqual(total(NUBANK).rows("markup")[0][1], "9")
+        self.assertEqual(total(NUBANK, "EUR").rows("rate")[0][0], "manual")
+        self.assertNotEqual(total(NUBANK).rows("rate")[0][0], "manual")  # typed for purchases in EUR
+        black = NUBANK | {"product": "br.nubank.ultravioleta_black"}
+        self.assertEqual(total(black).rows("markup")[0][1], "3.5")
+        saved[gold]["fallback"] = "wait"
+        reference = lambda card: [r[-1] for r in payments.card_records("USD", "BRL", card, saved)[1]
+                                  if r.startswith("validity")]
+        self.assertEqual([reference(NUBANK), reference(black)], [["0"], ["1"]])
+
+    def test_deadlines_are_independent(self):
+        _, records = payments.card_records("USD", "BRL", NUBANK, {}, 7, 5)
+        self.assertTrue(any(r.startswith("validity\t") and r.endswith("\t5\t0") for r in records))
+        self.assertTrue(any(r.startswith("terms\t") and r.endswith("\t7") for r in records))
+
+    def test_number_of_copies(self):
+        for n in (1, 2, 3):
+            module.catalog().update(self.server(next_release({}, f"2099.01.01-r{n}"))[0], 1)
+        self.assertEqual([p.version for p in module.catalog().backups()][:-1], ["2099.01.01-r2"])
+        module.catalog().update(self.server(next_release({}, "2099.01.01-r4"))[0], 0)
+        self.assertEqual(len(module.catalog().backups()), 1)  # the copy inside the app always stays
+
+    def test_the_amount_goes_to_wise_only_with_permission(self):
+        s = settings.AppSettings(wise_with_tax=True)
+        self.assertEqual([s.shares_amount(False), s.shares_amount(True)], [True, False])
+        s.wise_share = "never"
+        self.assertFalse(s.shares_amount(False) or s.asks_to_share(False))
+        s.wise_share = "ask"
+        self.assertEqual([s.shares_amount(False), s.asks_to_share(False), s.asks_to_share(True)], [False, True, False])
+        s.wise_consent = False
+        self.assertFalse(s.shares_amount(False) or s.asks_to_share(False))
+        s.wise_consent = True
+        self.assertTrue(s.shares_amount(False))
+        settings.SETTINGS_FILE = settings.DATA_DIR / "settings.json"
+        s.save()
+        self.assertTrue(settings.AppSettings.load().asks_to_share(False))  # asks again in another session
 
 
 if __name__ == "__main__":

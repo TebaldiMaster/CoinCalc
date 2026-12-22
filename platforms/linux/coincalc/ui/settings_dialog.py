@@ -19,6 +19,7 @@ from ..formatting import format_datetime_str
 from ..i18n import LANGUAGES, tr
 from ..logger import log_event, set_persist_logs
 from ..paths import ROOT_DIR
+from ..payments import PREFERENCES, preference, set_preference
 from ..settings import AppSettings
 from ..updater import UpdateCheckResult, check_for_updates
 from .markdown_view import show_markdown_modal
@@ -99,6 +100,12 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._calc_behavior_row.set_selected(1 if self.settings.desktop_calc_behavior == "auto" else 0)
         self._calc_behavior_row.connect("notify::selected", self._on_calc_behavior_changed)
         app_behavior_group.add(self._calc_behavior_row)
+        self._quotes_section = Adw.ExpanderRow(title=tr(lang, "prefs_quotes"))
+        self._tariffs_section = Adw.ExpanderRow(title=tr(lang, "prefs_tariffs"))
+        for section, fill in ((self._quotes_section, self._fill_quotes), (self._tariffs_section, self._fill_tariffs)):
+            section.rows = []
+            fill()
+            app_behavior_group.add(section)
 
         # Group 2: Sources and Charts
         sources_group = Adw.PreferencesGroup(title=tr(lang, "settings_group_sources_charts"))
@@ -139,13 +146,6 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._chart_sync_row.set_selected(0 if self.settings.chart_source_sync == "auto" else 1)
         self._chart_sync_row.connect("notify::selected", self._on_chart_sync_changed)
         sources_group.add(self._chart_sync_row)
-
-        self._catalog_row = Adw.ActionRow(title=tr(lang, "catalog_title"))
-        restore_btn = Gtk.Button(label=tr(lang, "catalog_restore"), valign=Gtk.Align.CENTER)
-        restore_btn.connect("clicked", self._on_restore_catalog)
-        self._catalog_row.add_suffix(restore_btn)
-        self._sync_catalog_row()
-        sources_group.add(self._catalog_row)
 
         # Group 3: Updates and diagnostics
         updates_group = Adw.PreferencesGroup(title=tr(lang, "settings_group_updates_diag"))
@@ -514,6 +514,88 @@ class SettingsDialog(Adw.PreferencesWindow):
         changelog_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
         changelog_row.connect("activated", self._on_open_changelog)
         help_group.add(changelog_row)
+
+    def _menu(self, title, prefix, values, current, choose, subtitle="") -> Adw.ComboRow:
+        lang = self.settings.language
+        row = Adw.ComboRow(title=tr(lang, title), subtitle=subtitle)
+        row.set_model(Gtk.StringList.new([tr(lang, f"{prefix}_{value}") for value in values]))
+        row.set_selected(values.index(current))
+
+        def selected(row, _pspec):
+            choose(values[row.get_selected()])
+            self._emit()
+        row.connect("notify::selected", selected)
+        return row
+
+    def _count(self, title, subtitle, field, upper) -> Adw.SpinRow:
+        lang = self.settings.language
+        adjustment = Gtk.Adjustment(value=getattr(self.settings, field), lower=0, upper=upper, step_increment=1,
+                                    page_increment=1)
+        row = Adw.SpinRow(title=tr(lang, title), subtitle=tr(lang, subtitle), adjustment=adjustment)
+
+        def changed(row, _pspec):
+            setattr(self.settings, field, int(row.get_value()))
+            self._emit()
+        row.connect("notify::value", changed)
+        return row
+
+    def _global_preference(self, key) -> Adw.ComboRow:
+        saved = self.settings.card_prefs
+        return self._menu(f"card_{key}", f"card_{key}", PREFERENCES[key], preference(saved, key)[0],
+                          lambda value: set_preference(saved, "", key, value),
+                          tr(self.settings.language, "card_prefs_sub"))
+
+    def _reset_row(self, fields, keys, fill) -> Adw.ActionRow:
+        lang = self.settings.language
+        row = Adw.ActionRow()
+        button = Gtk.Button(label=tr(lang, "prefs_reset"), valign=Gtk.Align.CENTER)
+
+        def reset(_button):
+            for field in fields:
+                setattr(self.settings, field, getattr(AppSettings, field))
+            for key in keys:
+                set_preference(self.settings.card_prefs, "", key, "")
+            fill()
+            self._emit()
+        button.connect("clicked", reset)
+        row.add_suffix(button)
+        return row
+
+    @staticmethod
+    def _fill(section, rows) -> None:
+        for row in section.rows:
+            section.remove(row)
+        section.rows = rows
+        for row in rows:
+            section.add_row(row)
+
+    def _fill_quotes(self) -> None:
+        s = self.settings
+
+        def share(value):
+            s.wise_share, s.wise_consent = value, None
+        self._fill(self._quotes_section, [
+            self._menu("card_update", "card_update", PREFERENCES["update"], s.rate_update,
+                       lambda value: setattr(s, "rate_update", value)),
+            self._count("quote_days", "business_days_sub", "quote_days", 30),
+            self._global_preference("fallback"),
+            self._menu("wise_share", "wise_share", ("tax", "ask", "never"), s.wise_share, share,
+                       tr(s.language, "wise_share_sub")),
+            self._reset_row(("rate_update", "quote_days", "wise_share"), ("fallback",), self._fill_quotes)])
+
+    def _fill_tariffs(self) -> None:
+        lang = self.settings.language
+        self._catalog_row = Adw.ActionRow(title=tr(lang, "catalog_title"))
+        restore_btn = Gtk.Button(label=tr(lang, "catalog_restore"), valign=Gtk.Align.CENTER)
+        restore_btn.connect("clicked", self._on_restore_catalog)
+        self._catalog_row.add_suffix(restore_btn)
+        self._sync_catalog_row()
+        self._fill(self._tariffs_section, [
+            self._global_preference("update"),
+            self._count("tariff_days", "business_days_sub", "tariff_tolerance_days", 30),
+            self._count("catalog_backups", "catalog_backups_sub", "catalog_backups", 10),
+            self._catalog_row,
+            self._reset_row(("tariff_tolerance_days", "catalog_backups"), ("update",), self._fill_tariffs)])
 
     def _emit(self) -> None:
         self.settings.save()

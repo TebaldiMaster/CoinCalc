@@ -55,8 +55,8 @@ DEFAULT_EXTRA_CURRENCIES = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "USD", "BR
 
 from ..paths import ROOT_DIR
 from ..catalog import catalog
-from ..payments import card_cost, needs_ptax, ptax_key, selected, FALLBACKS, MARKETS
-from .payment_editor import PaymentEditor
+from ..payments import card_cost, card_id, migrate, needs_ptax, preference, ptax_key, selected, MARKETS
+from .payment_editor import PaymentEditor, preference_menu
 
 class CoinCalcWindow(Adw.ApplicationWindow):
     """Main CoinCalc window with multi-column converter, keypad, and chart."""
@@ -86,6 +86,9 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._user_selected_chart_period = False
         self._syncing_header_sources = False
         self._wise_debounce_id: int | None = None
+        self._wise_dialog: Adw.MessageDialog | None = None
+        self._wise_share_used = self.settings.wise_share
+        migrate(self.settings.cards, self.settings.card_prefs)
         self._columns: list[CurrencyColumn] = []
         self._simple_size: tuple[int, int] = (760, 380)
         self._last_error: AppErrorReport | None = None
@@ -417,17 +420,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         if eligible:
             col.card_box.set_label(tr(self.settings.language, "card_costs"))
             col.card_box.set_child(PaymentEditor(self.settings, col.code, self._on_card_changed))
-            while child := col.fallback_box.get_first_child():
-                col.fallback_box.remove(child)
-            title = tr(self.settings.language, "card_fallback")
-            menu = Gtk.DropDown.new_from_strings([tr(self.settings.language, f"card_fallback_{f}") for f in FALLBACKS])
-            menu.set_tooltip_text(title)
-            current = self.settings.cards.get(col.code, {}).get("fallback", "ask")
-            menu.set_selected(FALLBACKS.index(current) if current in FALLBACKS else 0)
-            menu.connect("notify::selected", self._on_fallback_selected, col)
-            col.fallback_menu = menu
-            col.fallback_box.append(Gtk.Label(label=title, xalign=0, wrap=True))
-            col.fallback_box.append(menu)
+            self._sync_fallback(col)
         else:
             col.fallback_box.set_visible(False)
         col.crypto_btn.set_sensitive(not self.pay_mode)
@@ -435,17 +428,25 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         label = tr(self.settings.language, "currency_origin" if origin else "currency_destination")
         col.role_label.set_text(label if col.index == 0 else f"{label} {col.index}")
 
-    def _on_fallback_selected(self, menu, _pspec, col):
-        self.settings.cards.setdefault(col.code, {})["fallback"] = FALLBACKS[menu.get_selected()]
-        self.settings.save()
+    def _sync_fallback(self, col):
+        """What to do without an official rate, for the card in this column."""
+        while child := col.fallback_box.get_first_child():
+            col.fallback_box.remove(child)
+        scopes = (card_id(col.code, self.settings.cards.get(col.code, {})), col.code)
+        col.fallback_box.append(preference_menu(self.settings, "fallback", scopes, self._refresh_editors))
+
+    def _refresh_editors(self):
+        for col in self._columns:
+            if isinstance(editor := col.card_box.get_child(), PaymentEditor):
+                editor.refresh()
+                self._sync_fallback(col)
         self._recalculate_all()
 
     def _on_card_changed(self):
         self._recalculate_all()
-        for col in self._columns:  # another card starts by asking again
+        for col in self._columns:
             if col.card_box.get_visible():
-                if "fallback" not in self.settings.cards.get(col.code, {}) and col.fallback_menu.get_selected():
-                    col.fallback_menu.set_selected(0)
+                self._sync_fallback(col)
         if time.monotonic() - self._ptax_attempt > 60:
             self._refresh_ptax()
 
@@ -473,7 +474,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
         def worker():
             try:
-                if catalog().update(http_get):
+                if catalog().update(http_get, self.settings.catalog_backups):
                     GLib.idle_add(self._on_catalog_changed)
             except Exception as exc:
                 log_event("CATALOG_ERR", str(exc))
@@ -481,10 +482,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         threading.Thread(target=worker, daemon=True).start()
 
     def _on_catalog_changed(self):
-        for col in self._columns:  # another catalog can have other issuers
-            if isinstance(editor := col.card_box.get_child(), PaymentEditor):
-                editor.refresh()
-        self._recalculate_all()
+        self._refresh_editors()  # another catalog can have other issuers
 
     def _on_ptax(self, base, quote):
         stored = self.cache.get_provider(ptax_key(base))
@@ -1042,7 +1040,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             col.set_active(i == idx)
         self._recalculate_all()
 
-        if self.settings.wise_tax_applies(self.pay_mode) and self.settings.wise_share_amount:
+        if self.settings.shares_amount(self.pay_mode) or self.settings.asks_to_share(self.pay_mode):
             if self._wise_debounce_id:
                 GLib.source_remove(self._wise_debounce_id)
             self._wise_debounce_id = GLib.timeout_add(450, self._debounced_wise_refresh)
@@ -1248,12 +1246,14 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 quote = card_cost(active_code, col.code, expression, active_scale, col_scale, decimals,
                                   rate, self._rate_source, self._updated_at,
                                   self.settings.cards.get(col.code, {}), self.cache.get_provider(ptax_key(active_code)),
-                                  self.settings.tariff_tolerance_days)
+                                  self.settings.card_prefs, self.settings.tariff_tolerance_days,
+                                  self.settings.quote_days)
                 if quote:
                     col.card_box.set_label(selected(col.code, self.settings.cards.get(col.code, {}))["brand"])
                     col.fallback_box.set_visible(quote.unofficial)
             if quote and quote.display is None:
-                waiting = self.settings.cards.get(col.code, {}).get("fallback") == "wait"
+                card = card_id(col.code, self.settings.cards.get(col.code, {}))
+                waiting = preference(self.settings.card_prefs, "fallback", card, col.code)[0] == "wait"
                 col.set_value_text("—")
                 col.set_rate_info("")
                 col.set_tax_info(quote.notice(self.settings.language, waiting, self._date_text))
@@ -1343,6 +1343,25 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         src_name = PROVIDER_MAP.get(self.settings.source).name if self.settings.source in PROVIDER_MAP else self.settings.source
         return f"{src_col.get_value_text()} {src_col.code} = {tgt_col.get_value_text()} {tgt_col.code} ({src_name})"
 
+    def _ask_wise_share(self) -> None:
+        """Until there is an answer, the amount is not sent."""
+        if self._wise_dialog:
+            return
+        t = lambda key: tr(self.settings.language, key)
+        dialog = self._wise_dialog = Adw.MessageDialog(
+            transient_for=self, heading=t("wise_ask_title"), body=t("wise_ask_body"))
+        dialog.add_response("no", t("wise_ask_no"))
+        dialog.add_response("yes", t("wise_ask_yes"))
+        dialog.set_close_response("no")
+
+        def answered(_dialog, response):
+            self._wise_dialog = None
+            self.settings.wise_consent = response == "yes"
+            if response == "yes":
+                self.refresh_rates()
+        dialog.connect("response", answered)
+        dialog.present()
+
     def refresh_rates(self) -> bool:
         self._fetch_seq += 1
         seq = self._fetch_seq
@@ -1354,7 +1373,10 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         amt = evaluate_expression(self._columns[active_idx].get_value_text()) if self._columns else 1000.0
         scale = get_scale_factor(base, self._columns[active_idx].scale_name) if self._columns else 1.0
         send_amt = (amt * scale) if (amt is not None and amt > 0) else 1000.0
-        share_amount = self.settings.wise_tax_applies(self.pay_mode) and self.settings.wise_share_amount
+        self._wise_share_used = self.settings.wise_share
+        share_amount = self.settings.shares_amount(self.pay_mode)
+        if self.settings.asks_to_share(self.pay_mode):
+            self._ask_wise_share()
 
         auto_fallback = self.settings.auto_fallback_source
 
@@ -2029,5 +2051,9 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._sync_column_constraints()
         self._update_translations()
         self._sync_mode_ui()
-        self._recalculate_all()
+        self._refresh_editors()
+        # With "ask", the question comes with the next query, not over the settings.
+        if (self.settings.wise_share != self._wise_share_used and self.settings.wise_tax_applies(self.pay_mode)
+                and not self.settings.asks_to_share(self.pay_mode)):
+            self.refresh_rates()
         self._refresh_chart()

@@ -2,7 +2,31 @@
 from gi.repository import Gtk
 from ..i18n import tr
 from ..catalog import catalog
-from ..payments import NETWORKS, BADGES, MARKETS, LANGS, choose, issuers, networks, number, selected
+from ..payments import (NETWORKS, BADGES, MARKETS, LANGS, PREFERENCES, card_id, choose, issuers, networks, number,
+                        preference, selected, set_preference)
+
+
+def preference_menu(settings, key, scopes, changed):
+    """Menu for the first scope. The others are where it can inherit from, before the global one."""
+    lang, saved = settings.language, settings.card_prefs
+    inherited, origin = preference(saved, key, *scopes[1:])
+    name = lambda value: tr(lang, f"card_{key}_{value}")
+    values = ("", *PREFERENCES[key])
+    menu = Gtk.DropDown.new_from_strings(
+        [f"{tr(lang, 'card_inherit')} ({origin or 'Global'}) · {name(inherited)}", *map(name, values[1:])])
+    current = saved.get(scopes[0], {}).get(key)
+    menu.set_selected(values.index(current) if current in values else 0)
+    menu.set_tooltip_text(tr(lang, f"card_{key}"))
+
+    def select(menu, _pspec):
+        set_preference(saved, scopes[0], key, values[menu.get_selected()])
+        settings.save()
+        changed()
+    menu.connect("notify::selected", select)
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+    box.append(Gtk.Label(label=tr(lang, f"card_{key}"), xalign=0, wrap=True))
+    box.append(menu)
+    return box
 
 
 class PaymentEditor(Gtk.Box):
@@ -11,6 +35,7 @@ class PaymentEditor(Gtk.Box):
         self.settings = settings
         self.code = code
         self.changed = changed
+        self.prefs_open = False
         self.refresh()
 
     def refresh(self):
@@ -23,6 +48,8 @@ class PaymentEditor(Gtk.Box):
         p = s.cards.setdefault(code, {})
         card = selected(code, p)
         network, iso, bank = card["brand"], card["country"], card["bank"]
+        card_key = card_id(code, p)
+        typed = s.card_prefs.get(card_key, {})
 
         def change(key, value):
             new = choose(code, p, key, value)
@@ -80,20 +107,37 @@ class PaymentEditor(Gtk.Box):
                 entry.add_css_class("error")
                 return
             entry.remove_css_class("error")
-            p.update(selected(code, p))
-            p[field] = txt
+            own = s.card_prefs.setdefault(card_key, {})
+            own[field] = txt
             if field == "rate":
-                p["pair"] = s.currencies[0]
+                own["pair"] = s.currencies[0]
             s.save()
             self.changed()
         for key in ("rate", "spread", "tax"):
             entry = Gtk.Entry()
             label = t("card_"+key)
             box.append(Gtk.Label(label=label, xalign=0, wrap=True))
-            if key != "rate" or p.get("pair")==s.currencies[0]:
-                entry.set_text(p.get(key, ""))
+            if key != "rate" or typed.get("pair")==s.currencies[0]:
+                entry.set_text(typed.get(key, ""))
             entry.set_placeholder_text(t("card_missing"))
             entry.connect("changed", update, key)
             box.append(entry)
         extra.set_child(box)
         self.append(extra)
+
+        def preference_changed():
+            self.refresh()
+            self.changed()
+        prefs = Gtk.Expander(label=t("card_prefs"), expanded=self.prefs_open)
+        prefs.connect("notify::expanded", lambda w, _: setattr(self, "prefs_open", w.get_expanded()))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        groups = [(f"{code} · {t('card_prefs_all')}", (code,))]
+        if bank not in ("", "other"):
+            name = catalog().products(code, iso, network, bank).get(card["product"])
+            groups.append((" · ".join(filter(None, (bank, name))), (card_key, code)))
+        for title, scopes in groups:
+            box.append(Gtk.Label(label=title, xalign=0, wrap=True, css_classes=["heading"]))
+            for key in PREFERENCES:
+                box.append(preference_menu(s, key, scopes, preference_changed))
+        prefs.set_child(box)
+        self.append(prefs)

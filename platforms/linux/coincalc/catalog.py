@@ -19,7 +19,6 @@ from .paths import ROOT_DIR
 
 BUNDLED = ROOT_DIR / "assets" / "catalog"
 RELEASES = "https://github.com/TebaldiMaster/CoinCalc-Data/releases"
-BACKUPS = 3  # previous downloads kept, besides the one in use and the copy inside the app
 # Terms of the issuer: another version of them needs authorization for each card.
 # Everything else in a rule, like its taxes, follows the newest catalog.
 COMMERCIAL = ("revision", "fx_model", "benefit", "valid_from", "valid_until", "scheduled_revisions")
@@ -174,8 +173,9 @@ class Catalog:
             self.revocations = self.revocations + new
             self._save_state()
 
-    def update(self, http_get) -> bool:
-        """Compares the published index and downloads only the changed files. True if the catalog changed."""
+    def update(self, http_get, backups=3) -> bool:
+        """Compares the published index and downloads only the changed files. True if the catalog changed.
+        `backups` is how many previous downloads stay, besides the one in use and the copy inside the app."""
         with self._lock:
             latest = f"{RELEASES}/latest/download"
             content = {"manifest": http_get(f"{latest}/manifest.json"),
@@ -188,7 +188,7 @@ class Catalog:
             folder = f"{RELEASES}/download/data-v{package.version}"
             if not self._fill(package, lambda key: http_get(f"{folder}/{key.replace('/', '-')}.json")):
                 return False
-            previous = [p for p in self._packages if p.digest != package.digest and self._fill(p)][:BACKUPS]
+            previous = [p for p in self._packages if p.digest != package.digest and self._fill(p)][:backups]
             self._activate(package, [package, *previous])
             self._highest = package
             self._keep_revocations()

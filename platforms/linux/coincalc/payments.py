@@ -15,8 +15,10 @@ BADGES = ("●●", "VISA", "AMEX", "UP", "JCB", "DISC", "DC", "ELO")
 LANGS = ("pt_BR", "en", "es", "de", "fr", "ja")
 
 
-# Values typed for one card. They do not follow the selection to another one.
-MANUAL = ("tax", "spread", "rate", "pair", "fallback")
+# What a currency or a card can change. The first value is the default.
+PREFERENCES = {"update": ("always", "click", "ask"), "fallback": FALLBACKS}
+# Values typed for one card.
+MANUAL = ("tax", "spread", "rate", "pair")
 # Products saved before the catalog.
 OLD_PRODUCTS = {"nu": "br.nubank.gold", "sapphire": "us.chase.sapphire_preferred"}
 
@@ -57,8 +59,7 @@ def selected(code, prefs):
     if network not in available:
         card["brand"] = NETWORKS[0] if NETWORKS[0] in available else available[0]
     if bank not in ("", "other") and (network not in available or bank not in issuers(code, iso, network)):
-        # Typed costs still apply to a card that is not in the list.
-        bank = "other" if any(prefs.get(key) for key in ("tax", "spread", "rate")) else ""
+        bank = ""
     card["bank"] = bank
     product = OLD_PRODUCTS.get(prefs.get("product"), prefs.get("product"))
     card["product"] = product if product in catalog().products(code, iso, card["brand"], bank) else ""
@@ -67,10 +68,46 @@ def selected(code, prefs):
 
 def choose(code, prefs, key, value):
     """The preferences after this choice, with what is still compatible."""
-    card = {k: v for k, v in selected(code, prefs).items() if k not in MANUAL} | {key: value}
+    card = selected(code, prefs) | {key: value}
     if key == "country" and card["bank"] != "other":  # another country has other issuers, even with the same name
         card["bank"] = ""
     return {k: v for k, v in selected(code, card).items() if v}
+
+
+def card_id(code, prefs):
+    """Stable key of the selected card, for what the user saved about it."""
+    card = selected(code, prefs)
+    issuer = next((rule["issuer_id"] for network, bank, rule in catalog().cards(code, card["country"])
+                   if (network, bank) == (card["brand"], card["bank"])), card["bank"])
+    return "/".join((code, card["country"], card["brand"], issuer, card["product"]))
+
+
+def preference(saved, key, *scopes):
+    """The value of the most specific scope that has one, and that scope. "" is the global one."""
+    for scope in (*scopes, ""):
+        if (value := saved.get(scope, {}).get(key)) in PREFERENCES[key]:
+            return value, scope
+    return PREFERENCES[key][0], ""
+
+
+def set_preference(saved, scope, key, value):
+    """An empty value inherits again."""
+    saved.setdefault(scope, {})[key] = value
+    if not value:
+        del saved[scope][key]
+
+
+def migrate(cards, saved):
+    """What was typed for a card was saved with the selection. Moves it to the key of that card."""
+    for code, card in cards.items():
+        old = {key: value for key in (*MANUAL, "fallback") if (value := card.pop(key, ""))}
+        if old.get("fallback") == "ask":  # it was the default, not a choice
+            del old["fallback"]
+        if not old:
+            continue
+        if any(key in old for key in ("tax", "spread", "rate")) and card.get("bank") and not selected(code, card)["bank"]:
+            card["bank"] = "other"  # typed costs still apply to a card that is not in the list
+        saved[card_id(code, card)] = old
 
 
 def number(text, limit=1e12):
@@ -160,15 +197,18 @@ class Cost:
             t("card_updated"), t("card_privacy"))))
 
 
-def card_records(base, code, prefs, tolerance=3):
-    """The selected card in the catalog: its rules, and the lines that describe its costs to the core."""
+def card_records(base, code, prefs, saved={}, tolerance=3, quote_days=3):
+    """The selected card in the catalog: its rules, and the lines that describe its costs to the core.
+    `saved` has the preferences and the typed costs of each card."""
     prefs = selected(code, prefs)
     iso = prefs["country"]
     rules = catalog().rules(code, iso, prefs["brand"], prefs["bank"], prefs["product"])
-    known = lambda key: "" if (value := number(prefs.get(key), 1000)) is None else value
+    card = card_id(code, prefs)
+    known = lambda key: "" if (value := number(saved.get(card, {}).get(key), 1000)) is None else value
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M")
-    allowed = int(prefs.get("fallback") in ("once", "always"))
-    result = run(15, "\t".join(map(str, (base, code, iso, now, tolerance, known("spread"), known("tax"), allowed))),
+    allowed = int(preference(saved, "fallback", card, code)[0] in ("once", "always"))
+    result = run(15, "\t".join(map(str, (
+        base, code, iso, now, tolerance, quote_days, known("spread"), known("tax"), allowed))),
                  catalog().purchase_data(rules[0] if rules else None, iso))
     return rules, result.split("\n") if result else []
 
@@ -188,9 +228,9 @@ def needs_ptax(base, cards, codes):
 
 
 def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, source, date, prefs, ptax=None,
-              tolerance=3):
-    """`ptax` is the stored official quote, as saved in the rate cache.
-    `tolerance` is in business days, for a card tariff that could not be confirmed again."""
+              saved={}, tolerance=3, quote_days=3):
+    """`ptax` is the stored official quote, as saved in the rate cache, and is valid for `quote_days`.
+    `tolerance` is for a card tariff that could not be confirmed again. Both are in business days."""
     if base not in MARKETS or code not in MARKETS:
         return None
     records = []
@@ -198,8 +238,9 @@ def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, so
     prefs = selected(code, prefs)
     bank = prefs["bank"]
     if base != code:
-        rules, records = card_records(base, code, prefs, tolerance)
-        custom = number(prefs.get("rate")) if prefs.get("pair") == base else None
+        rules, records = card_records(base, code, prefs, saved, tolerance, quote_days)
+        typed = saved.get(card_id(code, prefs), {})
+        custom = number(typed.get("rate")) if typed.get("pair") == base else None
         if custom:
             records.append(f"rate\tmanual\t\t{base}\t{code}\t{custom}\t")
         if ptax and _uses_ptax(records):

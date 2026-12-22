@@ -50,7 +50,12 @@ class AppSettings:
     source_view: str = "fiat"      # fiat | crypto (UI toggle only; both run simultaneously)
     cards: dict[str, dict[str, str]] = field(default_factory=dict)
     wise_with_tax: bool = False
-    wise_share_amount: bool = True       # send the typed amount to Wise, only while its tax option applies
+    card_prefs: dict[str, dict[str, str]] = field(default_factory=dict)  # "" (every card), currency or card ID
+    wise_share: str = "tax"              # tax | ask | never: send the typed amount, only while its tax option applies
+    wise_consent = None                  # answer to "ask", not saved: valid until the app closes
+    rate_update: str = "always"          # always | click | ask
+    quote_days: int = 3                  # business days that a stored official quote is valid
+    catalog_backups: int = 3             # previous catalogs, besides the one in use and the copy inside the app
     keypad_visible: bool = False
     chart_period: str = "year"     # hour | day | week | 15d | month | 3m | 6m | year | decade | 15y | 20y | 30y | custom
     chart_custom_start: str = ""   # YYYY-MM-DD
@@ -94,6 +99,12 @@ class AppSettings:
             obj.currencies = obj.currencies[:4]
             obj.decimals = max(2, min(10, int(obj.decimals)))
             obj.tariff_tolerance_days = max(0, min(30, int(obj.tariff_tolerance_days)))
+            obj.quote_days = max(0, min(30, int(obj.quote_days)))
+            obj.catalog_backups = max(0, min(10, int(obj.catalog_backups)))
+            if obj.wise_share not in ("tax", "ask", "never"):
+                obj.wise_share = "ask"
+            if obj.rate_update not in ("always", "click", "ask"):
+                obj.rate_update = "always"
             obj.zoom_percent = max(75, min(150, int(obj.zoom_percent)))
             if obj.currency_display_mode not in ("code", "code_name", "name"):
                 obj.currency_display_mode = "code_name"
@@ -113,7 +124,7 @@ class AppSettings:
                 obj.date_format = "auto"
             if obj.time_format not in ("auto", "24h", "12h"):
                 obj.time_format = "auto"
-            for card in obj.cards.values():
+            for card in (*obj.cards.values(), *obj.card_prefs.values()):
                 if card.get("fallback") == "once":  # valid until the app closes
                     del card["fallback"]
             if obj.active_column >= len(obj.currencies):
@@ -126,6 +137,13 @@ class AppSettings:
         """Wise deductions exist only for a fiat exchange with Wise selected."""
         return (self.wise_with_tax and not paying and self.source == "wise" and self.source_view != "crypto"
                 and not any(is_crypto(code) for code in self.currencies))
+
+    def shares_amount(self, paying: bool) -> bool:
+        return self.wise_tax_applies(paying) and (
+            self.wise_share == "tax" or self.wise_share == "ask" and self.wise_consent is True)
+
+    def asks_to_share(self, paying: bool) -> bool:
+        return self.wise_tax_applies(paying) and self.wise_share == "ask" and self.wise_consent is None
 
     def save(self) -> None:
         DATA_DIR.mkdir(parents=True, exist_ok=True)
