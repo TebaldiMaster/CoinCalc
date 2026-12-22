@@ -43,7 +43,7 @@ Les versions stables sont recommandées au quotidien. Les versions expérimental
 
 Le tableau inclut des paquets historiques. La distribution officielle de la v0.5.2.1 pour macOS et iOS est en attente. Pour la v0.5.2.1, les pages des versions indiquent les étapes d’installation et les sommes de contrôle SHA-256.
 
-Le noyau partagé en Rust expose l’ABI C versionnée 1.2. Linux utilise GTK et Python, Android Jetpack Compose et Kotlin. Windows, macOS et iOS utilisent Flutter et Dart. La v0.5.3 est en développement et ajoute les modes Change et Payer, avec un catalogue des tarifs de cartes. [Politique de confidentialité (en anglais)](privacy.md). [Branches de développement et structure du dépôt](../docs/repository-layout.md).
+Le noyau partagé en Rust expose l’ABI C versionnée 1.2. Linux utilise GTK et Python, Android Jetpack Compose et Kotlin. Windows, macOS et iOS utilisent Flutter et Dart. La v0.5.3 est en développement et ajoute les modes Change et Payer, avec un catalogue des tarifs de cartes. [Politique de confidentialité](privacy.fr.md). [Branches de développement et structure du dépôt](../docs/repository-layout.md).
 
 ## Fonctionnalités
 

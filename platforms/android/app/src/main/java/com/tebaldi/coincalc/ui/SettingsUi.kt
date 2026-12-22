@@ -90,6 +90,7 @@ fun SettingsScreenDialog(
     var showAbout by remember { mutableStateOf(false) }
     var showChangelog by remember { mutableStateOf(false) }
     var showLicense by remember { mutableStateOf(false) }
+    var showPrivacy by remember { mutableStateOf(false) }
     var showReleaseChanges by remember { mutableStateOf<ReleaseUpdateInfo?>(null) }
     val focusManager = LocalFocusManager.current
     var feedbackExpanded by remember { mutableStateOf(false) }
@@ -861,6 +862,11 @@ fun SettingsScreenDialog(
                                     )
                                     HorizontalDivider()
                                     ListItem(
+                                        headlineContent = { Text(tr(lang, "privacy")) },
+                                        modifier = Modifier.clickable { showPrivacy = true },
+                                    )
+                                    HorizontalDivider()
+                                    ListItem(
                                         headlineContent = { Text(tr(lang, "changelog")) },
                                         modifier = Modifier.clickable { showChangelog = true },
                                     )
@@ -1004,6 +1010,25 @@ fun SettingsScreenDialog(
             title = { Text(tr(lang, "license")) },
             text = { Text("MIT License\n\nCopyright (c) 2026 Tebaldi (TebaldiMaster)\nPermission is hereby granted, free of charge, to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software under the MIT License.") },
             confirmButton = { TextButton(onClick = { showLicense = false }) { Text("OK") } },
+        )
+    }
+
+    if (showPrivacy) {
+        val assets = LocalContext.current.assets
+        val policy = remember(lang) {
+            val name = if (lang == "en") "privacy.md" else "privacy.${lang.replace('_', '-')}.md"
+            assets.open("privacy/$name").use { it.readBytes().decodeToString() }
+        }
+        AlertDialog(
+            onDismissRequest = { showPrivacy = false },
+            containerColor = opaqueCard,
+            title = { Text(tr(lang, "privacy")) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    MarkdownBlockView(policy)
+                }
+            },
+            confirmButton = { TextButton(onClick = { showPrivacy = false }) { Text("OK") } },
         )
     }
 

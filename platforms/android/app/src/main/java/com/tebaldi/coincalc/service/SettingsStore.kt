@@ -48,6 +48,7 @@ fun errorSubjectLine(code: String): String {
 fun sanitizeLogText(text: String): String =
     text.replace(Regex("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]"), "")
         .replace(Regex("/data/user/[0-9]+/[^\\s/]+"), "/data/app/[redacted]")
+        .replace(Regex("(?<=sendAmount=)[^&\\s]+"), "[redacted]")
 
 data class AndroidAppSettings(
     val language: String = "pt_BR",

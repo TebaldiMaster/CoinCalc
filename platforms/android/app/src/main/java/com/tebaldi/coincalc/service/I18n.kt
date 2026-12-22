@@ -83,6 +83,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "updates_available" to "Nova versão disponível:",
         "updates_error" to "Erro ao verificar atualizações.",
         "license" to "Licença",
+        "privacy" to "Política de privacidade",
         "changelog" to "Histórico de versões (Changelog)",
         "error_title" to "Ocorreu um erro",
         "report_error" to "Reportar erro",
@@ -386,6 +387,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "updates_available" to "New version available:",
         "updates_error" to "Could not check for updates.",
         "license" to "License",
+        "privacy" to "Privacy policy",
         "changelog" to "Changelog",
         "error_title" to "An error occurred",
         "report_error" to "Report error",
@@ -689,6 +691,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "updates_available" to "Nueva versión disponible:",
         "updates_error" to "No se pudieron comprobar las actualizaciones.",
         "license" to "Licencia",
+        "privacy" to "Política de privacidad",
         "changelog" to "Historial de cambios",
         "error_title" to "Ocurrió un error",
         "report_error" to "Reportar error",
@@ -992,6 +995,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "updates_available" to "Neue Version verfügbar:",
         "updates_error" to "Updateprüfung fehlgeschlagen.",
         "license" to "Lizenz",
+        "privacy" to "Datenschutzerklärung",
         "changelog" to "Änderungsprotokoll",
         "error_title" to "Ein Fehler ist aufgetreten",
         "report_error" to "Fehler melden",
@@ -1295,6 +1299,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "updates_available" to "Nouvelle version disponible :",
         "updates_error" to "Impossible de vérifier les mises à jour.",
         "license" to "Licence",
+        "privacy" to "Politique de confidentialité",
         "changelog" to "Journal des modifications",
         "error_title" to "Une erreur est survenue",
         "report_error" to "Signaler l'erreur",
@@ -1598,6 +1603,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "updates_available" to "新しいバージョンがあります:",
         "updates_error" to "アップデートの確認に失敗しました。",
         "license" to "ライセンス",
+        "privacy" to "プライバシーポリシー",
         "changelog" to "変更履歴 (Changelog)",
         "error_title" to "エラーが発生しました",
         "report_error" to "エラーを報告",
@@ -1837,7 +1843,24 @@ fun trChangelogText(lang: String): String = when (lang) {
     "pt_BR" -> """
 > **Avisos (Limites Inevitáveis do Sistema):** No Android (APK fora da Google Play), as atualizações exigem permissão de fontes desconhecidas e confirmação no instalador do sistema; no iOS/macOS e Windows portátil abrem o [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-## [v0.5.3] - 2026-12-18
+## [v0.5.3] - Não lançada
+
+### Novidades
+
+- **Modos Câmbio e Pagar:** Pagar estima uma compra no exterior com o cartão escolhido em cada moeda. O total tem um **?** que lista a cotação, o acréscimo do emissor, os impostos, os benefícios, as fontes, as datas e o que estiver faltando.
+- **Catálogo de tarifas de cartões:** cobre 62 mercados e 38 moedas, vem dentro do app e funciona sem internet. Quando a tarifa é desconhecida, o app mostra um subtotal e aceita os seus valores.
+- **Preferências de atualização:** escolha quando atualizar as cotações e as tarifas, para todos os cartões, para uma moeda ou para um cartão. É possível revisar, cancelar e restaurar uma cópia anterior do catálogo.
+- **Privacidade da Wise:** o valor digitado só é enviado à Wise em Câmbio com **Com imposto** marcado. Você pode pedir uma pergunta antes do envio ou nunca enviar.
+- **Política de privacidade** no app, abaixo da licença, em seis idiomas.
+
+### Melhorias e correções
+
+- A Wise não é mais usada como fonte alternativa automática.
+- As taxas da Wise mostram só os impostos que a Wise diz cobrar, e incluem o imposto que a cotação dela omite em AED, INR, MXN e PHP.
+- Quando uma fonte falha, o app diz qual foi e por quê, e oferece tentar de novo, usar o último dado válido ou continuar offline.
+- O cálculo de todas as plataformas é feito no núcleo Rust compartilhado (ABI C 1.2).
+
+## [v0.5.2.1] - 2026-12-18
 ### Reestruturação técnica
 - O núcleo compartilhado em Rust expõe a ABI C versionada 1.1. O Linux usa GTK e Python, o Android usa Jetpack Compose e Kotlin, e Windows, macOS e iOS usam Flutter e Dart. Os controles Câmbio e Pagar estão previstos para a v0.5.3.
 - O atualizador verifica sistema operacional, canal e pacote compatível. Por padrão, procura versões estáveis. As notas da release abrem um formulário de feedback com plataforma, versão, revisão e commit do pacote preenchidos.
@@ -1859,7 +1882,24 @@ fun trChangelogText(lang: String): String = when (lang) {
     "es" -> """
 > **Avisos (Límites del Sistema):** En Android (APK), las actualizaciones requieren permiso de orígenes desconocidos e instalador del sistema; en iOS/macOS y Windows portátil abren [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-## [v0.5.3] - 2026-12-18
+## [v0.5.3] - Sin publicar
+
+### Novedades
+
+- **Modos Cambio y Pagar:** Pagar estima una compra en el extranjero con la tarjeta elegida en cada moneda. El total tiene un **?** que detalla la cotización, el recargo del emisor, los impuestos, los beneficios, las fuentes, las fechas y lo que falte.
+- **Catálogo de tarifas de tarjetas:** cubre 62 mercados y 38 monedas, viene dentro de la app y funciona sin conexión. Si no se conoce una tarifa, la app muestra un subtotal y acepta tus propios valores.
+- **Preferencias de actualización:** elige cuándo actualizar las cotizaciones y las tarifas, para todas las tarjetas, una moneda o una sola tarjeta. Puedes revisar, cancelar y restaurar una copia anterior del catálogo.
+- **Privacidad de Wise:** el importe que escribes solo se envía a Wise en Cambio con **Con impuesto** activado. Puedes pedir que la app pregunte antes o no enviarlo nunca.
+- **Política de privacidad** en la app, debajo de la licencia, en seis idiomas.
+
+### Mejoras y correcciones
+
+- Wise ya no se usa como fuente alternativa automática.
+- Las tarifas de Wise muestran solo los impuestos que Wise dice cobrar e incluyen el impuesto que su cotización omite en AED, INR, MXN y PHP.
+- Cuando falla una fuente, la app indica cuál y por qué, y ofrece reintentar, usar el último dato válido o seguir sin conexión.
+- El cálculo de todas las plataformas se hace en el núcleo compartido en Rust (ABI C 1.2).
+
+## [v0.5.2.1] - 2026-12-18
 ### Migración técnica
 - El núcleo compartido en Rust expone la ABI C 1.1 versionada. Linux usa GTK y Python, Android usa Jetpack Compose y Kotlin, y Windows, macOS e iOS usan Flutter y Dart. Los controles de cambio y pago están previstos para la v0.5.3.
 - La comprobación de actualizaciones filtra por sistema operativo, canal y paquete compatible. De forma predeterminada, busca versiones estables. Las notas de la versión abren un formulario con la plataforma, la versión, la revisión y el commit del paquete.
@@ -1875,7 +1915,24 @@ fun trChangelogText(lang: String): String = when (lang) {
     "de" -> """
 > **Warnhinweise (Systemgrenzen):** Unter Android (APK) erfordern Updates die Berechtigung für unbekannte Quellen und das System-Installationsprogramm; auf iOS/macOS & Windows Portable öffnen sich [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-## [v0.5.3] - 2026-12-18
+## [v0.5.3] - Unveröffentlicht
+
+### Neue Funktionen
+
+- **Modi Wechseln und Zahlen:** Zahlen schätzt einen Kauf im Ausland mit der in jeder Währung gewählten Karte. Das **?** neben der Summe zeigt Kurs, Aufschlag des Kartenanbieters, Steuern, Vorteile, Quellen, Daten und fehlende Angaben.
+- **Katalog der Kartentarife:** umfasst 62 Märkte und 38 Währungen, ist in der App enthalten und funktioniert offline. Ist ein Tarif unbekannt, zeigt die App eine Zwischensumme und nimmt eigene Werte an.
+- **Aktualisierungseinstellungen:** Du legst fest, wann Kurse und Kartentarife aktualisiert werden, für alle Karten, eine Währung oder eine einzelne Karte. Du kannst prüfen, abbrechen und eine frühere Kopie des Katalogs wiederherstellen.
+- **Datenschutz bei Wise:** Der eingegebene Betrag wird nur im Modus Wechseln mit aktivierter Option **Mit Gebühr/Steuer** an Wise gesendet. Du kannst vorher gefragt werden oder das Senden ganz ausschließen.
+- **Datenschutzerklärung** in der App, unter der Lizenz, in sechs Sprachen.
+
+### Verbesserungen und Korrekturen
+
+- Wise wird nicht mehr automatisch als Ersatzquelle verwendet.
+- Die Wise-Gebühren zeigen nur Steuern, die Wise nach eigenen Angaben erhebt, und enthalten die Steuer, die im Wise-Kurs für AED, INR, MXN und PHP fehlt.
+- Fällt eine Quelle aus, nennt die App Quelle und Grund und bietet an, es erneut zu versuchen, die letzten gültigen Daten zu verwenden oder offline fortzufahren.
+- Die Berechnung läuft auf allen Plattformen im gemeinsamen Rust-Kern (C-ABI 1.2).
+
+## [v0.5.2.1] - 2026-12-18
 ### Technische Umstellung
 - Der gemeinsame Rust-Kern stellt die versionierte C-ABI 1.1 bereit. Linux nutzt GTK und Python, Android Jetpack Compose und Kotlin. Windows, macOS und iOS nutzen Flutter und Dart. Die Bedienelemente für Umtausch und Zahlung sind für v0.5.3 vorgesehen.
 - Die Update-Suche prüft Betriebssystem, Kanal und Paketkompatibilität. Standardmäßig sucht sie nach stabilen Versionen. Die Release-Hinweise öffnen ein Formular mit vorausgefüllter Plattform, Version, Revision und Commit des Pakets.
@@ -1891,7 +1948,24 @@ fun trChangelogText(lang: String): String = when (lang) {
     "fr" -> """
 > **Avertissements (Limites OS) :** Sur Android (APK), les mises à jour exigent l'autorisation de sources inconnues et l'installeur système ; sur iOS/macOS et Windows portable, elles ouvrent [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-## [v0.5.3] - 2026-12-18
+## [v0.5.3] - Non publiée
+
+### Nouveautés
+
+- **Modes Change et Payer :** Payer estime un achat à l’étranger avec la carte choisie pour chaque devise. Le **?** du total détaille le cours, la majoration de l’émetteur, les taxes, les avantages, les sources, les dates et ce qui manque.
+- **Catalogue des tarifs de cartes :** il couvre 62 marchés et 38 devises, est inclus dans l’application et fonctionne hors ligne. Si un tarif est inconnu, l’application affiche un sous-total et accepte vos propres valeurs.
+- **Préférences de mise à jour :** choisissez quand actualiser les cours et les tarifs, pour toutes les cartes, une devise ou une seule carte. Vous pouvez vérifier, annuler et restaurer une copie antérieure du catalogue.
+- **Confidentialité avec Wise :** le montant saisi n’est envoyé à Wise qu’en mode Change avec **Avec frais/taxes** activé. Vous pouvez demander une confirmation avant l’envoi ou ne jamais l’envoyer.
+- **Politique de confidentialité** dans l’application, sous la licence, en six langues.
+
+### Améliorations et corrections
+
+- Wise n’est plus utilisé comme source de secours automatique.
+- Les frais Wise n’affichent que les taxes que Wise déclare prélever et incluent la taxe absente de son cours pour AED, INR, MXN et PHP.
+- Lorsqu’une source échoue, l’application indique laquelle et pourquoi, et propose de réessayer, d’utiliser les dernières données valides ou de continuer hors ligne.
+- Le calcul de toutes les plateformes est effectué par le noyau Rust partagé (ABI C 1.2).
+
+## [v0.5.2.1] - 2026-12-18
 ### Migration technique
 - Le noyau partagé en Rust expose l’ABI C versionnée 1.1. Linux utilise GTK et Python, Android Jetpack Compose et Kotlin. Windows, macOS et iOS utilisent Flutter et Dart. Les commandes de change et de paiement sont prévues pour la v0.5.3.
 - La recherche de mises à jour filtre selon le système, le canal et la compatibilité du paquet. Par défaut, elle recherche les versions stables. Les notes ouvrent un formulaire prérempli avec la plateforme, la version, la révision et le commit du paquet.
@@ -1907,7 +1981,24 @@ fun trChangelogText(lang: String): String = when (lang) {
     "ja" -> """
 > **注意事項（OS上の制約）:** Android (APK) の更新には提供元不明アプリの許可とシステムインストーラーの確認が必要です。iOS / macOS / ポータブル版 Windows では [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases) を開きます。
 
-## [v0.5.3] - 2026-12-18
+## [v0.5.3] - 未リリース
+
+### 新機能
+
+- **両替モードと支払いモード:** 支払いモードでは、通貨ごとに選んだカードで海外での買い物の金額を見積もります。合計の **?** で、レート、カード会社の上乗せ手数料、税金、特典、情報源、日付、不足している項目を確認できます。
+- **カード手数料カタログ:** 62市場・38通貨に対応し、アプリに同梱されているためオフラインでも使えます。手数料が不明な場合は小計を表示し、自分で値を入力できます。
+- **更新の設定:** レートとカード手数料をいつ更新するかを、全カード、通貨、カードごとに選べます。内容の確認、キャンセル、以前のカタログの復元もできます。
+- **Wiseのプライバシー:** 入力した金額がWiseに送信されるのは、両替モードで「手数料・税込み」がオンの場合だけです。送信前に確認するか、送信しない設定にもできます。
+- **プライバシーポリシー** をアプリ内のライセンスの下に追加しました（6言語）。
+
+### 改善と修正
+
+- Wiseを自動の代替取得元として使わなくなりました。
+- Wiseの手数料には、Wiseが徴収すると説明している税金だけを表示します。AED、INR、MXN、PHPでは、見積もりに含まれない税金も加算します。
+- 取得に失敗した場合は、取得元と理由を表示し、再試行、最後の有効なデータの使用、オフラインでの継続を選べます。
+- すべてのプラットフォームの計算を、共有Rustコア（C ABI 1.2）で行います。
+
+## [v0.5.2.1] - 2026-12-18
 ### 技術基盤の移行
 - 共有Rustコアはバージョン管理されたC ABI 1.1を提供します。LinuxはGTKとPython、AndroidはJetpack ComposeとKotlin、Windows、macOS、iOSはFlutterとDartを使用します。両替と支払いの画面操作はv0.5.3で追加予定です。
 - 更新確認では、OS、チャンネル、パッケージの互換性を確認します。既定では安定版を検索します。リリースノートから、プラットフォーム、バージョン、リビジョン、ビルドのコミットが入力済みの報告フォームを開けます。
@@ -1923,7 +2014,24 @@ fun trChangelogText(lang: String): String = when (lang) {
     else -> """
 > **Warnings (OS Constraints):** On Android (APK), updates require unknown-sources permission and system installer confirmation; on iOS/macOS and portable Windows they open [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-## [v0.5.3] - 2026-12-18
+## [v0.5.3] - Unreleased
+
+### Features
+
+- **Exchange and Pay modes:** Pay estimates a purchase abroad for the card chosen in each currency. The total has a **?** that lists the quote, the issuer's markup, taxes, benefits, sources, dates, and anything that is missing.
+- **Card tariff catalog:** covers 62 markets and 38 currencies, comes inside the app, and works offline. Where a tariff is unknown, the app shows a subtotal and accepts your own values.
+- **Update preferences:** choose when to update quotes and card tariffs, for every card, a currency, or one card. You can review, cancel, and restore an earlier copy of the catalog.
+- **Wise privacy:** the amount you type is sent to Wise only in Exchange with **With tax** on. You can ask to be prompted first or never send it.
+- **Privacy policy** in the app, below the license, in six languages.
+
+### Improvements and fixes
+
+- Wise is no longer used as an automatic fallback source.
+- Wise fees now show only taxes that Wise says it charges, and include the tax that its quote leaves out for AED, INR, MXN, and PHP.
+- When a source fails, the app says which one and why, and offers to retry, use the last valid data, or continue offline.
+- The calculation for all platforms runs in the shared Rust core (C ABI 1.2).
+
+## [v0.5.2.1] - 2026-12-18
 ### Technical migration
 - The shared Rust core exposes versioned C ABI 1.1. Linux uses GTK and Python, Android uses Jetpack Compose and Kotlin, and Windows, macOS and iOS use Flutter and Dart. The exchange and payment controls are planned for v0.5.3.
 - The release checker filters by operating system, channel and compatible package. Stable releases are checked by default. Release notes open a feedback form with the platform, version, revision and build commit already filled in.

@@ -10,7 +10,7 @@ id=com.tebaldi.coincalc.check
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-(cd "$root" && git ls-files -z platforms/android core | tar --null -T - -c) | tar -x -C "$work"
+(cd "$root" && git ls-files -z platforms/android core docs | tar --null -T - -c) | tar -x -C "$work"
 openssl genpkey -algorithm ed25519 -out "$work/key.pem"
 python3 - "$work" "$id" <<'PY'
 import base64, hashlib, json, re, subprocess, sys

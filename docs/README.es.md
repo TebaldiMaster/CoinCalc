@@ -43,7 +43,7 @@ Las versiones estables se recomiendan para el uso diario. Las experimentales apa
 
 La tabla incluye paquetes históricos. La distribución oficial de la v0.5.2.1 para macOS e iOS está pendiente. Para la v0.5.2.1, consulta las instrucciones de instalación y las sumas SHA-256 en las páginas de cada versión.
 
-El núcleo compartido en Rust expone la ABI C 1.2 versionada. Linux usa GTK y Python, Android usa Jetpack Compose y Kotlin, y Windows, macOS e iOS usan Flutter y Dart. La v0.5.3 está en desarrollo y añade los modos Cambio y Pagar, con un catálogo de tarifas de tarjetas. [Política de privacidad (en inglés)](privacy.md). [Ramas de desarrollo y estructura del repositorio](../docs/repository-layout.md).
+El núcleo compartido en Rust expone la ABI C 1.2 versionada. Linux usa GTK y Python, Android usa Jetpack Compose y Kotlin, y Windows, macOS e iOS usan Flutter y Dart. La v0.5.3 está en desarrollo y añade los modos Cambio y Pagar, con un catálogo de tarifas de tarjetas. [Política de privacidad](privacy.es.md). [Ramas de desarrollo y estructura del repositorio](../docs/repository-layout.md).
 
 ## Características
 
