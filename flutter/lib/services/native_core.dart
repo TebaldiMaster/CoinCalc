@@ -27,8 +27,8 @@ class NativeCore {
     }
     final version =
         library.lookupFunction<Uint32 Function(), int Function()>('cc_abi_version')();
-    if ((version >> 16) != 1 || (version & 0xffff) < 1) {
-      throw StateError('CoinCalc requires native core ABI 1.1.');
+    if ((version >> 16) != 1 || (version & 0xffff) < 2) {
+      throw StateError('CoinCalc requires native core ABI 1.2.');
     }
     return library.lookupFunction<_RunNative, _RunDart>('cc_v1_run');
   }

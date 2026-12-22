@@ -244,15 +244,18 @@ class _HomeScreenState extends State<HomeScreen> {
         continue;
       }
       final rate = _getPairRate(activeCode, s.currencies[i]);
+      final colScale = getScaleFactor(s.currencies[i], s.columnScales['$i']);
+      // A manual rate must work even without an online one.
+      final quote = _paying ? _cardQuote(i) : null;
+      if (quote != null) {
+        _controllers[i].text = quote.display ?? '—';
+        continue;
+      }
       if (rate == null) {
         _controllers[i].text = '—';
         continue;
       }
-      final colScale = getScaleFactor(s.currencies[i], s.columnScales['$i']);
-      final code = s.currencies[i];
-      var effectiveRate = _paying
-          ? cardQuote(activeCode, code, rate, s.cards[code] ?? {})?.factor ?? rate
-          : rate;
+      var effectiveRate = rate;
       if (s.source == 'wise' && !_paying && s.wiseWithTax && _wiseFees.containsKey(s.currencies[i]) && activeCode == _baseCurrency) {
         effectiveRate = _wiseFees[s.currencies[i]]!.effectiveRate;
       }
@@ -929,16 +932,31 @@ class _HomeScreenState extends State<HomeScreen> {
 
   bool _paying = false;
 
+  CardQuote? _cardQuote(int idx) {
+    final s = widget.settings;
+    final base = s.currencies.first;
+    final code = s.currencies[idx];
+    return cardQuote(
+        base,
+        code,
+        _controllers.first.text,
+        getScaleFactor(base, s.columnScales['0']),
+        getScaleFactor(code, s.columnScales['$idx']),
+        s.decimals,
+        _getPairRate(base, code),
+        _rateSource.isEmpty ? s.source : _rateSource,
+        _updatedAt,
+        s.cards[code] ?? {});
+  }
+
   Widget _paymentSummary(int idx) {
     final s = widget.settings;
     final code = s.currencies[idx];
-    final base = s.currencies.first;
     final result = _controllers[idx].text;
-    final amount = MathEvaluator.evaluate(_controllers.first.text);
-    final quote = cardQuote(base, code, _getPairRate(base, code), s.cards[code] ?? {});
+    final quote = _cardQuote(idx);
     if (result == '—') return Text(tr(s.language, 'card_missing'));
-    if (amount == null || result.isEmpty || quote == null) return const SizedBox.shrink();
-    final label = tr(s.language, quote.partial ? 'card_partial' : 'card_total');
+    if (result.isEmpty || quote?.display == null) return const SizedBox.shrink();
+    final label = tr(s.language, quote!.partial ? 'card_partial' : 'card_total');
     final total = '$label · $result $code';
     final title = tr(s.language, 'card_costs');
     return Row(children: [
@@ -950,9 +968,7 @@ class _HomeScreenState extends State<HomeScreen> {
           final date = _updatedAt.isEmpty ? tr(s.language, 'card_missing')
               : formatAppDateTime(_updatedAt, s.language, s.dateFormat, s.timeFormat);
           final source = getProvider(_rateSource.isEmpty ? s.source : _rateSource).name;
-          final text = quote.explanation(s.language, code,
-              amount * getScaleFactor(base, s.columnScales['0']),
-              '$source · $date', base, total, s.decimals);
+          final text = quote.explanation(s.language, '$source · $date', total);
           showDialog<void>(context: context, builder: (ctx) => AlertDialog(
             title: Text(title),
             scrollable: true,
