@@ -2,10 +2,12 @@
 
 The Rust core decides what is valid. Files in the local store are named by their SHA-256, and
 replacing `active.json` is what activates a download, so an interruption changes nothing.
+That file also lists the previous downloads, which can be restored.
 """
 
 import json
 import os
+import re
 import threading
 from functools import lru_cache
 from pathlib import Path
@@ -17,6 +19,7 @@ from .paths import ROOT_DIR
 
 BUNDLED = ROOT_DIR / "assets" / "catalog"
 RELEASES = "https://github.com/TebaldiMaster/CoinCalc-Data/releases"
+BACKUPS = 3  # previous downloads kept, besides the one in use and the copy inside the app
 # Terms of the issuer: another version of them needs authorization for each card.
 # Everything else in a rule, like its taxes, follows the newest catalog.
 COMMERCIAL = ("revision", "fx_model", "benefit", "valid_from", "valid_until", "scheduled_revisions")
@@ -25,8 +28,9 @@ OLD_PRODUCTS = {"nu": ("br.nubank.gold", "br.nubank.platinum_comum"), "sapphire"
 
 
 class _Package:
-    def __init__(self, version="", digest="", files=None):
+    def __init__(self, version="", digest="", files=None, content=None):
         self.version, self.digest = version, digest
+        self.content = content or {}  # the manifest and its signatures, as published
         self.files = files or {}  # key -> (sha256, bytes, version of the last change)
         self.texts: dict[str, str] = {}
         self._parsed: dict = {}
@@ -36,6 +40,28 @@ class _Package:
             self._parsed[key] = json.loads(self.texts.get(key, "{}"))
         return self._parsed[key]
 
+    def rules(self, rule_ids):
+        return {r["rule_id"]: r for key in self.files if key.startswith("currencies/")
+                for r in self.json(key)["rules"] if r["rule_id"] in rule_ids}
+
+    def terms(self, rule_ids):
+        """These rules, as they are stored for the cards that use them."""
+        return {i: {"version": self.files[f"currencies/{rule['billing_currency']}"][2], "rule": rule}
+                for i, rule in self.rules(rule_ids).items()}
+
+    @property
+    def date(self) -> str:
+        return json.loads(self.content["manifest"])["generated_at"]
+
+    @property
+    def bundled(self) -> bool:
+        return "signatures" not in self.content
+
+
+def _newer(version, other):
+    numbers = lambda text: [int(n) for n in re.findall(r"\d+", text)]
+    return numbers(version) > numbers(other)
+
 
 def _accept(origin, installed, package):
     result = run(13, origin, installed.version, installed.digest, json.dumps(package))
@@ -43,7 +69,7 @@ def _accept(origin, installed, package):
     if status != "accepted":
         log_event("CATALOG_REJECTED", f"{origin}: {head[0]}")
         return None
-    return _Package(*head, {key: (sha, int(size), version) for _, key, sha, size, version in files})
+    return _Package(*head, {key: (sha, int(size), version) for _, key, sha, size, version in files}, package)
 
 
 def _write(path: Path, text: str) -> None:
@@ -81,18 +107,27 @@ class Catalog:
         self.revocations: list[dict] = state.get("revocations", [])
 
         self.current = _Package()
-        bundled = _accept("bundled", self.current, {"manifest": _read(BUNDLED / "manifest.json")})
-        if bundled and self._fill(bundled, lambda key: _read(BUNDLED / f"{key}.json")):
-            self.current = bundled
-        active = self._dir / "active.json"
-        if active.exists():
-            # Older than the copy of an updated app: rejected.
-            package = _accept("signed", self.current, _read_json(active))
-            if package and self._fill(package, lambda key: ""):
-                self.current = package
+        self._bundled = _accept("bundled", self.current, {"manifest": _read(BUNDLED / "manifest.json")}) or _Package()
+        if self._fill(self._bundled, lambda key: _read(BUNDLED / f"{key}.json")):
+            self.current = self._bundled
+        else:
+            self._bundled.texts.clear()
+        saved = _read_json(self._dir / "active.json")
+        # Newest first. A package without a trusted signature is dropped.
+        self._packages = [p for content in saved.get("packages", []) if (p := _accept("signed", _Package(), content))]
+        after_app = lambda package: _accept("signed", self._bundled, package.content)
+        # A download must be newer than this one, even while an older copy is in use.
+        self._highest = self._packages[0] if self._packages and after_app(self._packages[0]) else self._bundled
+        self._choice = ""  # digest of the download in use. Empty is the copy inside the app.
+        chosen = next((p for p in self._packages if p.digest == saved.get("use")), None)
+        # An updated app replaces a download that is older than its own copy.
+        if chosen and (saved.get("app") == self._bundled.digest or after_app(chosen)):
+            self._choice = chosen.digest
+            if self._fill(chosen):
+                self.current = chosen
         self._keep_revocations()
 
-    def _fill(self, package, fetch):
+    def _fill(self, package, fetch=lambda key: ""):
         """Reads every file from the current package, the store or `fetch`. False if one is not valid."""
         for key, (sha, size, _) in package.files.items():
             if self.current.files.get(key, ("",))[0] == sha:
@@ -109,11 +144,22 @@ class Catalog:
                 return False
         return True
 
+    def _write_state(self, applied):
+        with self._state_lock:
+            _write(self._dir / "state.json", json.dumps({"applied": applied, "revocations": self.revocations}))
+
+    def _activate(self, package, packages):
+        for key, (sha, *_) in package.files.items() if package is not self._bundled else ():
+            stored = self._dir / "files" / f"{sha}.json"
+            if _read(stored) != package.texts[key]:
+                _write(stored, package.texts[key])
+        _write(self._dir / "active.json", json.dumps({
+            "use": package.digest, "app": self._bundled.digest, "packages": [p.content for p in packages]}))
+        self._packages, self._choice, self.current = packages, package.digest, package
+
     def _save_state(self):
         try:
-            with self._state_lock:
-                _write(self._dir / "state.json",
-                       json.dumps({"applied": self.applied, "revocations": self.revocations}))
+            self._write_state(self.applied)
         except OSError as error:  # still valid until the app closes
             log_event("CATALOG_ERR", str(error))
 
@@ -132,24 +178,45 @@ class Catalog:
             latest = f"{RELEASES}/latest/download"
             content = {"manifest": http_get(f"{latest}/manifest.json"),
                        "signatures": http_get(f"{latest}/manifest.sig.json")}
-            package = _accept("signed", self.current, content)
-            if not package or package.digest == self.current.digest:
+            package = _accept("signed", self._highest, content)
+            # The newest one stays unused after a restore, but is downloaded again if it was in use and got damaged.
+            damaged = package and package.digest == self._choice != self.current.digest
+            if not package or package.digest == self._highest.digest and not damaged:
                 return False
             folder = f"{RELEASES}/download/data-v{package.version}"
             if not self._fill(package, lambda key: http_get(f"{folder}/{key.replace('/', '-')}.json")):
                 return False
-            for key, (sha, *_) in package.files.items():
-                stored = self._dir / "files" / f"{sha}.json"
-                if not stored.exists() or _read(stored) != package.texts[key]:
-                    _write(stored, package.texts[key])
-            _write(self._dir / "active.json", json.dumps(content))
-            self.current = package
+            previous = [p for p in self._packages if p.digest != package.digest and self._fill(p)][:BACKUPS]
+            self._activate(package, [package, *previous])
+            self._highest = package
             self._keep_revocations()
-            used = {sha for sha, *_ in package.files.values()}
+            used = {sha for p in self._packages for sha, *_ in p.files.values()}
             for stored in (self._dir / "files").glob("*.json"):
                 if stored.stem not in used:
                     stored.unlink(missing_ok=True)
             log_event("CATALOG_OK", package.version)
+            return True
+
+    def backups(self) -> list[_Package]:
+        """The other copies that can be used, newest download first and then the copy inside the app."""
+        copies = [p for p in self._packages if p.digest != self._bundled.digest and self._fill(p)]
+        if self._bundled.texts:  # verified when the app started
+            copies.append(self._bundled)
+        return [p for p in copies if p.digest != self.current.digest]
+
+    def restore(self, digest) -> bool:
+        """Uses another copy until a newer catalog is published. False if that copy is not usable."""
+        with self._lock:
+            package = next((p for p in self.backups() if p.digest == digest), None)
+            if not package:
+                return False
+            # No card stays with terms newer than this copy. Older ones still need authorization to change.
+            newer = {i for i, entry in self.applied.items() if _newer(entry["version"], package.version)}
+            applied = {i: e for i, e in self.applied.items() if i not in newer} | package.terms(newer)
+            self._write_state(applied)
+            self._activate(package, self._packages)
+            self.applied = applied
+            log_event("CATALOG_RESTORED", package.version)
             return True
 
     def rules(self, code, iso, network, bank, product=None):
@@ -177,20 +244,14 @@ class Catalog:
 
     def pending(self, rule_ids) -> list[str]:
         """Rules whose newest terms are not the ones applied."""
-        newest = self._newest(rule_ids)
+        newest = self.current.rules(rule_ids)
         return [i for i, r in newest.items() if i in self.applied
                 and any(r.get(k) != self.applied[i]["rule"].get(k) for k in COMMERCIAL)]
 
     def authorize(self, rule_ids) -> None:
         """Applies the newest downloaded terms to these cards only."""
-        version = lambda rule: self.current.files[f"currencies/{rule['billing_currency']}"][2]
-        self.applied = self.applied | {
-            i: {"version": version(rule), "rule": rule} for i, rule in self._newest(rule_ids).items()}
+        self.applied = self.applied | self.current.terms(rule_ids)
         self._save_state()
-
-    def _newest(self, rule_ids):
-        return {r["rule_id"]: r for key in self.current.files if key.startswith("currencies/")
-                for r in self.current.json(key)["rules"] if r["rule_id"] in rule_ids}
 
     def purchase_data(self, rule, iso) -> str:
         """What the core needs from the catalog to calculate a purchase."""

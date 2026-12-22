@@ -12,10 +12,12 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from .. import APP_NAME, __version__
+from ..catalog import catalog
 from ..changelog_utils import extract_short_update_bullets, extract_version_diff_markdown
 from ..errors import build_github_issue_url, format_feedback_report_body, send_formspree_report
+from ..formatting import format_datetime_str
 from ..i18n import LANGUAGES, tr
-from ..logger import set_persist_logs
+from ..logger import log_event, set_persist_logs
 from ..paths import ROOT_DIR
 from ..settings import AppSettings
 from ..updater import UpdateCheckResult, check_for_updates
@@ -137,6 +139,13 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._chart_sync_row.set_selected(0 if self.settings.chart_source_sync == "auto" else 1)
         self._chart_sync_row.connect("notify::selected", self._on_chart_sync_changed)
         sources_group.add(self._chart_sync_row)
+
+        self._catalog_row = Adw.ActionRow(title=tr(lang, "catalog_title"))
+        restore_btn = Gtk.Button(label=tr(lang, "catalog_restore"), valign=Gtk.Align.CENTER)
+        restore_btn.connect("clicked", self._on_restore_catalog)
+        self._catalog_row.add_suffix(restore_btn)
+        self._sync_catalog_row()
+        sources_group.add(self._catalog_row)
 
         # Group 3: Updates and diagnostics
         updates_group = Adw.PreferencesGroup(title=tr(lang, "settings_group_updates_diag"))
@@ -685,6 +694,68 @@ class SettingsDialog(Adw.PreferencesWindow):
 
         prompt.connect("response", _on_resp)
         prompt.present()
+        return False
+
+    def _sync_catalog_row(self) -> None:
+        self._catalog_row.set_subtitle(f"{tr(self.settings.language, 'catalog_in_use')}: {catalog().current.version or '—'}")
+
+    def _on_restore_catalog(self, _btn: Gtk.Button) -> None:
+        s = self.settings
+        lang = s.language
+        copies = catalog().backups()
+        dialog = Adw.MessageDialog(
+            transient_for=self,
+            heading=tr(lang, "catalog_restore_title"),
+            body=tr(lang, "catalog_restore_body" if copies else "catalog_no_copy"),
+        )
+        dialog.add_response("cancel", tr(lang, "cancel_btn") if copies else "OK")
+        if not copies:
+            dialog.present()
+            return
+        dialog.add_response("restore", tr(lang, "catalog_restore"))
+        dialog.set_response_appearance("restore", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_response_enabled("restore", False)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+        choices = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        chosen = []
+        first = None
+        for package in copies:
+            origin = tr(lang, "catalog_from_app" if package.bundled else "catalog_from_download")
+            date = format_datetime_str(package.date, lang, s.date_format, s.time_format)
+            label = Gtk.Label(label=f"{origin} · {package.version}\n{date}", wrap=True, xalign=0)
+            check = Gtk.CheckButton(child=label, group=first)
+            first = first or check
+
+            def _on_toggled(button: Gtk.CheckButton, digest: str = package.digest) -> None:
+                if button.get_active():
+                    chosen[:] = [digest]
+                    dialog.set_response_enabled("restore", True)
+
+            check.connect("toggled", _on_toggled)
+            choices.append(check)
+        dialog.set_extra_child(choices)
+
+        def _worker() -> None:  # an update in progress may hold the catalog
+            try:
+                ok = catalog().restore(chosen[0])
+            except OSError as exc:
+                log_event("CATALOG_ERR", str(exc))
+                ok = False
+            GLib.idle_add(self._on_catalog_restored, ok)
+
+        def _on_response(_d: Adw.MessageDialog, response: str) -> None:
+            if response == "restore":
+                threading.Thread(target=_worker, daemon=True).start()
+
+        dialog.connect("response", _on_response)
+        dialog.present()
+
+    def _on_catalog_restored(self, ok: bool) -> bool:
+        self._sync_catalog_row()
+        self.add_toast(Adw.Toast.new(tr(self.settings.language, "catalog_restored" if ok else "catalog_restore_failed")))
+        if ok:
+            self._on_changed()
         return False
 
     def _on_check_updates(self, _btn: Gtk.Button) -> None:

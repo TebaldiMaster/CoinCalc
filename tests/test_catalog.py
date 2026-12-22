@@ -1,6 +1,7 @@
 """Selective catalog updates, without network, display or signing key."""
 import hashlib
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -126,6 +127,104 @@ class CatalogTest(unittest.TestCase):
         self.assertEqual(catalog.current.version, bundled)
         self.assertEqual([r["target_id"] for r in catalog.revocations], ["x"])
         self.assertTrue(catalog.update(get))
+
+    def release(self, number, percent):
+        """A signed release where Nubank charges this percentage."""
+        cards = json.loads(json.dumps(module.catalog().current.json("currencies/BRL")))
+        for rule in cards["rules"]:
+            if rule["issuer_id"] == "br.nubank":
+                rule["fx_model"]["markup_pct"] = percent
+        changes = {"currencies/BRL": cards}
+        if number == 2:
+            changes["revocations"] = self.changed()["revocations"]
+        return next_release(changes, f"2099.01.01-r{number}")
+
+    def versions(self):
+        return [p.version for p in module.catalog().backups()]
+
+    def nubank(self):
+        return [r["rule_id"] for r in module.catalog().rules("BRL", "BR", "Mastercard", "Nubank", "nu")]
+
+    def test_restoring_a_copy(self):
+        original = module.catalog().current.version
+        self.assertEqual([self.markup(NUBANK), self.markup(INTER), self.versions()], ["4.00", "embedded", []])
+        releases = {n: self.release(n, f"{n}.50") for n in range(1, 11)}
+        for n in (1, 2, 3):
+            self.assertTrue(module.catalog().update(self.server(releases[n])[0]))
+        self.assertEqual(self.versions(), ["2099.01.01-r2", "2099.01.01-r1", original])
+        module.catalog().authorize(self.nubank())
+        self.assertEqual(self.markup(NUBANK), "3.50")
+        inter = module.catalog().applied["br.inter.mastercard.gold.credit"]
+
+        # Only looking at the copies changes nothing, and an unknown one is refused.
+        before = [(p.name, p.read_bytes()) for p in (settings.DATA_DIR / "catalog").glob("*.json")]
+        self.versions()
+        self.assertFalse(module.catalog().restore("0" * 64))
+        self.assertEqual(before, [(p.name, p.read_bytes()) for p in (settings.DATA_DIR / "catalog").glob("*.json")])
+
+        self.assertTrue(module.catalog().restore(module.catalog().backups()[1].digest))
+        for catalog in (module.catalog(), self.restart()):
+            self.assertEqual([catalog.current.version, self.markup(NUBANK)], ["2099.01.01-r1", "1.50"])
+            self.assertEqual(catalog.applied["br.inter.mastercard.gold.credit"], inter)
+            self.assertEqual([r["target_id"] for r in catalog.revocations], ["x"])  # came in r2
+            # The published r3 does not undo the choice, and r2 is still a regression.
+            for n in (3, 2):
+                self.assertFalse(catalog.update(self.server(releases[n])[0]))
+        self.assertEqual(self.versions(), ["2099.01.01-r3", "2099.01.01-r2", original])
+
+        # The copy inside the app is also a choice, and only something newer than r3 replaces it.
+        self.assertTrue(module.catalog().restore(module.catalog().backups()[2].digest))
+        self.assertEqual([self.restart().current.version, self.markup(NUBANK)], [original, "4.00"])
+        self.assertFalse(module.catalog().update(self.server(releases[3])[0]))
+        self.assertTrue(module.catalog().update(self.server(releases[10])[0]))  # r10 is newer than r3
+        self.assertEqual(self.versions(), ["2099.01.01-r3", "2099.01.01-r2", "2099.01.01-r1", original])
+        self.assertEqual(self.markup(NUBANK), "4.00")  # the new terms wait for authorization
+
+    def test_unusable_copies_are_not_listed(self):
+        original = module.catalog().current.version
+        for n in (1, 2, 3, 4, 5):
+            module.catalog().update(self.server(self.release(n, f"{n}.50"))[0])
+        self.assertEqual(self.versions(), [*(f"2099.01.01-r{n}" for n in (4, 3, 2)), original])
+        kept = {sha for p in module.catalog()._packages for sha, *_ in p.files.values()}
+        folder = settings.DATA_DIR / "catalog" / "files"
+        self.assertLessEqual({f.stem for f in folder.iterdir()}, kept)
+
+        damaged = module.catalog().backups()[0]
+        (folder / f"{damaged.files['currencies/BRL'][0]}.json").write_text("{}")
+        self.restart()
+        self.assertEqual(self.versions(), ["2099.01.01-r3", "2099.01.01-r2", original])
+        self.assertFalse(module.catalog().restore(damaged.digest))
+        self.trust = False  # signatures that the core does not accept
+        self.assertEqual([self.restart().current.version, self.versions()], [original, []])
+
+    def test_failed_write_keeps_the_copy_in_use(self):
+        module.catalog().update(self.server(self.release(1, "1.50"))[0])
+        module.catalog().authorize(self.nubank())
+        write = module._write
+
+        def full_disk(path, text):
+            if path.name == "active.json":
+                raise OSError("disk full")
+            write(path, text)
+        module._write = full_disk
+        self.addCleanup(setattr, module, "_write", write)
+        with self.assertRaises(OSError):
+            module.catalog().restore(module.catalog().backups()[0].digest)
+        self.assertEqual([module.catalog().current.version, self.markup(NUBANK)], ["2099.01.01-r1", "1.50"])
+        self.assertEqual(self.restart().current.version, "2099.01.01-r1")
+
+    def test_an_updated_app_replaces_an_older_download(self):
+        module.catalog().update(self.server(self.release(1, "1.50"))[0])
+        app = settings.DATA_DIR / "app"
+        shutil.copytree(module.BUNDLED, app)
+        manifest = json.loads((app / "manifest.json").read_text()) | {"catalog_version": "2100.01.01-r1"}
+        (app / "manifest.json").write_text(json.dumps(manifest))
+        self.addCleanup(setattr, module, "BUNDLED", module.BUNDLED)
+        module.BUNDLED = app
+        self.assertEqual([self.restart().current.version, self.versions()], ["2100.01.01-r1", ["2099.01.01-r1"]])
+        # The person can still go back, and that lasts until the next app update.
+        self.assertTrue(module.catalog().restore(module.catalog().backups()[0].digest))
+        self.assertEqual(self.restart().current.version, "2099.01.01-r1")
 
 
 if __name__ == "__main__":
