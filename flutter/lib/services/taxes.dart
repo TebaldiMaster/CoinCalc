@@ -1,3 +1,8 @@
+import 'i18n.dart';
+import 'native_core.dart';
+import 'payments.dart';
+import 'providers.dart';
+
 class WiseTaxMeta {
   final String acronym;
   final String shortTag;
@@ -14,18 +19,8 @@ class WiseTaxMeta {
   });
 }
 
-const Map<String, String> _kTaxWord = {
-  'pt_BR': 'imposto',
-  'en': 'tax',
-  'es': 'impuesto',
-  'de': 'Steuer',
-  'fr': 'taxe',
-  'ja': '税',
-};
-
 WiseTaxMeta getWiseTaxMeta(String base, String target, String lang) {
-  final l = _kTaxWord.containsKey(lang) ? lang : 'en';
-  final tw = _kTaxWord[l]!;
+  final l = lang;
   final pair = {base.toUpperCase(), target.toUpperCase()};
 
   if (pair.contains('BRL')) {
@@ -47,7 +42,7 @@ WiseTaxMeta getWiseTaxMeta(String base, String target, String lang) {
     };
     return WiseTaxMeta(
       acronym: 'IOF',
-      shortTag: 'IOF ($tw)',
+      shortTag: '${tr(l, 'wise_fees')} + IOF',
       localName: 'Imposto sobre Operações Financeiras (Brasil)',
       translatedName: trNames[l] ?? '',
       summary: summaries[l] ?? summaries['en']!,
@@ -72,13 +67,14 @@ WiseTaxMeta getWiseTaxMeta(String base, String target, String lang) {
     };
     return WiseTaxMeta(
       acronym: 'GST / TCS',
-      shortTag: 'GST / TCS ($tw)',
+      shortTag: '${tr(l, 'wise_fees')} + GST / TCS',
       localName: 'Goods and Services Tax / Tax Collected at Source (India)',
       translatedName: trNames[l] ?? '',
       summary: summaries[l] ?? summaries['en']!,
     );
   }
-  if (pair.contains('TRY')) {
+  // Only who buys another currency with liras pays this tax.
+  if (base.toUpperCase() == 'TRY') {
     const trNames = {
       'pt_BR': 'Imposto sobre Transações Bancárias e de Câmbio (Turquia)',
       'en': 'Banking and Insurance Transactions Tax (Turkey)',
@@ -97,7 +93,7 @@ WiseTaxMeta getWiseTaxMeta(String base, String target, String lang) {
     };
     return WiseTaxMeta(
       acronym: 'BSMV',
-      shortTag: 'BSMV ($tw)',
+      shortTag: '${tr(l, 'wise_fees')} + BSMV',
       localName: 'Banka ve Sigorta Muameleleri Vergisi (Türkiye)',
       translatedName: trNames[l] ?? '',
       summary: summaries[l] ?? summaries['en']!,
@@ -115,9 +111,43 @@ WiseTaxMeta getWiseTaxMeta(String base, String target, String lang) {
   final g = generic[l] ?? generic['en']!;
   return WiseTaxMeta(
     acronym: g.$1,
-    shortTag: '${g.$1} ($tw)',
+    shortTag: tr(l, 'wise_fees'),
     localName: g.$2,
     translatedName: '',
     summary: g.$3,
+  );
+}
+
+/// What Wise deducts in this direction: one line, and the explanation in Markdown.
+(String, String)? wiseCosts(
+    String base, String code, double amount, double rate, WiseFeeInfo info, String lang, String date) {
+  String t(String k) => tr(lang, k);
+  String money(double value) => groupThousands(value.toStringAsFixed(2));
+  final sent = info.send; // the quote was for this amount
+  final reported = sent == amount && info.fee > 0 ? info.fee : sent * info.feePct / 100;
+  final result = NativeCore.run(3, [
+    for (final value in [amount, sent, rate, reported, sent * info.effectiveRate]) value.toStringAsFixed(12),
+  ]);
+  if (result == null) return null;
+  final [received, fee, effective, ...] = result.split('\n');
+  final meta = getWiseTaxMeta(base, code, lang);
+  final deduction =
+      '-${money(double.parse(fee))} $base / -${money(double.parse(fee) * rate)} $code (-${info.feePct.toStringAsFixed(2)}%)';
+  return (
+    '${meta.shortTag}: $deduction',
+    [
+      '# $base → $code',
+      '${t('wise_sent')} · ${money(amount)} $base',
+      '${t('wise_quote')} · 1 $base = ${shortRate('$rate')} $code',
+      date,
+      '${meta.shortTag} · $deduction',
+      '${t('wise_effective')} · 1 $base = ${shortRate(effective)} $code',
+      '${t('wise_received')} · ${money(double.parse(received))} $code',
+      sent == amount ? t('wise_exact') : '${t('wise_scaled')} ${money(sent)} $base.',
+      t('wise_one_sum'),
+      if (meta.shortTag.contains(' + ')) '**${meta.acronym}** · ${meta.localName}',
+      meta.translatedName,
+      meta.summary,
+    ].where((line) => line.isNotEmpty).join('\n\n'),
   );
 }

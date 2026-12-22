@@ -146,12 +146,27 @@ double? cardNumber(String? raw, {bool rate = false}) {
 }
 
 /// The itemized purchase returned by the Rust core.
+String groupThousands(String amount) =>
+    amount.replaceFirstMapped(RegExp(r'^-?\d+'), (m) => m[0]!.replaceAll(RegExp(r'(?<=\d)(?=(\d{3})+$)'), ','));
+
+/// At most 8 significant digits. The calculation uses all of them.
+String shortRate(String rate) {
+  final n = double.parse(rate);
+  if (n == 0) return '0';
+  final exponent = int.parse(n.toStringAsExponential(7).split('e').last);
+  final text = n.toStringAsFixed((7 - exponent).clamp(0, 20));
+  return text.contains('.') ? text.replaceFirst(RegExp(r'\.?0+$'), '') : text;
+}
+
 class CardQuote {
   final String provider;
   final List<List<String>> _lines;
   final bool _hasContract;
   final String _issuer;
-  CardQuote(this.provider, String? result, [this._hasContract = false, this._issuer = ''])
+  final Map<String, String> _taxes; // names
+  final String _source, _checked; // sites with the terms of the card, and when they were checked
+  CardQuote(this.provider, String? result,
+      [this._hasContract = false, this._issuer = '', this._taxes = const {}, this._source = '', this._checked = ''])
       : _lines = [
           for (final line in result?.split('\n') ?? const <String>[]) line.split('\t')
         ];
@@ -195,34 +210,73 @@ class CardQuote {
     ];
   }
 
-  /// The quote in use, with its origin, date and age, and the notices about the costs.
-  String rateText(String lang, String Function(String) date) {
+  /// The quote in use, with its origin, date and age.
+  List<String> _rates(String lang, String Function(String) date) {
     const labels = {'manual': 'card_manual', 'reference': 'card_reference'};
     return [
       for (final r in _rows('rate')) ...[
-        '${tr(lang, _estimated(r) ? 'card_estimate' : labels[r[0]] ?? 'card_official')} · 1 ${r[2]} = ${r[4]} ${r[3]}',
+        '${tr(lang, _estimated(r) ? 'card_estimate' : labels[r[0]] ?? 'card_official')} · 1 ${r[2]} = ${shortRate(r[4])} ${r[3]}',
         if (r[0] != 'manual') '${r[0] == 'issuer' ? _issuer : r[1] == 'ecb' ? 'ECB' : getProvider(r[1]).name} · ${r[5].isEmpty ? tr(lang, 'card_missing') : date(r[5])}',
       ],
       for (final r in _rows('age'))
         if (r[0] != '0') '${tr(lang, 'card_lag')} · ${r[0]}',
-      ..._validity(lang, date),
-    ].join('\n');
+    ];
   }
 
-  String explanation(String lang, String rateText, String total) {
+  /// The quote in use and the notices about the costs.
+  String rateText(String lang, String Function(String) date) =>
+      [..._rates(lang, date), ..._validity(lang, date)].join('\n');
+
+  /// Each known cost and benefit. The unknown ones are in the notices.
+  List<String> _costs(String lang) {
     String t(String k) => tr(lang, k);
-    final purchase = _rows('purchase').first;
     final code = _rows('total').first[1];
-    String cost(String key, String percent, String amount) =>
-        '${t(key)} · ${amount.isEmpty ? t('card_missing') : '$percent% · $amount $code'}';
+    final unknownMarkup = _rows('missing').any((r) => r[0] == 'markup');
+    String line(String label, String percent, String amount, String origin, [String base = '']) {
+      final exempt = origin == 'catalog' && base.isNotEmpty && double.parse(percent) == 0;
+      return [
+        label,
+        '$percent%${base.isEmpty ? '' : ' ${t(base)}'}${exempt ? ' (${t('cost_exempt')})' : ''}',
+        if (amount.isNotEmpty) '${groupThousands(amount)} $code',
+        t('cost_$origin'),
+      ].join(' · ');
+    }
+
+    return [
+      for (final r in _rows('markup'))
+        if (r[0] == 'none')
+          t('cost_same_currency')
+        else if (r[0] == 'embedded' && !unknownMarkup)
+          '${t('cost_markup')} · ${t('cost_embedded')}'
+        else if (r[1].isNotEmpty)
+          line(t('cost_markup'), r[1], r[2], r[3]),
+      for (final r in _rows('tax'))
+        if (r[1].isNotEmpty) line(_taxes[r[0]] ?? t('cost_tax_local'), r[1], r[3], r[4], 'cost_on_${r[2]}'),
+      for (final r in _rows('benefit'))
+        if (r[2].isNotEmpty) '${t('cost_${r[0]}')} · ${groupThousands(r[2])} $code',
+      for (final r in _rows('net'))
+        if (r[0].isNotEmpty) '${t('cost_net')} · ${groupThousands(r[0])} $code',
+    ];
+  }
+
+  /// [total] is the line with the result, or why there is none.
+  String explanation(String lang, String Function(String) date, String total) {
+    String t(String k) => tr(lang, k);
+    final purchase = _rows('purchase').firstOrNull;
+    if (purchase == null) return '';
+    final code = _rows('total').first[1];
+    final converted = _rows('converted').first[0];
     return [
       provider,
-      if (rateText.isNotEmpty) rateText,
-      '${purchase[0]} ${purchase[1]} → ${_rows('converted').first[0]} $code',
-      for (final r in _rows('markup')) cost('card_spread', r[1], r[2]),
-      for (final r in _rows('tax')) cost('card_tax', r[1], r[3]),
+      '${t('cost_price')} · ${groupThousands(purchase[0])} ${purchase[1]}',
+      ..._rates(lang, date),
+      if (converted.isNotEmpty && purchase[1] != code) '${t('cost_converted')} · ${groupThousands(converted)} $code',
+      ..._costs(lang),
+      ..._validity(lang, date),
       total,
+      if (status == 'subtotal') t('cost_partial_help'),
       if (_rows('rate').any(_estimated)) t('card_estimate_help'),
+      if (_source.isNotEmpty) '${t('cost_source')} · $_source · ${t('cost_checked')} ${date(_checked)}',
       t('card_updated'),
       t('card_privacy'),
     ].join('\n\n');
@@ -280,11 +334,13 @@ CardQuote? cardQuote(
   final records = [[baseScale, codeScale, decimals, base, code].join('\t')];
   void add(List<Object> fields) => records.add(fields.join('\t'));
   var provider = code;
+  Rule? rule;
   final p = selectedCard(code, prefs);
   final bank = p['bank']!;
   if (base != code) {
     final (rules, costs) = _cardRecords(base, code, p, saved, tolerance, quoteDays);
     records.addAll(costs);
+    rule = rules.firstOrNull;
     final typed = saved[cardId(code, p)] ?? const {};
     final custom = typed['pair'] == base ? cardNumber(typed['rate'], rate: true) : null;
     if (custom != null) add(['rate', 'manual', '', base, code, custom, '']);
@@ -301,9 +357,9 @@ CardQuote? cardQuote(
       if (p['country']!.isNotEmpty) p['country'],
       if (bank.isNotEmpty && bank != 'other') bank,
       if (rules.length == 1) rules.first['product_name'],
-      if (rules.isNotEmpty && bank == 'Nubank') 'PTAX · nubank.com.br/contratos'
     ].join(' · ');
   }
   return CardQuote(provider, NativeCore.run(12, [expression, ...records]),
-      records.any((r) => r.startsWith('official\t')), bank);
+      records.any((r) => r.startsWith('official\t')), bank, catalog.taxNames,
+      rule == null ? '' : catalog.source(rule), rule?['verified_at'] ?? '');
 }

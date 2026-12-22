@@ -702,8 +702,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (missing.isNotEmpty) {
       _lastError = ErrorReport(
         code: 'CC-SRC-003',
-        summary: 'Unsupported currency on selected source',
-        details: 'Missing rates for: ${missing.join(', ')}',
+        summary: tr(s.language, 'quote_missing'),
+        details: missing.join(', '),
         source: '${s.source} / ${s.cryptoSource}',
         currencies: s.currencies.join(','),
       );
@@ -1336,36 +1336,28 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.only(top: 8),
       child: PreferenceMenu(s, 'fallback', scopes, _recalculateAll),
     );
-    if (quote.display == null) {
-      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(quote.notice(s.language, preference(s.cardPrefs, 'fallback', scopes).$1 == 'wait', _dateText)),
-        if (quote.unofficial) menu,
-      ]);
-    }
-    final rateText = quote.rateText(s.language, _dateText);
-    final label = tr(s.language, quote.partial ? 'card_partial' : 'card_total');
-    final total = '$label · $result $code';
-    final title = tr(s.language, 'card_costs');
-    final summary = Row(children: [
-      Expanded(child: Text('$total\n$rateText'.trim())),
-      IconButton(
-        tooltip: title,
-        icon: const Icon(Icons.help_outline),
-        onPressed: () {
-          final text = quote.explanation(s.language, rateText, total);
-          showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-            title: Text(title),
-            scrollable: true,
-            content: Text(text),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
-          ));
-        },
-      ),
+    final lang = s.language;
+    final known = quote.display != null;
+    final total = known
+        ? '${tr(lang, quote.partial ? 'card_partial' : 'card_total')} · ${groupThousands(quote.display!)} $code'
+        : quote.notice(lang, preference(s.cardPrefs, 'fallback', scopes).$1 == 'wait', _dateText);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _costSummary(known ? '$total\n${quote.rateText(lang, _dateText)}'.trim() : total, '${tr(lang, 'card_costs')} · $code',
+          quote.explanation(lang, _dateText, total)),
+      if (quote.unofficial) menu,
     ]);
-    return quote.unofficial
-        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [summary, menu])
-        : summary;
   }
+
+  /// What was charged, and a button with the explanation, which is Markdown.
+  Widget _costSummary(String text, String title, String details) => Row(children: [
+        Expanded(child: Text(text)),
+        if (details.isNotEmpty)
+          IconButton(
+            tooltip: title,
+            icon: const Icon(Icons.help_outline),
+            onPressed: () => showFormattedMarkdownModal(context, title: title, markdown: details),
+          ),
+      ]);
 
   Widget _modeSelector(String lang, [StateSetter? dialogState]) => SegmentedButton<bool>(
     expandedInsets: dialogState == null ? null : EdgeInsets.zero,
@@ -1792,6 +1784,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (i < s.currencies.length - 1) {
         children.add(
           IconButton(
+            tooltip: tr(s.language, 'swap_tooltip'),
             icon: const Icon(Icons.swap_horiz),
             onPressed: () => _swapAdjacent(i),
           ),
@@ -1801,6 +1794,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (s.currencies.length < 4) {
       children.add(
         IconButton.filledTonal(
+          tooltip: tr(s.language, 'add_currency'),
           icon: const Icon(Icons.add),
           onPressed: _addColumn,
         ),
@@ -1820,7 +1814,7 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Expanded(child: _buildCurrencyCard(p)),
             if (hasRight) ...[
-              IconButton(icon: const Icon(Icons.swap_horiz), onPressed: () => _swapAdjacent(p)),
+              IconButton(tooltip: tr(s.language, 'swap_tooltip'),icon: const Icon(Icons.swap_horiz), onPressed: () => _swapAdjacent(p)),
               Expanded(child: _buildCurrencyCard(p + 1)),
             ],
           ],
@@ -1832,7 +1826,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (p + 2 < s.currencies.length) {
         rows.add(
           Center(
-            child: IconButton(icon: const Icon(Icons.swap_vert), onPressed: () => _swapAdjacent(p + 1)),
+            child: IconButton(tooltip: tr(s.language, 'swap_tooltip'),icon: const Icon(Icons.swap_vert), onPressed: () => _swapAdjacent(p + 1)),
           ),
         );
       }
@@ -1864,6 +1858,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children.add(
           Center(
             child: IconButton(
+              tooltip: tr(s.language, 'swap_tooltip'),
               icon: const Icon(Icons.swap_vert),
               onPressed: () => _swapAdjacent(i),
             ),
@@ -2002,6 +1997,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const Spacer(),
                 if (s.currencies.length > 2)
                   IconButton(
+                    tooltip: tr(s.language, 'remove_currency'),
                     icon: const Icon(Icons.close, size: 18),
                     onPressed: () {
                       s.currencies.removeAt(idx);
@@ -2138,54 +2134,18 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             const SizedBox(height: 6),
-            if (s.wiseTaxApplies(_paying) && idx != s.activeColumn && _wiseFees.isNotEmpty)
+            // The fees are for one direction only.
+            if (s.wiseTaxApplies(_paying) && idx != s.activeColumn && s.currencies[s.activeColumn] == _baseCurrency)
               Builder(builder: (_) {
-                final activeCode = s.currencies[s.activeColumn];
-                final wf = _wiseFees[s.currencies[idx]] ?? _wiseFees[activeCode] ?? _wiseFees.values.first;
-                final activeAmt = (MathEvaluator.evaluate(_controllers[s.activeColumn].text) ?? 0.0) *
-                    getScaleFactor(activeCode, s.columnScales['${s.activeColumn}']);
-                final pairRate = _getPairRate(activeCode, cur.code) ?? 1.0;
-                final feeVal = (activeCode == _baseCurrency && wf.send == activeAmt && wf.fee > 0)
-                    ? wf.fee
-                    : (activeAmt * (wf.feePct / 100.0));
-                if (feeVal <= 0 && wf.feePct <= 0) return const SizedBox.shrink();
-                final convFee = feeVal * pairRate;
-                final origSym = getCurrency(activeCode).symbol;
-                final tgtSym = cur.symbol;
-                final taxMeta = getWiseTaxMeta(activeCode, cur.code, s.language);
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${taxMeta.shortTag}: -$origSym${feeVal.toStringAsFixed(2)} / -$tgtSym${convFee.toStringAsFixed(2)} (-${wf.feePct.toStringAsFixed(2)}%)',
-                          style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.primary),
-                        ),
-                      ),
-                      IconButton(
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
-                        iconSize: 16,
-                        icon: const Icon(Icons.help_outline),
-                        tooltip: tr(s.language, 'wise_tax_help_tooltip'),
-                        onPressed: () {
-                          final md = [
-                            '# ${taxMeta.shortTag}',
-                            '',
-                            '- **${tr(s.language, 'wise_tax_local_label')}:** ${taxMeta.localName}',
-                            if (taxMeta.translatedName.isNotEmpty)
-                              '- **${tr(s.language, 'wise_tax_translated_label')}:** ${taxMeta.translatedName}',
-                            '',
-                            taxMeta.summary,
-                          ].join('\n');
-                          showFormattedMarkdownModal(context, title: taxMeta.shortTag, markdown: md);
-                        },
-                      ),
-                    ],
-                  ),
-                );
+                final wf = _wiseFees[cur.code];
+                final rate = _getPairRate(_baseCurrency, cur.code);
+                final amount = (MathEvaluator.evaluate(_controllers[s.activeColumn].text) ?? 0.0) *
+                    getScaleFactor(_baseCurrency, s.columnScales['${s.activeColumn}']);
+                if (wf == null || wf.feePct <= 0 || rate == null || amount <= 0) return const SizedBox.shrink();
+                final costs = wiseCosts(_baseCurrency, cur.code, amount, rate, wf, s.language, _dateText(_updatedAt));
+                return costs == null
+                    ? const SizedBox.shrink()
+                    : _costSummary(costs.$1, '${tr(s.language, 'wise_fees')} · ${cur.code}', costs.$2);
               }),
             Row(
               children: [

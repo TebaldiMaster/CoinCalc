@@ -379,6 +379,16 @@ class Catalog {
     return found?.value;
   }
 
+  /// Name of each tax, in the language of its country.
+  Map<String, String> get taxNames =>
+      {for (final r in _current.list('taxes', 'rules')) r['tax_rule_id'] as String: '${r['tax_code']} (${r['name']})'};
+
+  /// Sites where the terms of this card are published.
+  String source(Rule rule) => {
+        for (final s in _current.list('metadata', 'sources'))
+          if ((rule['source_ids'] as List).contains(s['source_id'])) (s['domain'] as String).replaceFirst(RegExp(r'^www\.'), ''),
+      }.join(', ');
+
   /// What the core needs from the catalog to calculate a purchase.
   String purchaseData(Rule? rule, String iso) => jsonEncode({
         'rule': rule,
