@@ -15,10 +15,11 @@ import '../services/desktop_shortcut.dart';
 import '../services/i18n.dart';
 import '../services/logger.dart';
 import '../services/providers.dart';
+import '../services/updates.dart';
 import '../services/settings_service.dart';
 import '../services/taxes.dart';
 import 'payment_editor.dart';
-import '../services/catalog.dart';
+import 'update_dialogs.dart';
 import '../services/payments.dart';
 import '../services/markets.dart';
 import 'custom_date_row.dart';
@@ -44,7 +45,11 @@ class _HomeScreenState extends State<HomeScreen> {
   String _baseCurrency = 'USD';
   String _updatedAt = '';
   String _rateSource = '';
-  bool _loading = false;
+  bool get _loading => _updates.any((u) => u.rates);
+  List<Update> _updates = [];
+  Timer? _progressTimer;
+  VoidCallback? _closeProgress;
+  late Map<String, String> _cardsSeen = completeCards(widget.settings.cards);
   bool _offline = false;
   ErrorReport? _lastError;
   List<HistoryPoint> _history = [];
@@ -63,6 +68,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _wiseTimer?.cancel();
+    _progressTimer?.cancel();
     _scrollCtrl.dispose();
     for (final fn in _focusNodes) {
       fn.dispose();
@@ -87,7 +93,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     SessionLogger.setFormat(s.language, s.timeFormat);
     _syncControllers();
-    _loadCacheAndRefresh();
+    _loadCacheAndRefresh('open');
     Future.microtask(_checkPendingCrash);
     if (_isDesktopPlatform) {
       Future.microtask(_promptDesktopShortcutIfNeeded);
@@ -207,7 +213,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _loadCacheAndRefresh() async {
+  Future<void> _loadCacheAndRefresh([String event = 'select']) async {
     final source = widget.settings.source;
     for (final key in {ptaxKey('USD'), ptaxKey('')}) {
       _ptax[key] ??= await widget.settings.loadCachedRates(key);
@@ -223,7 +229,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _offline = true;
       _recalculateAll();
     }
-    await _refreshRates();
+    _refreshRates(event);
   }
 
   double? _getPairRate(String src, String tgt) {
@@ -280,7 +286,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = widget.settings;
     if (!s.wiseTaxApplies(_paying)) return null;
     final base = s.currencies[s.activeColumn];
-    if (!s.sharesAmount(_paying)) return base;
+    if (!s.sharesAmount(_paying) && !s.asksToShare(_paying)) return base;
     final amount = MathEvaluator.evaluate(_controllers[s.activeColumn].text);
     return amount == null ? null : '$base ${amount * getScaleFactor(base, s.columnScales['${s.activeColumn}'])}';
   }
@@ -288,11 +294,10 @@ class _HomeScreenState extends State<HomeScreen> {
   /// Quotes the new amount after a pause in typing.
   void _queueWiseQuery() {
     _wiseTimer?.cancel();
-    if (widget.settings.asksToShare(_paying)) _askWiseShare();
     final query = _wiseQuery();
     if (query == null || query == _wiseQueried) return;
     _wiseTimer = Timer(const Duration(milliseconds: 450), () {
-      if (mounted && _wiseQuery() != _wiseQueried) _refreshRates(withHistory: false);
+      if (mounted && _wiseQuery() != _wiseQueried) _refreshRates('typing');
     });
   }
 
@@ -318,136 +323,266 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     _askingWise = false;
     s.wiseConsent = answer ?? false;
-    if (mounted) _queueWiseQuery();
+    if (!mounted) return;
+    if (s.wiseConsent!) {
+      _refreshRates();
+    } else {
+      _wiseQueried = _wiseQuery();
+    }
   }
 
-  int _quoteRequest = 0;
   final Map<String, Map<String, dynamic>?> _ptax = {};
-  DateTime? _ptaxAttempt;
-  DateTime? _catalogAttempt;
-
-  Future<void> _refreshCatalog() async {
-    final last = _catalogAttempt;
-    if (last != null && DateTime.now().difference(last).inSeconds < 60) return;
-    _catalogAttempt = DateTime.now();
-    try {
-      if (await catalog.update(getText, widget.settings.catalogBackups) && mounted) _recalculateAll();
-    } catch (e) {
-      await SessionLogger.log('CATALOG_ERR', e.toString());
-    }
-  }
-
-  /// Fetches the official rate only when a selected card requires it.
-  Future<void> _refreshPtax() async {
-    final s = widget.settings;
-    if (!_paying || !needsPtax(s.currencies, s.cards)) return;
-    _ptaxAttempt = DateTime.now();
-    try {
-      final base = s.currencies.first;
-      final key = ptaxKey(base);
-      final quote = await fetchOfficialPtax(base);
-      if (quote.updatedAt.compareTo((_ptax[key]?['updatedAt'] as String?) ?? '') >= 0) {
-        _ptax[key] = {'base': quote.base, 'rates': quote.rates, 'updatedAt': quote.updatedAt};
-        await s.saveCachedRates(key, quote.base, quote.rates, quote.updatedAt);
-      }
-      if (mounted) _recalculateAll();
-    } catch (e) {
-      await SessionLogger.log('PTAX_ERR', e.toString());
-    }
-  }
 
   void _onCardChanged() {
     _recalculateAll();
-    final last = _ptaxAttempt;
-    if (last == null || DateTime.now().difference(last).inSeconds > 60) _refreshPtax();
+    final seen = _cardsSeen;
+    final s = widget.settings;
+    _cardsSeen = completeCards(s.cards);
+    final selected = [
+      for (final e in _cardsSeen.entries)
+        if (seen[e.key] != e.value) e.key,
+    ];
+    if (selected.isNotEmpty) _refreshRates('select', selected, _needsOfficial ? 'official' : '');
   }
 
-  Future<void> _refreshRates({bool withHistory = true}) async {
-    final request = ++_quoteRequest;
-    _wiseTimer?.cancel();
-    if (widget.settings.asksToShare(_paying)) _askWiseShare();
-    _wiseQueried = _wiseQuery();
-    _refreshPtax();
-    _refreshCatalog();
-    final s = widget.settings;
-    final base = s.currencies[s.activeColumn];
-    final rawAmt = MathEvaluator.evaluate(_controllers[s.activeColumn].text) ?? 1000.0;
-    final amt = rawAmt * getScaleFactor(base, s.columnScales['${s.activeColumn}']);
+  /// The official rate is only for a selected card that requires it.
+  bool get _needsOfficial => _paying && needsPtax(widget.settings.currencies, widget.settings.cards);
 
-    setState(() => _loading = true);
-    await SessionLogger.log('FETCH', 'fiat=${s.source} crypto=${s.cryptoSource} base=$base');
-    try {
-      final res = await fetchCombinedRates(
-        fiatSource: s.source,
-        cryptoSource: s.cryptoSource,
-        currencies: s.currencies,
-        activeCode: base,
-        sendAmount: amt,
-        shareAmount: s.sharesAmount(_paying),
-        autoFallback: s.autoFallbackSource,
-      );
-      if (!mounted || request != _quoteRequest) return;
-      if (res.usedFiatSource != null && res.usedFiatSource != s.source) {
-        s.source = res.usedFiatSource!;
-        await s.save();
+  /// Updates what the preferences allow. [event] is open, refresh (the button), select (a currency, source or card),
+  /// typing, or follow (the rest). [codes] are the currencies of the cards just selected.
+  /// [quotes] is rates, official or empty.
+  Future<void> _refreshRates([String event = 'follow', List<String> codes = const [], String quotes = 'rates']) async {
+    final s = widget.settings;
+    _wiseTimer?.cancel();
+    _wiseQueried = _wiseQuery();
+    final asks = s.asksToShare(_paying);
+    if (event == 'follow' || event == 'typing') {
+      // Selecting Wise with tax already authorizes its quotes, which depend on the amount.
+      if (s.rateUpdate != 'ask' || s.wiseTaxApplies(_paying)) {
+        if (asks) _askWiseShare();
+        _startUpdate(Update(rates: true, official: _needsOfficial, user: event == 'follow'),
+            withHistory: event == 'follow');
+      } else {
+        _refreshHistory();
       }
-      if (res.usedCryptoSource != null && res.usedCryptoSource != s.cryptoSource) {
-        s.cryptoSource = res.usedCryptoSource!;
-        await s.save();
+      return;
+    }
+    final candidates = switch (event) {
+      'open' => s.cards.keys.toList(),
+      _ when !_paying => const <String>[],
+      'refresh' => s.currencies.sublist(1),
+      _ => codes,
+    };
+    final cards = {
+      for (final code in candidates)
+        if (cardInUse(code, s.cards) case final card?) code: card,
+    };
+    final (now, needsAnswer) = planUpdate(event, {
+      if (quotes.isNotEmpty) quotes: s.rateUpdate,
+      for (final card in cards.values) card.code: card.mode(s.cardPrefs),
+    });
+    // Without a card, the button and the start of the app still look for another catalog.
+    final otherCards =
+        event != 'select' && planUpdate(event, {'': preference(s.cardPrefs, 'update').$1}).$1.isNotEmpty;
+    final askShare = asks && (now.contains(quotes) || needsAnswer.contains(quotes));
+    var keys = now;
+    final ask = [...needsAnswer, if (askShare && event != 'open') 'wise'];
+    if (ask.isNotEmpty) {
+      final chosen =
+          await askUpdate(context, s.language, now, ask, {for (final card in cards.values) card.code: card.label});
+      if (!mounted) return;
+      if (chosen == null) {
+        // The chart follows the pair on the screen.
+        if (event == 'select' && quotes == 'rates') _refreshHistory();
+        return;
       }
-      if (!mounted || request != _quoteRequest) return;
-      _baseCurrency = res.base;
-      _rates = res.rates;
-      _wiseFees = res.wiseFees;
-      _rateSource = s.source;
-      _updatedAt = res.updatedAt;
-      _offline = false;
-      var missing = s.currencies.where((c) => !res.rates.containsKey(c)).toList();
-      if (_lastAddedFiat != null && missing.contains(_lastAddedFiat) && !isCrypto(_lastAddedFiat!)) {
-        final replacement = _pickCalculableFiat(s.currencies.toSet(), availableRates: res.rates);
-        if (res.rates.containsKey(replacement)) {
-          for (var i = 0; i < s.currencies.length; i++) {
-            if (s.currencies[i] == _lastAddedFiat) {
-              s.currencies[i] = replacement;
-            }
-          }
-          await s.save();
-          missing = s.currencies.where((c) => !res.rates.containsKey(c)).toList();
+      if (askShare) s.wiseConsent = chosen.contains('wise');
+      keys = [...now, ...chosen];
+    }
+    final chosenCards = [
+      for (final card in cards.values)
+        if (keys.contains(card.code)) card,
+    ];
+    final rates = keys.contains('rates');
+    final official = rates && _needsOfficial || keys.contains('official');
+    final tariffs = chosenCards.isNotEmpty || otherCards;
+    if (event == 'open') {
+      if (askShare) _askWiseShare();
+      // The quotes do not wait for the catalog.
+      _startUpdate(Update(tariffs: tariffs, cards: chosenCards, user: false));
+      _startUpdate(Update(rates: rates, official: official, user: false));
+    } else {
+      _startUpdate(Update(rates: rates, official: official, tariffs: tariffs, cards: chosenCards));
+    }
+    if (!rates && event == 'select' && quotes == 'rates') _refreshHistory();
+  }
+
+  Future<void> _startUpdate(Update update, {bool withHistory = true}) async {
+    if (!update.rates && !update.official && !update.tariffs) return;
+    _updates = [..._updates.where((old) => !update.replaces(old)), update];
+    _syncProgress();
+    final s = widget.settings;
+    final source = s.source, cryptoSource = s.cryptoSource;
+    final currencies = [...s.currencies];
+    final jobs = <String, Future<Object?> Function()>{};
+    if (update.official) jobs['official'] = () => fetchOfficialPtax(currencies.first);
+    if (update.rates) {
+      _wiseQueried = _wiseQuery();
+      final base = currencies[s.activeColumn];
+      final amount = (MathEvaluator.evaluate(_controllers[s.activeColumn].text) ?? 1000.0) *
+          getScaleFactor(base, s.columnScales['${s.activeColumn}']);
+      final share = s.sharesAmount(_paying);
+      final fallback = s.autoFallbackSource;
+      SessionLogger.log('FETCH', 'fiat=$source crypto=$cryptoSource base=$base');
+      jobs['rates'] = () => fetchCombinedRates(
+            fiatSource: source,
+            cryptoSource: cryptoSource,
+            currencies: currencies,
+            activeCode: base,
+            sendAmount: amount,
+            shareAmount: share,
+            autoFallback: fallback,
+          );
+    }
+    final answers = await update.run(jobs, getText, s.catalogBackups);
+    if (!mounted) return;
+    _updates = [..._updates.where((other) => other != update)];
+    _syncProgress();
+    if (answers == null) return;
+    if (answers['tariffs'] case (final changed, final error)?) {
+      if (error != null) {
+        SessionLogger.log('CATALOG_ERR', error.toString());
+        if (update.user && update.cards.isNotEmpty) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(tr(s.language, 'update_tariffs_failed'))));
         }
+      } else {
+        await authorizeCards(update.cards, s.cards);
+        if (changed == true) _cardsSeen = completeCards(s.cards);
       }
-      _lastAddedFiat = null;
-      if (missing.isNotEmpty) {
+    }
+    if (answers['official'] case (final value, final error)?) {
+      if (value is QuoteResult) {
+        final key = ptaxKey(currencies.first);
+        if (value.updatedAt.compareTo((_ptax[key]?['updatedAt'] as String?) ?? '') >= 0) {
+          _ptax[key] = {'base': value.base, 'rates': value.rates, 'updatedAt': value.updatedAt};
+          await s.saveCachedRates(key, value.base, value.rates, value.updatedAt);
+        }
+      } else {
+        SessionLogger.log('PTAX_ERR', error.toString());
+      }
+    }
+    if (!mounted) return;
+    // An answer for another selection is not used.
+    final current =
+        source == s.source && cryptoSource == s.cryptoSource && s.currencies.every(currencies.contains);
+    if (answers['rates'] case (final value, final error)? when current) {
+      if (value is QuoteResult) {
+        await _applyRates(value);
+      } else {
+        await SessionLogger.log('FETCH_ERR', error.toString());
+        _offline = true;
         _lastError = ErrorReport(
-          code: 'CC-SRC-003',
-          summary: 'Unsupported currency on selected source',
-          details: 'Missing rates for: ${missing.join(', ')}',
+          code: 'CC-NET-001',
+          summary: 'Failed to fetch exchange rates',
+          details: error.toString(),
           source: '${s.source} / ${s.cryptoSource}',
           currencies: s.currencies.join(','),
         );
         if (mounted) WidgetsBinding.instance.addPostFrameCallback((_) => _showErrorDialog());
-      } else {
-        _lastError = null;
       }
-      await s.saveCachedRates(s.source, res.base, res.rates, res.updatedAt);
-      _recalculateAll();
-    } catch (e) {
-      if (!mounted || request != _quoteRequest) return;
-      await SessionLogger.log('FETCH_ERR', e.toString());
-      _offline = true;
+    }
+    if (!mounted) return;
+    _recalculateAll();
+    if (current && update.rates && withHistory) _refreshHistory();
+  }
+
+  /// Cancels what the user started.
+  void _cancelUpdates() {
+    final cancelled = _updates.where((u) => u.user && u.cancel()).toList();
+    _updates = [..._updates.where((u) => !cancelled.contains(u))];
+    _syncProgress();
+    if (cancelled.any((u) => u.rates)) _refreshHistory(); // the chart follows the pair on the screen
+  }
+
+  /// A tariff update by the user has a window. A fast answer does not flash it.
+  void _syncProgress() {
+    if (_updates.any((u) => u.user && u.cards.isNotEmpty)) {
+      _progressTimer ??= Timer(const Duration(milliseconds: 300), _showProgress);
+    } else {
+      _progressTimer?.cancel();
+      _progressTimer = null;
+      _closeProgress?.call();
+    }
+    setState(() {});
+  }
+
+  Future<void> _showProgress() async {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final route = DialogRoute<void>(
+      context: context,
+      builder: (ctx) => UpdateProgressDialog(
+        lang: widget.settings.language,
+        labels: [for (final u in _updates) if (u.user) for (final card in u.cards) card.label],
+        onCancel: () => Navigator.pop(ctx),
+      ),
+    );
+    var finished = false;
+    _closeProgress = () {
+      finished = true;
+      _closeProgress = null;
+      if (route.isActive) navigator.removeRoute(route);
+    };
+    await navigator.push(route);
+    if (finished || !mounted) return;
+    _closeProgress = null;
+    _cancelUpdates();
+  }
+
+  Future<void> _applyRates(QuoteResult res) async {
+    final s = widget.settings;
+    if (res.usedFiatSource != null && res.usedFiatSource != s.source) {
+      s.source = res.usedFiatSource!;
+      await s.save();
+    }
+    if (res.usedCryptoSource != null && res.usedCryptoSource != s.cryptoSource) {
+      s.cryptoSource = res.usedCryptoSource!;
+      await s.save();
+    }
+    if (!mounted) return;
+    _baseCurrency = res.base;
+    _rates = res.rates;
+    _wiseFees = res.wiseFees;
+    _rateSource = s.source;
+    _updatedAt = res.updatedAt;
+    _offline = false;
+    var missing = s.currencies.where((c) => !res.rates.containsKey(c)).toList();
+    if (_lastAddedFiat != null && missing.contains(_lastAddedFiat) && !isCrypto(_lastAddedFiat!)) {
+      final replacement = _pickCalculableFiat(s.currencies.toSet(), availableRates: res.rates);
+      if (res.rates.containsKey(replacement)) {
+        for (var i = 0; i < s.currencies.length; i++) {
+          if (s.currencies[i] == _lastAddedFiat) {
+            s.currencies[i] = replacement;
+          }
+        }
+        await s.save();
+        missing = s.currencies.where((c) => !res.rates.containsKey(c)).toList();
+      }
+    }
+    _lastAddedFiat = null;
+    if (missing.isNotEmpty) {
       _lastError = ErrorReport(
-        code: 'CC-NET-001',
-        summary: 'Failed to fetch exchange rates',
-        details: e.toString(),
+        code: 'CC-SRC-003',
+        summary: 'Unsupported currency on selected source',
+        details: 'Missing rates for: ${missing.join(', ')}',
         source: '${s.source} / ${s.cryptoSource}',
         currencies: s.currencies.join(','),
       );
       if (mounted) WidgetsBinding.instance.addPostFrameCallback((_) => _showErrorDialog());
-    } finally {
-      if (mounted && request == _quoteRequest) {
-        setState(() => _loading = false);
-        if (withHistory) _refreshHistory();
-      }
+    } else {
+      _lastError = null;
     }
+    await s.saveCachedRates(s.source, res.base, res.rates, res.updatedAt);
   }
 
   Future<void> _refreshHistory() async {
@@ -654,7 +789,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!_paying) widget.settings.sourceView = isCrypto(chosen) ? 'crypto' : 'fiat';
       await widget.settings.save();
       _recalculateAll();
-      _refreshRates();
+      _refreshRates('select', index > 0 ? [chosen] : const []);
     }
   }
 
@@ -1181,7 +1316,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     s.cryptoSource = v;
                     s.save();
                     Navigator.pop(ctx);
-                    _refreshRates();
+                    _refreshRates('select');
                   } else {
                     s.source = v;
                     s.save();
@@ -1236,7 +1371,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyR, control: true): _refreshRates,
+        const SingleActivator(LogicalKeyboardKey.keyR, control: true): () => _refreshRates('refresh'),
         const SingleActivator(LogicalKeyboardKey.keyG, control: true): () {
           s.mode = s.mode == 'simple' ? 'advanced' : 'simple';
           s.save();
@@ -1321,7 +1456,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                       }
                                       s.cryptoSource = v;
                                       s.save();
-                                      _refreshRates();
+                                      _refreshRates('select');
                                     }
                                   },
                                 )
@@ -1367,7 +1502,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     Text(tr(lang, 'with_tax'), style: Theme.of(context).textTheme.bodySmall),
                   ],
                 ),
-              IconButton(icon: const Icon(Icons.refresh), tooltip: _isDesktopPlatform ? '${tr(lang, 'refresh')} (Ctrl+R)' : tr(lang, 'refresh'), onPressed: _refreshRates),
+              if (_updates.any((u) => u.user))
+                IconButton(icon: const Icon(Icons.close), tooltip: tr(lang, 'update_cancel'), onPressed: _cancelUpdates)
+              else
+                IconButton(
+                  icon: const Icon(Icons.refresh),
+                  tooltip: _isDesktopPlatform ? '${tr(lang, 'refresh')} (Ctrl+R)' : tr(lang, 'refresh'),
+                  onPressed: () => _refreshRates('refresh'),
+                ),
               if (_isDesktopPlatform && s.showDesktopShortcutBtn && !desktopShortcutExists())
                 IconButton(
                   icon: const Icon(Icons.add_to_home_screen),
@@ -1630,7 +1772,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _getChartColorForCol(newIdx);
     _syncControllers();
     s.save();
-    _refreshRates();
+    _refreshRates('select', [next]);
   }
 
   String _formatCurrencyButtonText(CurrencyInfo cur, String lang, String mode) {
@@ -1717,7 +1859,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       }
                       s.save();
                       _recalculateAll();
-                      _refreshRates();
+                      _refreshRates('select', idx > 0 ? [s.currencies[idx]] : const []);
                     }
                   },
                 ),
@@ -1963,7 +2105,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     final activeCode = s.currencies[s.activeColumn];
                     final srcVal = _controllers[s.activeColumn].text;
                     final tgtVal = _controllers[idx].text;
-                    final summary = '$srcVal $activeCode = $tgtVal ${cur.code} (${getProvider(isCrypto(cur.code) ? s.cryptoSource : s.source).name})';
+                    final summary = '$srcVal $activeCode = $tgtVal ${cur.code} (${getProvider(isCrypto(cur.code) ? s.cryptoSource : _rateSource.isEmpty ? s.source : _rateSource).name})';
                     Clipboard.setData(ClipboardData(text: summary));
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(tr(s.language, 'copied_summary_toast')), duration: const Duration(seconds: 1)),
@@ -2291,7 +2433,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           s.source = v;
                         }
                         s.save();
-                        _refreshRates();
+                        _refreshRates('select');
                       } else {
                         _chartSourceOverride = v;
                         s.chartSource = v;

@@ -177,8 +177,12 @@ class Catalog {
   /// Compares the published index and downloads only the changed files. True if the catalog changed.
   /// The requests have no data about the purchase or the cards.
   /// [backups] is how many previous downloads stay, besides the one in use and the copy inside the app.
-  Future<bool> update(Future<String> Function(String url) get, [int backups = 3]) async {
-    if (_updating) return false;
+  /// [ready] is called before the first change. If it returns false, nothing changes.
+  Future<bool> update(Future<String> Function(String url) get,
+      [int backups = 3, Future<bool> Function()? ready]) async {
+    while (_updating) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
     _updating = true;
     try {
       const latest = '$_releases/latest/download';
@@ -198,6 +202,7 @@ class Catalog {
         for (final p in _packages)
           if (p.digest != next.digest && await _fill(p, prefs)) p,
       ];
+      if (ready != null && !await ready()) return false;
       await _activate(next, [next, ...previous.take(backups)], prefs);
       _highest = next;
       await _keepRevocations();
