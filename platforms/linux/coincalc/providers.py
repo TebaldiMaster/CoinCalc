@@ -13,6 +13,7 @@ import urllib.request
 from .currencies import CURRENCIES, get_currency, is_crypto
 from .logger import log_event
 from .formatting import validate_custom_date_range
+from .taxes import add_fee_tax
 
 USER_AGENT = "CoinCalc/0.5.3 (Zorin OS; +https://github.com/TebaldiMaster)"
 TIMEOUT = 10
@@ -216,6 +217,7 @@ def fetch_wise_rates(base: str, targets: list[str], send_amount: float, share_am
         rates[tgt] = rate
         fee = float(q.get("fee") or 0.0)
         received = float(q.get("receivedAmount") or (max(0.0, used_amt - fee) * rate))
+        fee, received = add_fee_tax(base, fee, received, rate)
         eff_rate = (received / used_amt) if used_amt > 0 else rate
         fee_pct = max(0.0, (1.0 - (eff_rate / rate)) * 100.0) if rate > 0 else 0.0
         scaled_fee = fee if used_amt == amount else (fee * (amount / used_amt) if used_amt > 0 else 0.0)
