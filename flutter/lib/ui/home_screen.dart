@@ -206,7 +206,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadCacheAndRefresh() async {
     final source = widget.settings.source;
-    _ptax ??= await widget.settings.loadCachedRates('official_bcb');
+    for (final key in {ptaxKey('USD'), ptaxKey('')}) {
+      _ptax[key] ??= await widget.settings.loadCachedRates(key);
+    }
     final cached = await widget.settings.loadCachedRates(source);
     if (!mounted || source != widget.settings.source) return;
     if (cached != null) {
@@ -267,7 +269,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   int _quoteRequest = 0;
-  Map<String, dynamic>? _ptax;
+  final Map<String, Map<String, dynamic>?> _ptax = {};
   DateTime? _ptaxAttempt;
 
   /// Fetches the official rate only when a selected card requires it.
@@ -276,10 +278,12 @@ class _HomeScreenState extends State<HomeScreen> {
     if (!_paying || !needsPtax(s.currencies, s.cards)) return;
     _ptaxAttempt = DateTime.now();
     try {
-      final quote = await fetchOfficialPtax();
-      if (quote.updatedAt.compareTo((_ptax?['updatedAt'] as String?) ?? '') >= 0) {
-        _ptax = {'base': quote.base, 'rates': quote.rates, 'updatedAt': quote.updatedAt};
-        await s.saveCachedRates('official_bcb', quote.base, quote.rates, quote.updatedAt);
+      final base = s.currencies.first;
+      final key = ptaxKey(base);
+      final quote = await fetchOfficialPtax(base);
+      if (quote.updatedAt.compareTo((_ptax[key]?['updatedAt'] as String?) ?? '') >= 0) {
+        _ptax[key] = {'base': quote.base, 'rates': quote.rates, 'updatedAt': quote.updatedAt};
+        await s.saveCachedRates(key, quote.base, quote.rates, quote.updatedAt);
       }
       if (mounted) _recalculateAll();
     } catch (e) {
@@ -974,7 +978,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _rateSource.isEmpty ? s.source : _rateSource,
         _updatedAt,
         s.cards[code] ?? {},
-        _ptax);
+        _ptax[ptaxKey(base)]);
   }
 
   Widget _paymentSummary(int idx) {

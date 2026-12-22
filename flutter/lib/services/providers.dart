@@ -134,29 +134,51 @@ dynamic _listGet(dynamic obj, int idx) => (obj is List && idx >= 0 && idx < obj.
 
 const int _kMaxResponseBytes = 2 * 1024 * 1024;
 
-/// Latest closing PTAX for USD, with the time published by the Central Bank.
-Future<QuoteResult> fetchOfficialPtax() async {
+/// Latest closing PTAX, with the time published by the Central Bank.
+/// The rates are BRL per USD. For another [base], they include the currencies per USD from the table of the
+/// same day. The table can come out later than the closing, so a previous day may be used.
+Future<QuoteResult> fetchOfficialPtax(String base) async {
   String fmt(DateTime d) => '${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}-${d.year}';
   final end = DateTime.now();
   final data = await _getJson('https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/'
       'CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)'
       "?@moeda='USD'&@dataInicial='${fmt(end.subtract(const Duration(days: 10)))}'&@dataFinalCotacao='${fmt(end)}'"
       "&%24filter=tipoBoletim%20eq%20'Fechamento'&%24format=json");
-  final row = (data['value'] as List).reduce((a, b) =>
-      (a['dataHoraCotacao'] as String).compareTo(b['dataHoraCotacao'] as String) >= 0 ? a : b);
-  return QuoteResult(
-      base: 'USD',
-      rates: {'BRL': (row['cotacaoVenda'] as num).toDouble()},
-      updatedAt: (row['dataHoraCotacao'] as String).substring(0, 19));
+  final rows = [...data['value'] as List]
+    ..sort((a, b) => (b['dataHoraCotacao'] as String).compareTo(a['dataHoraCotacao'] as String));
+  Object? failure;
+  for (final row in rows.take(3)) {
+    final date = (row['dataHoraCotacao'] as String).substring(0, 19);
+    final usd = (row['cotacaoVenda'] as num).toDouble();
+    if (base == 'USD') return QuoteResult(base: 'USD', rates: {'BRL': usd}, updatedAt: date);
+    try {
+      final day = date.substring(0, 10).replaceAll('-', '');
+      // The server rejects requests for JSON here.
+      final table = await _getText('https://www4.bcb.gov.br/Download/fechamento/$day.csv', accept: 'text/csv, */*');
+      final rates = <String, double>{};
+      for (final line in table.trim().split('\n')) {
+        // Type A is quoted per USD, type B is USD per unit. Both sides match the selling rate in BRL.
+        final cells = line.trim().replaceAll(',', '.').split(';');
+        final perUsd = cells[2] == 'A' ? double.parse(cells[6]) : 1 / double.parse(cells[7]);
+        if (perUsd.isFinite && perUsd > 0) rates[cells[3]] = perUsd;
+      }
+      return QuoteResult(base: 'USD', rates: {...rates, 'BRL': usd}, updatedAt: date);
+    } catch (e) {
+      failure = e;
+    }
+  }
+  throw Exception('No closing PTAX available: $failure');
 }
 
-Future<dynamic> _getJson(String url) async {
+Future<dynamic> _getJson(String url) async => jsonDecode(await _getText(url));
+
+Future<String> _getText(String url, {String accept = 'application/json'}) async {
   final uri = Uri.parse(url);
   if (uri.scheme != 'https' || uri.host.isEmpty) {
     throw Exception('Only HTTPS URLs are allowed');
   }
   final res = await http
-      .get(uri, headers: const {'User-Agent': 'CoinCalc/0.5.3', 'Accept': 'application/json'})
+      .get(uri, headers: {'User-Agent': 'CoinCalc/0.5.3', 'Accept': accept})
       .timeout(const Duration(seconds: 10));
   if (res.statusCode < 200 || res.statusCode >= 300) {
     throw Exception('HTTP ${res.statusCode}');
@@ -164,7 +186,7 @@ Future<dynamic> _getJson(String url) async {
   if (res.bodyBytes.length > _kMaxResponseBytes) {
     throw Exception('Response payload exceeds 2 MB limit');
   }
-  return jsonDecode(res.body);
+  return res.body;
 }
 
 Future<QuoteResult> fetchRates({

@@ -82,12 +82,15 @@ class CardQuote {
     return tr(lang, waiting ? 'card_waiting' : 'card_no_official') + expired;
   }
 
+  /// The card network converts to USD. The Central Bank table stands in for its rate.
+  static bool _estimated(List<String> rate) => rate[0] == 'central_bank' && rate[3] == 'USD';
+
   /// The quote in use, with its origin, date and age.
   String rateText(String lang, String Function(String) date) {
     const labels = {'manual': 'card_manual', 'reference': 'card_reference'};
     return [
       for (final r in _rows('rate')) ...[
-        '${tr(lang, labels[r[0]] ?? 'card_official')} · 1 ${r[2]} = ${r[4]} ${r[3]}',
+        '${tr(lang, _estimated(r) ? 'card_estimate' : labels[r[0]] ?? 'card_official')} · 1 ${r[2]} = ${r[4]} ${r[3]}',
         if (r[0] != 'manual') '${getProvider(r[1]).name} · ${r[5].isEmpty ? tr(lang, 'card_missing') : date(r[5])}',
       ],
       for (final r in _rows('age'))
@@ -108,6 +111,7 @@ class CardQuote {
       for (final r in _rows('markup')) cost('card_spread', r[1], r[2]),
       for (final r in _rows('tax')) cost('card_tax', r[1], r[3]),
       total,
+      if (_rows('rate').any(_estimated)) t('card_estimate_help'),
       t('card_updated'),
       t('card_privacy'),
     ].join('\n\n');
@@ -144,10 +148,13 @@ List<List<String>> _officialSteps(String base, String code, Map<String, String> 
   if (p['bank'] == 'Inter') return [['issuer', 'inter', base, code]];
   if (p['bank'] != 'Nubank') return [['network', network, base, code]];
   return [
-    if (base != 'USD') ['network', network, base, 'USD'],
+    if (base != 'USD') ['central_bank', 'bcb', base, 'USD'],
     ptax,
   ];
 }
+
+/// Rate cache entry with the official quote for purchases in this currency.
+String ptaxKey(String base) => base == 'USD' ? 'official_bcb' : 'official_bcb_table';
 
 bool needsPtax(List<String> currencies, Map<String, Map<String, String>> cards) =>
     currencies.skip(1).any((code) =>
@@ -182,6 +189,10 @@ CardQuote? cardQuote(
     if (steps.isNotEmpty) {
       if (ptax != null) {
         records.add(['rate', 'central_bank', 'bcb', 'USD', 'BRL', ptax['rates']['BRL'], ptax['updatedAt']]);
+        final perUsd = ptax['rates'][base] as num?;
+        if (base != 'USD' && perUsd != null) {
+          records.add(['rate', 'central_bank', 'bcb', base, 'USD', (1 / perUsd).toStringAsPrecision(8), ptax['updatedAt']]);
+        }
       }
       for (final step in steps) {
         records.add(['official', ...step]);
