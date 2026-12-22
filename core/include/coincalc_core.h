@@ -22,7 +22,8 @@ enum cc_v1_operation {
     CC_V1_UPDATE_AVAILABLE = 8,
     CC_V1_EXPRESSION = 9,
     CC_V1_HISTORY_CHANGE = 10,
-    CC_V1_SCALED_CONVERSION = 11
+    CC_V1_SCALED_CONVERSION = 11,
+    CC_V1_CARD_PURCHASE = 12
 };
 
 enum cc_v1_error {
