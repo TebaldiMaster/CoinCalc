@@ -17,8 +17,8 @@ def _library():
     else:
         raise RuntimeError("CoinCalc core is missing. Build core/Cargo.toml in release mode.")
     lib.cc_abi_version.restype = ctypes.c_uint32
-    if lib.cc_abi_version() >> 16 != 1 or lib.cc_abi_version() & 0xffff < 1:
-        raise RuntimeError("CoinCalc requires core ABI 1.1 or later in major version 1.")
+    if lib.cc_abi_version() >> 16 != 1 or lib.cc_abi_version() & 0xffff < 2:
+        raise RuntimeError("CoinCalc requires core ABI 1.2 or later in major version 1.")
     lib.cc_v1_run.argtypes = (
         ctypes.c_uint32, ctypes.c_char_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t,
     )

@@ -1152,10 +1152,16 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 continue
 
             rate = self._get_pair_rate(active_code, col.code)
-            if rate is None:
+            quote = None
+            if self.pay_mode:
+                # A manual rate must work even without an online one.
+                quote = card_cost(active_code, col.code, expression, active_scale, col_scale, decimals,
+                                  rate, self._rate_source, self._updated_at,
+                                  self.settings.cards.get(col.code, {}))
+            if rate is None and (quote is None or quote.display is None):
                 col.set_value_text("—")
                 col.set_rate_info("")
-                col.set_tax_info("")
+                col.set_tax_info(tr(self.settings.language, "card_missing") if quote else "")
                 continue
 
             effective_rate = rate
@@ -1182,16 +1188,13 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                         tax_tip = tinfo.summary
 
             if self.pay_mode:
-                prefs = self.settings.cards.get(col.code, {})
-                quote = card_cost(active_code, col.code, rate, prefs)
                 if quote:
-                    effective_rate = quote.factor
-                    partial = quote.tax is None or quote.markup is None
-                    tax_note = tr(self.settings.language, "card_partial" if partial else "card_total")
-                    col.card_box.set_label(prefs.get("brand", "Mastercard"))
+                    tax_note = tr(self.settings.language, "card_total" if quote.status == "total" else "card_partial")
+                    col.card_box.set_label(self.settings.cards.get(col.code, {}).get("brand", "Mastercard"))
                 else:
                     tax_note = tr(self.settings.language, "card_unavailable")
-            converted = run_core(11, expression, effective_rate, active_scale, col_scale, decimals)
+            converted = quote.display if quote else run_core(
+                11, expression, effective_rate, active_scale, col_scale, decimals)
             if converted is None:
                 col.set_value_text("—")
             else:
@@ -1208,11 +1211,10 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                     name = provider.name if provider else self._rate_source
                     date = format_datetime_str(self._updated_at, lang, self.settings.date_format,
                                                self.settings.time_format) if self._updated_at else tr(lang, "card_missing")
-                    col.payment_details = quote.explain(
-                        amount, col.code, lang, f"{name} · {date}", active_code, tax_note, decimals)
+                    col.payment_details = quote.explain(lang, f"{name} · {date}", tax_note)
                     col.tax_help_btn.set_visible(True)
-            inv = (1.0 / rate) if rate > 0 else 0.0
-            col.set_rate_info(f"1 {col.code} = {inv:.{decimals}f} {active_code}")
+            inv = (1.0 / rate) if rate and rate > 0 else 0.0
+            col.set_rate_info(f"1 {col.code} = {inv:.{decimals}f} {active_code}" if rate else "")
             col.set_tax_info(tax_note, tooltip=tax_tip)
 
     def _on_wise_tax_help(self, idx: int) -> None:
