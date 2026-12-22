@@ -12,6 +12,7 @@ Include [coincalc_core.h](include/coincalc_core.h). The high and low halves of
 operations keep their field layout and meanings within major version 1.
 
 `cc_v1_run` accepts UTF-8 fields separated by LF, with at most 1024 input bytes.
+CARD_PURCHASE accepts 16 KiB, and CATALOG_MANIFEST, CATALOG_FILE and CARD_RECORDS 4 MiB.
 Retain an empty final field when passing an unknown optional value. Decimal
 inputs use ASCII digits and a dot, with an optional sign and no grouping or
 scientific notation. Booleans are the single character `0` or `1`. Output is
@@ -33,6 +34,9 @@ untouched. The caller owns both buffers. Calls have no shared state.
 | HISTORY_CHANGE | Positive starting quote, positive ending quote | Percentage change |
 | SCALED_CONVERSION (1.1) | Expression, rate, source scale, target scale, decimal places | Fixed-scale converted amount |
 | CARD_PURCHASE (1.2) | See [Card purchase](#card-purchase) | See [Card purchase](#card-purchase) |
+| CATALOG_MANIFEST (1.2) | See [Card catalog](#card-catalog) | See [Card catalog](#card-catalog) |
+| CATALOG_FILE (1.2) | SHA-256, size in bytes, file content as a JSON string | Match flag |
+| CARD_RECORDS (1.2) | See [Card catalog](#card-catalog) | Request lines for CARD_PURCHASE |
 
 Scaled conversion also accepts scientific notation for machine-provided rates
 and scales. A signed expression keeps its sign, and a zero effective rate
@@ -115,12 +119,44 @@ With `official` lines, `missing rate` also has a reason: `official` (no quote) o
 - With the same purchase and billing currency, the store has already converted
   the price. Rates and markup are ignored.
 - An embedded markup is already in the rate and takes no percentage. A tax on
-  the markup alone is then missing, because its base is unknown.
+  the markup alone is then missing, because its base is unknown. A `reference`
+  rate does not include it, so with that rate the markup is missing.
 - Each tax applies to its own base. Taxes do not apply to each other.
 - `effective_tax_cap` lowers the tax charged. `tax_cashback` leaves the total
   unchanged and is deducted only in `net`.
 - Amounts are rounded once, from the exact values. The rounded parts can
   therefore differ from the rounded total by a unit in the last place.
+
+## Card catalog
+
+The catalog comes from CoinCalc-Data. Its distribution rules are in
+`docs/distribution-security.md` there. The core has no files or network: the
+adapters read, download and store, and the core decides what is valid.
+
+CATALOG_MANIFEST takes the origin (`bundled` or `signed`), the version and the
+manifest digest of the newest catalog ever accepted (both empty if none), and one
+line of JSON: `{"manifest": "<file text>", "signatures": "<file text>"}`. Only
+the copy inside the app package is `bundled`, which skips the signature. The
+result is `rejected` and the reason, or `accepted` with the version and the
+digest, and then one `file` line for each file: key, SHA-256, bytes and the
+version of its last change. The trusted keys are in `src/catalog.rs`.
+
+CARD_RECORDS takes one TAB-separated line and one line of JSON. The first has
+the purchase currency, billing currency, market of the card, current UTC time,
+business days of commercial tolerance, entered markup %, entered tax % and the
+reference allowed flag. The JSON object has:
+
+| Key | Value |
+| --- | --- |
+| `rule` | The card rule in use, or null for an unknown card |
+| `tax_rule_ids` | The default taxes of the market, for an unknown card |
+| `taxes` | The rules of `taxes.json` in force, for every card |
+| `revocations` | Every revocation ever received |
+| `feeds` | The quotes of `rates/latest.json` |
+
+The adapter adds its own quotes to the result and sends it to CARD_PURCHASE.
+A markup that the rule does not state as one percentage (`tiered`), or a fixed
+fee, is a missing cost, never zero. A tax without a rule is also missing.
 
 ## Calculation rules
 

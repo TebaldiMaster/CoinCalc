@@ -1,5 +1,6 @@
 mod calendar;
 mod card;
+mod catalog;
 mod expression;
 mod market;
 mod money;
@@ -125,6 +126,13 @@ fn dispatch(op: u32, input: &str) -> Result<String> {
             ))
         }
         (12, [expression, header, records @ ..]) => card::purchase(expression, header, records),
+        (13, [origin, version, digest, package]) => {
+            catalog::manifest(origin, version, digest, package)
+        }
+        (14, [sha, bytes, content]) => {
+            Ok(u8::from(catalog::file_matches(sha, bytes, content)?).to_string())
+        }
+        (15, [header, data]) => catalog::card_records(header, data),
         _ => Err(Error::Invalid),
     }
 }
@@ -153,6 +161,14 @@ pub extern "C" fn cc_abi_version() -> u32 {
     (1 << 16) | 2
 }
 
+fn input_limit(op: u32) -> usize {
+    match op {
+        12 => 1 << 14,
+        13..=15 => 1 << 22,
+        _ => 1024,
+    }
+}
+
 /// Evaluates a v1 request. See the C header for buffer and lifetime contracts.
 ///
 /// # Safety
@@ -168,7 +184,7 @@ pub unsafe extern "C" fn cc_v1_run(
 ) -> i32 {
     if input.is_null()
         || input_len == 0
-        || input_len > 1024
+        || input_len > input_limit(op)
         || (output.is_null() && output_capacity != 0)
     {
         return Error::Invalid as i32;
