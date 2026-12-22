@@ -1,0 +1,2 @@
+# The app checks the SHA-256 of these files, so Git must not change their line endings on Windows.
+flutter/assets/catalog/** -text
