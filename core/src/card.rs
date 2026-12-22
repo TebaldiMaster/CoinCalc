@@ -1,6 +1,6 @@
 //! Itemizes a card purchase so every interface shows the same parts, origins and gaps.
 
-use crate::{expression, money, wire_decimal, Error, Result};
+use crate::{calendar, expression, flag, money, wire_decimal, Error, Result};
 use rust_decimal::Decimal;
 
 const HUNDRED: Decimal = Decimal::ONE_HUNDRED;
@@ -64,27 +64,100 @@ fn add(left: Decimal, right: Option<Decimal>) -> Result<Decimal> {
         .ok_or(Error::Range)
 }
 
-/// A manual quote for this exact pair wins. Otherwise the other quotes must link the two currencies.
-fn select_rates<'a>(rates: Vec<Rate<'a>>, purchase: &str, billing: &str) -> Vec<Rate<'a>> {
-    let (manual, online): (Vec<_>, Vec<_>) =
-        rates.into_iter().partition(|r| r.fields[0] == "manual");
-    if let Some(rate) = manual
-        .into_iter()
-        .find(|r| r.fields[2] == purchase && r.fields[3] == billing)
-    {
-        return vec![rate];
-    }
+struct Validity<'a> {
+    market: &'a str,
+    now: i64,
+    days: u32,
+    allow_reference: bool,
+}
+
+/// The rates to use. Empty when there are none, with the reason in `missing`.
+struct Selection<'a> {
+    rates: Vec<Rate<'a>>,
+    age: Option<u32>,
+    missing: String,
+}
+
+fn links<'a>(pairs: impl Iterator<Item = [&'a str; 4]>, purchase: &str, billing: &str) -> bool {
     let mut at = purchase;
-    for rate in &online {
-        if rate.fields[2] != at {
-            return Vec::new();
+    for [_, _, from, to] in pairs {
+        if from != at {
+            return false;
         }
-        at = rate.fields[3];
+        at = to;
     }
-    if at == billing {
-        online
+    at == billing
+}
+
+/// A manual quote for this exact pair wins. Then come the official quotes that the card
+/// contract requires. A reference replaces them only with permission.
+fn select_rates<'a>(
+    mut rates: Vec<Rate<'a>>,
+    official: &[[&str; 4]],
+    validity: Option<Validity>,
+    purchase: &str,
+    billing: &str,
+) -> Selection<'a> {
+    let found = |rates, age| Selection {
+        rates,
+        age,
+        missing: String::new(),
+    };
+    let none = |missing: String| Selection {
+        rates: Vec::new(),
+        age: None,
+        missing,
+    };
+    if let Some(i) = rates
+        .iter()
+        .position(|r| r.fields[0] == "manual" && r.fields[2..] == [purchase, billing])
+    {
+        return found(vec![rates.swap_remove(i)], None);
+    }
+    rates.retain(|r| r.fields[0] != "manual");
+    let Some(validity) = validity else {
+        return if links(rates.iter().map(|r| r.fields), purchase, billing) {
+            found(rates, None)
+        } else {
+            none("missing\trate".into())
+        };
+    };
+
+    let mut missing = "missing\trate\tofficial".to_string();
+    let mut chosen = Vec::new();
+    let mut oldest = 0;
+    if links(official.iter().copied(), purchase, billing) {
+        for leg in official {
+            let quote = rates
+                .iter()
+                .enumerate()
+                .filter(|(_, r)| r.fields == *leg)
+                .filter_map(|(i, r)| {
+                    let date = calendar::date(r.date)?;
+                    Some((date, i, calendar::age(validity.market, date, validity.now)?))
+                })
+                .max();
+            match quote {
+                Some((_, i, age)) if age <= validity.days => {
+                    chosen.push(rates.swap_remove(i));
+                    oldest = oldest.max(age);
+                }
+                Some((_, i, _)) => {
+                    missing = format!("missing\trate\texpired\t{}", rates[i].date);
+                    break;
+                }
+                None => break,
+            }
+        }
+        if chosen.len() == official.len() {
+            return found(chosen, Some(oldest));
+        }
+    }
+    rates.retain(|r| r.fields[0] == "reference");
+    if validity.allow_reference && links(rates.iter().map(|r| r.fields), purchase, billing) {
+        found(rates, None)
     } else {
-        Vec::new()
+        none(missing)
     }
 }
 
@@ -106,6 +179,8 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
         .ok_or(Error::Range)?;
 
     let mut rates = Vec::new();
+    let mut official = Vec::new();
+    let mut validity = None;
     let mut markup = None;
     let mut taxes: Vec<Tax> = Vec::new();
     for record in records {
@@ -139,6 +214,21 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
                     cap: None,
                 })
             }
+            ["official", kind @ ("issuer" | "network" | "central_bank"), source, from, to] => {
+                official.push([kind, label(source)?, currency(from)?, currency(to)?]);
+            }
+            ["validity", market, now, days, reference] if validity.is_none() => {
+                validity = Some(Validity {
+                    market: label(market)?,
+                    now: calendar::minutes(now).ok_or(Error::Invalid)?,
+                    days: days
+                        .parse()
+                        .ok()
+                        .filter(|d| *d <= 30)
+                        .ok_or(Error::Invalid)?,
+                    allow_reference: flag(reference)?,
+                });
+            }
             // Benefits follow the tax they change.
             ["benefit", kind, id, value] => {
                 let tax = taxes
@@ -159,6 +249,10 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
         }
     }
 
+    if official.is_empty() != validity.is_none() {
+        return Err(Error::Invalid);
+    }
+
     let money = |value: Option<Decimal>| -> Result<String> {
         value.map_or(Ok(String::new()), |v| {
             money::round(v, places).map(|v| format!("{v:.width$}", width = places as usize))
@@ -169,15 +263,23 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
 
     // The store already charges in the billing currency: nothing to convert or mark up.
     let same = purchase == billing;
-    let rates = if same {
-        Vec::new()
+    let Selection {
+        rates,
+        age,
+        missing: no_rate,
+    } = if same {
+        Selection {
+            rates: Vec::new(),
+            age: None,
+            missing: String::new(),
+        }
     } else {
-        select_rates(rates, purchase, billing)
+        select_rates(rates, &official, validity, purchase, billing)
     };
     let converted = if same {
         Some(amount)
     } else if rates.is_empty() {
-        missing.push("missing\trate".to_string());
+        missing.push(no_rate);
         None
     } else {
         let value = rates
@@ -192,6 +294,9 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
             "rate\t{kind}\t{source}\t{from}\t{to}\t{value}\t{}",
             rate.date
         ));
+    }
+    if let Some(age) = age {
+        lines.push(format!("age\t{age}"));
     }
     lines.push(format!("converted\t{}", money(converted)?));
 
@@ -320,6 +425,99 @@ mod tests {
             "rate\tmanual\t\tBRL\tUSD\t6\t",
         ] {
             check(BRL, &[other, ONLINE], &["converted\t100.00"]);
+        }
+    }
+
+    const PTAX: &str = "official\tcentral_bank\tptax\tUSD\tBRL";
+
+    #[test]
+    fn official_rate_is_never_replaced_silently() {
+        let ptax = "rate\tcentral_bank\tptax\tUSD\tBRL\t6\t2026-12-16T13:10";
+        let at =
+            |day: u32, reference: u8| format!("validity\tBR\t2026-12-{day}T15:00\t3\t{reference}");
+        // Wednesday quote: valid until Monday, the third business day.
+        for reference in [0, 1] {
+            check(
+                BRL,
+                &[PTAX, &at(21, reference), ptax, ONLINE],
+                &[ptax, "age\t3", "converted\t120.00"],
+            );
+        }
+        check(
+            BRL,
+            &[PTAX, &at(22, 0), ptax, ONLINE],
+            &[
+                "status\tunavailable",
+                "missing\trate\texpired\t2026-12-16T13:10",
+            ],
+        );
+        check(
+            BRL,
+            &[PTAX, &at(22, 1), ptax, ONLINE],
+            &[ONLINE, "converted\t100.00"],
+        );
+        check(
+            BRL,
+            &[PTAX, &at(21, 0), ONLINE],
+            &["status\tunavailable", "missing\trate\tofficial"],
+        );
+        // The entered rate still comes first.
+        let manual = "rate\tmanual\t\tUSD\tBRL\t7\t";
+        check(
+            BRL,
+            &[PTAX, &at(21, 0), ptax, manual],
+            &[manual, "converted\t140.00"],
+        );
+        // The newest of two copies wins.
+        let newer = "rate\tcentral_bank\tptax\tUSD\tBRL\t5.5\t2026-12-18T13:04";
+        check(BRL, &[PTAX, &at(21, 0), newer, ptax], &[newer, "age\t1"]);
+        // Neither another source, a future date, nor a quote without a date is accepted.
+        for other in [
+            "rate\tcentral_bank\tecb\tUSD\tBRL\t6\t2026-12-21",
+            "rate\tissuer\tptax\tUSD\tBRL\t6\t2026-12-21",
+            "rate\tcentral_bank\tptax\tUSD\tBRL\t6\t2026-12-22",
+            "rate\tcentral_bank\tptax\tUSD\tBRL\t6\t",
+            "rate\tcentral_bank\tptax\tBRL\tUSD\t6\t2026-12-21",
+        ] {
+            check(
+                BRL,
+                &[PTAX, &at(21, 0), other],
+                &["missing\trate\tofficial"],
+            );
+        }
+    }
+
+    #[test]
+    fn every_official_step_is_required() {
+        let header = "1\t1\t2\tEUR\tBRL";
+        let step = "official\tnetwork\tmc\tEUR\tUSD";
+        let ptax = "rate\tcentral_bank\tptax\tUSD\tBRL\t6\t2026-12-21";
+        let network = "rate\tnetwork\tmc\tEUR\tUSD\t1.1\t2026-12-18";
+        let now = "validity\tBR\t2026-12-21T15:00\t3\t1";
+        let reference = "rate\treference\t\tEUR\tBRL\t6.5\t";
+        check(
+            header,
+            &[step, PTAX, now, ptax, network, reference],
+            &[network, ptax, "age\t1", "converted\t132.00"],
+        );
+        check(
+            header,
+            &[step, PTAX, now, ptax, reference],
+            &[reference, "converted\t130.00"],
+        );
+        check(header, &[PTAX, now, ptax], &["missing\trate\tofficial"]);
+        for records in [
+            vec![PTAX],
+            vec![now],
+            vec![PTAX, now, now],
+            vec![PTAX, "validity\tBR\t2026-12-21\t3\t0"],
+            vec![PTAX, "validity\tBR\t2026-12-21T15:00\t31\t0"],
+        ] {
+            assert_eq!(
+                purchase("20", BRL, &records),
+                Err(Error::Invalid),
+                "{records:?}"
+            );
         }
     }
 
