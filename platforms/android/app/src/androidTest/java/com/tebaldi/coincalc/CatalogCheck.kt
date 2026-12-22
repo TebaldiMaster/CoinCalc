@@ -94,6 +94,14 @@ class CatalogCheck : Instrumentation() {
                 "Valor líquido após a devolução · 5,692.50 BRL",
                 "total",
             ))
+            // An earlier purchase uses the quote and the tax of its date, never the ones of today.
+            val common = mapOf("country" to "BR", "brand" to "Mastercard", "bank" to "Nubank", "product" to "br.nubank.gold")
+            fun past(day: String, closing: String?) = cardQuote("USD", "BRL", "100", 1.0, 1.0, 2, null, "", "", common,
+                closing?.let { CachedQuote("USD", mapOf("BRL" to 5.0), "$it 13:00:00") }, day = day)!!
+            eq("earlier purchase", listOf(past("2026-02-17", "2026-02-13").status, past("2025-01-10", "2025-01-10").status), listOf("total", "subtotal"))
+            eq("later check", "may have been different on that date" in past("2026-02-17", "2026-02-13").rateText("en") { it }, true)
+            eq("no quote for the date", listOf(null, "2026-12-21", "2026-01-05").map { past("2026-02-17", it).notice("en", false) { it }.take(30) }.distinct(),
+                listOf("No rate for the purchase date."))
             eq("Wise taxes", listOf("BRL" to "USD", "USD" to "BRL", "AED" to "USD", "USD" to "AED",
                 "MXN" to "USD", "USD" to "MXN", "INR" to "USD", "USD" to "INR", "MXN" to "BRL", "PHP" to "USD", "USD" to "PHP", "TRY" to "USD", "USD" to "EUR")
                 .map { getWiseTaxMeta(it.first, it.second, "en").shortTag.substringAfter(" + ", "") },

@@ -256,6 +256,19 @@ mod tests {
         check("SA", "2026-12-24", "2026-12-27T12:00", Some(1)); // Friday and Saturday off
     }
 
+    /// The apps ask for an earlier purchase at 10:59 UTC of its date.
+    #[test]
+    fn at_10_59_utc_every_market_is_on_the_same_date() {
+        let codes = "AE AR AT AU BE BG BR CA CH CL CN CO CY CZ DE DK EC EE ES EU FI FR GB GR HK HR HU ID IE IL IN \
+                     IT JP KR LI LT LU LV MT MX MY NL NO NZ PA PE PH PL PT PY RU SA SE SG SI SK SV TH TR TW US UY ZA";
+        let first = date("2024-01-01").unwrap();
+        for code in codes.split_whitespace() {
+            for day in first..first + 366 {
+                assert_eq!(today(code, day * 1440 + 10 * 60 + 59), Some(day), "{code}");
+            }
+        }
+    }
+
     #[test]
     fn a_deadline_skips_national_holidays() {
         let check = |code, day: &str, expected: &str| {

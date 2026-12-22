@@ -121,6 +121,9 @@ class CardQuote(
     private val taxes: Map<String, String> = emptyMap(), // names
     private val source: String = "", // sites with the terms of the card, and when they were checked
     private val checked: String = "",
+    private val day: String = "", // date of the purchase, empty for today
+    private val settlement: Boolean = false, // the contract uses the rate of a later day
+    private val noDay: Boolean = false, // no quote was found for that date
 ) {
     private val lines = result?.split("\n")?.map { it.split("\t") }.orEmpty()
     private fun rows(name: String) = lines.filter { it[0] == name }.map { it.drop(1) }
@@ -138,6 +141,7 @@ class CardQuote(
 
     /** Why there is no total. */
     fun notice(lang: String, waiting: Boolean, date: (String) -> String): String {
+        if (noDay) return tr(lang, "card_no_day")
         val missing = rows("missing").firstOrNull { it[0] == "rate" && it.size > 1 } ?: return tr(lang, "card_missing")
         val expired = if (missing[1] == "expired") " · ${tr(lang, "card_official")} · ${date(missing[2])}" else ""
         return tr(lang, if (waiting) "card_waiting" else "card_no_official") + expired
@@ -151,9 +155,14 @@ class CardQuote(
         fun line(target: String, reason: String, day: String, percent: String = "") =
             tr(lang, if (target == "markup") "card_spread" else "card_tax") +
                 (if (percent.isEmpty()) "" else " · $percent%") + " · ${tr(lang, "card_$reason")}" + if (day.isEmpty()) "" else " ${date(day)}"
+        val stored = (rows("markup") + rows("tax")).any { it[1].isNotEmpty() && "catalog" in it }
         return rows("notice").map { line(it[0], it[1], it[2], it[3]) } +
             rows("missing").filter { it[0] != "rate" }.map { if (it[0] == "tax") it.drop(1) else it }
-                .map { "${line(it[0], it.getOrElse(1) { "missing" }, it.getOrElse(2) { "" })}. ${tr(lang, "card_enter_manual")}" }
+                .map { "${line(it[0], it.getOrElse(1) { "missing" }, it.getOrElse(2) { "" })}. ${tr(lang, "card_enter_manual")}" } +
+            listOfNotNull(
+                tr(lang, "card_day_costs").takeIf { day.isNotEmpty() && stored && (checked.isEmpty() || day < checked) },
+                tr(lang, "card_day_settlement").takeIf { day.isNotEmpty() && settlement },
+            )
     }
 
     /** The quote in use, with its origin, date and age. */
@@ -227,12 +236,13 @@ fun shortRate(text: String): String = BigDecimal(text).round(MathContext(8)).str
 /** The selected card in the catalog: its rules, and the lines that describe its costs to the core. */
 private fun cardRecords(
     base: String, code: String, prefs: Map<String, String>, saved: Map<String, Map<String, String>> = emptyMap(),
-    tolerance: Int = 3, quoteDays: Int = 3,
+    tolerance: Int = 3, quoteDays: Int = 3, day: String = "",
 ): Pair<List<JSONObject>, List<String>> {
     val p = selectedCard(code, prefs)
     val iso = p.getValue("country")
     val rules = Catalog.rules(code, iso, p.getValue("brand"), p.getValue("bank"), p.getValue("product"))
-    val now = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)
+    // At 10:59 UTC every market is on the same date, so the core uses what was in force on the day of the purchase.
+    val now = if (day.isNotEmpty()) "${day}T10:59" else SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)
         .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
     val id = cardId(code, p)
     val typed = saved[id].orEmpty()
@@ -243,24 +253,26 @@ private fun cardRecords(
     return rules to result?.split("\n").orEmpty()
 }
 
-private fun usesPtax(records: List<String>) = records.any { it.startsWith("official\tcentral_bank\tbcb\t") }
+private fun uses(records: List<String>, bank: String) = records.any { it.startsWith("official\tcentral_bank\t$bank\t") }
 
 /** Rate cache entry with the official quote for purchases in this currency. */
 fun ptaxKey(base: String) = if (base == "USD") "official_bcb" else "official_bcb_table"
 
-fun needsPtax(s: AndroidAppSettings): Boolean {
+fun needsOfficial(s: AndroidAppSettings, bank: String = "bcb"): Boolean {
     val base = s.currencies.first()
     return base in markets && s.currencies.drop(1).any { code ->
-        code in markets && code != base && usesPtax(cardRecords(base, code, s.cards[code].orEmpty()).second)
+        code in markets && code != base && uses(cardRecords(base, code, s.cards[code].orEmpty()).second, bank)
     }
 }
 
 /** [saved] has the preferences and the typed costs of each card. [ptax] is the stored official quote, valid for [quoteDays].
- *  [tolerance] is for a card tariff not confirmed again. Both are in business days. */
+ *  [tolerance] is for a card tariff not confirmed again. Both are in business days.
+ *  With [day], the date of an earlier purchase, [rate] and [ptax] are the ones of that date. */
 fun cardQuote(
     base: String, code: String, expression: String, baseScale: Double, codeScale: Double, decimals: Int,
     rate: Double?, source: String, date: String, prefs: Map<String, String>, ptax: CachedQuote?,
     saved: Map<String, Map<String, String>> = emptyMap(), tolerance: Int = 3, quoteDays: Int = 3,
+    day: String = "",
 ): CardQuote? {
     if (base !in markets || code !in markets) return null
     val records = mutableListOf(listOf(baseScale, codeScale, decimals, base, code).joinToString("\t"))
@@ -270,17 +282,20 @@ fun cardQuote(
     val p = selectedCard(code, prefs)
     val bank = p.getValue("bank")
     if (base != code) {
-        val (rules, costs) = cardRecords(base, code, p, saved, tolerance, quoteDays)
+        val (rules, costs) = cardRecords(base, code, p, saved, tolerance, quoteDays, day)
         records += costs
         rule = rules.firstOrNull()
         val typed = saved[cardId(code, p)].orEmpty()
         val custom = if (typed["pair"] == base) cardNumber(typed["rate"], true) else null
         custom?.let { add("rate", "manual", "", base, code, it, "") }
-        if (ptax != null && usesPtax(costs)) {
+        if (ptax != null && uses(costs, "bcb")) {
             ptax.rates["BRL"]?.let { add("rate", "central_bank", "bcb", "USD", "BRL", it, ptax.updatedAt) }
             ptax.rates[base]?.takeIf { base != "USD" }?.let {
                 add("rate", "central_bank", "bcb", base, "USD", String.format(Locale.US, "%.8g", 1 / it), ptax.updatedAt)
             }
+        }
+        if (day.isNotEmpty() && source == "frankfurter" && rate != null && uses(costs, "ecb")) { // Frankfurter publishes the ECB table
+            add("rate", "central_bank", "ecb", base, code, rate, date)
         }
         rate?.takeIf { it.isFinite() && it > 0 }?.let { add("rate", "reference", source, base, code, it, date) }
         provider = listOfNotNull(p["brand"], p["country"]?.takeIf { it.isNotEmpty() }, bank.takeIf { it.isNotEmpty() && it != "other" },
@@ -288,5 +303,6 @@ fun cardQuote(
     }
     val result = NativeCore.run(12, expression, *records.toTypedArray())
     return CardQuote(provider, result, records.any { it.startsWith("official\t") }, bank, Catalog.taxNames(),
-        rule?.let(Catalog::source).orEmpty(), rule?.getString("verified_at").orEmpty())
+        rule?.let(Catalog::source).orEmpty(), rule?.getString("verified_at").orEmpty(), day,
+        rule?.getJSONObject("fx_model")?.getString("quote_timing") == "settlement_date", day.isNotEmpty() && rate == null && base != code)
 }

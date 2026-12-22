@@ -16,7 +16,9 @@ import java.net.URI
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Calendar
 import java.util.Locale
+import java.util.TimeZone
 
 data class ProviderInfo(
     val id: String,
@@ -150,8 +152,8 @@ private const val MAX_APK_BYTES = 80 * 1024 * 1024
  * The rates are BRL per USD. For another [base], they include the currencies per USD from the table of the
  * same day. The table can come out later than the closing, so a previous day may be used.
  */
-suspend fun fetchOfficialPtax(base: String): CachedQuote = withContext(Dispatchers.IO) {
-    val now = Date()
+suspend fun fetchOfficialPtax(base: String, day: String = ""): CachedQuote = withContext(Dispatchers.IO) {
+    val now = parseIsoDateOnly(day) ?: Date()
     val fmt = SimpleDateFormat("MM-dd-yyyy", Locale.US)
     val value = JSONObject(httpGet(
         "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)" +
@@ -177,6 +179,46 @@ suspend fun fetchOfficialPtax(base: String): CachedQuote = withContext(Dispatche
         }
     }
     error("No closing PTAX available")
+}
+
+data class DayRate(val rate: Double, val date: String, val source: String)
+
+/** The quotes for a purchase in [base] on an earlier [day]. */
+data class PastQuotes(val day: String, val base: String, val ptax: CachedQuote? = null, val rates: Map<String, DayRate> = emptyMap())
+
+/** The rate for each target on [day], or on the last day with a quote before it. Targets without a quote are left out.
+ *  [ecb] starts with the table of the European Central Bank. */
+suspend fun fetchDayRates(
+    source: String, base: String, targets: List<String>, day: String, autoFallback: Boolean, ecb: Boolean = false,
+): Map<String, DayRate> {
+    fun before(days: Int) = dateToIso(Calendar.getInstance().apply {
+        time = parseIsoDateOnly(day)!!
+        add(Calendar.DATE, -days)
+    }.time)
+    val london = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }
+    val sources = listOfNotNull("frankfurter".takeIf { ecb }, source) +
+        if (autoFallback) listOf("frankfurter", "yahoo") else emptyList()
+    val found = mutableMapOf<String, DayRate>()
+    var failure: Exception? = null
+    for (name in sources.distinct().filter { "custom" in getProviderInfo(it).supportedPeriods }) {
+        for (target in targets.filter { it != base && it !in found }) {
+            try {
+                // More than 21 days, for Yahoo to answer with one quote per day, also for old dates.
+                fetchHistory(name, base, target, "custom", before(25), day).map {
+                    // Yahoo dates a day by its start in London. The others use the local date.
+                    val date = if (name == "yahoo") london.format(Date((it.timestamp + 7200) * 1000)) else dateToIso(Date(it.timestamp * 1000))
+                    DayRate(it.value, date, name)
+                }.lastOrNull { it.date <= day }?.takeIf { it.date >= before(10) }?.let { found[target] = it }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                SessionLogger.log("DAY_RATE_ERR", "$name $base->$target $day ${e.message}")
+                failure = e
+            }
+        }
+    }
+    failure?.let { if (found.isEmpty()) throw it }
+    return found
 }
 
 internal fun httpGet(urlStr: String, accept: String = "application/json"): String {

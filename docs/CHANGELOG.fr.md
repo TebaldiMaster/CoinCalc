@@ -19,6 +19,7 @@ et ce projet respecte [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Nouveautés
 
 - **Modes Change et Payer :** Payer estime un achat à l’étranger avec la carte choisie pour chaque devise. Le **?** du total détaille le cours, la majoration de l’émetteur, les taxes, les avantages, les sources, les dates et ce qui manque.
+- **Date de l’achat :** dans Payer, indiquez quand l’achat a été fait. L’application utilise le cours et les taxes de ce jour, affiche la date du cours et demande votre propre cours en l’absence d’historique. La date revient à aujourd’hui à la fermeture de l’application.
 - **Catalogue des tarifs de cartes :** il couvre 62 marchés et 38 devises, est inclus dans l’application et fonctionne hors ligne. Si un tarif est inconnu, l’application affiche un sous-total et accepte vos propres valeurs.
 - **Préférences de mise à jour :** choisissez quand actualiser les cours et les tarifs, pour toutes les cartes, une devise ou une seule carte. Vous pouvez vérifier, annuler et restaurer une copie antérieure du catalogue.
 - **Confidentialité avec Wise :** le montant saisi n’est envoyé à Wise qu’en mode Change avec **Avec frais/taxes** activé. Vous pouvez demander une confirmation avant l’envoi ou ne jamais l’envoyer.

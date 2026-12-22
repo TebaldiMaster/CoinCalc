@@ -2,6 +2,7 @@
 
 package com.tebaldi.coincalc.ui
 
+import android.app.DatePickerDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -64,6 +65,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.content.FileProvider
 import com.tebaldi.coincalc.model.*
 import com.tebaldi.coincalc.service.*
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -228,6 +232,9 @@ fun CoinCalcScreen() {
             var userSelectedChartPeriod by remember { mutableStateOf(false) }
             var pendingBottomChartSrc by remember { mutableStateOf<String?>(null) }
             var paying by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            var purchaseDay by rememberSaveable { mutableStateOf("") } // empty for today, valid until the app closes
+            var past by remember { mutableStateOf<PastQuotes?>(null) }
+            val day = if (paying) purchaseDay else ""
             val sourceCategory = if (paying) "fiat" else settings.sourceView
             var showCompactSourcesDialog by remember { mutableStateOf(false) }
             val scrollState = rememberScrollState()
@@ -299,6 +306,14 @@ fun CoinCalcScreen() {
             fun quoteAt(curSettings: AndroidAppSettings, i: Int, rMap: Map<String, Double> = rates): CardQuote? {
                 val base = curSettings.currencies.first()
                 val code = curSettings.currencies[i]
+                if (purchaseDay.isNotEmpty()) { // never the quotes of today
+                    val quotes = past?.takeIf { it.day == purchaseDay && it.base == base }
+                    val rate = quotes?.rates?.get(code)
+                    return cardQuote(base, code, values.firstOrNull().orEmpty(),
+                        getScaleFactor(base, curSettings.columnScales[0]), getScaleFactor(code, curSettings.columnScales[i]),
+                        curSettings.decimals, rate?.rate, rate?.source.orEmpty(), rate?.date.orEmpty(), curSettings.cards[code].orEmpty(),
+                        quotes?.ptax, curSettings.cardPrefs, curSettings.tariffToleranceDays, curSettings.quoteDays, purchaseDay)
+                }
                 return cardQuote(base, code, values.firstOrNull().orEmpty(),
                     getScaleFactor(base, curSettings.columnScales[0]), getScaleFactor(code, curSettings.columnScales[i]),
                     curSettings.decimals, getPairRate(base, code, rMap), rateSource, updatedAt, curSettings.cards[code].orEmpty(),
@@ -516,8 +531,14 @@ fun CoinCalcScreen() {
                 updates = updates.filterNot { update.replaces(it) } + update
                 val jobs = mutableMapOf<String, suspend () -> Any>()
                 val base = curSettings.currencies.first()
-                if (update.official) jobs["official"] = { fetchOfficialPtax(base) }
-                if (update.rates) {
+                val updateDay = if (paying) purchaseDay else ""
+                if (update.official) jobs["official"] = { fetchOfficialPtax(base, updateDay) }
+                if (update.rates && updateDay.isNotEmpty()) {
+                    val ecb = needsOfficial(curSettings, "ecb")
+                    jobs["rates"] = {
+                        fetchDayRates(curSettings.fiatSource, base, curSettings.currencies.drop(1), updateDay, curSettings.autoFallbackSource, ecb)
+                    }
+                } else if (update.rates) {
                     wiseQueried = wiseQuery(curSettings)
                     SessionLogger.log("FETCH", "fiat=${curSettings.fiatSource} crypto=${curSettings.cryptoSource}")
                     val active = if (paying) 0 else curSettings.activeColumn.coerceIn(0, curSettings.currencies.lastIndex)
@@ -531,11 +552,21 @@ fun CoinCalcScreen() {
                     }
                 }
                 scope.launch {
-                    val answers = update.run(jobs) { checked, ready ->
+                    val received = update.run(jobs) { checked, ready ->
                         Catalog.update(checked(::httpGet), curSettings.catalogBackups, ready)
                     }
                     updates = updates - update
-                    if (answers == null) return@launch
+                    if (received == null) return@launch
+                    // The date can change meanwhile.
+                    val sameDay = updateDay == (if (paying) purchaseDay else "") && (updateDay.isEmpty() || base == settings.currencies.first())
+                    val answers = if (sameDay) received else received.filterKeys { it == "tariffs" }
+                    if (updateDay.isNotEmpty() && sameDay) {
+                        val known = past?.takeIf { it.day == updateDay && it.base == base } ?: PastQuotes(updateDay, base)
+                        @Suppress("UNCHECKED_CAST")
+                        val dayRates = answers["rates"]?.getOrNull() as? Map<String, DayRate>
+                        past = known.copy(ptax = answers["official"]?.getOrNull() as? CachedQuote ?: known.ptax,
+                            rates = known.rates + dayRates.orEmpty())
+                    }
                     answers["tariffs"]?.onSuccess { changed ->
                         authorizeCards(update.cards, settings.cards)
                         if (changed == true) {
@@ -547,6 +578,7 @@ fun CoinCalcScreen() {
                         failedCards = update.cards
                     }
                     answers["official"]?.onSuccess {
+                        if (updateDay.isNotEmpty()) return@onSuccess
                         val quote = it as CachedQuote
                         val key = ptaxKey(base)
                         if (quote.updatedAt >= ptax[key]?.updatedAt.orEmpty()) {
@@ -557,9 +589,9 @@ fun CoinCalcScreen() {
                     // An answer for another selection is not used.
                     val current = settings.fiatSource == curSettings.fiatSource && settings.cryptoSource == curSettings.cryptoSource &&
                         curSettings.currencies.containsAll(settings.currencies)
-                    if (current) answers["rates"]?.onSuccess { applyRates(it as QuoteResult) }?.onFailure {
+                    if (current) answers["rates"]?.onSuccess { if (updateDay.isEmpty()) applyRates(it as QuoteResult) }?.onFailure {
                         SessionLogger.log("FETCH_ERR", it.message ?: "Network failure")
-                        isOffline = true
+                        if (updateDay.isEmpty()) isOffline = true
                     }
                     val used = if (current) answers else answers - "rates"
                     val failed = used.mapNotNull { (key, answer) -> answer.exceptionOrNull()?.let { key to it } }.toMap()
@@ -588,7 +620,7 @@ fun CoinCalcScreen() {
                 wiseQueried = wiseQuery(curSettings)
                 if (event == "refresh") stayOffline = false
                 if (stayOffline) return refreshHistory(curSettings)
-                val official = paying && needsPtax(curSettings)
+                val official = paying && needsOfficial(curSettings)
                 val asks = curSettings.asksToShare(paying, wiseConsent)
                 if (event == "follow" || event == "typing") {
                     // Selecting Wise with tax already authorizes its quotes, which depend on the amount.
@@ -643,7 +675,7 @@ fun CoinCalcScreen() {
                     "rates" -> Triple(
                         "${tr(lang, "prefs_quotes")} · " + listOfNotNull(settings.fiatSource,
                             settings.cryptoSource.takeIf { settings.currencies.any(::isCrypto) }).joinToString(" / ") { getProviderInfo(it).name },
-                        if (rates.isNotEmpty() && rates.keys.containsAll(settings.currencies))
+                        if (day.isEmpty() && rates.isNotEmpty() && rates.keys.containsAll(settings.currencies))
                             "${getProviderInfo(rateSource).name} · ${dateText(updatedAt)}" else "",
                         "")
                     // The core refuses a quote that is older than the limit.
@@ -658,6 +690,14 @@ fun CoinCalcScreen() {
                 }
                 val state = if (saved.isEmpty()) "${tr(lang, "failure_none")} $alternative".trim() else "${tr(lang, "failure_saved")}: $saved"
                 return listOf(title, tr(lang, "failure_${failureKind(error)}"), state).joinToString("\n") to saved.isNotEmpty()
+            }
+
+            fun setPurchaseDay(chosen: String) {
+                if (chosen == purchaseDay) return
+                purchaseDay = chosen
+                recalculate(settings)
+                // Choosing the date asks for its quotes.
+                if (!stayOffline) startUpdate(Update(true, needsOfficial(settings)), settings, withHistory = false)
             }
 
             /** Opens the form. Nothing is sent before the person confirms it there. */
@@ -975,6 +1015,19 @@ fun CoinCalcScreen() {
                             }
                         }
 
+                        if (paying && idx == 0) TextButton(onClick = {
+                            val shown = Calendar.getInstance().apply { parseIsoDateOnly(purchaseDay)?.let { time = it } }
+                            DatePickerDialog(ctx, { _, y, m, d ->
+                                val chosen = String.format(Locale.US, "%04d-%02d-%02d", y, m + 1, d)
+                                setPurchaseDay(if (chosen == dateToIso(Date())) "" else chosen)
+                            }, shown.get(Calendar.YEAR), shown.get(Calendar.MONTH), shown.get(Calendar.DAY_OF_MONTH)).apply {
+                                datePicker.maxDate = System.currentTimeMillis()
+                                setButton(DatePickerDialog.BUTTON_NEUTRAL, tr(lang, "purchase_today")) { _, _ -> setPurchaseDay("") }
+                            }.show()
+                        }) {
+                            Text("${tr(lang, "purchase_date")} · ${dateText(purchaseDay).ifEmpty { tr(lang, "purchase_today") }}")
+                            Icon(Icons.Default.ArrowDropDown, null)
+                        }
                         if (paying && idx > 0) {
                             val base = settings.currencies.first()
                             val card = settings.cards[code].orEmpty()
@@ -993,7 +1046,7 @@ fun CoinCalcScreen() {
                                             val seen = cardsSeen
                                             cardsSeen = completeCards(next.cards)
                                             val selected = cardsSeen.filter { seen[it.key] != it.value }.keys.toList()
-                                            if (selected.isNotEmpty()) refresh(next, "select", selected, if (needsPtax(next)) "official" else "")
+                                            if (selected.isNotEmpty()) refresh(next, "select", selected, if (needsOfficial(next)) "official" else "")
                                         } }
                                     }
                                 }
@@ -1077,7 +1130,8 @@ fun CoinCalcScreen() {
                                     val activeCode = settings.currencies[settings.activeColumn]
                                     val srcVal = values.getOrNull(settings.activeColumn) ?: ""
                                     val tgtVal = values.getOrNull(idx) ?: ""
-                                    val pName = getProviderInfo(if (isCrypto(code)) settings.cryptoSource else rateSource).name
+                                    val pName = if (day.isNotEmpty()) "${tr(lang, "purchase_date")} · ${dateText(day)}"
+                                        else getProviderInfo(if (isCrypto(code)) settings.cryptoSource else rateSource).name
                                     val summary = "$srcVal $activeCode = $tgtVal $code ($pName)"
                                     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     cm.setPrimaryClip(ClipData.newPlainText("summary", summary))
