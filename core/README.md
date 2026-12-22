@@ -154,8 +154,10 @@ cargo build --locked --release
 cc -std=c11 -Wall -Wextra -Werror -Iinclude tests/abi.c -Ltarget/release -lcoincalc_core -o target/abi-c
 LD_LIBRARY_PATH=target/release target/abi-c
 python3 tests/precision.py target/release/libcoincalc_core.so
+python3 tests/time_zones.py target/release/libcoincalc_core.so
 ```
 
 The C program exercises the exported binary interface, buffer contracts and
 representative calculations. The Python test compares 3,000 calculations with
-the standard library's independent Decimal implementation.
+the standard library's independent Decimal implementation. The time zone test compares the
+local dates of every market with the system time zone database.
