@@ -168,9 +168,10 @@ class CardQuote {
   final String _day; // date of the purchase, empty for today
   final bool _settlement; // the contract uses the rate of a later day
   final bool _noDay; // no quote was found for that date
+  final String _changeSeen; // the tariff changed near that date, on a day that the issuer did not state
   CardQuote(this.provider, String? result,
       [this._hasContract = false, this._issuer = '', this._taxes = const {}, this._source = '', this._checked = '',
-      this._day = '', this._settlement = false, this._noDay = false])
+      this._day = '', this._settlement = false, this._noDay = false, this._changeSeen = ''])
       : _lines = [
           for (final line in result?.split('\n') ?? const <String>[]) line.split('\t')
         ];
@@ -214,6 +215,7 @@ class CardQuote {
       for (final r in _rows('missing').where((r) => r[0] != 'rate').map((r) => r[0] == 'tax' ? r.sublist(1) : r))
         '${r.length > 1 ? line(r[0], r[1], r[2]) : line(r[0], 'missing', '')}. ${tr(lang, 'card_enter_manual')}',
       if (_day.isNotEmpty && stored && (_checked.isEmpty || _day.compareTo(_checked) < 0)) tr(lang, 'card_day_costs'),
+      if (_changeSeen.isNotEmpty) tr(lang, 'card_day_change').replaceFirst('{d}', date(_changeSeen)),
       if (_day.isNotEmpty && _settlement) tr(lang, 'card_day_settlement'),
     ];
   }
@@ -296,7 +298,7 @@ class CardQuote {
     [CardPrefs saved = const {}, int tolerance = 3, int quoteDays = 3, String day = '']) {
   final p = selectedCard(code, prefs);
   final iso = p['country']!;
-  final rules = catalog.rules(code, iso, p['brand']!, p['bank']!, p['product']!);
+  final rules = [for (final r in catalog.rules(code, iso, p['brand']!, p['bank']!, p['product']!)) onDay(r, day)];
   // At 10:59 UTC every market is on the same date, so the core uses what was in force on the day of the purchase.
   final now = day.isNotEmpty ? '${day}T10:59' : DateTime.now().toUtc().toIso8601String().substring(0, 16);
   final id = cardId(code, p);
@@ -306,7 +308,7 @@ class CardQuote {
     base, code, iso, now, tolerance, quoteDays, //
     cardNumber(typed['spread']) ?? '', cardNumber(typed['tax']) ?? '', allowed,
   ];
-  final result = NativeCore.run(15, [header.join('\t'), catalog.purchaseData(rules.firstOrNull, iso)]);
+  final result = NativeCore.run(15, [header.join('\t'), catalog.purchaseData(rules.firstOrNull, iso, day)]);
   return (rules, result?.split('\n') ?? const []);
 }
 
@@ -377,5 +379,6 @@ CardQuote? cardQuote(
   return CardQuote(provider, NativeCore.run(12, [expression, ...records]),
       records.any((r) => r.startsWith('official\t')), bank, catalog.taxNames,
       rule == null ? '' : catalog.source(rule), rule?['verified_at'] ?? '',
-      day, rule?['fx_model']['quote_timing'] == 'settlement_date', day.isNotEmpty && rate == null && base != code);
+      day, rule?['fx_model']['quote_timing'] == 'settlement_date', day.isNotEmpty && rate == null && base != code,
+      rule?['change_seen'] ?? '');
 }

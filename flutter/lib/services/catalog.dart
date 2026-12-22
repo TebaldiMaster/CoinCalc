@@ -10,10 +10,22 @@ const _releases = 'https://github.com/TebaldiMaster/CoinCalc-Data/releases';
 
 /// Terms of the issuer: another version of them needs authorization for each card.
 /// Everything else in a rule, like its taxes, follows the newest catalog.
-const _commercial = ['revision', 'fx_model', 'benefit', 'valid_from', 'valid_until', 'scheduled_revisions'];
+const _commercial = ['revision', 'fx_model', 'benefit', 'valid_from', 'valid_until', 'scheduled_revisions', 'history'];
 
 typedef _File = ({String sha, String bytes, String version});
 typedef Rule = Map<String, dynamic>;
+
+/// The card rule or tax with the terms of that [day]. `change_seen` is the date of a change near it, if the issuer gave none.
+Rule onDay(Rule rule, String day) {
+  final history = ((rule['history'] as List?) ?? const []).cast<Rule>();
+  if (day.isEmpty || history.isEmpty) return rule;
+  bool near(String end) => DateTime.parse('${end}T00Z').difference(DateTime.parse('${day}T00Z')).inDays.abs() <= 31;
+  return {
+    ...rule,
+    ...?history.where((e) => day.compareTo(e['replaced_on'] as String) < 0).firstOrNull,
+    'change_seen': history.where((e) => e['end_detected'] == true && near(e['replaced_on'] as String)).firstOrNull?['replaced_on'] ?? '',
+  };
+}
 
 /// Another copy that can be used. [date] is the one of its publication.
 typedef CatalogCopy = ({String digest, String version, String date, bool fromApp});
@@ -410,14 +422,14 @@ class Catalog {
       }.join(', ');
 
   /// What the core needs from the catalog to calculate a purchase.
-  String purchaseData(Rule? rule, String iso) => jsonEncode({
+  String purchaseData(Rule? rule, String iso, [String day = '']) => jsonEncode({
         'rule': rule,
         'tax_rule_ids': _current
                 .list('metadata', 'markets')
                 .where((m) => m['market_iso'] == iso)
                 .firstOrNull?['default_tax_rule_ids'] ??
             const [],
-        'taxes': _current.list('taxes', 'rules'),
+        'taxes': [for (final t in _current.list('taxes', 'rules')) onDay(t, day)],
         'revocations': revocations,
         'feeds': _current.json('rates/latest')['feeds'] ?? const {},
       });
