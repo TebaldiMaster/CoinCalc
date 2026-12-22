@@ -190,12 +190,15 @@ fun CoinCalcScreen() {
             var ptax by remember {
                 mutableStateOf(listOf("USD", "").associate { ptaxKey(it) to store.loadCachedRates(ptaxKey(it)) })
             }
-            var ptaxAttempt by remember { mutableStateOf(0L) }
-            var catalogAttempt by remember { mutableStateOf(0L) }
+            var updates by remember { mutableStateOf<List<Update>>(emptyList()) }
+            var updateQuestion by remember { mutableStateOf<UpdateQuestion?>(null) }
+            var cardsSeen by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+            var askWise by rememberSaveable { mutableStateOf(false) } // a query is waiting for that answer
+            var opened by rememberSaveable { mutableStateOf(false) } // the screen can restart without closing the app
             var catalogVersion by remember { mutableStateOf(Catalog.version) }
             var wiseConsent by rememberSaveable { mutableStateOf<Boolean?>(null) } // not saved: valid until the app closes
             var isOffline by remember { mutableStateOf(false) }
-            var loading by remember { mutableStateOf(false) }
+            val loading = updates.any { it.rates }
             var history by remember { mutableStateOf<List<HistoryPoint>>(emptyList()) }
             var chartSourceOverride by remember { mutableStateOf<String?>(null) }
             var probingChart by remember { mutableStateOf(false) }
@@ -321,45 +324,6 @@ fun CoinCalcScreen() {
                 }
             }
 
-            fun refreshCatalog() {
-                if (catalogAttempt > 0 && android.os.SystemClock.elapsedRealtime() - catalogAttempt < 60_000) return
-                catalogAttempt = android.os.SystemClock.elapsedRealtime()
-                scope.launch {
-                    try {
-                        if (withContext(Dispatchers.IO) { Catalog.update(::httpGet, settings.catalogBackups) }) {
-                            catalogVersion = Catalog.version
-                            recalculate(settings)
-                        }
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        SessionLogger.log("CATALOG_ERR", e.message ?: "")
-                    }
-                }
-            }
-
-            /** Fetches the official rate only when a selected card requires it. */
-            fun refreshPtax(curSettings: AndroidAppSettings) {
-                if (!paying || !needsPtax(curSettings)) return
-                ptaxAttempt = android.os.SystemClock.elapsedRealtime()
-                scope.launch {
-                    try {
-                        val base = curSettings.currencies.first()
-                        val key = ptaxKey(base)
-                        val quote = fetchOfficialPtax(base)
-                        if (quote.updatedAt >= ptax[key]?.updatedAt.orEmpty()) {
-                            store.saveCachedRates(key, quote.base, quote.rates, quote.updatedAt)
-                            ptax = ptax + (key to quote)
-                        }
-                        recalculate(settings)
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        SessionLogger.log("PTAX_ERR", e.message ?: "Network failure")
-                    }
-                }
-            }
-
             fun refreshHistory(curSettings: AndroidAppSettings = settings) {
                 if (curSettings.mode != "advanced" || curSettings.currencies.size > 2) return
                 val base = curSettings.currencies[0]
@@ -475,87 +439,167 @@ fun CoinCalcScreen() {
                 return pool.firstOrNull { it !in used } ?: "EUR"
             }
 
-            val quoteRequest = remember { java.util.concurrent.atomic.AtomicLong() }
             /** What a Wise quote with deductions depends on, or null when it does not apply. */
             fun wiseQuery(curSettings: AndroidAppSettings): String? {
                 if (!curSettings.wiseTaxApplies(paying)) return null
                 val active = curSettings.activeColumn.coerceIn(0, curSettings.currencies.lastIndex)
                 val base = curSettings.currencies[active]
-                if (!curSettings.sharesAmount(paying, wiseConsent)) return base
+                if (!curSettings.sharesAmount(paying, wiseConsent) && !curSettings.asksToShare(paying, wiseConsent)) return base
                 val amount = MathEvaluator.evaluate(values.getOrNull(active).orEmpty()) ?: return null
                 return "$base ${amount * getScaleFactor(base, curSettings.columnScales[active])}"
             }
 
             var wiseQueried by remember { mutableStateOf<String?>(null) }
-            fun refresh(curSettings: AndroidAppSettings = settings, withHistory: Boolean = true) {
-                val request = quoteRequest.incrementAndGet()
-                wiseQueried = wiseQuery(curSettings)
-                refreshPtax(curSettings)
-                refreshCatalog()
-                scope.launch {
-                    loading = true
-                    SessionLogger.log("FETCH", "fiat=${curSettings.fiatSource} crypto=${curSettings.cryptoSource}")
-                    try {
-                        val active = if (paying) 0 else curSettings.activeColumn.coerceIn(0, curSettings.currencies.lastIndex)
-                        val base = curSettings.currencies[active]
-                        val amt = (MathEvaluator.evaluate(values.getOrNull(active) ?: "1000") ?: 1000.0) *
-                            getScaleFactor(base, curSettings.columnScales[active])
-                        val res = fetchCombinedRates(
-                            curSettings.fiatSource,
-                            curSettings.cryptoSource,
-                            curSettings.currencies,
-                            base,
-                            amt,
-                            curSettings.sharesAmount(paying, wiseConsent),
-                            curSettings.autoFallbackSource,
+            fun applyRates(res: QuoteResult) {
+                var updatedSettings = settings
+                res.usedFiatSource?.let { if (it != updatedSettings.fiatSource) updatedSettings = updatedSettings.copy(fiatSource = it) }
+                res.usedCryptoSource?.let { if (it != updatedSettings.cryptoSource) updatedSettings = updatedSettings.copy(cryptoSource = it) }
+
+                var missing = updatedSettings.currencies.filter { !res.rates.containsKey(it) }
+                val justAdded = lastAddedFiat
+                if (justAdded != null && justAdded in missing && !isCrypto(justAdded)) {
+                    val replacement = pickCalculableFiat(updatedSettings.currencies.toSet(), res.rates)
+                    if (res.rates.containsKey(replacement)) {
+                        updatedSettings = updatedSettings.copy(
+                            currencies = updatedSettings.currencies.map { if (it == justAdded) replacement else it },
                         )
-                        if (request != quoteRequest.get()) return@launch
-                        var updatedSettings = settings
-                        res.usedFiatSource?.let { if (it != updatedSettings.fiatSource) updatedSettings = updatedSettings.copy(fiatSource = it) }
-                        res.usedCryptoSource?.let { if (it != updatedSettings.cryptoSource) updatedSettings = updatedSettings.copy(cryptoSource = it) }
+                        missing = updatedSettings.currencies.filter { !res.rates.containsKey(it) }
+                    }
+                }
+                lastAddedFiat = null
+                if (updatedSettings != settings) persist(updatedSettings)
 
-                        var missing = updatedSettings.currencies.filter { !res.rates.containsKey(it) }
-                        val justAdded = lastAddedFiat
-                        if (justAdded != null && justAdded in missing && !isCrypto(justAdded)) {
-                            val replacement = pickCalculableFiat(updatedSettings.currencies.toSet(), res.rates)
-                            if (res.rates.containsKey(replacement)) {
-                                updatedSettings = updatedSettings.copy(
-                                    currencies = updatedSettings.currencies.map { if (it == justAdded) replacement else it },
-                                )
-                                missing = updatedSettings.currencies.filter { !res.rates.containsKey(it) }
-                            }
-                        }
-                        lastAddedFiat = null
-                        if (updatedSettings != settings) persist(updatedSettings)
+                quoteBase = res.base
+                rates = res.rates
+                effectiveRates = res.effectiveRates
+                wiseFees = res.wiseFees
+                rateSource = updatedSettings.fiatSource
+                updatedAt = res.updatedAt
+                isOffline = false
+                store.saveCachedRates(updatedSettings.fiatSource, res.base, res.rates, res.updatedAt)
+                recalculate(updatedSettings, res.rates)
+                if (missing.isNotEmpty()) {
+                    errorCode = "CC-SRC-003"
+                    errorMsg = "Sem cotação na fonte selecionada: ${missing.joinToString()}"
+                } else if (errorCode == "CC-NET-001" || errorCode == "CC-SRC-003") {
+                    errorCode = null
+                    errorMsg = null
+                }
+            }
 
-                        quoteBase = res.base
-                        rates = res.rates
-                        effectiveRates = res.effectiveRates
-                        wiseFees = res.wiseFees
-                        rateSource = updatedSettings.fiatSource
-                        updatedAt = res.updatedAt
-                        isOffline = false
-                        store.saveCachedRates(updatedSettings.fiatSource, res.base, res.rates, res.updatedAt)
-                        recalculate(updatedSettings, res.rates)
-                        if (missing.isNotEmpty()) {
-                            errorCode = "CC-SRC-003"
-                            errorMsg = "Sem cotação na fonte selecionada: ${missing.joinToString()}"
-                        } else if (errorCode == "CC-NET-001" || errorCode == "CC-SRC-003") {
-                            errorCode = null
-                            errorMsg = null
+            fun startUpdate(update: Update, curSettings: AndroidAppSettings, withHistory: Boolean = true) {
+                if (!update.rates && !update.official && !update.tariffs) return
+                updates = updates.filterNot { update.replaces(it) } + update
+                val jobs = mutableMapOf<String, suspend () -> Any>()
+                val base = curSettings.currencies.first()
+                if (update.official) jobs["official"] = { fetchOfficialPtax(base) }
+                if (update.rates) {
+                    wiseQueried = wiseQuery(curSettings)
+                    SessionLogger.log("FETCH", "fiat=${curSettings.fiatSource} crypto=${curSettings.cryptoSource}")
+                    val active = if (paying) 0 else curSettings.activeColumn.coerceIn(0, curSettings.currencies.lastIndex)
+                    val code = curSettings.currencies[active]
+                    val amount = (MathEvaluator.evaluate(values.getOrNull(active) ?: "1000") ?: 1000.0) *
+                        getScaleFactor(code, curSettings.columnScales[active])
+                    val share = curSettings.sharesAmount(paying, wiseConsent)
+                    jobs["rates"] = {
+                        fetchCombinedRates(curSettings.fiatSource, curSettings.cryptoSource, curSettings.currencies, code,
+                            amount, share, curSettings.autoFallbackSource)
+                    }
+                }
+                scope.launch {
+                    val answers = update.run(jobs) { checked, ready ->
+                        Catalog.update(checked(::httpGet), curSettings.catalogBackups, ready)
+                    }
+                    updates = updates - update
+                    if (answers == null) return@launch
+                    answers["tariffs"]?.onSuccess { changed ->
+                        authorizeCards(update.cards, settings.cards)
+                        if (changed == true) {
+                            catalogVersion = Catalog.version
+                            cardsSeen = completeCards(settings.cards)
                         }
-                    } catch (e: Exception) {
-                        if (request != quoteRequest.get()) return@launch
-                        SessionLogger.log("FETCH_ERR", e.message ?: "Network failure")
+                    }?.onFailure {
+                        SessionLogger.log("CATALOG_ERR", it.message ?: "")
+                        if (update.user && update.cards.isNotEmpty()) showBottomToast(tr(settings.language, "update_tariffs_failed"))
+                    }
+                    answers["official"]?.onSuccess {
+                        val quote = it as CachedQuote
+                        val key = ptaxKey(base)
+                        if (quote.updatedAt >= ptax[key]?.updatedAt.orEmpty()) {
+                            store.saveCachedRates(key, quote.base, quote.rates, quote.updatedAt)
+                            ptax = ptax + (key to quote)
+                        }
+                    }?.onFailure { SessionLogger.log("PTAX_ERR", it.message ?: "Network failure") }
+                    // An answer for another selection is not used.
+                    val current = settings.fiatSource == curSettings.fiatSource && settings.cryptoSource == curSettings.cryptoSource &&
+                        curSettings.currencies.containsAll(settings.currencies)
+                    if (current) answers["rates"]?.onSuccess { applyRates(it as QuoteResult) }?.onFailure {
+                        SessionLogger.log("FETCH_ERR", it.message ?: "Network failure")
                         isOffline = true
                         errorCode = "CC-NET-001"
-                        errorMsg = e.message ?: "Falha de conexão"
-                    } finally {
-                        if (request == quoteRequest.get()) {
-                            loading = false
-                            if (withHistory) refreshHistory()
-                        }
+                        errorMsg = it.message ?: "Falha de conexão"
                     }
+                    recalculate(settings)
+                    if (current && update.rates && withHistory) refreshHistory()
+                }
+            }
+
+            /** Cancels what the user started. */
+            fun cancelUpdates() {
+                val cancelled = updates.filter { it.user && it.cancel() }
+                updates = updates - cancelled.toSet()
+                if (cancelled.any { it.rates }) refreshHistory() // the chart follows the pair on the screen
+            }
+
+            /** Updates what the preferences allow. [event] is open, refresh (the button), select (a currency, source or
+             *  card), typing, or follow (the rest). [codes] are the currencies of the cards just selected.
+             *  [quotes] is rates, official or empty. */
+            fun refresh(
+                curSettings: AndroidAppSettings = settings, event: String = "follow",
+                codes: List<String> = emptyList(), quotes: String = "rates",
+            ) {
+                wiseQueried = wiseQuery(curSettings)
+                val official = paying && needsPtax(curSettings)
+                val asks = curSettings.asksToShare(paying, wiseConsent)
+                if (event == "follow" || event == "typing") {
+                    // Selecting Wise with tax already authorizes its quotes, which depend on the amount.
+                    if (curSettings.rateUpdate != "ask" || curSettings.wiseTaxApplies(paying)) {
+                        if (asks) askWise = true
+                        startUpdate(Update(true, official, user = event == "follow"), curSettings, withHistory = event == "follow")
+                    } else refreshHistory(curSettings)
+                    return
+                }
+                val cards = when {
+                    event == "open" -> curSettings.cards.keys.toList()
+                    !paying -> emptyList()
+                    event == "refresh" -> curSettings.currencies.drop(1)
+                    else -> codes
+                }.mapNotNull { cardInUse(it, curSettings.cards) }.associateBy { it.code }
+                val modes = (if (quotes.isEmpty()) emptyMap() else mapOf(quotes to curSettings.rateUpdate)) +
+                    cards.mapValues { it.value.mode(curSettings.cardPrefs) }
+                val (now, ask) = planUpdate(event, modes)
+                // Without a card, the button and the start of the app still look for another catalog.
+                val otherCards = event != "select" &&
+                    planUpdate(event, mapOf("" to preference(curSettings.cardPrefs, "update").first)).first.isNotEmpty()
+                val askShare = quotes in now + ask && asks
+                val start = { keys: List<String> ->
+                    val chosen = cards.values.filter { it.code in keys }
+                    val rates = "rates" in keys
+                    val needsOfficial = rates && official || "official" in keys
+                    val tariffs = chosen.isNotEmpty() || otherCards
+                    if (event == "open") { // the quotes do not wait for the catalog
+                        startUpdate(Update(tariffs = tariffs, cards = chosen, user = false), curSettings)
+                        startUpdate(Update(rates, needsOfficial, user = false), curSettings)
+                    } else startUpdate(Update(rates, needsOfficial, tariffs, chosen), curSettings)
+                    // The chart follows the pair on the screen.
+                    if (!rates && event == "select" && quotes == "rates") refreshHistory(curSettings)
+                }
+                if (event == "open") {
+                    if (askShare) askWise = true
+                    start(now)
+                } else if (ask.isEmpty() && !askShare) start(now)
+                else updateQuestion = UpdateQuestion(now, if (askShare) ask + "wise" else ask, cards.mapValues { it.value.label }, start) {
+                    if (event == "select" && quotes == "rates") refreshHistory(curSettings)
                 }
             }
 
@@ -563,7 +607,7 @@ fun CoinCalcScreen() {
             LaunchedEffect(currentWiseQuery) {
                 if (currentWiseQuery == null) return@LaunchedEffect
                 delay(450) // wait for a pause in typing
-                if (currentWiseQuery != wiseQueried) refresh(withHistory = false)
+                if (currentWiseQuery != wiseQueried) refresh(event = "typing")
             }
 
             fun selectMode(pay: Boolean) {
@@ -612,6 +656,7 @@ fun CoinCalcScreen() {
                 withContext(Dispatchers.IO) { Catalog.load(ctx) }
                 catalogVersion = Catalog.version
                 migrateCards(settings).let { if (it != settings) persist(it) }
+                cardsSeen = completeCards(settings.cards)
                 store.loadCachedRates(settings.fiatSource)?.let { cached ->
                     quoteBase = cached.base
                     rates = cached.rates
@@ -619,7 +664,9 @@ fun CoinCalcScreen() {
                     isOffline = true
                     recalculate(settings, cached.rates)
                 }
-                refresh(settings)
+                refresh(settings, "open")
+                if (opened && settings.rateUpdate != "always") refreshHistory()
+                opened = true
                 if (settings.autoCheckUpdates) {
                     val upd = checkLatestGitHubRelease(ANDROID_APP_VERSION)
                     if (upd.status == "update_available") {
@@ -702,7 +749,7 @@ fun CoinCalcScreen() {
                                         )
                                         persist(next)
                                         recalculate(next)
-                                        refresh(next)
+                                        refresh(next, "select", if (idx > 0) listOf(next.currencies[idx]) else emptyList())
                                     }
                                 },
                                 label = { Text(tr(lang, "cat_fiat"), fontSize = 11.sp) },
@@ -722,7 +769,7 @@ fun CoinCalcScreen() {
                                         )
                                         persist(next)
                                         recalculate(next)
-                                        refresh(next)
+                                        refresh(next, "select", if (idx > 0) listOf(next.currencies[idx]) else emptyList())
                                     }
                                 },
                                 label = { Text(tr(lang, "cat_crypto"), fontSize = 11.sp) },
@@ -874,7 +921,10 @@ fun CoinCalcScreen() {
                                         if (expanded) key(catalogVersion) { PaymentEditor(settings, code) { next ->
                                             persist(next)
                                             recalculate(next)
-                                            if (android.os.SystemClock.elapsedRealtime() - ptaxAttempt > 60_000) refreshPtax(next)
+                                            val seen = cardsSeen
+                                            cardsSeen = completeCards(next.cards)
+                                            val selected = cardsSeen.filter { seen[it.key] != it.value }.keys.toList()
+                                            if (selected.isNotEmpty()) refresh(next, "select", selected, if (needsPtax(next)) "official" else "")
                                         } }
                                     }
                                 }
@@ -998,7 +1048,7 @@ fun CoinCalcScreen() {
                                     val activeCode = settings.currencies[settings.activeColumn]
                                     val srcVal = values.getOrNull(settings.activeColumn) ?: ""
                                     val tgtVal = values.getOrNull(idx) ?: ""
-                                    val pName = getProviderInfo(if (isCrypto(code)) settings.cryptoSource else settings.fiatSource).name
+                                    val pName = getProviderInfo(if (isCrypto(code)) settings.cryptoSource else rateSource).name
                                     val summary = "$srcVal $activeCode = $tgtVal $code ($pName)"
                                     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     cm.setPrimaryClip(ClipData.newPlainText("summary", summary))
@@ -1119,7 +1169,7 @@ fun CoinCalcScreen() {
                     .onPreviewKeyEvent { ev ->
                         if (ev.type == KeyEventType.KeyDown && ev.isCtrlPressed) {
                             when (ev.key) {
-                                Key.R -> { refresh(); true }
+                                Key.R -> { refresh(event = "refresh"); true }
                                 Key.G -> {
                                     val nextMode = if (settings.mode == "simple") "advanced" else "simple"
                                     val next = settings.copy(mode = nextMode)
@@ -1269,7 +1319,7 @@ fun CoinCalcScreen() {
                                                                 expanded = false
                                                                 chartSourceOverride = null
                                                                 persist(next)
-                                                                refresh(next)
+                                                                refresh(next, "select")
                                                             },
                                                         )
                                                     }
@@ -1280,8 +1330,10 @@ fun CoinCalcScreen() {
                                 }
                             },
                             actions = {
-                                IconButton(onClick = { refresh() }) {
-                                    Icon(Icons.Default.Refresh, "Refresh")
+                                val cancellable = updates.any { it.user }
+                                IconButton(onClick = { if (cancellable) cancelUpdates() else refresh(event = "refresh") }) {
+                                    if (cancellable) Icon(Icons.Default.Close, tr(lang, "update_cancel"))
+                                    else Icon(Icons.Default.Refresh, tr(lang, "update_ask_yes"))
                                 }
                                 IconButton(onClick = { showKeypad = !showKeypad }) {
                                     Icon(Icons.Default.Calculate, "Calculator")
@@ -1401,7 +1453,7 @@ fun CoinCalcScreen() {
                                     )
                                     persist(next)
                                     values.add("")
-                                    refresh(next)
+                                    refresh(next, "select", listOf(nextFiat))
                                 },
                                 shape = RoundedCornerShape(14.dp),
                                 border = BorderStroke(1.2.dp, buttonBorder),
@@ -1491,7 +1543,7 @@ fun CoinCalcScreen() {
                                             settings.copy(chartSource = chosenId)
                                         }
                                         persist(next)
-                                        if (settings.chartSourceSync == "auto") refresh(next) else refreshHistory(next)
+                                        if (settings.chartSourceSync == "auto") refresh(next, "select") else refreshHistory(next)
                                     }
                                 },
                             )
@@ -1546,7 +1598,7 @@ fun CoinCalcScreen() {
                                                         pickerColumnIdx = null
                                                         persist(next)
                                                         recalculate(next)
-                                                        refresh(next)
+                                                        refresh(next, "select", if (colIdx > 0) listOf(opt.code) else emptyList())
                                                     }
                                                 },
                                         )
@@ -1606,7 +1658,7 @@ fun CoinCalcScreen() {
                                                     }
                                                     chartSourceOverride = null
                                                     persist(next)
-                                                    refresh(next)
+                                                    refresh(next, "select")
                                                     if (paying || next.sourceView != "fiat" || next.fiatSource != "wise") {
                                                         showCompactSourcesDialog = false
                                                     }
@@ -1640,7 +1692,7 @@ fun CoinCalcScreen() {
                                     val baseNext = settings.copy(chartSyncPrompted = true, chartSourceSync = "auto")
                                     val next = if (isCry) baseNext.copy(cryptoSource = chosenSrc) else baseNext.copy(fiatSource = chosenSrc)
                                     persist(next)
-                                    refresh(next)
+                                    refresh(next, "select")
                                 },
                             ) { Text(tr(lang, "chart_sync_yes")) }
                         },
@@ -2017,15 +2069,39 @@ fun CoinCalcScreen() {
                 }
 
                 // Until there is an answer, the amount is not sent.
-                if (settings.asksToShare(paying, wiseConsent) && !showSettings) {
+                if (askWise && settings.asksToShare(paying, wiseConsent) && !showSettings) {
+                    fun answer(yes: Boolean) {
+                        askWise = false
+                        wiseConsent = yes
+                        if (!yes) wiseQueried = wiseQuery(settings)
+                    }
                     AlertDialog(
-                        onDismissRequest = { wiseConsent = false },
+                        onDismissRequest = { answer(false) },
                         title = { Text(tr(lang, "wise_ask_title")) },
                         text = { Text(tr(lang, "wise_ask_body")) },
-                        confirmButton = { TextButton(onClick = { wiseConsent = true }) { Text(tr(lang, "wise_ask_yes")) } },
-                        dismissButton = { TextButton(onClick = { wiseConsent = false }) { Text(tr(lang, "wise_ask_no")) } },
+                        confirmButton = { TextButton(onClick = { answer(true) }) { Text(tr(lang, "wise_ask_yes")) } },
+                        dismissButton = { TextButton(onClick = { answer(false) }) { Text(tr(lang, "wise_ask_no")) } },
                     )
                 }
+
+                updateQuestion?.let { question ->
+                    UpdateQuestionDialog(lang, question) { chosen ->
+                        updateQuestion = null
+                        if (chosen != null) {
+                            if ("wise" in question.ask) wiseConsent = "wise" in chosen
+                            question.start(question.now + chosen)
+                        } else question.cancel()
+                    }
+                }
+
+                // A tariff update by the user has a window. A fast answer does not flash it.
+                val waiting = updates.filter { it.user }.flatMap { it.cards }.map { it.label }
+                var showProgress by remember { mutableStateOf(false) }
+                LaunchedEffect(waiting.isEmpty()) {
+                    if (waiting.isNotEmpty()) delay(300)
+                    showProgress = waiting.isNotEmpty()
+                }
+                if (showProgress && waiting.isNotEmpty()) UpdateProgressDialog(lang, waiting) { cancelUpdates() }
 
                 // Full Settings dialog (Geral, Aparência, Ajuda)
                 if (showSettings) {
@@ -2048,7 +2124,7 @@ fun CoinCalcScreen() {
                             if (next.wiseShare != settings.wiseShare) wiseConsent = null
                             persist(next)
                             recalculate(next)
-                            if (needRefresh) refresh(next)
+                            if (needRefresh) refresh(next, "select")
                             else if (needHistory) refreshHistory(next)
                         },
                         onTriggerUpdate = { upd -> startApkUpdateInstall(upd) },

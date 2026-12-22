@@ -114,6 +114,31 @@ class CatalogCheck : Instrumentation() {
             eq("downloaded again", listOf(Catalog.update(from(3)), Catalog.version), listOf(true, "2099.01.03-r1"))
             home.deleteRecursively(); restart()
             eq("one copy", listOf(1, 2, 3).map { Catalog.update(from(it), 1) } + copies(), listOf(true, true, true, "2", original))
+            val modes = mapOf("rates" to "always", "BRL" to "click", "EUR" to "ask")
+            eq("when to update", listOf(planUpdate("open", modes), planUpdate("select", modes)),
+                listOf(listOf("rates") to emptyList<String>(), listOf("rates", "BRL") to listOf("EUR")))
+            val cards = mapOf("BRL" to mapOf("bank" to "Nubank", "product" to "nu"))
+            val card = cardInUse("BRL", cards)!!
+            eq("complete cards", listOf(card.label, cardInUse("BRL", emptyMap()), cardInUse("BRL", mapOf("BRL" to mapOf("bank" to "Nubank")))),
+                listOf("BRL · Nubank · Gold", null, null))
+            home.deleteRecursively(); restart()
+            nu(); inter() // the first use keeps the terms of that moment
+            fun run(update: Update, vararg jobs: Pair<String, suspend () -> Any>) = kotlinx.coroutines.runBlocking {
+                update.run(mapOf(*jobs)) { checked, ready -> Catalog.update(checked(from(1)), 3, ready) }
+            }
+            val late = Update(tariffs = true, cards = listOf(card))
+            eq("cancelled at the end", listOf(run(late, "rates" to { late.cancel() }), Catalog.version, copies()),
+                listOf(null, original, emptyList<String>()))
+            val old = Update(tariffs = true, cards = listOf(card), user = false)
+            val joined = Update(rates = true, tariffs = true)
+            requests.clear()
+            eq("joined", listOf(joined.replaces(old), joined.cards.size, run(old), requests.size), listOf(true, 1, null, 0))
+            val answers = run(joined, "rates" to { error("offline") })!!
+            eq("one failure", listOf(answers["rates"]!!.isFailure, answers["tariffs"]!!.getOrNull(), joined.cancel()), listOf(true, true, false))
+            authorizeCards(joined.cards, mapOf("BRL" to mapOf("bank" to "Inter")))
+            eq("selection changed", nu(), before)
+            authorizeCards(joined.cards, cards)
+            eq("only the chosen card", listOf(nu(), inter()), listOf("1.50", interBefore))
             home.deleteRecursively()
         } catch (e: Throwable) { failed++; out.append(e.stackTraceToString()) }
         finish(if (failed == 0) Activity.RESULT_OK else Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "$out${if (failed == 0) "COINCALC_CATALOG_OK" else "$failed failed"}\n") })
