@@ -34,6 +34,7 @@ class AppSettings {
   bool persistLogs = false;
   bool deleteLogsAfter7Days = true;
   bool autoFallbackSource = true;
+  int tariffToleranceDays = 3; // business days without reconfirmation of a card tariff
   String chartFallbackMode = 'manual'; // manual | auto
   String chartSourceSync = 'auto'; // auto | manual
   String chartSource = '';
@@ -95,6 +96,7 @@ class AppSettings {
     persistLogs = prefs.getBool('persistLogs') ?? false;
     deleteLogsAfter7Days = prefs.getBool('deleteLogsAfter7Days') ?? true;
     autoFallbackSource = prefs.getBool('autoFallbackSource') ?? true;
+    tariffToleranceDays = (prefs.getInt('tariffToleranceDays') ?? 3).clamp(0, 30);
     final cfm = prefs.getString('chartFallbackMode') ?? 'manual';
     chartFallbackMode = (cfm == 'auto' || cfm == 'manual') ? cfm : 'manual';
     final css = prefs.getString('chartSourceSync') ?? 'auto';
@@ -150,6 +152,7 @@ class AppSettings {
     await prefs.setBool('persistLogs', persistLogs);
     await prefs.setBool('deleteLogsAfter7Days', deleteLogsAfter7Days);
     await prefs.setBool('autoFallbackSource', autoFallbackSource);
+    await prefs.setInt('tariffToleranceDays', tariffToleranceDays);
     await prefs.setString('chartFallbackMode', chartFallbackMode);
     await prefs.setString('chartSourceSync', chartSourceSync);
     await prefs.setString('chartSource', chartSource);

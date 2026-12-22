@@ -85,7 +85,19 @@ class CardQuote {
   /// The card network converts to USD. The Central Bank table stands in for its rate.
   static bool _estimated(List<String> rate) => rate[0] == 'central_bank' && rate[3] == 'USD';
 
-  /// The quote in use, with its origin, date and age.
+  /// Changes of the card tariff and taxes, and why a percentage is unknown.
+  List<String> _validity(String lang, String Function(String) date) {
+    String line(String target, String reason, String day, [String percent = '']) =>
+        '${tr(lang, target == 'markup' ? 'card_spread' : 'card_tax')}${percent.isEmpty ? '' : ' · $percent%'}'
+        ' · ${tr(lang, 'card_$reason')} ${date(day)}';
+    return [
+      for (final r in _rows('notice')) line(r[0], r[1], r[2], r[3]),
+      for (final r in _rows('missing').where((r) => r[0] != 'rate').map((r) => r[0] == 'tax' ? r.sublist(1) : r))
+        if (r.length > 1) '${line(r[0], r[1], r[2])}. ${tr(lang, 'card_enter_manual')}',
+    ];
+  }
+
+  /// The quote in use, with its origin, date and age, and the notices about the costs.
   String rateText(String lang, String Function(String) date) {
     const labels = {'manual': 'card_manual', 'reference': 'card_reference'};
     return [
@@ -95,6 +107,7 @@ class CardQuote {
       ],
       for (final r in _rows('age'))
         if (r[0] != '0') '${tr(lang, 'card_lag')} · ${r[0]}',
+      ..._validity(lang, date),
     ].join('\n');
   }
 
@@ -161,6 +174,7 @@ bool needsPtax(List<String> currencies, Map<String, Map<String, String>> cards) 
         _officialSteps(currencies.first, code, cards[code] ?? const {}).any((step) => step[1] == 'bcb'));
 
 /// [ptax] is the stored official quote, as saved in the rate cache.
+/// [tolerance] is in business days, for a card tariff that could not be confirmed again.
 CardQuote? cardQuote(
     String base,
     String code,
@@ -172,7 +186,8 @@ CardQuote? cardQuote(
     String source,
     String date,
     Map<String, String> p,
-    Map<String, dynamic>? ptax) {
+    Map<String, dynamic>? ptax,
+    [int tolerance = 3]) {
   if (!markets.containsKey(base) || !markets.containsKey(code)) return null;
   final records = <List<Object>>[
     [baseScale, codeScale, decimals, base, code]
@@ -181,6 +196,7 @@ CardQuote? cardQuote(
   final steps = _officialSteps(base, code, p);
   if (base != code) {
     final iso = countryFor(code, p);
+    final now = DateTime.now().toUtc().toIso8601String().substring(0, 16);
     final custom = p['pair'] == base ? cardNumber(p['rate'], rate: true) : null;
     if (custom != null) records.add(['rate', 'manual', '', base, code, custom, '']);
     if (rate != null && rate > 0 && rate.isFinite) {
@@ -197,22 +213,26 @@ CardQuote? cardQuote(
       for (final step in steps) {
         records.add(['official', ...step]);
       }
-      final now = DateTime.now().toUtc().toIso8601String().substring(0, 16);
       records.add(['validity', iso, now, 3, ['once', 'always'].contains(p['fallback']) ? 1 : 0]);
     }
     final manualSpread = (p['spread'] ?? '').isNotEmpty;
-    final spread = manualSpread ? cardNumber(p['spread']) : _profile(code, p);
-    records.add(['markup', 'added', spread ?? '', manualSpread ? 'manual' : 'profile', '']);
+    records.add(['markup', 'added', cardNumber(p['spread']) ?? '', manualSpread ? 'manual' : 'profile', '']);
     final iof = iso == 'BR' && code == 'BRL';
     final profileTax = iof && (p['tax'] ?? '').isEmpty;
     records.add([
       'tax',
       iof ? 'br.iof.credit_intl' : 'local',
-      (profileTax ? 3.5 : cardNumber(p['tax'])) ?? '',
+      cardNumber(p['tax']) ?? '',
       'converted_plus_markup',
-      profileTax ? 'profile' : 'manual',
+      (p['tax'] ?? '').isEmpty ? 'profile' : 'manual',
       ''
     ]);
+    final profile = manualSpread ? null : _profile(code, p);
+    if (profile != null || profileTax) {
+      records.add(['terms', iso, now, tolerance]);
+      if (profile != null) records.add(['term', 'markup', profile, '', '', '']);
+      if (profileTax) records.add(['term', 'br.iof.credit_intl', 3.5, '2025-05-23', '', '']);
+    }
     provider = [
       p['brand'] ?? brands.first,
       iso,

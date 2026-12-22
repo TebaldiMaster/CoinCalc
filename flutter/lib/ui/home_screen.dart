@@ -978,7 +978,8 @@ class _HomeScreenState extends State<HomeScreen> {
         _rateSource.isEmpty ? s.source : _rateSource,
         _updatedAt,
         s.cards[code] ?? {},
-        _ptax[ptaxKey(base)]);
+        _ptax[ptaxKey(base)],
+        s.tariffToleranceDays);
   }
 
   Widget _paymentSummary(int idx) {
@@ -988,7 +989,10 @@ class _HomeScreenState extends State<HomeScreen> {
     final quote = _cardQuote(idx);
     if (result.isEmpty || quote == null) return const SizedBox.shrink();
     final fallback = s.cards[code]?['fallback'] ?? 'ask';
-    String dateText(String raw) => formatAppDateTime(raw, s.language, s.dateFormat, s.timeFormat);
+    // A validity date has no time.
+    String dateText(String raw) => raw.length == 10
+        ? formatAppDate(DateTime.parse(raw), s.language, s.dateFormat)
+        : formatAppDateTime(raw, s.language, s.dateFormat, s.timeFormat);
     final menu = Padding(
       padding: const EdgeInsets.only(top: 8),
       child: DropdownButtonFormField<String>(
