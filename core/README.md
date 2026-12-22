@@ -49,6 +49,8 @@ field is an unknown value, never zero.
 | First | Expression with the purchase amount |
 | Second | Source scale, target scale, decimal places, purchase currency, billing currency |
 | `rate` | Kind (`manual`, `issuer`, `network`, `central_bank` or `reference`), source, from, to, units of `to` per unit of `from`, date |
+| `official` | Kind, source, from, to: one step of the conversion that the card contract requires |
+| `validity` | Market (`BR` or `EU`), current UTC time as `YYYY-MM-DDTHH:MM`, business days allowed (0 to 30), reference allowed flag |
 | `markup` | `added` or `embedded`, %, origin, date |
 | `tax` | ID, %, base (`converted_plus_markup`, `principal_only` or `markup_only`), origin, date |
 | `benefit` | `tax_cashback` (refund %) or `effective_tax_cap` (maximum %), tax ID, % |
@@ -64,6 +66,7 @@ Send an applicable tax with an unknown percentage as an empty field.
 | `total` | Amount to pay, billing currency |
 | `purchase` | Amount, purchase currency |
 | `rate` | The rates used, with the same fields as the request |
+| `age` | Business days since the oldest official quote used |
 | `converted` | Amount in the billing currency |
 | `markup` | `added`, `embedded` or `none`, %, amount, origin, date |
 | `tax` | ID, % charged, base, amount, origin, date |
@@ -71,11 +74,23 @@ Send an applicable tax with an unknown percentage as an empty field.
 | `net` | Total after the refunds, which the issuer credits later |
 | `missing` | `rate`, `markup`, or `tax` and its ID |
 
-`net`, `rate`, `tax`, `benefit` and `missing` appear only when they apply.
+With `official` lines, `missing rate` also has a reason: `official` (no quote) or
+`expired` and the date of the last one.
+
+`net`, `rate`, `age`, `tax`, `benefit` and `missing` appear only when they apply.
 
 - A manual rate for the exact pair and direction replaces the other rates, so a
   manual calculation does not need an online rate. The other rates must link the
   two currencies in order, directly or through an intermediate currency.
+- Send `official` for every step of the contract, in order, and one `validity`.
+  An official quote must match the kind, source, pair and direction. Its date
+  must not be in the future or older than the business days allowed. Otherwise
+  the total is unavailable, unless the reference allowed flag is `1`. The rate
+  line in the result shows which one was used. Without `official` lines, any
+  quotes that link the pair are accepted.
+- Business days follow the market that publishes the quote: national bank
+  holidays for `BR` and TARGET closing days for `EU`. Quotes from other markets
+  are not accepted as official yet.
 - With the same purchase and billing currency, the store has already converted
   the price. Rates and markup are ignored.
 - An embedded markup is already in the rate and takes no percentage. A tax on
