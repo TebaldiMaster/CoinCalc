@@ -53,7 +53,7 @@ DEFAULT_EXTRA_CURRENCIES = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "USD", "BR
 
 
 from ..paths import ROOT_DIR
-from ..payments import card_cost, needs_ptax, FALLBACKS, MARKETS
+from ..payments import card_cost, needs_ptax, ptax_key, FALLBACKS, MARKETS
 from .payment_editor import PaymentEditor
 
 class CoinCalcWindow(Adw.ApplicationWindow):
@@ -451,19 +451,20 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         if not self.pay_mode or not needs_ptax(codes[0], self.settings.cards, codes[1:]):
             return
         self._ptax_attempt = time.monotonic()
+        base = codes[0]
 
         def worker():
             try:
-                GLib.idle_add(self._on_ptax, fetch_official_ptax())
+                GLib.idle_add(self._on_ptax, base, fetch_official_ptax(base))
             except Exception as exc:
                 log_event("PTAX_ERR", str(exc))
 
         threading.Thread(target=worker, daemon=True).start()
 
-    def _on_ptax(self, quote):
-        stored = self.cache.get_provider("official_bcb")
+    def _on_ptax(self, base, quote):
+        stored = self.cache.get_provider(ptax_key(base))
         if not stored or stored["updated_at"] <= quote.updated_at:
-            self.cache.set_provider("official_bcb", quote.base, quote.rates, quote.updated_at)
+            self.cache.set_provider(ptax_key(base), quote.base, quote.rates, quote.updated_at)
         self._recalculate_all()
         return False
 
@@ -1217,7 +1218,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 # A manual rate must work even without an online one.
                 quote = card_cost(active_code, col.code, expression, active_scale, col_scale, decimals,
                                   rate, self._rate_source, self._updated_at,
-                                  self.settings.cards.get(col.code, {}), self.cache.get_provider("official_bcb"))
+                                  self.settings.cards.get(col.code, {}), self.cache.get_provider(ptax_key(active_code)))
                 if quote:
                     col.card_box.set_label(self.settings.cards.get(col.code, {}).get("brand", "Mastercard"))
                     col.fallback_box.set_visible(quote.unofficial)

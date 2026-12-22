@@ -11,6 +11,7 @@ import urllib.parse
 import urllib.request
 
 from .currencies import CURRENCIES, get_currency, is_crypto
+from .logger import log_event
 from .formatting import validate_custom_date_range
 
 USER_AGENT = "CoinCalc/0.5.3 (Zorin OS; +https://github.com/TebaldiMaster)"
@@ -151,11 +152,11 @@ class HistoryPoint:
     value: float
 
 
-def _http_get_json(url: str) -> Any:
+def _http_get(url: str, accept: str = "application/json") -> str:
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme != "https" or not parsed.netloc:
         raise ValueError("Only HTTPS URLs are allowed")
-    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/json"})
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
         final_parsed = urllib.parse.urlparse(resp.geturl())
         if final_parsed.scheme != "https":
@@ -163,7 +164,11 @@ def _http_get_json(url: str) -> Any:
         raw = resp.read(MAX_RESPONSE_BYTES + 1)
         if len(raw) > MAX_RESPONSE_BYTES:
             raise ValueError("Response payload exceeds 2 MB limit")
-        return json.loads(raw.decode("utf-8"))
+        return raw.decode("utf-8")
+
+
+def _http_get_json(url: str) -> Any:
+    return json.loads(_http_get(url))
 
 
 def fetch_wise_rates(base: str, targets: list[str], send_amount: float, with_tax: bool) -> QuoteResult:
@@ -380,13 +385,34 @@ def fetch_bcb_rates(base: str, targets: list[str]) -> QuoteResult:
     )
 
 
-def fetch_official_ptax() -> QuoteResult:
-    """Latest closing PTAX for USD, with the time published by the Central Bank."""
+def fetch_official_ptax(base: str) -> QuoteResult:
+    """Latest closing PTAX, with the time published by the Central Bank.
+
+    `rates` holds BRL per USD. For another `base`, it also holds the currencies per USD from the table
+    of the same day. The table can come out later than the closing, so a previous day may be used.
+    """
     end = datetime.now()
     url = _bcb_url("USD", end - timedelta(days=10), end).replace(
         "&%24top=50", "&%24filter=tipoBoletim%20eq%20'Fechamento'")
-    row = max(_http_get_json(url)["value"], key=lambda v: v["dataHoraCotacao"])
-    return QuoteResult("USD", {"BRL": float(row["cotacaoVenda"])}, row["dataHoraCotacao"][:19])
+    rows = sorted(_http_get_json(url)["value"], key=lambda v: v["dataHoraCotacao"], reverse=True)
+    for row in rows[:3]:
+        date, usd = row["dataHoraCotacao"][:19], float(row["cotacaoVenda"])
+        if base == "USD":
+            return QuoteResult("USD", {"BRL": usd}, date)
+        try:
+            table = _http_get(f"https://www4.bcb.gov.br/Download/fechamento/{date[:10].replace('-', '')}.csv",
+                              accept="text/csv, */*")  # the server rejects requests for JSON here
+            rates = {}
+            for line in table.splitlines():
+                # Type A is quoted per USD, type B is USD per unit. Both sides match the selling rate in BRL.
+                _, _, kind, code, _, _, buy, sell = line.replace(",", ".").split(";")
+                per_usd = float(buy) if kind == "A" else 1 / float(sell)
+                if per_usd > 0:
+                    rates[code] = per_usd
+            return QuoteResult("USD", {**rates, "BRL": usd}, date)
+        except (OSError, ValueError, ZeroDivisionError) as exc:
+            log_event("PTAX_TABLE_ERR", f"{date[:10]} {exc}")
+    raise ValueError("No closing PTAX available")
 
 
 def fetch_boc_rates(base: str, targets: list[str]) -> QuoteResult:

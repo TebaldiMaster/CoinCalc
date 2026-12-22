@@ -64,11 +64,18 @@ class Cost:
         expired = f" · {tr(lang, 'card_official')} · {date_text(missing[2])}" if missing[1] == "expired" else ""
         return tr(lang, "card_waiting" if waiting else "card_no_official") + expired
 
+    @staticmethod
+    def _estimated(kind, target):
+        """The card network converts to USD. The Central Bank table stands in for its rate."""
+        return kind == "central_bank" and target == "USD"
+
     def rate_text(self, lang, provider_name, date_text):
         """The quote in use, with its origin, date and age."""
         lines = []
         for kind, source, src, tgt, rate, date in self.rows("rate"):
             label = {"manual": "card_manual", "reference": "card_reference"}.get(kind, "card_official")
+            if self._estimated(kind, tgt):
+                label = "card_estimate"
             lines.append(f"{tr(lang, label)} · 1 {src} = {rate} {tgt}")
             if kind != "manual":
                 lines.append(f"{provider_name(source)} · {date_text(date) or tr(lang, 'card_missing')}")
@@ -90,7 +97,8 @@ class Cost:
             f"{money(base)} {base_code} → {money(self.rows('converted')[0][0])} {code}",
             *(line("card_spread", percent, amount) for _, percent, amount, *_ in self.rows("markup")),
             *(line("card_tax", percent, amount) for _, percent, _, amount, *_ in self.rows("tax")),
-            total, t("card_updated"), t("card_privacy"))))
+            total, t("card_estimate_help") if any(self._estimated(r[0], r[3]) for r in self.rows("rate")) else "",
+            t("card_updated"), t("card_privacy"))))
 
 
 def _profile(code, prefs):
@@ -123,7 +131,12 @@ def official_steps(base, code, prefs):
     if prefs.get("bank") != "Nubank":
         return [("network", network, base, code)]
     ptax = ("central_bank", "bcb", "USD", "BRL")
-    return [ptax] if base == "USD" else [("network", network, base, "USD"), ptax]
+    return [ptax] if base == "USD" else [("central_bank", "bcb", base, "USD"), ptax]
+
+
+def ptax_key(base):
+    """Rate cache entry with the official quote for purchases in this currency."""
+    return "official_bcb" if base == "USD" else "official_bcb_table"
 
 
 def needs_ptax(base, cards, codes):
@@ -145,6 +158,8 @@ def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, so
             records.append(("rate", "manual", "", base, code, custom, ""))
         if ptax:
             records.append(("rate", "central_bank", "bcb", "USD", "BRL", ptax["rates"]["BRL"], ptax["updated_at"]))
+            if base != "USD" and ptax["rates"].get(base):
+                records.append(("rate", "central_bank", "bcb", base, "USD", f"{1 / ptax['rates'][base]:.8g}", ptax["updated_at"]))
         if rate and rate > 0 and isfinite(rate):
             records.append(("rate", "reference", source, base, code, rate, date))
         if steps:
