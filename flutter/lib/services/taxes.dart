@@ -81,7 +81,35 @@ const _sourceTaxes = {
       'ja': 'メキシコペソを送金する場合、IVAはWiseの手数料に課されます。',
     },
   ),
+  'PHP': (
+    'VAT',
+    'Value Added Tax (Philippines)',
+    {
+      'pt_BR': 'Imposto sobre Valor Agregado (Filipinas)',
+      'en': '',
+      'es': 'Impuesto sobre el Valor Añadido (Filipinas)',
+      'de': 'Mehrwertsteuer (Philippinen)',
+      'fr': 'Taxe sur la valeur ajoutée (Philippines)',
+      'ja': '付加価値税（フィリピン）',
+    },
+    {
+      'pt_BR': 'A Wise cobra 12% de VAT sobre a própria tarifa de quem envia pesos filipinos.',
+      'en': 'Wise charges 12% VAT on its own fee when you send Philippine pesos.',
+      'es': 'Wise cobra un 12% de VAT sobre su propia tarifa al enviar pesos filipinos.',
+      'de': 'Wise berechnet 12% VAT auf die eigene Gebühr, wenn Sie philippinische Pesos senden.',
+      'fr': 'Wise applique 12% de VAT sur ses propres frais lorsque vous envoyez des pesos philippins.',
+      'ja': 'フィリピンペソを送金する場合、WiseはWise自身の手数料に12%のVATを課します。',
+    },
+  ),
 };
+
+/// Percent charged on the fee, which the quote of Wise leaves out. The Brazilian tax is already in the quote.
+const _feeTax = {'AED': 5, 'INR': 18, 'MXN': 16, 'PHP': 12};
+
+(double, double) addFeeTax(String base, double fee, double received, double rate) {
+  final tax = fee * (_feeTax[base.toUpperCase()] ?? 0) / 100;
+  return (fee + tax, (received - tax * rate).clamp(0.0, double.infinity));
+}
 
 WiseTaxMeta getWiseTaxMeta(String base, String target, String lang) {
   final l = lang;
@@ -167,7 +195,7 @@ WiseTaxMeta getWiseTaxMeta(String base, String target, String lang) {
       '${t('wise_effective')} · 1 $base = ${shortRate(effective)} $code',
       '${t('wise_received')} · ${money(double.parse(received))} $code',
       sent == amount ? t('wise_exact') : '${t('wise_scaled')} ${money(sent)} $base.',
-      t('wise_one_sum'),
+      _feeTax.containsKey(base) ? '${t('wise_tax_added')} ${_feeTax[base]}%' : t('wise_one_sum'),
       if (meta.shortTag.contains(' + ')) '**${meta.acronym}** · ${meta.localName}',
       meta.translatedName,
       meta.summary,

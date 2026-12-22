@@ -4,6 +4,7 @@ import 'dart:io' show Platform;
 import 'package:http/http.dart' as http;
 import '../models/currency.dart';
 import 'date_time_format.dart';
+import 'taxes.dart';
 
 class ProviderInfo {
   final String id;
@@ -226,8 +227,10 @@ Future<QuoteResult> fetchRates({
       }
       if (q == null) continue;
       final rate = (q['rate'] as num).toDouble();
-      final fee = ((q['fee'] as num?) ?? 0).toDouble();
-      final received = ((q['receivedAmount'] as num?) ?? ((usedAmt - fee).clamp(0, double.infinity) * rate)).toDouble();
+      final quotedFee = ((q['fee'] as num?) ?? 0).toDouble();
+      final quotedReceived =
+          ((q['receivedAmount'] as num?) ?? ((usedAmt - quotedFee).clamp(0, double.infinity) * rate)).toDouble();
+      final (fee, received) = addFeeTax(base, quotedFee, quotedReceived, rate);
       final effRate = usedAmt > 0 ? (received / usedAmt) : rate;
       final feePct = rate > 0 ? (1.0 - (effRate / rate)).clamp(0.0, 1.0) * 100.0 : 0.0;
       final scaledFee = usedAmt == amt ? fee : (usedAmt > 0 ? fee * (amt / usedAmt) : 0.0);
