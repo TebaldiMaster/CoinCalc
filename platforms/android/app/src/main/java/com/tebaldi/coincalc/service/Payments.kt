@@ -10,8 +10,10 @@ val brands = listOf("Mastercard", "Visa", "American Express", "UnionPay", "JCB",
 val fallbacks = listOf("ask", "once", "always", "wait")
 val badges = listOf("●●", "VISA", "AMEX", "UP", "JCB", "DISC", "DC", "ELO")
 
-/** Values typed for one card. They do not follow the selection to another one. */
-private val manual = listOf("tax", "spread", "rate", "pair", "fallback")
+/** What a currency or a card can change. The first value is the default. */
+val cardPreferences = mapOf("update" to listOf("always", "click", "ask"), "fallback" to fallbacks)
+/** Values typed for one card. */
+private val manual = listOf("tax", "spread", "rate", "pair")
 /** Products saved before the catalog. */
 private val oldProducts = mapOf("nu" to "br.nubank.gold", "sapphire" to "us.chase.sapphire_preferred")
 
@@ -51,8 +53,7 @@ fun selectedCard(code: String, p: Map<String, String>): Map<String, String> {
     }
     var bank = p["bank"].orEmpty()
     if (bank !in listOf("", "other") && (saved != network || bank !in issuersFor(code, iso, network))) {
-        // Typed costs still apply to a card that is not in the list.
-        bank = if (listOf("tax", "spread", "rate").any { !p[it].isNullOrEmpty() }) "other" else ""
+        bank = ""
     }
     val product = p["product"].orEmpty().let { oldProducts[it] ?: it }
         .takeIf { it in Catalog.products(code, iso, network, bank) }.orEmpty()
@@ -61,9 +62,48 @@ fun selectedCard(code: String, p: Map<String, String>): Map<String, String> {
 
 /** The preferences after this choice, with what is still compatible. */
 fun chooseCard(code: String, p: Map<String, String>, key: String, value: String): Map<String, String> {
-    var card = selectedCard(code, p) - manual + (key to value)
+    var card = selectedCard(code, p) + (key to value)
     if (key == "country" && card["bank"] != "other") card = card - "bank" // other issuers, even with the same name
     return selectedCard(code, card).filterValues { it.isNotEmpty() }
+}
+
+/** Stable key of the selected card, for what the user saved about it. */
+fun cardId(code: String, p: Map<String, String>): String {
+    val card = selectedCard(code, p)
+    val bank = card.getValue("bank")
+    val issuer = Catalog.cards(code, card.getValue("country")).firstOrNull { it.network == card["brand"] && it.issuer == bank }
+        ?.rule?.getString("issuer_id") ?: bank
+    return listOf(code, card["country"], card["brand"], issuer, card["product"]).joinToString("/")
+}
+
+/** The value of the most specific scope that has one, and that scope. "" is the global one. */
+fun preference(saved: Map<String, Map<String, String>>, key: String, vararg scopes: String): Pair<String, String> {
+    val choices = cardPreferences.getValue(key)
+    val scope = (scopes.toList() + "").firstOrNull { saved[it]?.get(key) in choices } ?: return choices.first() to ""
+    return saved.getValue(scope).getValue(key) to scope
+}
+
+/** An empty value inherits again. */
+fun withPreference(saved: Map<String, Map<String, String>>, scope: String, key: String, value: String) =
+    saved + (scope to saved[scope].orEmpty().let { if (value.isEmpty()) it - key else it + (key to value) })
+
+/** What was typed for a card was saved with the selection. Moves it to the key of that card. */
+fun migrateCards(s: AndroidAppSettings): AndroidAppSettings {
+    var next = s
+    for ((code, saved) in s.cards) {
+        val moved = manual + "fallback"
+        val old = saved.filter { (key, value) ->
+            key in moved && value.isNotEmpty() && !(key == "fallback" && value == "ask") // it was the default, not a choice
+        }
+        var card = saved - moved.toSet()
+        if (card == saved) continue
+        val typed = listOf("tax", "spread", "rate").any { it in old }
+        // Typed costs still apply to a card that is not in the list.
+        if (typed && !card["bank"].isNullOrEmpty() && selectedCard(code, card)["bank"] == "") card = card + ("bank" to "other")
+        next = next.copy(cards = next.cards + (code to card))
+        if (old.isNotEmpty()) next = next.copy(cardPrefs = next.cardPrefs + (cardId(code, card) to old))
+    }
+    return next
 }
 
 fun cardNumber(text: String?, isRate: Boolean = false) =
@@ -143,14 +183,20 @@ class CardQuote(
 }
 
 /** The selected card in the catalog: its rules, and the lines that describe its costs to the core. */
-private fun cardRecords(base: String, code: String, prefs: Map<String, String>, tolerance: Int = 3): Pair<List<JSONObject>, List<String>> {
+private fun cardRecords(
+    base: String, code: String, prefs: Map<String, String>, saved: Map<String, Map<String, String>> = emptyMap(),
+    tolerance: Int = 3, quoteDays: Int = 3,
+): Pair<List<JSONObject>, List<String>> {
     val p = selectedCard(code, prefs)
     val iso = p.getValue("country")
     val rules = Catalog.rules(code, iso, p.getValue("brand"), p.getValue("bank"), p.getValue("product"))
     val now = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)
         .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
-    val allowed = if (p["fallback"] in listOf("once", "always")) 1 else 0
-    val header = listOf(base, code, iso, now, tolerance, cardNumber(p["spread"]) ?: "", cardNumber(p["tax"]) ?: "", allowed)
+    val id = cardId(code, p)
+    val typed = saved[id].orEmpty()
+    val allowed = if (preference(saved, "fallback", id, code).first in listOf("once", "always")) 1 else 0
+    val header = listOf(base, code, iso, now, tolerance, quoteDays, cardNumber(typed["spread"]) ?: "",
+        cardNumber(typed["tax"]) ?: "", allowed)
     val result = NativeCore.run(15, header.joinToString("\t"), Catalog.purchaseData(rules.firstOrNull(), iso))
     return rules to result?.split("\n").orEmpty()
 }
@@ -167,11 +213,12 @@ fun needsPtax(s: AndroidAppSettings): Boolean {
     }
 }
 
-/** [ptax] is the stored official quote. [tolerance] is in business days, for a card tariff not confirmed again. */
+/** [saved] has the preferences and the typed costs of each card. [ptax] is the stored official quote, valid for [quoteDays].
+ *  [tolerance] is for a card tariff not confirmed again. Both are in business days. */
 fun cardQuote(
     base: String, code: String, expression: String, baseScale: Double, codeScale: Double, decimals: Int,
     rate: Double?, source: String, date: String, prefs: Map<String, String>, ptax: CachedQuote?,
-    tolerance: Int = 3,
+    saved: Map<String, Map<String, String>> = emptyMap(), tolerance: Int = 3, quoteDays: Int = 3,
 ): CardQuote? {
     if (base !in markets || code !in markets) return null
     val records = mutableListOf(listOf(baseScale, codeScale, decimals, base, code).joinToString("\t"))
@@ -180,9 +227,10 @@ fun cardQuote(
     val p = selectedCard(code, prefs)
     val bank = p.getValue("bank")
     if (base != code) {
-        val (rules, costs) = cardRecords(base, code, p, tolerance)
+        val (rules, costs) = cardRecords(base, code, p, saved, tolerance, quoteDays)
         records += costs
-        val custom = if (p["pair"] == base) cardNumber(p["rate"], true) else null
+        val typed = saved[cardId(code, p)].orEmpty()
+        val custom = if (typed["pair"] == base) cardNumber(typed["rate"], true) else null
         custom?.let { add("rate", "manual", "", base, code, it, "") }
         if (ptax != null && usesPtax(costs)) {
             ptax.rates["BRL"]?.let { add("rate", "central_bank", "bcb", "USD", "BRL", it, ptax.updatedAt) }

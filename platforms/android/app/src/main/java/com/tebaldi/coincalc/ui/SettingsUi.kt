@@ -19,10 +19,13 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -196,6 +199,51 @@ fun SettingsScreenDialog(
                                             }
                                         }
                                     }
+                                    HorizontalDivider()
+                                    Section(tr(lang, "prefs_quotes")) {
+                                        CardMenu(tr(lang, "card_update"), cardPreferences.getValue("update").associateWith { tr(lang, "card_update_$it") },
+                                            settings.rateUpdate) { onUpdateSettings(settings.copy(rateUpdate = it)) }
+                                        CountRow(tr(lang, "quote_days"), tr(lang, "business_days_sub"), settings.quoteDays, 30) {
+                                            onUpdateSettings(settings.copy(quoteDays = it))
+                                        }
+                                        GlobalPreference(settings, "fallback", onUpdateSettings)
+                                        CardMenu(tr(lang, "wise_share"), listOf("tax", "ask", "never").associateWith { tr(lang, "wise_share_$it") },
+                                            settings.wiseShare) { onUpdateSettings(settings.copy(wiseShare = it)) }
+                                        Text(tr(lang, "wise_share_sub"), style = MaterialTheme.typography.bodySmall)
+                                        TextButton(onClick = {
+                                            val initial = AndroidAppSettings()
+                                            onUpdateSettings(settings.copy(rateUpdate = initial.rateUpdate, quoteDays = initial.quoteDays,
+                                                wiseShare = initial.wiseShare, cardPrefs = withPreference(settings.cardPrefs, "", "fallback", "")))
+                                        }) { Text(tr(lang, "prefs_reset")) }
+                                    }
+                                    HorizontalDivider()
+                                    Section(tr(lang, "prefs_tariffs")) {
+                                        GlobalPreference(settings, "update", onUpdateSettings)
+                                        CountRow(tr(lang, "tariff_days"), tr(lang, "business_days_sub"), settings.tariffToleranceDays, 30) {
+                                            onUpdateSettings(settings.copy(tariffToleranceDays = it))
+                                        }
+                                        CountRow(tr(lang, "catalog_backups"), tr(lang, "catalog_backups_sub"), settings.catalogBackups, 10) {
+                                            onUpdateSettings(settings.copy(catalogBackups = it))
+                                        }
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(tr(lang, "catalog_title"))
+                                                Text(
+                                                    "${tr(lang, "catalog_in_use")}: $catalogVersion",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                            OutlinedButton(onClick = {
+                                                scope.launch { catalogCopies = withContext(Dispatchers.IO) { Catalog.backups() } }
+                                            }) { Text(tr(lang, "catalog_restore"), maxLines = 1) }
+                                        }
+                                        TextButton(onClick = {
+                                            val initial = AndroidAppSettings()
+                                            onUpdateSettings(settings.copy(tariffToleranceDays = initial.tariffToleranceDays,
+                                                catalogBackups = initial.catalogBackups, cardPrefs = withPreference(settings.cardPrefs, "", "update", "")))
+                                        }) { Text(tr(lang, "prefs_reset")) }
+                                    }
                                 }
                             }
 
@@ -287,19 +335,6 @@ fun SettingsScreenDialog(
                                                 }
                                             }
                                         }
-                                    }
-                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(tr(lang, "catalog_title"))
-                                            Text(
-                                                "${tr(lang, "catalog_in_use")}: $catalogVersion",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
-                                        OutlinedButton(onClick = {
-                                            scope.launch { catalogCopies = withContext(Dispatchers.IO) { Catalog.backups() } }
-                                        }) { Text(tr(lang, "catalog_restore"), maxLines = 1) }
                                     }
                                 }
                             }
@@ -1109,6 +1144,43 @@ fun SettingsScreenDialog(
         )
     }
     }
+}
+
+@Composable
+private fun Section(title: String, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 12.dp),
+    ) {
+        Text(title, modifier = Modifier.weight(1f))
+        Text(if (open) "▾" else "▸")
+    }
+    if (open) Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+}
+
+@Composable
+private fun CountRow(label: String, help: String, value: Int, max: Int, onChange: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.weight(1f)) {
+            Text(label)
+            Text(help, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        TextButton(onClick = { onChange(value - 1) }, enabled = value > 0) {
+            Text("−", modifier = Modifier.semantics { contentDescription = "$label −" })
+        }
+        Text("$value")
+        TextButton(onClick = { onChange(value + 1) }, enabled = value < max) {
+            Text("+", modifier = Modifier.semantics { contentDescription = "$label +" })
+        }
+    }
+}
+
+@Composable
+private fun GlobalPreference(s: AndroidAppSettings, key: String, change: (AndroidAppSettings) -> Unit) {
+    CardMenu(tr(s.language, "card_$key"), cardPreferences.getValue(key).associateWith { tr(s.language, "card_${key}_$it") },
+        preference(s.cardPrefs, key).first) { change(s.copy(cardPrefs = withPreference(s.cardPrefs, "", key, it))) }
+    Text(tr(s.language, "card_prefs_sub"), style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

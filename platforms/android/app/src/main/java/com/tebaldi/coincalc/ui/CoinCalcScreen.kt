@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
@@ -192,6 +193,7 @@ fun CoinCalcScreen() {
             var ptaxAttempt by remember { mutableStateOf(0L) }
             var catalogAttempt by remember { mutableStateOf(0L) }
             var catalogVersion by remember { mutableStateOf(Catalog.version) }
+            var wiseConsent by rememberSaveable { mutableStateOf<Boolean?>(null) } // not saved: valid until the app closes
             var isOffline by remember { mutableStateOf(false) }
             var loading by remember { mutableStateOf(false) }
             var history by remember { mutableStateOf<List<HistoryPoint>>(emptyList()) }
@@ -302,7 +304,7 @@ fun CoinCalcScreen() {
                         val code = curSettings.currencies[i]
                         val quote = cardQuote(activeCode, code, values[active], activeScale, colScale, curSettings.decimals,
                             r, rateSource, updatedAt, curSettings.cards[code].orEmpty(), ptax[ptaxKey(activeCode)],
-                            curSettings.tariffToleranceDays)
+                            curSettings.cardPrefs, curSettings.tariffToleranceDays, curSettings.quoteDays)
                         if (quote != null) {
                             values[i] = quote.display ?: "—"
                             continue
@@ -324,7 +326,7 @@ fun CoinCalcScreen() {
                 catalogAttempt = android.os.SystemClock.elapsedRealtime()
                 scope.launch {
                     try {
-                        if (withContext(Dispatchers.IO) { Catalog.update(::httpGet) }) {
+                        if (withContext(Dispatchers.IO) { Catalog.update(::httpGet, settings.catalogBackups) }) {
                             catalogVersion = Catalog.version
                             recalculate(settings)
                         }
@@ -479,7 +481,7 @@ fun CoinCalcScreen() {
                 if (!curSettings.wiseTaxApplies(paying)) return null
                 val active = curSettings.activeColumn.coerceIn(0, curSettings.currencies.lastIndex)
                 val base = curSettings.currencies[active]
-                if (!curSettings.wiseShareAmount) return base
+                if (!curSettings.sharesAmount(paying, wiseConsent)) return base
                 val amount = MathEvaluator.evaluate(values.getOrNull(active).orEmpty()) ?: return null
                 return "$base ${amount * getScaleFactor(base, curSettings.columnScales[active])}"
             }
@@ -504,7 +506,7 @@ fun CoinCalcScreen() {
                             curSettings.currencies,
                             base,
                             amt,
-                            curSettings.wiseTaxApplies(paying) && curSettings.wiseShareAmount,
+                            curSettings.sharesAmount(paying, wiseConsent),
                             curSettings.autoFallbackSource,
                         )
                         if (request != quoteRequest.get()) return@launch
@@ -609,6 +611,7 @@ fun CoinCalcScreen() {
             LaunchedEffect(Unit) {
                 withContext(Dispatchers.IO) { Catalog.load(ctx) }
                 catalogVersion = Catalog.version
+                migrateCards(settings).let { if (it != settings) persist(it) }
                 store.loadCachedRates(settings.fiatSource)?.let { cached ->
                     quoteBase = cached.base
                     rates = cached.rates
@@ -860,7 +863,7 @@ fun CoinCalcScreen() {
                             val quote = key(catalogVersion) { cardQuote(base, code, values.firstOrNull().orEmpty(),
                                 getScaleFactor(base, settings.columnScales[0]), getScaleFactor(code, settings.columnScales[idx]),
                                 settings.decimals, getPairRate(base, code), rateSource, updatedAt, card, ptax[ptaxKey(base)],
-                                settings.tariffToleranceDays) }
+                                settings.cardPrefs, settings.tariffToleranceDays, settings.quoteDays) }
                             if (base in markets && code in markets) {
                                 var expanded by remember(code) { mutableStateOf(false) }
                                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {
@@ -903,12 +906,10 @@ fun CoinCalcScreen() {
                                         )
                                     }
                                 } else if (result == "—") {
-                                    Text(quote?.notice(lang, card["fallback"] == "wait", dateText) ?: tr(lang, "card_missing"))
+                                    Text(quote?.notice(lang, preference(settings.cardPrefs, "fallback", cardId(code, card), code).first == "wait", dateText) ?: tr(lang, "card_missing"))
                                 }
                                 if (quote?.unofficial == true) {
-                                    CardMenu(tr(lang, "card_fallback"), fallbacks.associateWith { tr(lang, "card_fallback_$it") },
-                                        card["fallback"] ?: "ask") {
-                                        val next = settings.copy(cards = settings.cards + (code to card + ("fallback" to it)))
+                                    PreferenceMenu(settings, "fallback", listOf(cardId(code, card), code)) { next ->
                                         persist(next)
                                         recalculate(next)
                                     }
@@ -2015,6 +2016,17 @@ fun CoinCalcScreen() {
                     )
                 }
 
+                // Until there is an answer, the amount is not sent.
+                if (settings.asksToShare(paying, wiseConsent) && !showSettings) {
+                    AlertDialog(
+                        onDismissRequest = { wiseConsent = false },
+                        title = { Text(tr(lang, "wise_ask_title")) },
+                        text = { Text(tr(lang, "wise_ask_body")) },
+                        confirmButton = { TextButton(onClick = { wiseConsent = true }) { Text(tr(lang, "wise_ask_yes")) } },
+                        dismissButton = { TextButton(onClick = { wiseConsent = false }) { Text(tr(lang, "wise_ask_no")) } },
+                    )
+                }
+
                 // Full Settings dialog (Geral, Aparência, Ajuda)
                 if (showSettings) {
                     SettingsScreenDialog(
@@ -2033,6 +2045,7 @@ fun CoinCalcScreen() {
                             val needHistory = next.mode != settings.mode ||
                                 next.chartPeriod != settings.chartPeriod ||
                                 next.chartFallbackMode != settings.chartFallbackMode
+                            if (next.wiseShare != settings.wiseShare) wiseConsent = null
                             persist(next)
                             recalculate(next)
                             if (needRefresh) refresh(next)

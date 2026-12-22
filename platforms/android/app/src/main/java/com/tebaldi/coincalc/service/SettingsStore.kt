@@ -64,7 +64,11 @@ data class AndroidAppSettings(
     val sourceView: String = "fiat",
     val cards: Map<String, Map<String, String>> = emptyMap(),
     val wiseWithTax: Boolean = false,
-    val wiseShareAmount: Boolean = true, // send the typed amount to Wise, only while its tax option applies
+    val cardPrefs: Map<String, Map<String, String>> = emptyMap(), // "" (every card), currency or card ID
+    val wiseShare: String = "tax", // tax | ask | never: send the typed amount, only while its tax option applies
+    val rateUpdate: String = "always", // always | click | ask
+    val quoteDays: Int = 3, // business days that a stored official quote is valid
+    val catalogBackups: Int = 3, // previous catalogs, besides the one in use and the copy inside the app
     val chartPeriod: String = "year",
     val chartCustomStart: String = "",
     val chartCustomEnd: String = "",
@@ -91,6 +95,11 @@ data class AndroidAppSettings(
     /** Wise deductions exist only for a fiat exchange with Wise selected. */
     fun wiseTaxApplies(paying: Boolean) = wiseWithTax && !paying && fiatSource == "wise" && sourceView != "crypto" &&
         currencies.none { isCrypto(it) }
+
+    /** [consent] is the answer to "ask" in this session, or null before it. */
+    fun sharesAmount(paying: Boolean, consent: Boolean?) =
+        wiseTaxApplies(paying) && (wiseShare == "tax" || wiseShare == "ask" && consent == true)
+    fun asksToShare(paying: Boolean, consent: Boolean?) = wiseTaxApplies(paying) && wiseShare == "ask" && consent == null
 }
 
 data class CachedQuote(
@@ -396,17 +405,13 @@ class SettingsStore(context: Context) {
             fiatSource = prefs.getString("fiatSource", "wise") ?: "wise",
             cryptoSource = prefs.getString("cryptoSource", "coingecko") ?: "coingecko",
             sourceView = prefs.getString("sourceView", "fiat") ?: "fiat",
-            cards = runCatching {
-                val obj = JSONObject(prefs.getString("cards", "{}") ?: "{}")
-                obj.keys().asSequence().associateWith { code ->
-                    val fields = obj.getJSONObject(code)
-                    fields.keys().asSequence().associateWith { fields.getString(it) }
-                        // "once" is valid until the app closes, not until the screen rotates.
-                        .filterNot { !onceCleared && it.key == "fallback" && it.value == "once" }
-                }
-            }.getOrDefault(emptyMap()).also { onceCleared = true },
+            cards = maps("cards"),
+            cardPrefs = maps("cardPrefs").also { onceCleared = true },
             wiseWithTax = prefs.getBoolean("wiseWithTax", false),
-            wiseShareAmount = prefs.getBoolean("wiseShareAmount", true),
+            wiseShare = (prefs.getString("wiseShare", "tax") ?: "tax").let { if (it in listOf("tax", "ask", "never")) it else "ask" },
+            rateUpdate = (prefs.getString("rateUpdate", "always") ?: "always").let { if (it in listOf("always", "click", "ask")) it else "always" },
+            quoteDays = prefs.getInt("quoteDays", 3).coerceIn(0, 30),
+            catalogBackups = prefs.getInt("catalogBackups", 3).coerceIn(0, 10),
             chartPeriod = prefs.getString("chartPeriod", "year") ?: "year",
             chartCustomStart = prefs.getString("chartCustomStart", "") ?: "",
             chartCustomEnd = prefs.getString("chartCustomEnd", "") ?: "",
@@ -432,6 +437,16 @@ class SettingsStore(context: Context) {
         )
     }
 
+    private fun maps(name: String): Map<String, Map<String, String>> = runCatching {
+        val obj = JSONObject(prefs.getString(name, "{}") ?: "{}")
+        obj.keys().asSequence().associateWith { key ->
+            val fields = obj.getJSONObject(key)
+            fields.keys().asSequence().associateWith { fields.getString(it) }
+                // "once" is valid until the app closes, not until the screen rotates.
+                .filterNot { !onceCleared && it.key == "fallback" && it.value == "once" }
+        }
+    }.getOrDefault(emptyMap())
+
     fun save(s: AndroidAppSettings) {
         val cursJson = JSONArray(s.currencies).toString()
         val scalesObj = JSONObject()
@@ -456,7 +471,11 @@ class SettingsStore(context: Context) {
             .putString("sourceView", s.sourceView)
             .putString("cards", JSONObject(s.cards).toString())
             .putBoolean("wiseWithTax", s.wiseWithTax)
-            .putBoolean("wiseShareAmount", s.wiseShareAmount)
+            .putString("cardPrefs", JSONObject(s.cardPrefs).toString())
+            .putString("wiseShare", s.wiseShare)
+            .putString("rateUpdate", s.rateUpdate)
+            .putInt("quoteDays", s.quoteDays)
+            .putInt("catalogBackups", s.catalogBackups)
             .putString("chartPeriod", s.chartPeriod)
             .putString("chartCustomStart", s.chartCustomStart)
             .putString("chartCustomEnd", s.chartCustomEnd)

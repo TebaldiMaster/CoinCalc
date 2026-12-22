@@ -54,10 +54,29 @@ class CatalogCheck : Instrumentation() {
             val before = nu()
             val interBefore = inter()
             eq("old preference", selectedCard("BRL", mapOf("bank" to "Nubank", "product" to "nu"))["product"], "br.nubank.gold")
-            eq("no known tariff", listOf("Itaú" in issuersFor("BRL", "BR", "Mastercard"), selectedCard("BRL", mapOf("bank" to "Itaú"))["bank"],
-                selectedCard("BRL", mapOf("bank" to "Itaú", "spread" to "5"))["bank"]), listOf(false, "", "other"))
+            eq("no known tariff", listOf("Itaú" in issuersFor("BRL", "BR", "Mastercard"), selectedCard("BRL", mapOf("bank" to "Itaú"))["bank"]),
+                listOf(false, ""))
+            val moved = migrateCards(AndroidAppSettings(cards = mapOf("BRL" to mapOf("bank" to "Itaú", "spread" to "5"),
+                "USD" to mapOf("bank" to "Itaú", "fallback" to "ask"), "GBP" to mapOf("country" to "GB", "fallback" to "wait"))))
+            eq("typed costs moved", moved.cardPrefs, mapOf("BRL/BR/Mastercard/other/" to mapOf("spread" to "5"),
+                "GBP/GB/Mastercard//" to mapOf("fallback" to "wait")))
+            eq("choices kept", listOf(moved.cards["BRL"], moved.cards["USD"], migrateCards(moved) == moved),
+                listOf(mapOf("bank" to "other"), mapOf("bank" to "Itaú"), true))
+            val gold = cardId("BRL", mapOf("bank" to "Nubank", "product" to "nu"))
+            eq("card key", gold, "BRL/BR/Mastercard/br.nubank/br.nubank.gold")
+            var saved = withPreference(withPreference(emptyMap(), "", "update", "click"), "BRL", "update", "ask")
+            eq("inherited", listOf(preference(saved, "update", gold, "BRL"), preference(saved, "update", "EUR//", "EUR")),
+                listOf("ask" to "BRL", "click" to ""))
+            saved = withPreference(saved, gold, "update", "always")
+            eq("own choice", preference(saved, "update", gold, "BRL"), "always" to gold)
+            eq("inherits again", preference(withPreference(saved, gold, "update", ""), "update", gold, "BRL"), "ask" to "BRL")
+            val wise = AndroidAppSettings(wiseWithTax = true)
+            eq("amount to Wise", listOf(wise.sharesAmount(false, null), wise.sharesAmount(true, null)) +
+                wise.copy(wiseShare = "ask").let { listOf(it.sharesAmount(false, null), it.asksToShare(false, null), it.asksToShare(true, null),
+                    it.sharesAmount(false, true), it.asksToShare(false, false)) } + wise.copy(wiseShare = "never").sharesAmount(false, true),
+                listOf(true, false, false, true, false, true, false, false))
             eq("country not guessed", listOf("BRL", "EUR").map { selectedCard(it, emptyMap())["country"] }, listOf("BR", ""))
-            eq("compatible choices", listOf("Santander", "Nubank").map { chooseCard("BRL", mapOf("bank" to it, "spread" to "5"), "brand", "Visa") },
+            eq("compatible choices", listOf("Santander", "Nubank").map { chooseCard("BRL", mapOf("bank" to it), "brand", "Visa") },
                 listOf(mapOf("country" to "BR", "brand" to "Visa", "bank" to "Santander"), mapOf("country" to "BR", "brand" to "Visa")))
             eq("card menu", listOf("Nubank", "Inter").map { Catalog.products("BRL", "BR", "Mastercard", it).size }, listOf(4, 0))
             eq("bundled copy only", copies(), emptyList<String>())
@@ -93,6 +112,8 @@ class CatalogCheck : Instrumentation() {
             File(home, "files/${sha(3, "taxes")}.json").writeText("{}"); restart()
             eq("damaged copy in use", Catalog.version, original)
             eq("downloaded again", listOf(Catalog.update(from(3)), Catalog.version), listOf(true, "2099.01.03-r1"))
+            home.deleteRecursively(); restart()
+            eq("one copy", listOf(1, 2, 3).map { Catalog.update(from(it), 1) } + copies(), listOf(true, true, true, "2", original))
             home.deleteRecursively()
         } catch (e: Throwable) { failed++; out.append(e.stackTraceToString()) }
         finish(if (failed == 0) Activity.RESULT_OK else Activity.RESULT_CANCELED, Bundle().apply { putString("stream", "$out${if (failed == 0) "COINCALC_CATALOG_OK" else "$failed failed"}\n") })

@@ -8,7 +8,6 @@ import java.io.File
 private const val RELEASES = "https://github.com/TebaldiMaster/CoinCalc-Data/releases"
 
 /** Previous downloads kept, besides the one in use and the copy inside the app. */
-private const val BACKUPS = 3
 
 /** Terms of the issuer: another version of them needs authorization for each card.
  *  Everything else in a rule, like its taxes, follows the newest catalog. */
@@ -165,9 +164,10 @@ object Catalog {
     }
 
     /** Compares the published index and downloads only the changed files. True if the catalog changed.
-     *  The requests have no data about the purchase or the cards. */
+     *  The requests have no data about the purchase or the cards.
+     *  [backups] is how many previous downloads stay, besides the one in use and the copy inside the app. */
     @Synchronized
-    fun update(get: (String) -> String): Boolean {
+    fun update(get: (String) -> String, backups: Int = 3): Boolean {
         if (dir == null) return false
         val latest = "$RELEASES/latest/download"
         val content = JSONObject().put("manifest", get("$latest/manifest.json")).put("signatures", get("$latest/manifest.sig.json"))
@@ -177,7 +177,7 @@ object Catalog {
         if (next.digest == highest.digest && !damaged) return false
         val folder = "$RELEASES/download/data-v${next.version}"
         if (!fill(next) { key -> get("$folder/${key.replace('/', '-')}.json") }) return false
-        activate(next, listOf(next) + packages.filter { it.digest != next.digest && fill(it) }.take(BACKUPS))
+        activate(next, listOf(next) + packages.filter { it.digest != next.digest && fill(it) }.take(backups))
         highest = next
         keepRevocations()
         val used = packages.flatMap { it.files.values }.map { "${it.sha}.json" }.toSet()

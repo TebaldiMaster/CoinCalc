@@ -49,6 +49,18 @@ fun CardMenu(label: String, options: Map<String,String>, current: String, change
     }
 }
 
+/** Menu for the first scope. The others are where it can inherit from, before the global one. */
+@Composable
+fun PreferenceMenu(s: AndroidAppSettings, key: String, scopes: List<String>, change: (AndroidAppSettings) -> Unit) {
+    val lang = s.language
+    val (inherited, origin) = preference(s.cardPrefs, key, *scopes.drop(1).toTypedArray())
+    val choices = cardPreferences.getValue(key).associateWith { tr(lang, "card_${key}_$it") }
+    val inherit = "${tr(lang, "card_inherit")} (${origin.ifEmpty { "Global" }}) · ${choices[inherited]}"
+    CardMenu(tr(lang, "card_$key"), mapOf("" to inherit) + choices, s.cardPrefs[scopes.first()]?.get(key).orEmpty()) {
+        change(s.copy(cardPrefs = withPreference(s.cardPrefs, scopes.first(), key, it)))
+    }
+}
+
 @Composable
 fun PaymentEditor(s: AndroidAppSettings, code: String, change: (AndroidAppSettings) -> Unit) {
     val marketsForCode = markets[code] ?: return
@@ -59,8 +71,9 @@ fun PaymentEditor(s: AndroidAppSettings, code: String, change: (AndroidAppSettin
     val iso = card.getValue("country")
     val bank = card.getValue("bank")
     val locale = Locale.forLanguageTag(lang.replace('_','-'))
-    fun save(next: Map<String,String>) = change(s.copy(cards = s.cards + (code to next)))
-    fun choose(key: String, value: String) = save(chooseCard(code, saved, key, value))
+    val id = cardId(code, saved)
+    val typed = s.cardPrefs[id].orEmpty()
+    fun choose(key: String, value: String) = change(s.copy(cards = s.cards + (code to chooseCard(code, saved, key, value))))
     Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
         Text(tr(lang,"card_brand")+" · "+brand, style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -91,14 +104,27 @@ fun PaymentEditor(s: AndroidAppSettings, code: String, change: (AndroidAppSettin
             Text(tr(lang,"card_tip"), style = MaterialTheme.typography.bodySmall)
             listOf("rate","spread","tax").forEach { key ->
                 val isRate = key == "rate"
-                val value = if (!isRate || card["pair"] == s.currencies.first()) card[key].orEmpty() else ""
+                val value = if (!isRate || typed["pair"] == s.currencies.first()) typed[key].orEmpty() else ""
                 OutlinedTextField(value = value, onValueChange = {
-                    val next = card + (key to it)
-                    save(if (isRate) next + ("pair" to s.currencies.first()) else next)
+                    val next = withPreference(s.cardPrefs, id, key, it)
+                    change(s.copy(cardPrefs = if (isRate) withPreference(next, id, "pair", s.currencies.first()) else next))
                 }, label = { Text(tr(lang,"card_"+key)) },
                     isError = value.isNotEmpty() && cardNumber(value, isRate) == null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true, modifier = Modifier.fillMaxWidth())
+            }
+        }
+        var showPrefs by remember(code) { mutableStateOf(false) }
+        TextButton(onClick = { showPrefs = !showPrefs }) {
+            Text(tr(lang,"card_prefs"))
+            Icon(Icons.Default.ArrowDropDown, null)
+        }
+        if (showPrefs) {
+            Text("$code · ${tr(lang,"card_prefs_all")}", style = MaterialTheme.typography.titleSmall)
+            cardPreferences.keys.forEach { PreferenceMenu(s, it, listOf(code), change) }
+            if (bank !in listOf("", "other")) {
+                Text(listOfNotNull(bank, products[card["product"]]).joinToString(" · "), style = MaterialTheme.typography.titleSmall)
+                cardPreferences.keys.forEach { PreferenceMenu(s, it, listOf(id, code), change) }
             }
         }
     }
