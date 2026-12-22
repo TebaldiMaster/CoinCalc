@@ -63,47 +63,167 @@ fn easter(year: i64) -> i64 {
     to_days(year, n / 31, n % 31 + 1)
 }
 
-fn is_business_day(market: &str, day: i64) -> bool {
-    // 1970-01-01 was a Thursday.
-    if matches!((day + 3).rem_euclid(7), 5 | 6) {
-        return false;
-    }
-    let (year, month, of_month) = from_days(day);
-    let from_easter = day - easter(year);
-    let fixed = (month, of_month);
-    match market {
-        // National bank holidays, with Carnival and Corpus Christi.
-        "BR" => {
-            !matches!(from_easter, -48 | -47 | -2 | 60)
-                && !matches!(
-                    fixed,
-                    (1, 1) | (4, 21) | (5, 1) | (9, 7) | (10, 12) | (11, 2) | (11, 15) | (12, 25)
-                )
-                && !(fixed == (11, 20) && year >= 2024)
+/// The first `weekday` (0 is Monday) of the month on or after a day, at a minute of standard time.
+struct Change(i64, i64, i64, i64);
+
+struct Market {
+    /// Standard time, in minutes from UTC.
+    offset: i64,
+    /// Start and end of daylight saving time.
+    summer: Option<(Change, Change)>,
+    weekend: [i64; 2],
+    holidays: Holidays,
+}
+
+#[derive(PartialEq)]
+enum Holidays {
+    Brazil,
+    Target,
+    /// shortcut: weekends only, so a deadline can end early on a holiday. Add the national calendar if that matters.
+    Unknown,
+}
+
+/// Civil time of the financial center. `EU` stands for the euro area as a whole.
+fn market(code: &str) -> Option<Market> {
+    let hours = match code {
+        "NZ" => 12,
+        "AU" => 10,
+        "JP" | "KR" => 9,
+        "CN" | "HK" | "MY" | "PH" | "SG" | "TW" => 8,
+        "ID" | "TH" => 7,
+        "AE" => 4,
+        "RU" | "SA" | "TR" => 3,
+        "BG" | "CY" | "EE" | "FI" | "GR" | "IL" | "LT" | "LV" | "ZA" => 2,
+        "AT" | "BE" | "CH" | "CZ" | "DE" | "DK" | "ES" | "EU" | "FR" | "HR" | "HU" | "IT"
+        | "LI" | "LU" | "MT" | "NL" | "NO" | "PL" | "SE" | "SI" | "SK" => 1,
+        "GB" | "IE" | "PT" => 0,
+        "AR" | "BR" | "PY" | "UY" => -3,
+        "CL" => -4,
+        "CA" | "CO" | "EC" | "PA" | "PE" | "US" => -5,
+        "MX" | "SV" => -6,
+        "IN" => 5,
+        _ => return None,
+    };
+    let offset = hours * 60 + if code == "IN" { 30 } else { 0 };
+    let sunday = |month, day, minute| Change(month, day, 6, minute);
+    let summer = match code {
+        "CA" | "US" => Some((sunday(3, 8, 120), sunday(11, 1, 60))),
+        "AU" => Some((sunday(10, 1, 120), sunday(4, 1, 120))),
+        "NZ" => Some((sunday(9, 24, 120), sunday(4, 1, 120))),
+        "CL" => Some((sunday(9, 2, 0), sunday(4, 2, -60))),
+        "IL" => Some((Change(3, 23, 4, 120), sunday(10, 25, 60))),
+        "ZA" | "RU" | "TR" | "SA" | "AE" => None,
+        // The whole of Europe changes at 01:00 UTC.
+        _ if (0..=120).contains(&offset) => {
+            Some((sunday(3, 25, 60 + offset), sunday(10, 25, 60 + offset)))
         }
-        // TARGET closing days.
-        _ => {
-            !matches!(from_easter, -2 | 1)
-                && !matches!(fixed, (1, 1) | (5, 1) | (12, 25) | (12, 26))
+        _ => None,
+    };
+    let weekend = match code {
+        "IL" | "SA" => [4, 5],
+        _ => [5, 6],
+    };
+    let holidays = match code {
+        "BR" => Holidays::Brazil,
+        "AT" | "BE" | "BG" | "CY" | "DE" | "EE" | "ES" | "EU" | "FI" | "FR" | "GR" | "HR"
+        | "IE" | "IT" | "LT" | "LU" | "LV" | "MT" | "NL" | "PT" | "SI" | "SK" => Holidays::Target,
+        _ => Holidays::Unknown,
+    };
+    Some(Market {
+        offset,
+        summer,
+        weekend,
+        holidays,
+    })
+}
+
+/// 0 is Monday. 1970-01-01 was a Thursday.
+fn weekday(day: i64) -> i64 {
+    (day + 3).rem_euclid(7)
+}
+
+impl Market {
+    fn today(&self, now: i64) -> i64 {
+        let standard = now + self.offset;
+        let (year, _, _) = from_days(standard.div_euclid(1440));
+        let at = |Change(month, day, wanted, minute): &Change| {
+            let first = to_days(year, *month, *day);
+            (first + (wanted - weekday(first)).rem_euclid(7)) * 1440 + minute
+        };
+        let summer = self.summer.as_ref().is_some_and(|(start, end)| {
+            let (start, end) = (at(start), at(end));
+            if start < end {
+                (start..end).contains(&standard)
+            } else {
+                !(end..start).contains(&standard)
+            }
+        });
+        (standard + if summer { 60 } else { 0 }).div_euclid(1440)
+    }
+
+    fn is_business_day(&self, day: i64) -> bool {
+        if self.weekend.contains(&weekday(day)) {
+            return false;
+        }
+        let (year, month, of_month) = from_days(day);
+        let from_easter = day - easter(year);
+        let fixed = (month, of_month);
+        match self.holidays {
+            // National bank holidays, with Carnival and Corpus Christi.
+            Holidays::Brazil => {
+                !matches!(from_easter, -48 | -47 | -2 | 60)
+                    && !matches!(
+                        fixed,
+                        (1, 1)
+                            | (4, 21)
+                            | (5, 1)
+                            | (9, 7)
+                            | (10, 12)
+                            | (11, 2)
+                            | (11, 15)
+                            | (12, 25)
+                    )
+                    && !(fixed == (11, 20) && year >= 2024)
+            }
+            // TARGET closing days.
+            Holidays::Target => {
+                !matches!(from_easter, -2 | 1)
+                    && !matches!(fixed, (1, 1) | (5, 1) | (12, 25) | (12, 26))
+            }
+            Holidays::Unknown => true,
         }
     }
 }
 
+/// The date in the market at a UTC minute.
+pub fn today(code: &str, now: i64) -> Option<i64> {
+    Some(market(code)?.today(now))
+}
+
 /// Business days after the quote date until now. `None` for a future date or an unknown market.
-pub fn age(market: &str, quote: i64, now: i64) -> Option<u32> {
-    // shortcut: fixed offsets, so the EU date turns one hour late in summer. Use time zone rules if that matters.
-    let offset = match market {
-        "BR" => -180,
-        "EU" => 60,
-        _ => return None,
-    };
-    let today = (now + offset).div_euclid(1440);
+pub fn age(code: &str, quote: i64, now: i64) -> Option<u32> {
+    let market = market(code)?;
+    let today = market.today(now);
     if quote > today {
         return None;
     }
     // Every validity limit is far below 60 days.
-    let days = (quote + 1..=today.min(quote + 60)).filter(|day| is_business_day(market, *day));
+    let days = (quote + 1..=today.min(quote + 60)).filter(|day| market.is_business_day(*day));
     Some(days.count() as u32)
+}
+
+pub fn add_business_days(code: &str, day: i64, count: u32) -> Option<i64> {
+    let market = market(code)?;
+    let mut days = (day + 1..).filter(|day| market.is_business_day(*day));
+    match count {
+        0 => Some(day),
+        _ => days.nth(count as usize - 1),
+    }
+}
+
+pub fn format(day: i64) -> String {
+    let (year, month, day) = from_days(day);
+    format!("{year:04}-{month:02}-{day:02}")
 }
 
 #[cfg(test)]
@@ -133,7 +253,9 @@ mod tests {
         check("BR", "2026-12-21", "2026-12-22T02:59", Some(0));
         check("BR", "2026-12-21", "2026-12-22T03:00", Some(1));
         check("BR", "2026-12-22", "2026-12-22T02:59", None); // still the 21st in Brasília
-        check("US", "2026-12-21", "2026-12-21T12:00", None);
+        check("XX", "2026-12-21", "2026-12-21T12:00", None);
+        check("EU", "2026-07-01", "2026-07-01T22:30", Some(1)); // summer time
+        check("SA", "2026-12-24", "2026-12-27T12:00", Some(1)); // Friday and Saturday off
     }
 
     #[test]
