@@ -11,6 +11,22 @@
 
 Runtime data and translations stay with their existing consumers during the move. Linux source builds use `python3 main.py`; packaged Linux builds keep their flat launcher layout. Run Python tests with `PYTHONPATH=platforms/linux python3 -m unittest discover -s tests -v`.
 
+## Card tariff catalog
+
+The apps carry a complete copy of the catalog that the separate CoinCalc-Data repository builds. Never edit these copies by hand:
+
+| App | Folder |
+| --- | --- |
+| Linux | `assets/catalog/` |
+| Android | `platforms/android/app/src/main/assets/catalog/` |
+| Flutter | `flutter/assets/catalog/` |
+
+To update them, build and validate in CoinCalc-Data, then copy `dist/v1/` to the three folders. The core checks the size and SHA-256 of every file, so the bytes must not change. On the Windows branch, `.gitattributes` keeps Git from converting line endings. Taxes that Wise adds to its fee are the `*.wise_fee` records in `taxes.json`; the apps have no percentages of their own.
+
+After a change in `core/`, apply the same commit to the core and platform branches. Regenerate `core/src/holidays.txt` every year with `core/tools/holidays_table.py`. On Android, `platforms/android/scripts/test-catalog.sh` checks the catalog in an emulator.
+
+A change in what the apps store or send must also update the [privacy policy](privacy.md) in both languages.
+
 The approved decisions about card tariffs, updates and privacy are in [card-tariff-decisions.pt-BR.md](card-tariff-decisions.pt-BR.md) (Portuguese).
 
 Start versioned branches from the approved stable base and apply shared changes through `core/v<VERSION>` and `flutter/v<VERSION>`. Use `platforms/<system>/v<VERSION>` for each system and `site/desenvolvimento` for the independent website. Branches can begin at the same commit. Keep subsequent platform-specific changes on the corresponding branch.

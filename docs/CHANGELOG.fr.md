@@ -14,6 +14,22 @@ et ce projet respecte [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **iOS (`.ipa` Sideload) :** Le sandbox Apple interdit l'installation programmatique d'`.ipa` hors App Store ; CoinCalc affiche un tutoriel guidé (`AltStore` / `SideStore` / `Sideloadly`, renouvellement tous les 7 jours pour comptes gratuits) vers GitHub Releases.
 - **macOS (`.dmg`) & Windows Portable (`.zip`) :** Ouvre GitHub Releases plutôt qu'un remplacement silencieux (`flatpak update` sous Linux Flatpak). Sur macOS au 1er lancement : Clic droit → **Ouvrir** (`xattr -cr /Applications/coincalc.app`).
 
+## [0.5.3] - Non publiée
+
+### Nouveautés
+
+- **Modes Change et Payer :** Payer estime un achat à l’étranger avec la carte choisie pour chaque devise. Le **?** du total détaille le cours, la majoration de l’émetteur, les taxes, les avantages, les sources, les dates et ce qui manque.
+- **Catalogue des tarifs de cartes :** il couvre 62 marchés et 38 devises, est inclus dans l’application et fonctionne hors ligne. Si un tarif est inconnu, l’application affiche un sous-total et accepte vos propres valeurs.
+- **Préférences de mise à jour :** choisissez quand actualiser les cours et les tarifs, pour toutes les cartes, une devise ou une seule carte. Vous pouvez vérifier, annuler et restaurer une copie antérieure du catalogue.
+- **Confidentialité avec Wise :** le montant saisi n’est envoyé à Wise qu’en mode Change avec **Avec frais/taxes** activé. Vous pouvez demander une confirmation avant l’envoi ou ne jamais l’envoyer.
+
+### Améliorations et corrections
+
+- Wise n’est plus utilisé comme source de secours automatique.
+- Les frais Wise n’affichent que les taxes que Wise déclare prélever et incluent la taxe absente de son cours pour AED, INR, MXN et PHP.
+- Lorsqu’une source échoue, l’application indique laquelle et pourquoi, et propose de réessayer, d’utiliser les dernières données valides ou de continuer hors ligne.
+- Le calcul de toutes les plateformes est effectué par le noyau Rust partagé (ABI C 1.2).
+
 ## [0.5.2.1] - 2026-12-18
 
 ### Migration technique
