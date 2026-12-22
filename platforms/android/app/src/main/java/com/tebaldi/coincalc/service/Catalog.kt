@@ -7,14 +7,28 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 private const val RELEASES = "https://github.com/TebaldiMaster/CoinCalc-Data/releases"
 
 /** Terms of the issuer: another version of them needs authorization for each card.
  *  Everything else in a rule, like its taxes, follows the newest catalog. */
-private val commercial = listOf("revision", "fx_model", "benefit", "valid_from", "valid_until", "scheduled_revisions")
+private val commercial = listOf("revision", "fx_model", "benefit", "valid_from", "valid_until", "scheduled_revisions", "history")
 
 private fun JSONArray?.objects(): List<JSONObject> = this?.let { a -> List(a.length()) { a.getJSONObject(it) } }.orEmpty()
+
+/** The card rule or tax with the terms of that [day]. `change_seen` is the date of a change near it, if the issuer gave none. */
+fun onDay(rule: JSONObject, day: String): JSONObject {
+    val history = rule.optJSONArray("history").objects()
+    if (day.isEmpty() || history.isEmpty()) return rule
+    fun near(end: String) = abs(parseIsoDateOnly(end)!!.time - parseIsoDateOnly(day)!!.time) <= 31.5 * 86_400_000
+    val entry = history.firstOrNull { day < it.getString("replaced_on") }
+    return JSONObject().also { result ->
+        listOfNotNull(rule, entry).forEach { from -> from.keys().forEach { result.put(it, from.get(it)) } }
+        result.put("change_seen", history.map { it.getString("replaced_on") to it.optBoolean("end_detected") }
+            .firstOrNull { (end, detected) -> detected && near(end) }?.first.orEmpty())
+    }
+}
 
 /** Card catalog: the copy inside the app, the newest verified download and the tariff applied to each card.
  *
@@ -240,7 +254,7 @@ object Catalog {
         return numbers(version).zip(numbers(other)).firstOrNull { (a, b) -> a != b }?.let { (a, b) -> a > b } == true
     }
 
-    private fun terms(rule: JSONObject, keys: List<String>) = keys.map { rule.opt(it).toString() }
+    private fun terms(rule: JSONObject, keys: List<String>) = keys.map { (rule.opt(it) ?: JSONObject.NULL).toString() }
 
     /** A card with the terms applied to it. */
     class Card(val network: String, val issuer: String, val rule: JSONObject)
@@ -347,14 +361,14 @@ object Catalog {
             .map { it.getString("domain").removePrefix("www.") }.distinct().joinToString(", ")
     }
 
-    /** What the core needs from the catalog to calculate a purchase. */
-    fun purchaseData(rule: JSONObject?, iso: String): JSONObject {
+    /** What the core needs from the catalog to calculate a purchase, today or on an earlier [day]. */
+    fun purchaseData(rule: JSONObject?, iso: String, day: String = ""): JSONObject {
         val now = current
         val market = now.json("metadata").optJSONArray("markets").objects().firstOrNull { it.getString("market_iso") == iso }
         return JSONObject()
             .put("rule", rule ?: JSONObject.NULL)
             .put("tax_rule_ids", market?.optJSONArray("default_tax_rule_ids") ?: JSONArray())
-            .put("taxes", now.json("taxes").optJSONArray("rules") ?: JSONArray())
+            .put("taxes", JSONArray(now.json("taxes").optJSONArray("rules").objects().map { onDay(it, day) }))
             .put("revocations", JSONArray(revocations))
             .put("feeds", now.json("rates/latest").optJSONObject("feeds") ?: JSONObject())
     }

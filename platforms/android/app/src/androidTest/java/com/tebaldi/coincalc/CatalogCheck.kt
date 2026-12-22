@@ -98,7 +98,14 @@ class CatalogCheck : Instrumentation() {
             val common = mapOf("country" to "BR", "brand" to "Mastercard", "bank" to "Nubank", "product" to "br.nubank.gold")
             fun past(day: String, closing: String?) = cardQuote("USD", "BRL", "100", 1.0, 1.0, 2, null, "", "", common,
                 closing?.let { CachedQuote("USD", mapOf("BRL" to 5.0), "$it 13:00:00") }, day = day)!!
-            eq("earlier purchase", listOf(past("2026-02-17", "2026-02-13").status, past("2025-01-10", "2025-01-10").status), listOf("total", "subtotal"))
+            eq("earlier purchase", listOf(past("2026-02-17", "2026-02-13").status, past("2022-07-28", "2022-07-28").status), listOf("total", "subtotal"))
+            eq("IOF of the date", listOf("2022-12-30", "2024-06-03", "2025-05-22", "2025-05-23").map { d ->
+                past(d, d).breakdown("en", { it }, "").split("\n").first { it.startsWith("IOF") }.split(" · ")[1].substringBefore("%")
+            }, listOf("6.38", "4.38", "3.38", "3.5"))
+            val changed = org.json.JSONObject("""{"fx_model":"new","history":[{"fx_model":"old","replaced_on":"2026-06-10","end_detected":true}]}""")
+            eq("tariff of the date", listOf("2026-05-01", "2026-06-09", "2026-06-10", "2026-08-01", "").map { d ->
+                onDay(changed, d).let { it.getString("fx_model") + it.optString("change_seen") }
+            }, listOf("old", "old2026-06-10", "new2026-06-10", "new", "new"))
             eq("later check", "may have been different on that date" in past("2026-02-17", "2026-02-13").rateText("en") { it }, true)
             eq("no quote for the date", listOf(null, "2026-12-21", "2026-01-05").map { past("2026-02-17", it).notice("en", false) { it }.take(30) }.distinct(),
                 listOf("No rate for the purchase date."))

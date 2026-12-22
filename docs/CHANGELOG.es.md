@@ -19,7 +19,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Novedades
 
 - **Modos Cambio y Pagar:** Pagar estima una compra en el extranjero con la tarjeta elegida en cada moneda. El total tiene un **?** que detalla la cotización, el recargo del emisor, los impuestos, los beneficios, las fuentes, las fechas y lo que falte.
-- **Fecha de la compra:** en Pagar, indica cuándo se hizo la compra. La app usa la cotización y los impuestos de ese día, muestra la fecha de la cotización y, si no hay historial, te pide la cotización. La fecha vuelve a hoy cuando cierras la app.
+- **Fecha de la compra:** en Pagar, indica cuándo se hizo la compra. La app usa la cotización, la tarifa y los impuestos registrados para ese día, muestra la fecha de la cotización y, si no hay historial, te pide la cotización. La fecha vuelve a hoy cuando cierras la app.
 - **Catálogo de tarifas de tarjetas:** cubre 62 mercados y 38 monedas, viene dentro de la app y funciona sin conexión. Si no se conoce una tarifa, la app muestra un subtotal y acepta tus propios valores.
 - **Preferencias de actualización:** elige cuándo actualizar las cotizaciones y las tarifas, para todas las tarjetas, una moneda o una sola tarjeta. Puedes revisar, cancelar y restaurar una copia anterior del catálogo.
 - **Privacidad de Wise:** el importe que escribes solo se envía a Wise en Cambio con **Con impuesto** activado. Puedes pedir que la app pregunte antes o no enviarlo nunca.

@@ -124,6 +124,7 @@ class CardQuote(
     private val day: String = "", // date of the purchase, empty for today
     private val settlement: Boolean = false, // the contract uses the rate of a later day
     private val noDay: Boolean = false, // no quote was found for that date
+    private val changeSeen: String = "", // the tariff changed near that date, on a day that the issuer did not state
 ) {
     private val lines = result?.split("\n")?.map { it.split("\t") }.orEmpty()
     private fun rows(name: String) = lines.filter { it[0] == name }.map { it.drop(1) }
@@ -161,6 +162,7 @@ class CardQuote(
                 .map { "${line(it[0], it.getOrElse(1) { "missing" }, it.getOrElse(2) { "" })}. ${tr(lang, "card_enter_manual")}" } +
             listOfNotNull(
                 tr(lang, "card_day_costs").takeIf { day.isNotEmpty() && stored && (checked.isEmpty() || day < checked) },
+                tr(lang, "card_day_change").replace("{d}", date(changeSeen)).takeIf { changeSeen.isNotEmpty() },
                 tr(lang, "card_day_settlement").takeIf { day.isNotEmpty() && settlement },
             )
     }
@@ -241,6 +243,7 @@ private fun cardRecords(
     val p = selectedCard(code, prefs)
     val iso = p.getValue("country")
     val rules = Catalog.rules(code, iso, p.getValue("brand"), p.getValue("bank"), p.getValue("product"))
+        .map { onDay(it, day) }
     // At 10:59 UTC every market is on the same date, so the core uses what was in force on the day of the purchase.
     val now = if (day.isNotEmpty()) "${day}T10:59" else SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)
         .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
@@ -249,7 +252,7 @@ private fun cardRecords(
     val allowed = if (preference(saved, "fallback", id, code).first in listOf("once", "always")) 1 else 0
     val header = listOf(base, code, iso, now, tolerance, quoteDays, cardNumber(typed["spread"]) ?: "",
         cardNumber(typed["tax"]) ?: "", allowed)
-    val result = NativeCore.run(15, header.joinToString("\t"), Catalog.purchaseData(rules.firstOrNull(), iso))
+    val result = NativeCore.run(15, header.joinToString("\t"), Catalog.purchaseData(rules.firstOrNull(), iso, day))
     return rules to result?.split("\n").orEmpty()
 }
 
@@ -304,5 +307,6 @@ fun cardQuote(
     val result = NativeCore.run(12, expression, *records.toTypedArray())
     return CardQuote(provider, result, records.any { it.startsWith("official\t") }, bank, Catalog.taxNames(),
         rule?.let(Catalog::source).orEmpty(), rule?.getString("verified_at").orEmpty(), day,
-        rule?.getJSONObject("fx_model")?.getString("quote_timing") == "settlement_date", day.isNotEmpty() && rate == null && base != code)
+        rule?.getJSONObject("fx_model")?.getString("quote_timing") == "settlement_date", day.isNotEmpty() && rate == null && base != code,
+        rule?.optString("change_seen").orEmpty())
 }

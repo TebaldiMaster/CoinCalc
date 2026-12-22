@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Features
 
 - **Exchange and Pay modes:** Pay estimates a purchase abroad for the card chosen in each currency. The total has a **?** that lists the quote, the issuer's markup, taxes, benefits, sources, dates, and anything that is missing.
-- **Purchase date:** in Pay, enter when the purchase was made. The app uses the rate and the taxes of that day, shows the date of the rate, and asks for your own rate when there is no history. The date goes back to today when you close the app.
+- **Purchase date:** in Pay, enter when the purchase was made. The app uses the rate, the tariff, and the taxes recorded for that day, shows the date of the rate, and asks for your own rate when there is no history. The date goes back to today when you close the app.
 - **Card tariff catalog:** covers 62 markets and 38 currencies, comes inside the app, and works offline. Where a tariff is unknown, the app shows a subtotal and accepts your own values.
 - **Update preferences:** choose when to update quotes and card tariffs, for every card, a currency, or one card. You can review, cancel, and restore an earlier copy of the catalog.
 - **Wise privacy:** the amount you type is sent to Wise only in Exchange with **With tax** on. You can ask to be prompted first or never send it.

@@ -162,6 +162,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "card_no_day" to "Sem cotação para a data da compra. Informe a cotação em Ajustar custos.",
         "card_day_costs" to "Acréscimo e impostos conferidos depois da compra. Naquela data podiam ser outros.",
         "card_day_settlement" to "Este cartão usa a cotação do dia em que a compra é processada, que pode ser depois da data da compra.",
+        "card_day_change" to "O acréscimo deste cartão mudou por volta de {d}. O emissor não informou o dia exato.",
         "card_unconfirmed" to "Sem confirmação recente. Pode ser usado até",
         "card_changed" to "Novo valor desde",
         "card_scheduled" to "Vale a partir de",
@@ -471,6 +472,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "card_no_day" to "No rate for the purchase date. Enter the rate in Adjust costs.",
         "card_day_costs" to "Markup and taxes were checked after the purchase. They may have been different on that date.",
         "card_day_settlement" to "This card uses the rate of the day the purchase is processed, which can be after the purchase date.",
+        "card_day_change" to "The markup of this card changed around {d}. The issuer did not state the exact day.",
         "card_unconfirmed" to "Not confirmed recently. Can be used until",
         "card_changed" to "New value since",
         "card_scheduled" to "In force from",
@@ -780,6 +782,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "card_no_day" to "Sin cotización para la fecha de la compra. Indica la cotización en Ajustar costes.",
         "card_day_costs" to "Recargo e impuestos comprobados después de la compra. En esa fecha podían ser otros.",
         "card_day_settlement" to "Esta tarjeta usa la cotización del día en que se procesa la compra, que puede ser posterior a la fecha de la compra.",
+        "card_day_change" to "El recargo de esta tarjeta cambió alrededor del {d}. El emisor no indicó el día exacto.",
         "card_unconfirmed" to "Sin confirmación reciente. Se puede usar hasta",
         "card_changed" to "Nuevo valor desde",
         "card_scheduled" to "Vigente desde",
@@ -1089,6 +1092,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "card_no_day" to "Kein Kurs für das Kaufdatum. Gib den Kurs unter Kosten anpassen ein.",
         "card_day_costs" to "Aufschlag und Steuern wurden nach dem Kauf geprüft. An diesem Tag galten eventuell andere.",
         "card_day_settlement" to "Diese Karte nutzt den Kurs des Tages, an dem der Kauf verarbeitet wird. Das kann nach dem Kaufdatum sein.",
+        "card_day_change" to "Der Aufschlag dieser Karte änderte sich um den {d}. Der Kartenanbieter hat den genauen Tag nicht angegeben.",
         "card_unconfirmed" to "Zuletzt nicht bestätigt. Nutzbar bis",
         "card_changed" to "Neuer Wert seit",
         "card_scheduled" to "Gültig ab",
@@ -1398,6 +1402,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "card_no_day" to "Aucun cours pour la date de l’achat. Saisissez le cours dans Ajuster les frais.",
         "card_day_costs" to "Majoration et taxes vérifiées après l’achat. Elles pouvaient être différentes à cette date.",
         "card_day_settlement" to "Cette carte utilise le cours du jour où l’achat est traité, qui peut être postérieur à la date de l’achat.",
+        "card_day_change" to "La majoration de cette carte a changé vers le {d}. L’émetteur n’a pas indiqué le jour exact.",
         "card_unconfirmed" to "Sans confirmation récente. Utilisable jusqu’au",
         "card_changed" to "Nouvelle valeur depuis le",
         "card_scheduled" to "En vigueur à partir du",
@@ -1707,6 +1712,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "card_no_day" to "購入日のレートがありません。「費用を調整」でレートを入力してください。",
         "card_day_costs" to "手数料と税は購入後に確認したものです。購入日には異なっていた可能性があります。",
         "card_day_settlement" to "このカードは購入が処理された日のレートを使います。購入日より後になることがあります。",
+        "card_day_change" to "このカードの上乗せ手数料は{d}ごろに変わりました。カード会社は正確な日を公表していません。",
         "card_unconfirmed" to "最近の確認がありません。使用期限",
         "card_changed" to "新しい値の適用開始日",
         "card_scheduled" to "適用開始日",
@@ -1878,7 +1884,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 ### Novidades
 
 - **Modos Câmbio e Pagar:** Pagar estima uma compra no exterior com o cartão escolhido em cada moeda. O total tem um **?** que lista a cotação, o acréscimo do emissor, os impostos, os benefícios, as fontes, as datas e o que estiver faltando.
-- **Data da compra:** em Pagar, informe quando a compra foi feita. O app usa a cotação e os impostos daquele dia, mostra a data da cotação e, sem histórico, pede a sua cotação. A data volta para hoje quando você fecha o app.
+- **Data da compra:** em Pagar, informe quando a compra foi feita. O app usa a cotação, a tarifa e os impostos registrados para aquele dia, mostra a data da cotação e, sem histórico, pede a sua cotação. A data volta para hoje quando você fecha o app.
 - **Catálogo de tarifas de cartões:** cobre 62 mercados e 38 moedas, vem dentro do app e funciona sem internet. Quando a tarifa é desconhecida, o app mostra um subtotal e aceita os seus valores.
 - **Preferências de atualização:** escolha quando atualizar as cotações e as tarifas, para todos os cartões, para uma moeda ou para um cartão. É possível revisar, cancelar e restaurar uma cópia anterior do catálogo.
 - **Privacidade da Wise:** o valor digitado só é enviado à Wise em Câmbio com **Com imposto** marcado. Você pode pedir uma pergunta antes do envio ou nunca enviar.
@@ -1918,7 +1924,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 ### Novedades
 
 - **Modos Cambio y Pagar:** Pagar estima una compra en el extranjero con la tarjeta elegida en cada moneda. El total tiene un **?** que detalla la cotización, el recargo del emisor, los impuestos, los beneficios, las fuentes, las fechas y lo que falte.
-- **Fecha de la compra:** en Pagar, indica cuándo se hizo la compra. La app usa la cotización y los impuestos de ese día, muestra la fecha de la cotización y, si no hay historial, te pide la cotización. La fecha vuelve a hoy cuando cierras la app.
+- **Fecha de la compra:** en Pagar, indica cuándo se hizo la compra. La app usa la cotización, la tarifa y los impuestos registrados para ese día, muestra la fecha de la cotización y, si no hay historial, te pide la cotización. La fecha vuelve a hoy cuando cierras la app.
 - **Catálogo de tarifas de tarjetas:** cubre 62 mercados y 38 monedas, viene dentro de la app y funciona sin conexión. Si no se conoce una tarifa, la app muestra un subtotal y acepta tus propios valores.
 - **Preferencias de actualización:** elige cuándo actualizar las cotizaciones y las tarifas, para todas las tarjetas, una moneda o una sola tarjeta. Puedes revisar, cancelar y restaurar una copia anterior del catálogo.
 - **Privacidad de Wise:** el importe que escribes solo se envía a Wise en Cambio con **Con impuesto** activado. Puedes pedir que la app pregunte antes o no enviarlo nunca.
@@ -1952,7 +1958,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 ### Neue Funktionen
 
 - **Modi Wechseln und Zahlen:** Zahlen schätzt einen Kauf im Ausland mit der in jeder Währung gewählten Karte. Das **?** neben der Summe zeigt Kurs, Aufschlag des Kartenanbieters, Steuern, Vorteile, Quellen, Daten und fehlende Angaben.
-- **Kaufdatum:** Gib unter Zahlen an, wann der Kauf stattfand. Die App nutzt Kurs und Steuern dieses Tages, zeigt das Datum des Kurses und fragt ohne Verlaufsdaten nach deinem Kurs. Beim Schließen der App wird das Datum wieder auf heute gesetzt.
+- **Kaufdatum:** Gib unter Zahlen an, wann der Kauf stattfand. Die App nutzt den Kurs sowie die für diesen Tag erfassten Tarife und Steuern, zeigt das Datum des Kurses und fragt ohne Verlaufsdaten nach deinem Kurs. Beim Schließen der App wird das Datum wieder auf heute gesetzt.
 - **Katalog der Kartentarife:** umfasst 62 Märkte und 38 Währungen, ist in der App enthalten und funktioniert offline. Ist ein Tarif unbekannt, zeigt die App eine Zwischensumme und nimmt eigene Werte an.
 - **Aktualisierungseinstellungen:** Du legst fest, wann Kurse und Kartentarife aktualisiert werden, für alle Karten, eine Währung oder eine einzelne Karte. Du kannst prüfen, abbrechen und eine frühere Kopie des Katalogs wiederherstellen.
 - **Datenschutz bei Wise:** Der eingegebene Betrag wird nur im Modus Wechseln mit aktivierter Option **Mit Gebühr/Steuer** an Wise gesendet. Du kannst vorher gefragt werden oder das Senden ganz ausschließen.
@@ -1986,7 +1992,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 ### Nouveautés
 
 - **Modes Change et Payer :** Payer estime un achat à l’étranger avec la carte choisie pour chaque devise. Le **?** du total détaille le cours, la majoration de l’émetteur, les taxes, les avantages, les sources, les dates et ce qui manque.
-- **Date de l’achat :** dans Payer, indiquez quand l’achat a été fait. L’application utilise le cours et les taxes de ce jour, affiche la date du cours et demande votre propre cours en l’absence d’historique. La date revient à aujourd’hui à la fermeture de l’application.
+- **Date de l’achat :** dans Payer, indiquez quand l’achat a été fait. L’application utilise le cours, le tarif et les taxes enregistrés pour ce jour, affiche la date du cours et demande votre propre cours en l’absence d’historique. La date revient à aujourd’hui à la fermeture de l’application.
 - **Catalogue des tarifs de cartes :** il couvre 62 marchés et 38 devises, est inclus dans l’application et fonctionne hors ligne. Si un tarif est inconnu, l’application affiche un sous-total et accepte vos propres valeurs.
 - **Préférences de mise à jour :** choisissez quand actualiser les cours et les tarifs, pour toutes les cartes, une devise ou une seule carte. Vous pouvez vérifier, annuler et restaurer une copie antérieure du catalogue.
 - **Confidentialité avec Wise :** le montant saisi n’est envoyé à Wise qu’en mode Change avec **Avec frais/taxes** activé. Vous pouvez demander une confirmation avant l’envoi ou ne jamais l’envoyer.
@@ -2020,7 +2026,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 ### 新機能
 
 - **両替モードと支払いモード:** 支払いモードでは、通貨ごとに選んだカードで海外での買い物の金額を見積もります。合計の **?** で、レート、カード会社の上乗せ手数料、税金、特典、情報源、日付、不足している項目を確認できます。
-- **購入日:** 支払いモードで購入した日を指定できます。その日のレートと税を使い、レートの日付を表示します。履歴がない場合は、レートの入力を案内します。アプリを閉じると日付は今日に戻ります。
+- **購入日:** 支払いモードで購入した日を指定できます。その日のレートと、記録されているその日の手数料と税を使い、レートの日付を表示します。履歴がない場合は、レートの入力を案内します。アプリを閉じると日付は今日に戻ります。
 - **カード手数料カタログ:** 62市場・38通貨に対応し、アプリに同梱されているためオフラインでも使えます。手数料が不明な場合は小計を表示し、自分で値を入力できます。
 - **更新の設定:** レートとカード手数料をいつ更新するかを、全カード、通貨、カードごとに選べます。内容の確認、キャンセル、以前のカタログの復元もできます。
 - **Wiseのプライバシー:** 入力した金額がWiseに送信されるのは、両替モードで「手数料・税込み」がオンの場合だけです。送信前に確認するか、送信しない設定にもできます。
@@ -2054,7 +2060,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 ### Features
 
 - **Exchange and Pay modes:** Pay estimates a purchase abroad for the card chosen in each currency. The total has a **?** that lists the quote, the issuer's markup, taxes, benefits, sources, dates, and anything that is missing.
-- **Purchase date:** in Pay, enter when the purchase was made. The app uses the rate and the taxes of that day, shows the date of the rate, and asks for your own rate when there is no history. The date goes back to today when you close the app.
+- **Purchase date:** in Pay, enter when the purchase was made. The app uses the rate, the tariff, and the taxes recorded for that day, shows the date of the rate, and asks for your own rate when there is no history. The date goes back to today when you close the app.
 - **Card tariff catalog:** covers 62 markets and 38 currencies, comes inside the app, and works offline. Where a tariff is unknown, the app shows a subtotal and accepts your own values.
 - **Update preferences:** choose when to update quotes and card tariffs, for every card, a currency, or one card. You can review, cancel, and restore an earlier copy of the catalog.
 - **Wise privacy:** the amount you type is sent to Wise only in Exchange with **With tax** on. You can ask to be prompted first or never send it.
