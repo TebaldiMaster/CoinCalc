@@ -16,7 +16,7 @@ class TaxInfo:
     summary: str
 
 
-# Currency-linked FX transaction taxes commonly surfaced on Wise transfers
+# Only taxes that Wise itself says it charges. Sources in the notes of stage 05.21.
 _CURRENCY_TAX_META: dict[str, dict[str, dict[str, str]]] = {
     "BRL": {
         "acronym": {"all": "IOF"},
@@ -38,44 +38,64 @@ _CURRENCY_TAX_META: dict[str, dict[str, dict[str, str]]] = {
             "ja": "外国為替取引および国際送金に課されるブラジルの連邦税です。表示額にはWiseの手数料と概算IOFが含まれます。",
         },
     },
-    "INR": {
-        "acronym": {"all": "GST / TCS"},
-        "local_name": {"all": "Goods and Services Tax / Tax Collected at Source (India)"},
+    "AED": {
+        "acronym": {"all": "VAT"},
+        "local_name": {"all": "Value Added Tax (United Arab Emirates)"},
         "translated_name": {
-            "pt_BR": "Imposto sobre Bens e Serviços / Retido na Fonte (Índia)",
+            "pt_BR": "Imposto sobre Valor Agregado (Emirados Árabes Unidos)",
             "en": "",
-            "es": "Impuesto sobre Bienes y Servicios / Retención en Origen (India)",
-            "de": "Waren- und Dienstleistungssteuer / Quellensteuer (Indien)",
-            "fr": "Taxe sur les biens et services / retenue à la source (Inde)",
-            "ja": "物品サービス税・源泉徴収税（インド）",
+            "es": "Impuesto sobre el Valor Añadido (Emiratos Árabes Unidos)",
+            "de": "Mehrwertsteuer (Vereinigte Arabische Emirate)",
+            "fr": "Taxe sur la valeur ajoutée (Émirats arabes unis)",
+            "ja": "付加価値税（アラブ首長国連邦）",
         },
         "summary": {
-            "pt_BR": "Impostos indianos incidentes sobre conversão de moeda e remessas internacionais (LRS). A estimativa soma a tarifa da Wise aos encargos tributários aplicáveis.",
-            "en": "Indian taxes applied to currency conversion and cross-border remittances. The estimate combines Wise's fee with applicable GST/TCS charges.",
-            "es": "Impuestos de la India aplicados al cambio de divisas y remesas internacionales. La estimación suma la tarifa de Wise y los tributos locales.",
-            "de": "Indische Steuern auf Währungsumrechnung und Auslandsüberweisungen, kombiniert mit der regulären Wise-Gebühr.",
-            "fr": "Taxes indiennes appliquées au change et aux transferts internationaux, combinées aux frais Wise.",
-            "ja": "インドの通貨換算および海外送金に課される税金とWise手数料の合計概算です。",
+            "pt_BR": "A Wise cobra 5% de VAT sobre a própria tarifa de quem mora nos Emirados e envia dirhams.",
+            "en": "Wise charges 5% VAT on its own fee to UAE residents who send dirhams.",
+            "es": "Wise cobra un 5% de VAT sobre su propia tarifa a los residentes de los Emiratos que envían dírhams.",
+            "de": "Wise berechnet Einwohnern der Emirate, die Dirham senden, 5% VAT auf die eigene Gebühr.",
+            "fr": "Wise applique 5% de VAT sur ses propres frais aux résidents des Émirats qui envoient des dirhams.",
+            "ja": "UAE居住者がディルハムを送金する場合、WiseはWise自身の手数料に5%のVATを課します。",
         },
     },
-    "TRY": {
-        "acronym": {"all": "BSMV"},
-        "local_name": {"all": "Banka ve Sigorta Muameleleri Vergisi (Türkiye)"},
+    "INR": {
+        "acronym": {"all": "GST"},
+        "local_name": {"all": "Goods and Services Tax (India)"},
         "translated_name": {
-            "pt_BR": "Imposto sobre Transações Bancárias e de Câmbio (Turquia)",
-            "en": "Banking and Insurance Transactions Tax (Turkey)",
-            "es": "Impuesto sobre Transacciones Bancarias y Cambiarias (Turquía)",
-            "de": "Bank- und Versicherungstransaktionssteuer (Türkei)",
-            "fr": "Taxe sur les transactions bancaires et de change (Turquie)",
-            "ja": "銀行・保険取引税（トルコ）",
+            "pt_BR": "Imposto sobre Bens e Serviços (Índia)",
+            "en": "",
+            "es": "Impuesto sobre Bienes y Servicios (India)",
+            "de": "Waren- und Dienstleistungssteuer (Indien)",
+            "fr": "Taxe sur les biens et services (Inde)",
+            "ja": "物品サービス税（インド）",
         },
         "summary": {
-            "pt_BR": "Tributo turco sobre compra de moeda estrangeira (kambiyo). O valor exibido soma a tarifa da Wise ao imposto cambial aplicável.",
-            "en": "Turkish foreign exchange transaction levy applied to currency purchases, combined here with Wise's transfer fee estimate.",
-            "es": "Tributo turco sobre operaciones cambiarias combinado aquí con la tarifa estimada de Wise.",
-            "de": "Türkische Devisentransaktionssteuer kombiniert mit der geschätzten Wise-Überweisungsgebühr.",
-            "fr": "Taxe turque sur les opérations de change combinée ici aux frais Wise estimés.",
-            "ja": "トルコの外貨購入に課される取引税とWise手数料の概算合計です。",
+            "pt_BR": "O GST é cobrado sobre a tarifa da Wise. Conforme o valor e a finalidade, a Índia também pode reter o TCS, um adiantamento de imposto de renda que não é tarifa da Wise.",
+            "en": "GST is charged on Wise's fee. Depending on the amount and purpose, India may also collect TCS, an advance income tax that is not a Wise fee.",
+            "es": "El GST se cobra sobre la tarifa de Wise. Según el importe y la finalidad, India también puede retener el TCS, un anticipo del impuesto sobre la renta que no es una tarifa de Wise.",
+            "de": "GST wird auf die Wise-Gebühr erhoben. Je nach Betrag und Zweck kann Indien auch TCS einbehalten, eine Vorauszahlung auf die Einkommensteuer, die keine Wise-Gebühr ist.",
+            "fr": "La GST s'applique aux frais de Wise. Selon le montant et le motif, l'Inde peut aussi prélever la TCS, un acompte d'impôt sur le revenu qui ne fait pas partie des frais de Wise.",
+            "ja": "GSTはWiseの手数料に課されます。金額と目的によっては、インドがTCSも徴収することがあります。TCSは所得税の前払いで、Wiseの手数料ではありません。",
+        },
+    },
+    "MXN": {
+        "acronym": {"all": "IVA"},
+        "local_name": {"all": "Impuesto al Valor Agregado (México)"},
+        "translated_name": {
+            "pt_BR": "Imposto sobre Valor Agregado (México)",
+            "en": "Value Added Tax (Mexico)",
+            "es": "",
+            "de": "Mehrwertsteuer (Mexiko)",
+            "fr": "Taxe sur la valeur ajoutée (Mexique)",
+            "ja": "付加価値税（メキシコ）",
+        },
+        "summary": {
+            "pt_BR": "O IVA é cobrado sobre a tarifa da Wise de quem envia pesos mexicanos.",
+            "en": "IVA is charged on Wise's fee when you send Mexican pesos.",
+            "es": "El IVA se cobra sobre la tarifa de Wise al enviar pesos mexicanos.",
+            "de": "Die IVA wird auf die Wise-Gebühr erhoben, wenn Sie mexikanische Pesos senden.",
+            "fr": "L'IVA s'applique aux frais de Wise lorsque vous envoyez des pesos mexicains.",
+            "ja": "メキシコペソを送金する場合、IVAはWiseの手数料に課されます。",
         },
     },
 }
@@ -118,8 +138,8 @@ def get_wise_tax_info(base: str, target: str, lang: str) -> TaxInfo:
     """Return dynamic tax acronym, tag and localized explanation for a Wise pair."""
     l = lang if lang in _GENERIC_FEE_META else "en"
     for code in (base.upper(), target.upper()):
-        # The Turkish tax is only for who buys another currency with liras.
-        if code in _CURRENCY_TAX_META and (code != "TRY" or code == base.upper()):
+        # Only the Brazilian tax is also charged from who receives.
+        if code in _CURRENCY_TAX_META and code in (base.upper(), "BRL"):
             meta = _CURRENCY_TAX_META[code]
             acr = meta["acronym"]["all"]
             local_name = meta["local_name"]["all"]

@@ -287,10 +287,20 @@ class TestErrorsAndUpdater(unittest.TestCase):
         brl_pt = get_wise_tax_info("USD", "BRL", "pt_BR")
         self.assertEqual(brl_pt.acronym, "IOF")
         self.assertIn("IOF", brl_pt.short_tag)
-        inr_en = get_wise_tax_info("USD", "INR", "en")
-        self.assertIn("GST", inr_en.acronym)
-        self.assertEqual(get_wise_tax_info("TRY", "EUR", "pt_BR").acronym, "BSMV")
-        self.assertNotEqual(get_wise_tax_info("EUR", "TRY", "pt_BR").acronym, "BSMV")
+        for base, target, tax in (
+            ("BRL", "USD", "IOF"),
+            ("USD", "BRL", "IOF"),
+            ("AED", "USD", "VAT"),
+            ("USD", "AED", ""),
+            ("MXN", "USD", "IVA"),
+            ("USD", "MXN", ""),
+            ("INR", "USD", "GST"),
+            ("USD", "INR", ""),
+            ("MXN", "BRL", "IVA"),
+            ("TRY", "USD", ""),
+            ("USD", "EUR", ""),
+        ):  # the same table is in the tests of the other apps
+            self.assertEqual(get_wise_tax_info(base, target, "en").short_tag, "Wise fees" + (f" + {tax}" if tax else ""))
         eur_en = get_wise_tax_info("USD", "EUR", "en")
         self.assertEqual(eur_en.acronym, "Wise Fee")
 
