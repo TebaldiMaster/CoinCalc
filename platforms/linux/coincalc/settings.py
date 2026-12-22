@@ -109,6 +109,9 @@ class AppSettings:
                 obj.date_format = "auto"
             if obj.time_format not in ("auto", "24h", "12h"):
                 obj.time_format = "auto"
+            for card in obj.cards.values():
+                if card.get("fallback") == "once":  # valid until the app closes
+                    del card["fallback"]
             if obj.active_column >= len(obj.currencies):
                 obj.active_column = 0
             return obj

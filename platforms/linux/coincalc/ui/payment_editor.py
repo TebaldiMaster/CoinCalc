@@ -26,7 +26,7 @@ class PaymentEditor(Gtk.Box):
             if key in ("brand", "country"):
                 p.pop("bank", None)
             p.pop("product", None)
-            for field in ("tax", "spread", "rate", "pair"):
+            for field in ("tax", "spread", "rate", "pair", "fallback"):
                 p.pop(field, None)
             p[key] = value
             s.save()

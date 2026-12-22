@@ -380,6 +380,15 @@ def fetch_bcb_rates(base: str, targets: list[str]) -> QuoteResult:
     )
 
 
+def fetch_official_ptax() -> QuoteResult:
+    """Latest closing PTAX for USD, with the time published by the Central Bank."""
+    end = datetime.now()
+    url = _bcb_url("USD", end - timedelta(days=10), end).replace(
+        "&%24top=50", "&%24filter=tipoBoletim%20eq%20'Fechamento'")
+    row = max(_http_get_json(url)["value"], key=lambda v: v["dataHoraCotacao"])
+    return QuoteResult("USD", {"BRL": float(row["cotacaoVenda"])}, row["dataHoraCotacao"][:19])
+
+
 def fetch_boc_rates(base: str, targets: list[str]) -> QuoteResult:
     url = "https://www.bankofcanada.ca/valet/observations/group/FX_RATES_DAILY/json?recent=1"
     data = _http_get_json(url)

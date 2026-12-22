@@ -1,6 +1,7 @@
 """Main Adwaita ApplicationWindow for CoinCalc."""
 
 import threading
+import time
 
 import gi
 
@@ -33,6 +34,7 @@ from ..providers import (
     QuoteResult,
     effective_chart_source,
     fetch_combined_rates,
+    fetch_official_ptax,
     fetch_history,
     probe_available_chart_sources,
     resolve_chart_cascade,
@@ -51,7 +53,7 @@ DEFAULT_EXTRA_CURRENCIES = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "USD", "BR
 
 
 from ..paths import ROOT_DIR
-from ..payments import card_cost, MARKETS
+from ..payments import card_cost, needs_ptax, FALLBACKS, MARKETS
 from .payment_editor import PaymentEditor
 
 class CoinCalcWindow(Adw.ApplicationWindow):
@@ -85,6 +87,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._columns: list[CurrencyColumn] = []
         self._simple_size: tuple[int, int] = (760, 380)
         self._last_error: AppErrorReport | None = None
+        self._ptax_attempt = float("-inf")
         self._window_scale: float = 1.0
         self._programmatic_resize = False
         self._resize_debounce_id: int | None = None
@@ -403,15 +406,70 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             col.card_box = Gtk.Expander()
             col.card_box.add_css_class("card")
             col.insert_child_after(col.card_box, col.expr_label)
+            col.fallback_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, visible=False)
+            col.insert_child_after(col.fallback_box, col.tax_box)
         eligible = locked and col.code in MARKETS and self.settings.currencies[0] in MARKETS
         col.card_box.set_visible(eligible)
         if eligible:
             col.card_box.set_label(tr(self.settings.language, "card_costs"))
-            col.card_box.set_child(PaymentEditor(self.settings, col.code, self._recalculate_all))
+            col.card_box.set_child(PaymentEditor(self.settings, col.code, self._on_card_changed))
+            while child := col.fallback_box.get_first_child():
+                col.fallback_box.remove(child)
+            title = tr(self.settings.language, "card_fallback")
+            menu = Gtk.DropDown.new_from_strings([tr(self.settings.language, f"card_fallback_{f}") for f in FALLBACKS])
+            menu.set_tooltip_text(title)
+            current = self.settings.cards.get(col.code, {}).get("fallback", "ask")
+            menu.set_selected(FALLBACKS.index(current) if current in FALLBACKS else 0)
+            menu.connect("notify::selected", self._on_fallback_selected, col)
+            col.fallback_menu = menu
+            col.fallback_box.append(Gtk.Label(label=title, xalign=0, wrap=True))
+            col.fallback_box.append(menu)
+        else:
+            col.fallback_box.set_visible(False)
         col.crypto_btn.set_sensitive(not self.pay_mode)
         origin = (col.index == 0) != self.pay_mode
         label = tr(self.settings.language, "currency_origin" if origin else "currency_destination")
         col.role_label.set_text(label if col.index == 0 else f"{label} {col.index}")
+
+    def _on_fallback_selected(self, menu, _pspec, col):
+        self.settings.cards.setdefault(col.code, {})["fallback"] = FALLBACKS[menu.get_selected()]
+        self.settings.save()
+        self._recalculate_all()
+
+    def _on_card_changed(self):
+        self._recalculate_all()
+        for col in self._columns:  # another card starts by asking again
+            if col.card_box.get_visible():
+                if "fallback" not in self.settings.cards.get(col.code, {}) and col.fallback_menu.get_selected():
+                    col.fallback_menu.set_selected(0)
+        if time.monotonic() - self._ptax_attempt > 60:
+            self._refresh_ptax()
+
+    def _refresh_ptax(self):
+        """Fetches the official rate only when a selected card requires it."""
+        codes = self.settings.currencies
+        if not self.pay_mode or not needs_ptax(codes[0], self.settings.cards, codes[1:]):
+            return
+        self._ptax_attempt = time.monotonic()
+
+        def worker():
+            try:
+                GLib.idle_add(self._on_ptax, fetch_official_ptax())
+            except Exception as exc:
+                log_event("PTAX_ERR", str(exc))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _on_ptax(self, quote):
+        stored = self.cache.get_provider("official_bcb")
+        if not stored or stored["updated_at"] <= quote.updated_at:
+            self.cache.set_provider("official_bcb", quote.base, quote.rates, quote.updated_at)
+        self._recalculate_all()
+        return False
+
+    def _date_text(self, raw):
+        s = self.settings
+        return format_datetime_str(raw, s.language, s.date_format, s.time_format) if raw else ""
 
     def _select_mode(self, button, paying):
         if not button.get_active() or paying == self.pay_mode:
@@ -1131,6 +1189,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         for idx, col in enumerate(self._columns):
             col.payment_details = ""
             col.tax_help_btn.set_visible(not self.pay_mode)
+            if hasattr(col, "fallback_box"):
+                col.fallback_box.set_visible(False)
             col_scale = get_scale_factor(col.code, col.scale_name)
             if idx == active_idx:
                 col.set_tax_info("")
@@ -1139,7 +1199,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 if other_idx < len(self._columns):
                     other_code = self._columns[other_idx].code
                     r = self._get_pair_rate(active_code, other_code)
-                    if r:
+                    if r and not self.pay_mode:
                         col.set_rate_info(f"1 {active_code} = {r:.{decimals}f} {other_code}")
                     else:
                         col.set_rate_info("")
@@ -1157,11 +1217,20 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 # A manual rate must work even without an online one.
                 quote = card_cost(active_code, col.code, expression, active_scale, col_scale, decimals,
                                   rate, self._rate_source, self._updated_at,
-                                  self.settings.cards.get(col.code, {}))
-            if rate is None and (quote is None or quote.display is None):
+                                  self.settings.cards.get(col.code, {}), self.cache.get_provider("official_bcb"))
+                if quote:
+                    col.card_box.set_label(self.settings.cards.get(col.code, {}).get("brand", "Mastercard"))
+                    col.fallback_box.set_visible(quote.unofficial)
+            if quote and quote.display is None:
+                waiting = self.settings.cards.get(col.code, {}).get("fallback") == "wait"
                 col.set_value_text("—")
                 col.set_rate_info("")
-                col.set_tax_info(tr(self.settings.language, "card_missing") if quote else "")
+                col.set_tax_info(quote.notice(self.settings.language, waiting, self._date_text))
+                continue
+            if rate is None and quote is None:
+                col.set_value_text("—")
+                col.set_rate_info("")
+                col.set_tax_info("")
                 continue
 
             effective_rate = rate
@@ -1190,7 +1259,6 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             if self.pay_mode:
                 if quote:
                     tax_note = tr(self.settings.language, "card_total" if quote.status == "total" else "card_partial")
-                    col.card_box.set_label(self.settings.cards.get(col.code, {}).get("brand", "Mastercard"))
                 else:
                     tax_note = tr(self.settings.language, "card_unavailable")
             converted = quote.display if quote else run_core(
@@ -1202,19 +1270,16 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 col.set_value_text(f"{int(whole):,}{dot}{fraction}" if whole != "-0" else converted)
             if self.pay_mode and quote:
                 lang = self.settings.language
-                if converted is None:
-                    tax_note = tr(lang, "card_missing")
-                else:
-                    tax_note += f" · {col.get_value_text()} {col.code}"
-                    tax_tip = tr(lang, "card_costs")
-                    provider = PROVIDER_MAP.get(self._rate_source)
-                    name = provider.name if provider else self._rate_source
-                    date = format_datetime_str(self._updated_at, lang, self.settings.date_format,
-                                               self.settings.time_format) if self._updated_at else tr(lang, "card_missing")
-                    col.payment_details = quote.explain(lang, f"{name} · {date}", tax_note)
-                    col.tax_help_btn.set_visible(True)
+                tax_note += f" · {col.get_value_text()} {col.code}"
+                tax_tip = tr(lang, "card_costs")
+                rate_text = quote.rate_text(
+                    lang, lambda source: PROVIDER_MAP[source].name if source in PROVIDER_MAP else source,
+                    self._date_text)
+                col.payment_details = quote.explain(lang, rate_text, tax_note)
+                tax_note = f"{tax_note}\n{rate_text}".strip()
+                col.tax_help_btn.set_visible(True)
             inv = (1.0 / rate) if rate and rate > 0 else 0.0
-            col.set_rate_info(f"1 {col.code} = {inv:.{decimals}f} {active_code}" if rate else "")
+            col.set_rate_info(f"1 {col.code} = {inv:.{decimals}f} {active_code}" if rate and not self.pay_mode else "")
             col.set_tax_info(tax_note, tooltip=tax_tip)
 
     def _on_wise_tax_help(self, idx: int) -> None:
@@ -1262,6 +1327,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
         auto_fallback = self.settings.auto_fallback_source
 
+        self._refresh_ptax()
         self.spinner.set_visible(True)
         self.spinner.start()
         self.status_label.set_text(tr(self.settings.language, "updating"))
