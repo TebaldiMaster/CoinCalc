@@ -143,8 +143,8 @@ version of its last change. The trusted keys are in `src/catalog.rs`.
 
 CARD_RECORDS takes one TAB-separated line and one line of JSON. The first has
 the purchase currency, billing currency, market of the card, current UTC time,
-business days of commercial tolerance, entered markup %, entered tax % and the
-reference allowed flag. The JSON object has:
+business days of commercial tolerance, business days that an official quote is
+valid, entered markup %, entered tax % and the reference allowed flag. The JSON object has:
 
 | Key | Value |
 | --- | --- |
