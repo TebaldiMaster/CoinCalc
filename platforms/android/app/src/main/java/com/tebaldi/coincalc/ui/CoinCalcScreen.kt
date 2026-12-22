@@ -68,6 +68,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -207,6 +208,17 @@ fun CoinCalcScreen() {
             var showHelpPopup by remember { mutableStateOf(false) }
             var showSettings by remember { mutableStateOf(false) }
             var pickerColumnIdx by remember { mutableStateOf<Int?>(null) }
+            // The last answer of rates, official or tariffs, if it failed.
+            var failures by remember { mutableStateOf<Map<String, Throwable>>(emptyMap()) }
+            var failedCards by remember { mutableStateOf<List<CardInUse>>(emptyList()) }
+            var showFailures by remember { mutableStateOf(false) }
+            // Chosen by the person, until the refresh button or the end of the app.
+            var stayOffline by rememberSaveable { mutableStateOf(false) }
+            var incident by remember { mutableStateOf<Pair<String, JSONObject>?>(null) }
+            var damagedCopies by remember { mutableStateOf<List<Catalog.Copy>?>(null) }
+            var askCopies by rememberSaveable { mutableStateOf(true) } // until closed, also if the screen restarts
+            var chartReport by remember { mutableStateOf<String?>(null) }
+            var chartShown by remember { mutableStateOf("") }
             var errorCode by remember { mutableStateOf<String?>(null) }
             var errorMsg by remember { mutableStateOf<String?>(null) }
             var errorIsCrash by remember { mutableStateOf(false) }
@@ -283,6 +295,16 @@ fun CoinCalcScreen() {
                 return if (rs != null && rt != null && rs > 0.0) rt / rs else null
             }
 
+            /** The first column is the purchase. A manual rate must work even without an online one. */
+            fun quoteAt(curSettings: AndroidAppSettings, i: Int, rMap: Map<String, Double> = rates): CardQuote? {
+                val base = curSettings.currencies.first()
+                val code = curSettings.currencies[i]
+                return cardQuote(base, code, values.firstOrNull().orEmpty(),
+                    getScaleFactor(base, curSettings.columnScales[0]), getScaleFactor(code, curSettings.columnScales[i]),
+                    curSettings.decimals, getPairRate(base, code, rMap), rateSource, updatedAt, curSettings.cards[code].orEmpty(),
+                    ptax[ptaxKey(base)], curSettings.cardPrefs, curSettings.tariffToleranceDays, curSettings.quoteDays)
+            }
+
             fun recalculate(curSettings: AndroidAppSettings = settings, rMap: Map<String, Double> = rates) {
                 if (values.size != curSettings.currencies.size) {
                     values.clear()
@@ -303,11 +325,7 @@ fun CoinCalcScreen() {
                     val r = getPairRate(activeCode, curSettings.currencies[i], rMap)
                     val colScale = getScaleFactor(curSettings.currencies[i], curSettings.columnScales[i])
                     if (paying) {
-                        // A manual rate must work even without an online one.
-                        val code = curSettings.currencies[i]
-                        val quote = cardQuote(activeCode, code, values[active], activeScale, colScale, curSettings.decimals,
-                            r, rateSource, updatedAt, curSettings.cards[code].orEmpty(), ptax[ptaxKey(activeCode)],
-                            curSettings.cardPrefs, curSettings.tariffToleranceDays, curSettings.quoteDays)
+                        val quote = quoteAt(curSettings, i, rMap)
                         if (quote != null) {
                             values[i] = quote.display ?: "—"
                             continue
@@ -328,6 +346,12 @@ fun CoinCalcScreen() {
                 if (curSettings.mode != "advanced" || curSettings.currencies.size > 2) return
                 val base = curSettings.currencies[0]
                 val target = curSettings.currencies[1]
+                val shown = "$base $target ${curSettings.chartPeriod}"
+                if (stayOffline) {
+                    if (shown != chartShown) history = emptyList()
+                    return
+                }
+                chartReport = null
                 if (base == target) {
                     persist(curSettings.copy(mode = "simple"))
                     history = emptyList()
@@ -376,6 +400,7 @@ fun CoinCalcScreen() {
                         }.onFailure { lastErr = it.message }.getOrNull()
                         if (pts != null && pts.size >= 2) {
                             history = pts
+                            chartShown = shown
                             probingChart = false
                             probeOptions = emptyList()
                             return@launch
@@ -411,6 +436,7 @@ fun CoinCalcScreen() {
                     )
                     if (cascade.points.size >= 2) {
                         history = cascade.points
+                        chartShown = "$base $target ${cascade.resolvedPeriod}"
                         probingChart = false
                         probeOptions = emptyList()
                         if (cascade.usedSource != src) {
@@ -422,10 +448,8 @@ fun CoinCalcScreen() {
                         return@launch
                     }
                     history = emptyList()
-                    errorCode = "CC-HIST-002"
-                    errorIsCrash = false
-                    errorExtraLogs = ""
-                    errorMsg = "${tr(lang, "chart_error_summary")}\n${cascade.errorDetail ?: "No data for $base->$target"}"
+                    // The chart itself says that it has no data.
+                    chartReport = "${tr(lang, "chart_error_summary")}\n${cascade.errorDetail ?: "No data for $base->$target"}"
                     SessionLogger.log("HIST_ERR", "source=$src pair=$base->$target err=${cascade.errorDetail}")
                 }
             }
@@ -481,7 +505,7 @@ fun CoinCalcScreen() {
                 if (missing.isNotEmpty()) {
                     errorCode = "CC-SRC-003"
                     errorMsg = "Sem cotação na fonte selecionada: ${missing.joinToString()}"
-                } else if (errorCode == "CC-NET-001" || errorCode == "CC-SRC-003") {
+                } else if (errorCode == "CC-SRC-003") {
                     errorCode = null
                     errorMsg = null
                 }
@@ -520,7 +544,7 @@ fun CoinCalcScreen() {
                         }
                     }?.onFailure {
                         SessionLogger.log("CATALOG_ERR", it.message ?: "")
-                        if (update.user && update.cards.isNotEmpty()) showBottomToast(tr(settings.language, "update_tariffs_failed"))
+                        failedCards = update.cards
                     }
                     answers["official"]?.onSuccess {
                         val quote = it as CachedQuote
@@ -536,9 +560,12 @@ fun CoinCalcScreen() {
                     if (current) answers["rates"]?.onSuccess { applyRates(it as QuoteResult) }?.onFailure {
                         SessionLogger.log("FETCH_ERR", it.message ?: "Network failure")
                         isOffline = true
-                        errorCode = "CC-NET-001"
-                        errorMsg = it.message ?: "Falha de conexão"
                     }
+                    val used = if (current) answers else answers - "rates"
+                    val failed = used.mapNotNull { (key, answer) -> answer.exceptionOrNull()?.let { key to it } }.toMap()
+                    failures = failures - used.keys + failed
+                    // The start of the app and typing only change the status bar.
+                    if (update.user && failed.isNotEmpty()) showFailures = true
                     recalculate(settings)
                     if (current && update.rates && withHistory) refreshHistory()
                 }
@@ -559,6 +586,8 @@ fun CoinCalcScreen() {
                 codes: List<String> = emptyList(), quotes: String = "rates",
             ) {
                 wiseQueried = wiseQuery(curSettings)
+                if (event == "refresh") stayOffline = false
+                if (stayOffline) return refreshHistory(curSettings)
                 val official = paying && needsPtax(curSettings)
                 val asks = curSettings.asksToShare(paying, wiseConsent)
                 if (event == "follow" || event == "typing") {
@@ -601,6 +630,48 @@ fun CoinCalcScreen() {
                 else updateQuestion = UpdateQuestion(now, if (askShare) ask + "wise" else ask, cards.mapValues { it.value.label }, start) {
                     if (event == "select" && quotes == "rates") refreshHistory(curSettings)
                 }
+            }
+
+            fun dateText(raw: String) = // a validity date has no time
+                if (raw.isEmpty()) "" else parseIsoDateOnly(raw)?.let { formatAppDate(it, lang, settings.dateFormat) }
+                    ?: formatAppDateTime(raw, lang, settings.dateFormat, settings.timeFormat)
+
+            /** What failed and why, with the saved data that can still be used, if any. */
+            fun failureText(key: String, error: Throwable): Pair<String, Boolean> {
+                val quotes = if (paying) settings.currencies.indices.drop(1).mapNotNull { quoteAt(settings, it) } else emptyList()
+                val (title, saved, alternative) = when (key) {
+                    "rates" -> Triple(
+                        "${tr(lang, "prefs_quotes")} · " + listOfNotNull(settings.fiatSource,
+                            settings.cryptoSource.takeIf { settings.currencies.any(::isCrypto) }).joinToString(" / ") { getProviderInfo(it).name },
+                        if (rates.isNotEmpty() && rates.keys.containsAll(settings.currencies))
+                            "${getProviderInfo(rateSource).name} · ${dateText(updatedAt)}" else "",
+                        "")
+                    // The core refuses a quote that is older than the limit.
+                    "official" -> Triple(
+                        "${tr(lang, "card_official")} · Banco Central do Brasil (PTAX)",
+                        if (quotes.any { it.unofficial }) "" else dateText(quotes.firstOrNull { it.officialDate.isNotEmpty() }?.officialDate.orEmpty()),
+                        tr(lang, "failure_official"))
+                    else -> Triple(
+                        "${tr(lang, "prefs_tariffs")} · CoinCalc-Data (GitHub)",
+                        if (Catalog.date.isEmpty()) "" else "${Catalog.version} · ${dateText(Catalog.date)}",
+                        tr(lang, "failure_tariffs"))
+                }
+                val state = if (saved.isEmpty()) "${tr(lang, "failure_none")} $alternative".trim() else "${tr(lang, "failure_saved")}: $saved"
+                return listOf(title, tr(lang, "failure_${failureKind(error)}"), state).joinToString("\n") to saved.isNotEmpty()
+            }
+
+            /** Opens the form. Nothing is sent before the person confirms it there. */
+            fun openReport(code: String, message: String, details: String = "") {
+                errorCode = code
+                errorIsCrash = false
+                errorExtraLogs = details
+                errorMsg = message
+            }
+
+            fun catalogRestored() {
+                catalogVersion = Catalog.version
+                cardsSeen = completeCards(settings.cards)
+                recalculate(settings)
             }
 
             val currentWiseQuery = wiseQuery(settings)
@@ -657,6 +728,7 @@ fun CoinCalcScreen() {
                 catalogVersion = Catalog.version
                 migrateCards(settings).let { if (it != settings) persist(it) }
                 cardsSeen = completeCards(settings.cards)
+                if (Catalog.damaged && askCopies) damagedCopies = withContext(Dispatchers.IO) { Catalog.backups() }
                 store.loadCachedRates(settings.fiatSource)?.let { cached ->
                     quoteBase = cached.base
                     rates = cached.rates
@@ -907,10 +979,7 @@ fun CoinCalcScreen() {
                             val base = settings.currencies.first()
                             val card = settings.cards[code].orEmpty()
                             // Another catalog can change the costs of the card.
-                            val quote = key(catalogVersion) { cardQuote(base, code, values.firstOrNull().orEmpty(),
-                                getScaleFactor(base, settings.columnScales[0]), getScaleFactor(code, settings.columnScales[idx]),
-                                settings.decimals, getPairRate(base, code), rateSource, updatedAt, card, ptax[ptaxKey(base)],
-                                settings.cardPrefs, settings.tariffToleranceDays, settings.quoteDays) }
+                            val quote = key(catalogVersion) { quoteAt(settings, idx) }
                             if (base in markets && code in markets) {
                                 var expanded by remember(code) { mutableStateOf(false) }
                                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {
@@ -928,12 +997,7 @@ fun CoinCalcScreen() {
                                         } }
                                     }
                                 }
-                                val dateText = { raw: String ->
-                                    // A validity date has no time.
-                                    parseIsoDateOnly(raw)?.let { formatAppDate(it, lang, settings.dateFormat) }
-                                        ?: formatAppDateTime(raw, lang, settings.dateFormat, settings.timeFormat)
-                                }
-                                val rateText = quote?.rateText(lang, dateText).orEmpty()
+                                val rateText = quote?.rateText(lang, ::dateText).orEmpty()
                                 val result = values.getOrNull(idx).orEmpty()
                                 if (quote?.display != null && result.isNotBlank() && result != "—") {
                                     val total = tr(lang, if (quote.partial) "card_partial" else "card_total") + " · $result $code"
@@ -956,7 +1020,7 @@ fun CoinCalcScreen() {
                                         )
                                     }
                                 } else if (result == "—") {
-                                    Text(quote?.notice(lang, preference(settings.cardPrefs, "fallback", cardId(code, card), code).first == "wait", dateText) ?: tr(lang, "card_missing"))
+                                    Text(quote?.notice(lang, preference(settings.cardPrefs, "fallback", cardId(code, card), code).first == "wait", ::dateText) ?: tr(lang, "card_missing"))
                                 }
                                 if (quote?.unofficial == true) {
                                     PreferenceMenu(settings, "fallback", listOf(cardId(code, card), code)) { next ->
@@ -1477,6 +1541,11 @@ fun CoinCalcScreen() {
                             )
                             if (isOffline) {
                                 AssistChip(onClick = {}, label = { Text(tr(lang, "offline_cache"), fontSize = 10.sp) })
+                            }
+                            if (failures.isNotEmpty()) {
+                                TextButton(onClick = { showFailures = true }) { Text(tr(lang, "failure_details")) }
+                            } else chartReport?.let { report ->
+                                TextButton(onClick = { openReport("CC-HIST-002", report) }) { Text(tr(lang, "report_error")) }
                             }
                         }
 
@@ -2094,6 +2163,65 @@ fun CoinCalcScreen() {
                     }
                 }
 
+                if (showFailures && failures.isNotEmpty()) {
+                    val texts = failures.map { (key, error) -> failureText(key, error) }
+                    val body = texts.joinToString("\n\n") { it.first }
+                    val offline = failures.values.any { failureKind(it) == "offline" }
+                    val actions = mutableListOf(tr(lang, "update_cancel") to { showFailures = false })
+                    if (texts.any { it.second }) actions += tr(lang, if (offline) "failure_stay_offline" else "failure_use_last") to {
+                        showFailures = false
+                        failures = emptyMap()
+                        if (offline) {
+                            stayOffline = true
+                            showBottomToast(tr(lang, "failure_offline_on"))
+                        }
+                    }
+                    actions += tr(lang, "failure_retry") to {
+                        showFailures = false
+                        val tariffs = "tariffs" in failures
+                        startUpdate(Update("rates" in failures, "official" in failures, tariffs,
+                            if (tariffs) failedCards else emptyList()), settings)
+                    }
+                    NoticeDialog(lang, tr(lang, "failure_title"), body, actions, onDismiss = { showFailures = false }) {
+                        showFailures = false
+                        openReport(if (offline) "CC-NET-001" else "CC-SRC-013", body,
+                            failures.entries.joinToString("\n") { "${it.key}: ${it.value}" })
+                    }
+                }
+
+                // An incident of the published data that affects a card on the screen, once.
+                val free = paying && updates.isEmpty() && !showFailures && !showSettings && !showCompactSourcesDialog &&
+                    updateQuestion == null && errorMsg == null && damagedCopies == null
+                LaunchedEffect(free, settings.cards, settings.currencies, catalogVersion) {
+                    if (free && incident == null) incident = settings.currencies.drop(1).firstNotNullOfOrNull { code ->
+                        cardInUse(code, settings.cards)?.let { card -> Catalog.incident(card.rules)?.let { card.label to it } }
+                    }
+                }
+                incident?.let { (label, found) ->
+                    val code = found.getString("error_code")
+                    val text = if (found.getString("failure_class") == "confirmed_revocation") {
+                        "${tr(lang, "incident_revoked")} ${tr(lang, "card_enter_manual")}"
+                    } else tr(lang, "incident_stalled")
+                    val body = "$label\n$text\n${errorSubjectLine(code)}"
+                    NoticeDialog(lang, tr(lang, "incident_title"), body, listOf("OK" to { incident = null }),
+                        onDismiss = { incident = null }) {
+                        incident = null
+                        openReport(code, body, found.getString("incident_id"))
+                    }
+                }
+
+                damagedCopies?.let { copies ->
+                    RestoreDialog(settings, copies, onClose = { damagedCopies = null; askCopies = false }) { digest ->
+                        damagedCopies = null
+                        askCopies = false
+                        scope.launch {
+                            val restored = restoreCatalog(digest)
+                            if (restored) catalogRestored()
+                            showBottomToast(tr(lang, if (restored) "catalog_restored" else "catalog_restore_failed"))
+                        }
+                    }
+                }
+
                 // A tariff update by the user has a window. A fast answer does not flash it.
                 val waiting = updates.filter { it.user }.flatMap { it.cards }.map { it.label }
                 var showProgress by remember { mutableStateOf(false) }
@@ -2110,10 +2238,7 @@ fun CoinCalcScreen() {
                         pendingUpdate = pendingUpdate,
                         autoUpdateError = autoUpdateErrorMsg,
                         catalogVersion = catalogVersion,
-                        onCatalogRestored = {
-                            catalogVersion = Catalog.version
-                            recalculate(settings)
-                        },
+                        onCatalogRestored = { catalogRestored() },
                         onUpdateSettings = { next ->
                             val needRefresh = next.fiatSource != settings.fiatSource ||
                                 next.cryptoSource != settings.cryptoSource ||

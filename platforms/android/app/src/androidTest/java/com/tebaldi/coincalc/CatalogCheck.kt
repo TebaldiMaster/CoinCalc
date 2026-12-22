@@ -80,9 +80,9 @@ class CatalogCheck : Instrumentation() {
                 listOf(mapOf("country" to "BR", "brand" to "Visa", "bank" to "Santander"), mapOf("country" to "BR", "brand" to "Visa")))
             eq("card menu", listOf("Nubank", "Inter").map { Catalog.products("BRL", "BR", "Mastercard", it).size }, listOf(4, 0))
             eq("bundled copy only", copies(), emptyList<String>())
-            eq("tampered", Catalog.update(from(1) { n, s -> if (n == "taxes.json") "$s " else s }), false)
+            eq("tampered", runCatching { Catalog.update(from(1) { n, s -> if (n == "taxes.json") "$s " else s }) }.exceptionOrNull()?.message, "Catalog rejected: file")
             eq("interrupted", runCatching { Catalog.update(from(1) { n, s -> if (n == "taxes.json") error("network") else s }) }.isFailure, true)
-            eq("unsigned", Catalog.update(from(1) { n, s -> if (n == "manifest.sig.json") "{}" else s }), false)
+            eq("unsigned", runCatching { Catalog.update(from(1) { n, s -> if (n == "manifest.sig.json") "{}" else s }) }.isFailure, true)
             eq("version kept", Catalog.version, original)
             requests.clear()
             eq("update 1", Catalog.update(from(1)), true)
@@ -110,10 +110,29 @@ class CatalogCheck : Instrumentation() {
             Catalog.restore(Catalog.backups().first().digest); restart()
             eq("back to 3 without its terms", listOf(Catalog.version, nu()), listOf("2099.01.03-r1", before))
             File(home, "files/${sha(3, "taxes")}.json").writeText("{}"); restart()
-            eq("damaged copy in use", Catalog.version, original)
-            eq("downloaded again", listOf(Catalog.update(from(3)), Catalog.version), listOf(true, "2099.01.03-r1"))
+            eq("damaged copy in use", listOf(Catalog.version, Catalog.damaged, original in copies()), listOf(original, true, true))
+            eq("downloaded again", listOf(Catalog.update(from(3)), Catalog.version, Catalog.damaged), listOf(true, "2099.01.03-r1", false))
+            File(home, "active.json").writeText("{"); restart()
+            eq("unreadable list", listOf(Catalog.damaged, copies()), listOf(true, listOf(original)))
+            eq("choice after damage", listOf(Catalog.restore(Catalog.backups()[0].digest), Catalog.damaged), listOf(true, false)); restart()
+            eq("choice kept", listOf(Catalog.version, Catalog.damaged), listOf(original, false))
             home.deleteRecursively(); restart()
             eq("one copy", listOf(1, 2, 3).map { Catalog.update(from(it), 1) } + copies(), listOf(true, true, true, "2", original))
+            val current = field("current").get(Catalog)!!
+            @Suppress("UNCHECKED_CAST")
+            val texts = current.javaClass.getDeclaredField("texts").apply { isAccessible = true }.get(current) as MutableMap<String, String>
+            fun incidents(vararg ids: String) {
+                texts["incidents"] = JSONObject(mapOf("incidents" to org.json.JSONArray(ids.map { JSONObject(mapOf("incident_id" to it,
+                    "error_code" to "CC-DATA-010", "prompt_error_dialog" to (it != "silent"), "affected_rule_ids" to org.json.JSONArray(ids()))) }))).toString()
+                (current.javaClass.getDeclaredField("parsed").apply { isAccessible = true }.get(current) as MutableMap<*, *>).clear()
+            }
+            fun shown() = Catalog.incident(ids())?.getString("incident_id")
+            incidents("silent", "a")
+            eq("incident once", listOf(Catalog.incident(listOf("other")), shown(), shown()), listOf(null, "a", null))
+            incidents(); shown(); incidents("a")
+            eq("incident came back", shown(), "a")
+            eq("causes", listOf(java.net.UnknownHostException(), java.net.SocketTimeoutException(), javax.net.ssl.SSLHandshakeException(""),
+                IllegalStateException("HTTP 404"), org.json.JSONException("")).map(::failureKind), listOf("offline", "offline", "invalid", "invalid", "invalid"))
             val modes = mapOf("rates" to "always", "BRL" to "click", "EUR" to "ask")
             eq("when to update", listOf(planUpdate("open", modes), planUpdate("select", modes)),
                 listOf(listOf("rates") to emptyList<String>(), listOf("rates", "BRL") to listOf("EUR")))

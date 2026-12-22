@@ -7,8 +7,6 @@ import java.io.File
 
 private const val RELEASES = "https://github.com/TebaldiMaster/CoinCalc-Data/releases"
 
-/** Previous downloads kept, besides the one in use and the copy inside the app. */
-
 /** Terms of the issuer: another version of them needs authorization for each card.
  *  Everything else in a rule, like its taxes, follows the newest catalog. */
 private val commercial = listOf("revision", "fx_model", "benefit", "valid_from", "valid_until", "scheduled_revisions")
@@ -58,14 +56,25 @@ object Catalog {
     private var choice = "" // digest of the download in use; empty is the copy inside the app
     @Volatile private var applied: Map<String, JSONObject> = emptyMap() // rule ID -> version and rule
     @Volatile private var revocations: List<JSONObject> = emptyList()
+    private var notified: List<String> = emptyList() // incidents already shown
+
+    /** The copy in use could not be read. The app uses its own one until the person chooses. */
+    @Volatile var damaged = false; private set
 
     val version get() = current.version
 
-    private fun accept(origin: String, installed: Bundle, content: JSONObject): Bundle? {
+    /** Date of publication. Empty if there is no usable copy. */
+    val date: String get() = current.content.optString("manifest").let {
+        if (it.isEmpty()) "" else JSONObject(it).getString("generated_at")
+    }
+
+    private fun accept(origin: String, installed: Bundle, content: JSONObject, download: Boolean = false): Bundle? {
         val lines = (NativeCore.run(13, origin, installed.version, installed.digest, content) ?: "rejected\tinvalid")
             .split("\n").map { it.split("\t") }
         if (lines[0][0] != "accepted") {
             SessionLogger.log("CATALOG_REJECTED", "$origin: ${lines[0][1]}")
+            // An index older than the local one is not a failure of the server.
+            check(!download || lines[0][1] == "regressive") { "Catalog rejected: ${lines[0][1]}" }
             return null
         }
         return Bundle(lines[0][1], lines[0][2], lines.drop(1).associate { it[1] to CatalogFile(it[2], it[3], it[4]) }, content)
@@ -94,23 +103,27 @@ object Catalog {
         val state = readJson(File(dir, "state.json"))
         state.optJSONObject("applied")?.let { saved -> applied = saved.keys().asSequence().associateWith(saved::getJSONObject) }
         revocations = state.optJSONArray("revocations").objects()
+        notified = state.optJSONArray("notified")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty()
 
         fun asset(name: String) = context.assets.open("catalog/$name").use { it.readBytes().decodeToString() }
         accept("bundled", Bundle(), JSONObject().put("manifest", asset("manifest.json")))?.let {
             bundled = it
             if (fill(it) { key -> asset("$key.json") }) current = it else it.texts.clear()
         }
-        val saved = readJson(File(dir, "active.json"))
+        val active = File(dir, "active.json")
+        val saved = readJson(active)
         // A package without a trusted signature is dropped.
         packages = saved.optJSONArray("packages").objects().mapNotNull { accept("signed", Bundle(), it) }
         fun afterApp(next: Bundle) = accept("signed", bundled, next.content) != null
         highest = packages.firstOrNull()?.takeIf(::afterApp) ?: bundled
+        val chosen = packages.firstOrNull { it.digest == saved.optString("use") }
+        damaged = current.texts.isEmpty() || active.exists() && chosen == null &&
+            (saved.length() == 0 || saved.optString("use") != saved.optString("app"))
         // An updated app replaces a download that is older than its own copy.
-        packages.firstOrNull { it.digest == saved.optString("use") }
-            ?.takeIf { saved.optString("app") == bundled.digest || afterApp(it) }
+        chosen?.takeIf { saved.optString("app") == bundled.digest || afterApp(it) }
             ?.let {
                 choice = it.digest
-                if (fill(it)) current = it
+                if (fill(it)) current = it else damaged = true
             }
         keepRevocations()
     }
@@ -128,7 +141,8 @@ object Catalog {
         // Not the lock of update: the interface must not wait for a download.
         synchronized(stateLock) {
             write(File(dir, "state.json"),
-                JSONObject().put("applied", JSONObject(applied)).put("revocations", JSONArray(revocations)).toString())
+                JSONObject().put("applied", JSONObject(applied)).put("revocations", JSONArray(revocations))
+                    .put("notified", JSONArray(notified)).toString())
         }
     }
 
@@ -142,6 +156,7 @@ object Catalog {
         packages = downloads
         choice = next.digest
         current = next
+        damaged = false
     }
 
     private fun saveState() {
@@ -166,18 +181,19 @@ object Catalog {
     /** Compares the published index and downloads only the changed files. True if the catalog changed.
      *  The requests have no data about the purchase or the cards.
      *  [backups] is how many previous downloads stay, besides the one in use and the copy inside the app.
-     *  [ready] is called before the first change. If it returns false, nothing changes. */
+     *  [ready] is called before the first change. If it returns false, nothing changes.
+     *  Throws if the answer cannot be used. */
     @Synchronized
     fun update(get: (String) -> String, backups: Int = 3, ready: () -> Boolean = { true }): Boolean {
         if (dir == null) return false
         val latest = "$RELEASES/latest/download"
         val content = JSONObject().put("manifest", get("$latest/manifest.json")).put("signatures", get("$latest/manifest.sig.json"))
-        val next = accept("signed", highest, content) ?: return false
+        val next = accept("signed", highest, content, download = true) ?: return false
         // The newest one stays unused after a restore, but is downloaded again if it was in use and got damaged.
-        val damaged = next.digest == choice && next.digest != current.digest
-        if (next.digest == highest.digest && !damaged) return false
+        val repair = next.digest == choice && next.digest != current.digest
+        if (next.digest == highest.digest && !repair) return false
         val folder = "$RELEASES/download/data-v${next.version}"
-        if (!fill(next) { key -> get("$folder/${key.replace('/', '-')}.json") }) return false
+        check(fill(next) { key -> get("$folder/${key.replace('/', '-')}.json") }) { "Catalog rejected: file" }
         val previous = packages.filter { it.digest != next.digest && fill(it) }.take(backups)
         if (!ready()) return false
         activate(next, listOf(next) + previous)
@@ -192,7 +208,8 @@ object Catalog {
     private fun usable(): List<Bundle> {
         val downloads = packages.filter { it.digest != bundled.digest && fill(it) }
         // The copy inside the app was verified when it started.
-        return (if (bundled.texts.isEmpty()) downloads else downloads + bundled).filter { it.digest != current.digest }
+        return (if (bundled.texts.isEmpty()) downloads else downloads + bundled)
+            .filter { damaged || it.digest != current.digest }
     }
 
     /** The other copies that can be used, newest download first and then the copy inside the app. */
@@ -280,6 +297,24 @@ object Catalog {
     fun authorize(ruleIds: Collection<String>) {
         applied = applied + current.terms(ruleIds)
         saveState()
+    }
+
+    /** An incident of these rules that was not shown yet and needs a window, or null. */
+    fun incident(ruleIds: Collection<String>): JSONObject? {
+        val listed = current.json("incidents").optJSONArray("incidents").objects()
+            .filter { it.getBoolean("prompt_error_dialog") }
+            .associateBy { "${it.getString("incident_id")} ${it.getString("error_code")}" }
+        val found = listed.entries.firstOrNull { (key, incident) ->
+            val affected = incident.getJSONArray("affected_rule_ids")
+            key !in notified && (0 until affected.length()).any { affected.getString(it) in ruleIds }
+        }
+        // One that ended and comes back is shown again.
+        val next = notified.filter { it in listed } + listOfNotNull(found?.key)
+        if (next != notified) {
+            notified = next
+            saveState()
+        }
+        return found?.value
     }
 
     /** What the core needs from the catalog to calculate a purchase. */

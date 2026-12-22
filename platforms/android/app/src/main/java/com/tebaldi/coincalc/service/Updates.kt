@@ -5,6 +5,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import javax.net.ssl.SSLException
 
 /** Keys to update now, and keys that need authorization first. [modes] has always, click or ask for each key. */
 fun planUpdate(event: String, modes: Map<String, String>): Pair<List<String>, List<String>> =
@@ -36,6 +38,9 @@ fun authorizeCards(inUse: List<CardInUse>, cards: Map<String, Map<String, String
     val pending = Catalog.pending(inUse.filter { cards[it.code].orEmpty() == it.prefs }.flatMap { it.rules })
     if (pending.isNotEmpty()) Catalog.authorize(pending)
 }
+
+/** offline if the source was not reached, or invalid if its answer cannot be used. */
+fun failureKind(error: Throwable) = if (error is IOException && error !is SSLException) "offline" else "invalid"
 
 /** [cards] get their newest terms at the end. With [user], it was started by the user: shows progress and can be cancelled. */
 class Update(

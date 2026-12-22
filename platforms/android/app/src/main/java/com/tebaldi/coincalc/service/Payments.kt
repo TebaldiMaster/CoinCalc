@@ -126,6 +126,9 @@ class CardQuote(
     val unofficial = hasContract && lines.any { it[0].isNotEmpty() } && rows("age").isEmpty() &&
         rows("rate").none { it[0] == "manual" }
 
+    /** Date of the official quote in use. Empty without one. */
+    val officialDate get() = rows("rate").firstOrNull { it[0] !in listOf("manual", "reference") }?.get(5).orEmpty()
+
     /** Why there is no total. */
     fun notice(lang: String, waiting: Boolean, date: (String) -> String): String {
         val missing = rows("missing").firstOrNull { it[0] == "rate" && it.size > 1 } ?: return tr(lang, "card_missing")
@@ -140,10 +143,10 @@ class CardQuote(
     private fun validity(lang: String, date: (String) -> String): List<String> {
         fun line(target: String, reason: String, day: String, percent: String = "") =
             tr(lang, if (target == "markup") "card_spread" else "card_tax") +
-                (if (percent.isEmpty()) "" else " · $percent%") + " · ${tr(lang, "card_$reason")} ${date(day)}"
+                (if (percent.isEmpty()) "" else " · $percent%") + " · ${tr(lang, "card_$reason")}" + if (day.isEmpty()) "" else " ${date(day)}"
         return rows("notice").map { line(it[0], it[1], it[2], it[3]) } +
             rows("missing").filter { it[0] != "rate" }.map { if (it[0] == "tax") it.drop(1) else it }
-                .filter { it.size > 1 }.map { "${line(it[0], it[1], it[2])}. ${tr(lang, "card_enter_manual")}" }
+                .map { "${line(it[0], it.getOrElse(1) { "missing" }, it.getOrElse(2) { "" })}. ${tr(lang, "card_enter_manual")}" }
     }
 
     /** The quote in use, with its origin, date and age, and the notices about the costs. */

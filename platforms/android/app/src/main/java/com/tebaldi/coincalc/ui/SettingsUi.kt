@@ -988,55 +988,14 @@ fun SettingsScreenDialog(
     }
 
     catalogCopies?.let { copies ->
-        var chosen by remember(copies) { mutableStateOf<String?>(null) }
-        AlertDialog(
-            onDismissRequest = { catalogCopies = null },
-            containerColor = opaqueCard,
-            title = { Text(tr(lang, "catalog_restore_title")) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(tr(lang, if (copies.isEmpty()) "catalog_no_copy" else "catalog_restore_body"))
-                    copies.forEach { copy ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().selectable(
-                                selected = chosen == copy.digest,
-                                role = Role.RadioButton,
-                                onClick = { chosen = copy.digest },
-                            ),
-                        ) {
-                            RadioButton(selected = chosen == copy.digest, onClick = null, modifier = Modifier.padding(8.dp))
-                            Column {
-                                val origin = if (copy.fromApp) "catalog_from_app" else "catalog_from_download"
-                                Text("${tr(lang, origin)} · ${copy.version}")
-                                Text(
-                                    formatAppDateTime(copy.date, lang, settings.dateFormat, settings.timeFormat),
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            dismissButton = {
-                if (copies.isNotEmpty()) TextButton(onClick = { catalogCopies = null }) { Text(tr(lang, "update_cancel")) }
-            },
-            confirmButton = {
-                if (copies.isEmpty()) TextButton(onClick = { catalogCopies = null }) { Text("OK") }
-                else TextButton(enabled = chosen != null, onClick = {
-                    val digest = chosen ?: return@TextButton
-                    catalogCopies = null
-                    scope.launch {
-                        val restored = withContext(Dispatchers.IO) {
-                            runCatching { Catalog.restore(digest) }
-                                .onFailure { SessionLogger.log("CATALOG_ERR", it.message ?: "") }.getOrDefault(false)
-                        }
-                        if (restored) onCatalogRestored()
-                        snackbarHostState.showSnackbar(tr(lang, if (restored) "catalog_restored" else "catalog_restore_failed"))
-                    }
-                }) { Text(tr(lang, "catalog_restore")) }
-            },
-        )
+        RestoreDialog(settings, copies, onClose = { catalogCopies = null }) { digest ->
+            catalogCopies = null
+            scope.launch {
+                val restored = restoreCatalog(digest)
+                if (restored) onCatalogRestored()
+                snackbarHostState.showSnackbar(tr(lang, if (restored) "catalog_restored" else "catalog_restore_failed"))
+            }
+        }
     }
 
     if (showLicense) {

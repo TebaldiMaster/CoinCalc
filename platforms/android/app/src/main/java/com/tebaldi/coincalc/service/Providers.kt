@@ -231,6 +231,9 @@ suspend fun fetchCombinedRates(
     val fiatBase = if (!isCrypto(activeCode)) activeCode else "USD"
     val fiatTargets = (fiatCodes + "USD").distinct().filter { it != fiatBase }
 
+    var failure: Throwable? = null
+    fun <T> tracked(block: () -> T) = runCatching(block).onFailure { failure = it }
+
     var usedFiat = fiatSource
     var usedCrypto = cryptoSource
     val fiatRates = mutableMapOf(fiatBase to 1.0)
@@ -244,7 +247,7 @@ suspend fun fetchCombinedRates(
             val attempt = mutableMapOf(fiatBase to 1.0)
             val attEff = mutableMapOf<String, Double>()
             val attFees = mutableMapOf<String, WiseFeeInfo>()
-            val ok = runCatching {
+            val ok = tracked {
                 when (cand) {
                     "wise" -> {
                         // The typed amount leaves the device only when the caller allows it.
@@ -260,7 +263,7 @@ suspend fun fetchCombinedRates(
                                 }
                             }
                             null
-                        }.getOrNull()
+                        }.onFailure { failure = it }.getOrNull()
 
                         for (tgt in fiatTargets) {
                             var usedAmt = amt
@@ -283,7 +286,7 @@ suspend fun fetchCombinedRates(
                     }
                     "yahoo" -> {
                         for (tgt in fiatTargets) {
-                            runCatching {
+                            tracked {
                                 val obj = JSONObject(httpGet("https://query1.finance.yahoo.com/v8/finance/chart/${enc(fiatBase)}${enc(tgt)}=X?range=1d&interval=15m"))
                                 val p = obj.getJSONObject("chart").getJSONArray("result").getJSONObject(0)
                                     .getJSONObject("meta").getDouble("regularMarketPrice")
@@ -311,7 +314,7 @@ suspend fun fetchCombinedRates(
                         val needed = (listOf(fiatBase) + fiatTargets).distinct().filter { it != "BRL" }
                         val brlPer = mutableMapOf("BRL" to 1.0)
                         for (code in needed) {
-                            runCatching {
+                            tracked {
                                 val u = "https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoMoedaPeriodo(moeda=@moeda,dataInicial=@dataInicial,dataFinalCotacao=@dataFinalCotacao)?@moeda='${enc(code)}'&@dataInicial='${fmt.format(start)}'&@dataFinalCotacao='${fmt.format(now)}'&%24top=20&%24format=json"
                                 val arr = JSONObject(httpGet(u)).optJSONArray("value")
                                 if (arr != null && arr.length() > 0) {
@@ -352,6 +355,7 @@ suspend fun fetchCombinedRates(
                 break
             }
         }
+        if (fiatRates.size == 1) throw failure ?: IllegalStateException("No fiat rates")
     }
 
     val usdPerFiatBase = if (fiatBase == "USD") 1.0 else (fiatRates["USD"] ?: 1.0)
@@ -363,10 +367,11 @@ suspend fun fetchCombinedRates(
             listOf(cryptoSource) + listOf("coingecko", "binance", "kraken", "yahoo_crypto").filter { it != cryptoSource }
         } else listOf(cryptoSource)
 
+        var best = emptyMap<String, Double>()
         for (cc in cryptoCandidates) {
             val cPrices = mutableMapOf<String, Double>()
             when (cc) {
-                "coingecko" -> runCatching {
+                "coingecko" -> tracked {
                     val ids = cryptoCodes.mapNotNull { getCurrency(it).coingeckoId.takeIf(String::isNotEmpty) }.joinToString(",")
                     if (ids.isNotEmpty()) {
                         val json = JSONObject(httpGet("https://api.coingecko.com/api/v3/simple/price?ids=${enc(ids)}&vs_currencies=usd"))
@@ -378,7 +383,7 @@ suspend fun fetchCombinedRates(
                 }
                 "binance" -> cryptoCodes.forEach { c ->
                     if (c == "USDT" || c == "USDC") cPrices[c] = 1.0
-                    else runCatching {
+                    else tracked {
                         val json = JSONObject(httpGet("https://api.binance.com/api/v3/ticker/price?symbol=${c}USDT"))
                         cPrices[c] = json.getString("price").toDouble()
                     }
@@ -391,7 +396,7 @@ suspend fun fetchCombinedRates(
                     )
                     cryptoCodes.forEach { c ->
                         kMap[c]?.let { pair ->
-                            runCatching {
+                            tracked {
                                 val res = JSONObject(httpGet("https://api.kraken.com/0/public/Ticker?pair=$pair")).optJSONObject("result")
                                 val key = res?.keys()?.asSequence()?.firstOrNull()
                                 val last = key?.let { res.optJSONObject(it)?.optJSONArray("c")?.optString(0)?.toDoubleOrNull() }
@@ -401,7 +406,7 @@ suspend fun fetchCombinedRates(
                     }
                 }
                 else -> cryptoCodes.forEach { c ->
-                    runCatching {
+                    tracked {
                         val json = JSONObject(httpGet("https://query1.finance.yahoo.com/v8/finance/chart/${enc(c)}-USD?range=1d&interval=15m"))
                         val price = json.getJSONObject("chart").getJSONArray("result").getJSONObject(0)
                             .getJSONObject("meta").getDouble("regularMarketPrice")
@@ -409,12 +414,14 @@ suspend fun fetchCombinedRates(
                     }
                 }
             }
-            if (cryptoCodes.all { cPrices.containsKey(it) } || !autoFallback) {
-                usdPer.putAll(cPrices)
+            if (cPrices.size > best.size) {
+                best = cPrices
                 usedCrypto = cc
-                break
             }
+            if (best.keys.containsAll(cryptoCodes)) break
         }
+        if (best.isEmpty()) throw failure ?: IllegalStateException("No crypto prices")
+        usdPer.putAll(best)
     }
 
     val activeUsd = usdPer[activeCode] ?: error("Missing rate for $activeCode")
