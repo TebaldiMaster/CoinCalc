@@ -15,16 +15,18 @@ JNIEXPORT jbyteArray JNICALL Java_com_tebaldi_coincalc_service_NativeCore_invoke
     (void)self;
     if (!request) return NULL;
     const jsize size = (*env)->GetArrayLength(env, request);
-    uint8_t input[1024];
-    if (size <= 0 || (size_t)size > sizeof input) return NULL;
+    if (size <= 0) return NULL;
+    uint8_t *input = malloc((size_t)size);
+    if (!input) return NULL;
     (*env)->GetByteArrayRegion(env, request, 0, size, (jbyte *)input);
-    if ((*env)->ExceptionCheck(env)) return NULL;
 
     const int32_t len = cc_v1_run((uint32_t)operation, input, (size_t)size, NULL, 0);
-    if (len < 0) return NULL;
-    const size_t capacity = (size_t)len + 1;
-    uint8_t *output = malloc(capacity);
-    if (!output) return NULL;
+    const size_t capacity = len < 0 ? 0 : (size_t)len + 1;
+    uint8_t *output = capacity ? malloc(capacity) : NULL;
+    if (!output) {
+        free(input);
+        return NULL;
+    }
 
     jbyteArray result = NULL;
     if (cc_v1_run((uint32_t)operation, input, (size_t)size, output, capacity) == len) {
@@ -32,5 +34,6 @@ JNIEXPORT jbyteArray JNICALL Java_com_tebaldi_coincalc_service_NativeCore_invoke
         if (result) (*env)->SetByteArrayRegion(env, result, 0, len, (const jbyte *)output);
     }
     free(output);
+    free(input);
     return result;
 }

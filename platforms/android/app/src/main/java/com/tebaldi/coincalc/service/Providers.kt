@@ -179,7 +179,7 @@ suspend fun fetchOfficialPtax(base: String): CachedQuote = withContext(Dispatche
     error("No closing PTAX available")
 }
 
-private fun httpGet(urlStr: String, accept: String = "application/json"): String {
+internal fun httpGet(urlStr: String, accept: String = "application/json"): String {
     val parsed = URI(urlStr)
     if (parsed.scheme != "https" || parsed.host.isNullOrBlank()) {
         throw SecurityException("Only HTTPS URLs are allowed")

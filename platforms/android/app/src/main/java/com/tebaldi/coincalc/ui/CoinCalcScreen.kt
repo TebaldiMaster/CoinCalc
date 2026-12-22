@@ -63,8 +63,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.core.content.FileProvider
 import com.tebaldi.coincalc.model.*
 import com.tebaldi.coincalc.service.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -188,6 +190,8 @@ fun CoinCalcScreen() {
                 mutableStateOf(listOf("USD", "").associate { ptaxKey(it) to store.loadCachedRates(ptaxKey(it)) })
             }
             var ptaxAttempt by remember { mutableStateOf(0L) }
+            var catalogAttempt by remember { mutableStateOf(0L) }
+            var catalogVersion by remember { mutableStateOf(Catalog.version) }
             var isOffline by remember { mutableStateOf(false) }
             var loading by remember { mutableStateOf(false) }
             var history by remember { mutableStateOf<List<HistoryPoint>>(emptyList()) }
@@ -312,6 +316,23 @@ fun CoinCalcScreen() {
                         effectiveRates[curSettings.currencies[i]] ?: r
                     } else r
                     values[i] = NativeCore.convert(values[active], usedRate, activeScale, colScale, curSettings.decimals) ?: "—"
+                }
+            }
+
+            fun refreshCatalog() {
+                if (catalogAttempt > 0 && android.os.SystemClock.elapsedRealtime() - catalogAttempt < 60_000) return
+                catalogAttempt = android.os.SystemClock.elapsedRealtime()
+                scope.launch {
+                    try {
+                        if (withContext(Dispatchers.IO) { Catalog.update(::httpGet) }) {
+                            catalogVersion = Catalog.version
+                            recalculate(settings)
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        SessionLogger.log("CATALOG_ERR", e.message ?: "")
+                    }
                 }
             }
 
@@ -468,6 +489,7 @@ fun CoinCalcScreen() {
                 val request = quoteRequest.incrementAndGet()
                 wiseQueried = wiseQuery(curSettings)
                 refreshPtax(curSettings)
+                refreshCatalog()
                 scope.launch {
                     loading = true
                     SessionLogger.log("FETCH", "fiat=${curSettings.fiatSource} crypto=${curSettings.cryptoSource}")
@@ -585,6 +607,8 @@ fun CoinCalcScreen() {
             }
 
             LaunchedEffect(Unit) {
+                withContext(Dispatchers.IO) { Catalog.load(ctx) }
+                catalogVersion = Catalog.version
                 store.loadCachedRates(settings.fiatSource)?.let { cached ->
                     quoteBase = cached.base
                     rates = cached.rates
@@ -832,10 +856,11 @@ fun CoinCalcScreen() {
                         if (paying && idx > 0) {
                             val base = settings.currencies.first()
                             val card = settings.cards[code].orEmpty()
-                            val quote = cardQuote(base, code, values.firstOrNull().orEmpty(),
+                            // Another catalog can change the costs of the card.
+                            val quote = key(catalogVersion) { cardQuote(base, code, values.firstOrNull().orEmpty(),
                                 getScaleFactor(base, settings.columnScales[0]), getScaleFactor(code, settings.columnScales[idx]),
                                 settings.decimals, getPairRate(base, code), rateSource, updatedAt, card, ptax[ptaxKey(base)],
-                                settings.tariffToleranceDays)
+                                settings.tariffToleranceDays) }
                             if (base in markets && code in markets) {
                                 var expanded by remember(code) { mutableStateOf(false) }
                                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {

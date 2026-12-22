@@ -1,0 +1,211 @@
+package com.tebaldi.coincalc.service
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+private const val RELEASES = "https://github.com/TebaldiMaster/CoinCalc-Data/releases"
+
+/** Terms of the issuer: another version of them needs authorization for each card.
+ *  Everything else in a rule, like its taxes, follows the newest catalog. */
+private val commercial = listOf("revision", "fx_model", "benefit", "valid_from", "valid_until", "scheduled_revisions")
+
+/** Products saved before the catalog. */
+private val oldProducts = mapOf(
+    "nu" to listOf("br.nubank.gold", "br.nubank.platinum_comum"),
+    "sapphire" to listOf("us.chase.sapphire_preferred"),
+)
+
+private fun JSONArray?.objects(): List<JSONObject> = this?.let { a -> List(a.length()) { a.getJSONObject(it) } }.orEmpty()
+
+/** Card catalog: the copy inside the app, the newest verified download and the tariff applied to each card.
+ *
+ *  The Rust core decides what is valid. Files in the local store are named by their SHA-256, and
+ *  replacing `active.json` is what activates a download, so an interruption changes nothing. */
+object Catalog {
+    private class CatalogFile(val sha: String, val bytes: String, val version: String)
+
+    private class Bundle(val version: String = "", val digest: String = "", val files: Map<String, CatalogFile> = emptyMap()) {
+        val texts = mutableMapOf<String, String>()
+        private val parsed = mutableMapOf<String, JSONObject>()
+
+        @Synchronized
+        fun json(key: String): JSONObject = parsed.getOrPut(key) { JSONObject(texts[key] ?: "{}") }
+    }
+
+    private val stateLock = Any()
+    @Volatile private var dir: File? = null
+    @Volatile private var current = Bundle()
+    @Volatile private var applied: Map<String, JSONObject> = emptyMap() // rule ID -> version and rule
+    @Volatile private var revocations: List<JSONObject> = emptyList()
+
+    val version get() = current.version
+
+    private fun accept(origin: String, content: JSONObject): Bundle? {
+        val lines = (NativeCore.run(13, origin, current.version, current.digest, content) ?: "rejected\tinvalid")
+            .split("\n").map { it.split("\t") }
+        if (lines[0][0] != "accepted") {
+            SessionLogger.log("CATALOG_REJECTED", "$origin: ${lines[0][1]}")
+            return null
+        }
+        return Bundle(lines[0][1], lines[0][2], lines.drop(1).associate { it[1] to CatalogFile(it[2], it[3], it[4]) })
+    }
+
+    private fun readFile(file: File) = if (file.exists()) file.readText() else ""
+
+    private fun readJson(file: File) = runCatching { JSONObject(readFile(file)) }.getOrDefault(JSONObject())
+
+    private fun write(file: File, text: String) {
+        file.parentFile?.mkdirs()
+        val temporary = File(file.path + ".tmp")
+        temporary.outputStream().use {
+            it.write(text.toByteArray())
+            it.fd.sync()
+        }
+        check(temporary.renameTo(file)) { "Could not replace ${file.name}" }
+    }
+
+    private fun stored(sha: String) = File(dir, "files/$sha.json")
+
+    @Synchronized
+    fun load(context: Context) {
+        if (dir != null) return
+        dir = File(context.filesDir, "catalog")
+        val state = readJson(File(dir, "state.json"))
+        state.optJSONObject("applied")?.let { saved -> applied = saved.keys().asSequence().associateWith(saved::getJSONObject) }
+        revocations = state.optJSONArray("revocations").objects()
+
+        fun asset(name: String) = context.assets.open("catalog/$name").use { it.readBytes().decodeToString() }
+        accept("bundled", JSONObject().put("manifest", asset("manifest.json")))
+            ?.takeIf { fill(it) { key -> asset("$key.json") } }?.let { current = it }
+        val active = File(dir, "active.json")
+        if (active.exists()) {
+            // Older than the copy of an updated app: rejected.
+            accept("signed", readJson(active))?.takeIf { fill(it) { "" } }?.let { current = it }
+        }
+        keepRevocations()
+    }
+
+    /** Reads every file from the current package, the store or [fetch]. False if one is not valid. */
+    private fun fill(next: Bundle, fetch: (String) -> String): Boolean = next.files.all { (key, file) ->
+        fun valid(text: String) = text.isNotEmpty() && NativeCore.run(14, file.sha, file.bytes, JSONObject.quote(text)) == "1"
+        val text = if (current.files[key]?.sha == file.sha) current.texts[key]
+            else readFile(stored(file.sha)).takeIf(::valid) ?: fetch(key).takeIf(::valid)
+        if (text == null) SessionLogger.log("CATALOG_REJECTED", "file $key") else next.texts[key] = text
+        text != null
+    }
+
+    private fun saveState() {
+        try {
+            // Not the lock of update: the interface must not wait for a download.
+            synchronized(stateLock) {
+                write(File(dir, "state.json"),
+                    JSONObject().put("applied", JSONObject(applied)).put("revocations", JSONArray(revocations)).toString())
+            }
+        } catch (e: Exception) { // still valid until the app closes
+            SessionLogger.log("CATALOG_ERR", e.message ?: "")
+        }
+    }
+
+    /** A revocation is permanent, even if a later catalog does not have it. */
+    private fun keepRevocations() {
+        fun identity(r: JSONObject) = listOf("target_type", "target_id", "revoked_from").map(r::getString)
+        val known = revocations.map(::identity).toSet()
+        val new = current.json("revocations").optJSONArray("revocations").objects().filter { identity(it) !in known }
+        if (new.isNotEmpty()) {
+            revocations = revocations + new
+            saveState()
+        }
+    }
+
+    /** Compares the published index and downloads only the changed files. True if the catalog changed.
+     *  The requests have no data about the purchase or the cards. */
+    @Synchronized
+    fun update(get: (String) -> String): Boolean {
+        if (dir == null) return false
+        val latest = "$RELEASES/latest/download"
+        val content = JSONObject().put("manifest", get("$latest/manifest.json")).put("signatures", get("$latest/manifest.sig.json"))
+        val next = accept("signed", content) ?: return false
+        if (next.digest == current.digest) return false
+        val folder = "$RELEASES/download/data-v${next.version}"
+        if (!fill(next) { key -> get("$folder/${key.replace('/', '-')}.json") }) return false
+        next.files.forEach { (key, file) ->
+            val text = next.texts.getValue(key)
+            if (readFile(stored(file.sha)) != text) write(stored(file.sha), text)
+        }
+        write(File(dir, "active.json"), content.toString())
+        current = next
+        keepRevocations()
+        val used = next.files.values.map { "${it.sha}.json" }.toSet()
+        File(dir, "files").listFiles()?.filter { it.name !in used }?.forEach { it.delete() }
+        SessionLogger.log("CATALOG_OK", next.version)
+        return true
+    }
+
+    private fun terms(rule: JSONObject, keys: List<String>) = keys.map { rule.opt(it).toString() }
+
+    /** Rules of the selected card with the terms applied to it. Empty if unknown or if its products differ. */
+    fun rules(code: String, iso: String, network: String, bank: String, product: String): List<JSONObject> {
+        val now = current
+        val issuerId = now.json("metadata").optJSONArray("issuers").objects()
+            .firstOrNull { it.getString("market_iso") == iso && it.getString("brand_name") == bank }?.getString("issuer_id")
+        val networkId = now.json("metadata").optJSONArray("networks").objects()
+            .firstOrNull { it.getString("display_name") == network }?.getString("network_id")
+        val rules = now.json("currencies/$code").optJSONArray("rules").objects()
+            .associateBy { it.getString("rule_id") }.toMutableMap()
+        // A rule that left the catalog keeps the terms already applied.
+        applied.forEach { (id, entry) ->
+            val old = entry.getJSONObject("rule")
+            val newest = rules[id] ?: old
+            rules[id] = JSONObject().also { rule ->
+                newest.keys().forEach { rule.put(it, newest.get(it)) }
+                commercial.forEach { rule.put(it, old.opt(it) ?: JSONObject.NULL) }
+            }
+        }
+        val products = oldProducts[product] ?: listOf(product)
+        val found = rules.values.filter {
+            it.getString("issuer_id") == issuerId && it.getString("network_id") == networkId &&
+                it.getString("market_iso") == iso && it.getString("billing_currency") == code &&
+                (product.isEmpty() || it.getString("product_id") in products)
+        }
+        if (found.map { terms(it, commercial.drop(1) + "tax_rule_ids") }.toSet().size != 1) return emptyList()
+        val firstUse = found.map { it.getString("rule_id") }.filter { it !in applied }
+        if (firstUse.isNotEmpty()) authorize(firstUse)
+        return found
+    }
+
+    /** Rules whose newest terms are not the ones applied. */
+    fun pending(ruleIds: Collection<String>): List<String> = newest(ruleIds).filter { rule ->
+        applied[rule.getString("rule_id")]?.let {
+            terms(it.getJSONObject("rule"), commercial) != terms(rule, commercial)
+        } == true
+    }.map { it.getString("rule_id") }
+
+    /** Applies the newest downloaded terms to these cards only. */
+    fun authorize(ruleIds: Collection<String>) {
+        applied = applied + newest(ruleIds).associate { rule ->
+            val version = current.files["currencies/${rule.getString("billing_currency")}"]?.version
+            rule.getString("rule_id") to JSONObject().put("version", version).put("rule", rule)
+        }
+        saveState()
+    }
+
+    private fun newest(ruleIds: Collection<String>) = current.let { now ->
+        now.files.keys.filter { it.startsWith("currencies/") }
+            .flatMap { now.json(it).optJSONArray("rules").objects() }
+            .filter { it.getString("rule_id") in ruleIds }
+    }
+
+    /** What the core needs from the catalog to calculate a purchase. */
+    fun purchaseData(rule: JSONObject?, iso: String): JSONObject {
+        val now = current
+        val market = now.json("metadata").optJSONArray("markets").objects().firstOrNull { it.getString("market_iso") == iso }
+        return JSONObject()
+            .put("rule", rule ?: JSONObject.NULL)
+            .put("tax_rule_ids", market?.optJSONArray("default_tax_rule_ids") ?: JSONArray())
+            .put("taxes", now.json("taxes").optJSONArray("rules") ?: JSONArray())
+            .put("revocations", JSONArray(revocations))
+            .put("feeds", now.json("rates/latest").optJSONObject("feeds") ?: JSONObject())
+    }
+}

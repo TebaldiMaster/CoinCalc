@@ -1,5 +1,6 @@
 package com.tebaldi.coincalc.service
 
+import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -27,7 +28,9 @@ fun cardNumber(text: String?, isRate: Boolean = false) =
     }
 
 /** The itemized purchase returned by the Rust core. */
-class CardQuote(private val provider: String, result: String?, hasContract: Boolean = false) {
+class CardQuote(
+    private val provider: String, result: String?, hasContract: Boolean = false, private val issuer: String = "",
+) {
     private val lines = result?.split("\n")?.map { it.split("\t") }.orEmpty()
     private fun rows(name: String) = lines.filter { it[0] == name }.map { it.drop(1) }
 
@@ -70,7 +73,11 @@ class CardQuote(private val provider: String, result: String?, hasContract: Bool
         listOfNotNull(
             "${tr(lang, label)} · 1 ${it[2]} = ${it[4]} ${it[3]}",
             if (it[0] == "manual") null
-            else (kFiatProviders.firstOrNull { p -> p.id == it[1] }?.name ?: it[1]) + " · " +
+            else when {
+                it[0] == "issuer" -> issuer
+                it[1] == "ecb" -> "ECB"
+                else -> kFiatProviders.firstOrNull { p -> p.id == it[1] }?.name ?: it[1]
+            } + " · " +
                 (if (it[5].isEmpty()) tr(lang, "card_missing") else date(it[5])),
         )
     } + rows("age").filter { it[0] != "0" }.map { "${tr(lang, "card_lag")} · ${it[0]}" } +
@@ -94,39 +101,28 @@ class CardQuote(private val provider: String, result: String?, hasContract: Bool
 private fun countryOf(code: String, p: Map<String, String>) =
     markets.getValue(code).let { c -> p["country"]?.takeIf { it in c } ?: c.keys.first() }
 
-/** Known markup of the selected card, or null. */
-private fun profile(code: String, p: Map<String, String>): Double? {
+/** The selected card in the catalog: its rules, and the lines that describe its costs to the core. */
+private fun cardRecords(base: String, code: String, p: Map<String, String>, tolerance: Int = 3): Pair<List<JSONObject>, List<String>> {
     val iso = countryOf(code, p)
-    val brand = p["brand"] ?: brands.first()
-    return when {
-        code == "BRL" && iso == "BR" && brand == "Mastercard" && p["bank"] == "Nubank" && p["product"] == "nu" -> 4.0
-        code == "BRL" && iso == "BR" && brand == "Mastercard" && p["bank"] == "Inter" -> 4.99
-        code == "JPY" && iso == "JP" && p["bank"] == "Rakuten Card" &&
-            brand in listOf("Visa", "Mastercard", "JCB", "American Express") -> 3.63
-        code == "USD" && iso == "US" && p["bank"] == "Capital One" && brand in listOf("Visa", "Mastercard") -> 0.0
-        code == "USD" && iso == "US" && p["bank"] == "Chase" && brand == "Visa" && p["product"] == "sapphire" -> 0.0
-        else -> null
-    }
+    val rules = Catalog.rules(code, iso, p["brand"] ?: brands.first(), p["bank"].orEmpty(), p["product"].orEmpty())
+    val now = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)
+        .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
+    val allowed = if (p["fallback"] in listOf("once", "always")) 1 else 0
+    val header = listOf(base, code, iso, now, tolerance, cardNumber(p["spread"]) ?: "", cardNumber(p["tax"]) ?: "", allowed)
+    val result = NativeCore.run(15, header.joinToString("\t"), Catalog.purchaseData(rules.firstOrNull(), iso))
+    return rules to result?.split("\n").orEmpty()
 }
 
-/** Quotes that the card contract requires, in conversion order. Empty without a known contract. */
-private fun officialSteps(base: String, code: String, p: Map<String, String>): List<List<String>> {
-    if (base == code || base !in markets || code !in markets || profile(code, p) == null) return emptyList()
-    val network = (p["brand"] ?: brands.first()).lowercase(Locale.ROOT).replace(' ', '_')
-    val ptax = listOf("central_bank", "bcb", "USD", "BRL")
-    return when {
-        p["bank"] == "Inter" -> listOf(listOf("issuer", "inter", base, code))
-        p["bank"] != "Nubank" -> listOf(listOf("network", network, base, code))
-        base == "USD" -> listOf(ptax)
-        else -> listOf(listOf("central_bank", "bcb", base, "USD"), ptax)
-    }
-}
+private fun usesPtax(records: List<String>) = records.any { it.startsWith("official\tcentral_bank\tbcb\t") }
 
 /** Rate cache entry with the official quote for purchases in this currency. */
 fun ptaxKey(base: String) = if (base == "USD") "official_bcb" else "official_bcb_table"
 
-fun needsPtax(s: AndroidAppSettings) = s.currencies.drop(1).any { code ->
-    officialSteps(s.currencies.first(), code, s.cards[code].orEmpty()).any { it[1] == "bcb" }
+fun needsPtax(s: AndroidAppSettings): Boolean {
+    val base = s.currencies.first()
+    return base in markets && s.currencies.drop(1).any { code ->
+        code in markets && code != base && usesPtax(cardRecords(base, code, s.cards[code].orEmpty()).second)
+    }
 }
 
 /** [ptax] is the stored official quote. [tolerance] is in business days, for a card tariff not confirmed again. */
@@ -136,37 +132,26 @@ fun cardQuote(
     tolerance: Int = 3,
 ): CardQuote? {
     if (base !in markets || code !in markets) return null
-    val records = mutableListOf(listOf(baseScale, codeScale, decimals, base, code))
+    val records = mutableListOf(listOf(baseScale, codeScale, decimals, base, code).joinToString("\t"))
+    fun add(vararg fields: Any) { records += fields.joinToString("\t") }
     var provider = code
-    val steps = officialSteps(base, code, p)
+    val bank = p["bank"].orEmpty()
     if (base != code) {
-        val iso = countryOf(code, p)
-        val now = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)
-            .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
+        val (rules, costs) = cardRecords(base, code, p, tolerance)
+        records += costs
         val custom = if (p["pair"] == base) cardNumber(p["rate"], true) else null
-        custom?.let { records += listOf("rate", "manual", "", base, code, it, "") }
-        rate?.takeIf { it.isFinite() && it > 0 }?.let { records += listOf("rate", "reference", source, base, code, it, date) }
-        if (steps.isNotEmpty()) {
-            ptax?.let { records += listOf("rate", "central_bank", "bcb", "USD", "BRL", it.rates["BRL"] ?: "", it.updatedAt) }
-            ptax?.rates?.get(base)?.takeIf { base != "USD" }?.let {
-                records += listOf("rate", "central_bank", "bcb", base, "USD", String.format(Locale.US, "%.8g", 1 / it), ptax.updatedAt)
+        custom?.let { add("rate", "manual", "", base, code, it, "") }
+        if (ptax != null && usesPtax(costs)) {
+            ptax.rates["BRL"]?.let { add("rate", "central_bank", "bcb", "USD", "BRL", it, ptax.updatedAt) }
+            ptax.rates[base]?.takeIf { base != "USD" }?.let {
+                add("rate", "central_bank", "bcb", base, "USD", String.format(Locale.US, "%.8g", 1 / it), ptax.updatedAt)
             }
-            steps.forEach { records += listOf("official") + it }
-            records += listOf("validity", iso, now, 3, if (p["fallback"] in listOf("once", "always")) 1 else 0)
         }
-        val manualSpread = !p["spread"].isNullOrEmpty()
-        records += listOf("markup", "added", cardNumber(p["spread"]) ?: "", if (manualSpread) "manual" else "profile", "")
-        val iof = iso == "BR" && code == "BRL"
-        val profileTax = iof && p["tax"].isNullOrEmpty()
-        records += listOf("tax", if (iof) "br.iof.credit_intl" else "local", cardNumber(p["tax"]) ?: "",
-            "converted_plus_markup", if (p["tax"].isNullOrEmpty()) "profile" else "manual", "")
-        val terms = listOfNotNull(
-            profile(code, p)?.takeIf { !manualSpread }?.let { listOf("term", "markup", it, "", "", "") },
-            if (profileTax) listOf("term", "br.iof.credit_intl", 3.5, "2025-05-23", "", "") else null)
-        if (terms.isNotEmpty()) records += listOf(listOf("terms", iso, now, tolerance)) + terms
-        provider = listOfNotNull(p["brand"] ?: brands.first(), iso, p["bank"]?.takeIf { it.isNotEmpty() && it != "other" },
-            if (steps.isNotEmpty() && p["bank"] == "Nubank") "PTAX · nubank.com.br/contratos" else null).joinToString(" · ")
+        rate?.takeIf { it.isFinite() && it > 0 }?.let { add("rate", "reference", source, base, code, it, date) }
+        provider = listOfNotNull(p["brand"] ?: brands.first(), countryOf(code, p), bank.takeIf { it.isNotEmpty() && it != "other" },
+            rules.singleOrNull()?.getString("product_name"),
+            if (rules.isNotEmpty() && bank == "Nubank") "PTAX · nubank.com.br/contratos" else null).joinToString(" · ")
     }
-    val result = NativeCore.run(12, expression, *records.map { it.joinToString("\t") }.toTypedArray())
-    return CardQuote(provider, result, steps.isNotEmpty())
+    val result = NativeCore.run(12, expression, *records.toTypedArray())
+    return CardQuote(provider, result, records.any { it.startsWith("official\t") }, bank)
 }
