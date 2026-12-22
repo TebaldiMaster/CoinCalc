@@ -4,8 +4,8 @@ object NativeCore {
     init {
         System.loadLibrary("coincalc_jni")
         val version = abiVersion()
-        check((version ushr 16) == 1 && (version and 0xffff) >= 1) {
-            "CoinCalc requires native core ABI 1.1."
+        check((version ushr 16) == 1 && (version and 0xffff) >= 2) {
+            "CoinCalc requires native core ABI 1.2."
         }
     }
 

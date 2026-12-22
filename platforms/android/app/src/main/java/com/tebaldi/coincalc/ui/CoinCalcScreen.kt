@@ -287,15 +287,22 @@ fun CoinCalcScreen() {
                         continue
                     }
                     val r = getPairRate(activeCode, curSettings.currencies[i], rMap)
+                    val colScale = getScaleFactor(curSettings.currencies[i], curSettings.columnScales[i])
+                    if (paying) {
+                        // A manual rate must work even without an online one.
+                        val code = curSettings.currencies[i]
+                        val quote = cardQuote(activeCode, code, values[active], activeScale, colScale, curSettings.decimals,
+                            r, rateSource, updatedAt, curSettings.cards[code].orEmpty())
+                        if (quote != null) {
+                            values[i] = quote.display ?: "—"
+                            continue
+                        }
+                    }
                     if (r == null) {
                         values[i] = "—"
                         continue
                     }
-                    val colScale = getScaleFactor(curSettings.currencies[i], curSettings.columnScales[i])
-                    val usedRate = if (paying) {
-                        val code = curSettings.currencies[i]
-                        cardQuote(activeCode, code, r, curSettings.cards[code].orEmpty())?.factor ?: r
-                    } else if (curSettings.fiatSource == "wise" && !paying && curSettings.wiseWithTax && activeCode == quoteBase) {
+                    val usedRate = if (curSettings.fiatSource == "wise" && !paying && curSettings.wiseWithTax && activeCode == quoteBase) {
                         effectiveRates[curSettings.currencies[i]] ?: r
                     } else r
                     values[i] = NativeCore.convert(values[active], usedRate, activeScale, colScale, curSettings.decimals) ?: "—"
@@ -777,7 +784,9 @@ fun CoinCalcScreen() {
                         if (paying && idx > 0) {
                             val base = settings.currencies.first()
                             val card = settings.cards[code].orEmpty()
-                            val quote = cardQuote(base, code, getPairRate(base, code), card)
+                            val quote = cardQuote(base, code, values.firstOrNull().orEmpty(),
+                                getScaleFactor(base, settings.columnScales[0]), getScaleFactor(code, settings.columnScales[idx]),
+                                settings.decimals, getPairRate(base, code), rateSource, updatedAt, card)
                             if (base in markets && code in markets) {
                                 var expanded by remember(code) { mutableStateOf(false) }
                                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {
@@ -792,8 +801,7 @@ fun CoinCalcScreen() {
                                     }
                                 }
                                 val result = values.getOrNull(idx).orEmpty()
-                                val amount = MathEvaluator.evaluate(values.firstOrNull().orEmpty())
-                                if (quote != null && amount != null && result.isNotBlank() && result != "—") {
+                                if (quote?.display != null && result.isNotBlank() && result != "—") {
                                     val total = tr(lang, if (quote.partial) "card_partial" else "card_total") + " · $result $code"
                                     var details by remember(base, code) { mutableStateOf(false) }
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -810,9 +818,7 @@ fun CoinCalcScreen() {
                                             onDismissRequest = { details = false },
                                             title = { Text(tr(lang, "card_costs")) },
                                             text = {
-                                                Text(quote.breakdown(lang, base, code,
-                                                    amount * getScaleFactor(base, settings.columnScales[0]),
-                                                    "$source · $date", total, settings.decimals),
+                                                Text(quote.breakdown(lang, "$source · $date", total),
                                                     Modifier.verticalScroll(rememberScrollState()))
                                             },
                                             confirmButton = { TextButton(onClick = { details = false }) { Text("OK") } }

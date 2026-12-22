@@ -20,48 +20,65 @@ fun cardNumber(text: String?, isRate: Boolean = false) =
         it.isFinite() && if (isRate) it > 0 && it <= 1e12 else it in 0.0..1000.0
     }
 
-data class CardQuote(val rate: Double, val spread: Double?, val tax: Double?, val manual: Boolean, val provider: String) {
-    val factor get() = rate * (1 + (spread ?: 0.0) / 100) * (1 + (tax ?: 0.0) / 100)
-    val partial get() = spread == null || tax == null
+/** The itemized purchase returned by the Rust core. */
+class CardQuote(private val provider: String, result: String?) {
+    private val lines = result?.split("\n")?.map { it.split("\t") }.orEmpty()
+    private fun rows(name: String) = lines.filter { it[0] == name }.map { it.drop(1) }
 
-    fun breakdown(lang: String, base: String, code: String, amount: Double, source: String, total: String, decimals: Int): String {
-        val converted = amount * rate
-        fun money(n: Double) = MathEvaluator.formatAmount(n, decimals) + " " + code
-        fun cost(percent: Double?, principal: Double) = if (percent == null) tr(lang, "card_missing")
-            else "$percent% · ${money(principal * percent / 100)}"
-        return listOfNotNull(
-            provider,
-            if (!manual && base != code) source else null,
-            tr(lang, if (manual) "card_manual" else "card_reference") + " · 1 $base = $rate $code",
-            MathEvaluator.formatAmount(amount, decimals) + " $base → " + money(converted),
-            tr(lang, "card_spread") + " · " + cost(spread, converted),
-            tr(lang, "card_tax") + " · " + cost(tax, converted * (1 + (spread ?: 0.0) / 100)),
-            total, tr(lang, "card_updated"), tr(lang, "card_privacy")
+    val status = lines.firstOrNull()?.get(1) ?: "unavailable"
+    val display = if (status == "unavailable") null else rows("display").first()[0]
+    val partial get() = status != "total"
+
+    fun breakdown(lang: String, source: String, total: String): String {
+        val (amount, base) = rows("purchase").first()
+        val code = rows("total").first()[1]
+        val rates = rows("rate")
+        fun cost(key: String, percent: String, value: String) = tr(lang, key) + " · " +
+            if (value.isEmpty()) tr(lang, "card_missing") else "$percent% · $value $code"
+        return (listOfNotNull(provider, source.takeIf { rates.any { it[0] != "manual" } }) +
+            rates.map { tr(lang, if (it[0] == "manual") "card_manual" else "card_reference") + " · 1 ${it[2]} = ${it[4]} ${it[3]}" } +
+            "$amount $base → ${rows("converted").first()[0]} $code" +
+            rows("markup").map { cost("card_spread", it[1], it[2]) } +
+            rows("tax").map { cost("card_tax", it[1], it[3]) } +
+            listOf(total, tr(lang, "card_updated"), tr(lang, "card_privacy"))
         ).joinToString("\n\n")
     }
 }
 
-fun cardQuote(base: String, code: String, rate: Double?, p: Map<String,String>): CardQuote? {
+fun cardQuote(
+    base: String, code: String, expression: String, baseScale: Double, codeScale: Double, decimals: Int,
+    rate: Double?, source: String, date: String, p: Map<String, String>,
+): CardQuote? {
     if (base !in markets || code !in markets) return null
-    if (base == code) return CardQuote(1.0, 0.0, 0.0, false, code)
-    val countries = markets.getValue(code)
-    val iso = p["country"]?.takeIf { it in countries } ?: countries.keys.first()
-    val brand = p["brand"] ?: brands.first()
-    val nu = iso == "BR" && brand == "Mastercard" && p["bank"] == "Nubank" && p["product"] == "nu"
-    val custom = if (p["pair"] == base) cardNumber(p["rate"], true) else null
-    val actual = custom ?: rate?.takeIf { it.isFinite() && it > 0 } ?: return null
-    val spread = cardNumber(p["spread"]) ?: when {
-        !p["spread"].isNullOrEmpty() -> null
-        nu -> 4.0
-        code == "BRL" && iso == "BR" && brand == "Mastercard" && p["bank"] == "Inter" -> 4.99
-        code == "JPY" && iso == "JP" && p["bank"] == "Rakuten Card" &&
-            brand in listOf("Visa", "Mastercard", "JCB", "American Express") -> 3.63
-        code == "USD" && iso == "US" && p["bank"] == "Capital One" && brand in listOf("Visa", "Mastercard") -> 0.0
-        code == "USD" && iso == "US" && p["bank"] == "Chase" && brand == "Visa" && p["product"] == "sapphire" -> 0.0
-        else -> null
+    val records = mutableListOf(listOf(baseScale, codeScale, decimals, base, code))
+    var provider = code
+    if (base != code) {
+        val countries = markets.getValue(code)
+        val iso = p["country"]?.takeIf { it in countries } ?: countries.keys.first()
+        val brand = p["brand"] ?: brands.first()
+        val nu = iso == "BR" && brand == "Mastercard" && p["bank"] == "Nubank" && p["product"] == "nu"
+        val custom = if (p["pair"] == base) cardNumber(p["rate"], true) else null
+        custom?.let { records += listOf("rate", "manual", "", base, code, it, "") }
+        rate?.takeIf { it.isFinite() && it > 0 }?.let { records += listOf("rate", "reference", source, base, code, it, date) }
+        val manualSpread = !p["spread"].isNullOrEmpty()
+        val spread = when {
+            manualSpread -> cardNumber(p["spread"])
+            nu -> 4.0
+            code == "BRL" && iso == "BR" && brand == "Mastercard" && p["bank"] == "Inter" -> 4.99
+            code == "JPY" && iso == "JP" && p["bank"] == "Rakuten Card" &&
+                brand in listOf("Visa", "Mastercard", "JCB", "American Express") -> 3.63
+            code == "USD" && iso == "US" && p["bank"] == "Capital One" && brand in listOf("Visa", "Mastercard") -> 0.0
+            code == "USD" && iso == "US" && p["bank"] == "Chase" && brand == "Visa" && p["product"] == "sapphire" -> 0.0
+            else -> null
+        }
+        records += listOf("markup", "added", spread ?: "", if (manualSpread) "manual" else "profile", "")
+        val iof = iso == "BR" && code == "BRL"
+        val profileTax = iof && p["tax"].isNullOrEmpty()
+        records += listOf("tax", if (iof) "br.iof.credit_intl" else "local",
+            (if (profileTax) 3.5 else cardNumber(p["tax"])) ?: "", "converted_plus_markup",
+            if (profileTax) "profile" else "manual", "")
+        provider = listOfNotNull(brand, iso, p["bank"]?.takeIf { it.isNotEmpty() && it != "other" },
+            if (nu) "PTAX · nubank.com.br/contratos" else null).joinToString(" · ")
     }
-    val tax = cardNumber(p["tax"]) ?: if (iso == "BR" && code == "BRL" && p["tax"].isNullOrEmpty()) 3.5 else null
-    val provider = listOfNotNull(brand, iso, p["bank"]?.takeIf { it.isNotEmpty() && it != "other" },
-        if (nu) "PTAX · nubank.com.br/contratos" else null).joinToString(" · ")
-    return CardQuote(actual, spread, tax, custom != null, provider)
+    return CardQuote(provider, NativeCore.run(12, expression, *records.map { it.joinToString("\t") }.toTypedArray()))
 }
