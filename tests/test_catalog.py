@@ -28,7 +28,7 @@ def next_release(changes, version="2099.01.01-r1"):
     return files | {"manifest.json": json.dumps(manifest), "manifest.sig.json": "{}"}
 
 
-class CatalogTest(unittest.TestCase):
+class CatalogCase(unittest.TestCase):
     def setUp(self):
         self.folder = tempfile.TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)
@@ -73,6 +73,8 @@ class CatalogTest(unittest.TestCase):
             return files[url.rsplit("/", 1)[1]]
         return get, requests
 
+
+class CatalogTest(CatalogCase):
     def test_authorizing_one_card_keeps_the_other(self):
         self.assertEqual([self.markup(NUBANK), self.markup(INTER), self.tax(INTER)], ["4.00", "embedded", ["3.50"]])
         get, requests = self.server(next_release(self.changed()))
@@ -85,7 +87,7 @@ class CatalogTest(unittest.TestCase):
             self.assertEqual([self.markup(NUBANK), self.markup(INTER)], ["4.00", "embedded"])
             self.assertEqual([self.tax(NUBANK), self.tax(INTER)], [["2.00"], ["2.00"]])
 
-        nubank = [r["rule_id"] for r in catalog.rules("BRL", "BR", "Mastercard", "Nubank", "nu")]
+        nubank = [r["rule_id"] for r in catalog.rules("BRL", "BR", "Mastercard", "Nubank", "br.nubank.gold")]
         inter = [r["rule_id"] for r in catalog.rules("BRL", "BR", "Mastercard", "Inter")]
         self.assertEqual(catalog.pending(nubank + inter), catalog.pending(inter + nubank))
         self.assertEqual(set(catalog.pending(nubank + inter)), set(nubank + inter))
@@ -143,7 +145,7 @@ class CatalogTest(unittest.TestCase):
         return [p.version for p in module.catalog().backups()]
 
     def nubank(self):
-        return [r["rule_id"] for r in module.catalog().rules("BRL", "BR", "Mastercard", "Nubank", "nu")]
+        return [r["rule_id"] for r in module.catalog().rules("BRL", "BR", "Mastercard", "Nubank", "br.nubank.gold")]
 
     def test_restoring_a_copy(self):
         original = module.catalog().current.version
@@ -225,6 +227,56 @@ class CatalogTest(unittest.TestCase):
         # The person can still go back, and that lasts until the next app update.
         self.assertTrue(module.catalog().restore(module.catalog().backups()[0].digest))
         self.assertEqual(self.restart().current.version, "2099.01.01-r1")
+
+
+class SelectionTest(CatalogCase):
+    def test_lists_come_from_the_catalog(self):
+        brazil = payments.issuers("BRL", "BR", "Mastercard")
+        self.assertEqual(brazil[0], "Nubank")
+        self.assertIn("C6 Bank", brazil)
+        self.assertNotIn("Itaú", brazil)  # no known tariff
+        self.assertNotIn("Nubank", payments.issuers("BRL", "BR", "Visa"))
+        self.assertIn("Mercado Pago", payments.issuers("BRL", "BR", "Visa"))
+        self.assertNotIn("JCB", payments.networks("BRL", "BR"))
+        self.assertIn("Elo", payments.networks("BRL", "BR"))
+        for code, countries in payments.MARKETS.items():
+            for iso in countries:
+                for network in payments.networks(code, iso):
+                    self.assertTrue(payments.issuers(code, iso, network), (code, iso, network))
+
+    def test_card_menu_only_when_terms_differ(self):
+        products = module.catalog().products
+        self.assertIn("br.nubank.ultravioleta_black", products("BRL", "BR", "Mastercard", "Nubank"))
+        self.assertEqual(products("BRL", "BR", "Mastercard", "Inter"), {})
+        self.assertEqual(self.markup({"bank": "Nubank"}), [])
+        self.assertEqual(self.markup({"bank": "Nubank", "product": "br.nubank.ultravioleta_black"}), "3.50")
+
+    def test_old_preferences(self):
+        self.assertEqual(payments.selected("BRL", NUBANK)["product"], "br.nubank.gold")
+        self.assertEqual(self.markup(NUBANK), "4.00")
+        self.assertEqual(payments.selected("USD", {"brand": "Visa", "bank": "Chase", "product": "sapphire"})["country"], "US")
+        # An issuer without a known tariff keeps only what the user typed, and the saved choice stays.
+        typed = {"bank": "Itaú", "spread": "5"}
+        self.assertEqual(payments.selected("BRL", typed)["bank"], "other")
+        self.assertEqual(typed, {"bank": "Itaú", "spread": "5"})
+        self.assertEqual(payments.selected("BRL", {"bank": "Itaú"})["bank"], "")
+        self.assertEqual(payments.selected("BRL", {"brand": "JCB"})["brand"], "Mastercard")
+
+    def test_country_is_not_guessed(self):
+        self.assertEqual(payments.selected("EUR", {})["country"], "")
+        self.assertEqual(payments.selected("BRL", {})["country"], "BR")
+        self.assertEqual(payments.issuers("EUR", "", "Mastercard"), [])
+        cost = payments.card_cost("USD", "EUR", "100", 1, 1, 2, 0.9, "ecb", "2026-12-22", {})
+        self.assertEqual((cost.status, cost.display), ("subtotal", "90.00"))
+
+    def test_choice_keeps_what_is_compatible(self):
+        card = payments.choose("BRL", {"bank": "Santander", "spread": "5"}, "brand", "Visa")
+        self.assertEqual(card, {"country": "BR", "brand": "Visa", "bank": "Santander"})
+        self.assertNotIn("bank", payments.choose("BRL", NUBANK, "brand", "Visa"))
+        portugal = payments.choose("EUR", {}, "country", "PT")
+        self.assertEqual(portugal, {"country": "PT", "brand": "Mastercard"})
+        self.assertNotIn("bank", payments.choose("EUR", {"country": "ES", "bank": "Santander"}, "country", "PT"))
+        self.assertEqual(payments.choose("RUB", {}, "bank", "other")["bank"], "other")  # country without data
 
 
 if __name__ == "__main__":

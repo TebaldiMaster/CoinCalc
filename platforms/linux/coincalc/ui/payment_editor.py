@@ -1,7 +1,8 @@
 """Same editor in the converter and preferences. Values belong to a billing currency."""
 from gi.repository import Gtk
 from ..i18n import tr
-from ..payments import NETWORKS, BADGES, MARKETS, LANGS, country, issuers, number
+from ..catalog import catalog
+from ..payments import NETWORKS, BADGES, MARKETS, LANGS, choose, issuers, networks, number, selected
 
 
 class PaymentEditor(Gtk.Box):
@@ -20,15 +21,13 @@ class PaymentEditor(Gtk.Box):
             return
         t = lambda key: tr(s.language, key)
         p = s.cards.setdefault(code, {})
-        network = p.get("brand", NETWORKS[0])
-        iso = country(code, p)
-        def choose(key, value):
-            if key in ("brand", "country"):
-                p.pop("bank", None)
-            p.pop("product", None)
-            for field in ("tax", "spread", "rate", "pair", "fallback"):
-                p.pop(field, None)
-            p[key] = value
+        card = selected(code, p)
+        network, iso, bank = card["brand"], card["country"], card["bank"]
+
+        def change(key, value):
+            new = choose(code, p, key, value)
+            p.clear()
+            p.update(new)
             s.save()
             self.refresh()
             self.changed()
@@ -38,7 +37,7 @@ class PaymentEditor(Gtk.Box):
             dd = Gtk.DropDown.new_from_strings(list(entries.values()))
             dd.set_selected(values.index(current) if current in values else 0)
             dd.set_tooltip_text(t(label))
-            dd.connect("notify::selected", lambda w, _: choose(key, values[w.get_selected()]))
+            dd.connect("notify::selected", lambda w, _: change(key, values[w.get_selected()]))
             row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             row.append(Gtk.Label(label=t(label), xalign=0))
             row.append(dd)
@@ -46,6 +45,7 @@ class PaymentEditor(Gtk.Box):
 
         self.append(Gtk.Label(label=t("card_brand")+" · "+network, xalign=0, wrap=True))
         group = None
+        available = networks(code, iso) or NETWORKS
         for i, (brand, badge) in enumerate(zip(NETWORKS, BADGES)):
             if i in (0, 4):
                 row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, homogeneous=True)
@@ -58,17 +58,19 @@ class PaymentEditor(Gtk.Box):
                 group = btn
             btn.add_css_class("coincalc-mini-toggle")
             btn.set_active(brand == network)
-            btn.connect("toggled", lambda w, b=brand: choose("brand", b) if w.get_active() else None)
+            btn.set_sensitive(brand in available)
+            btn.connect("toggled", lambda w, b=brand: change("brand", b) if w.get_active() else None)
             row.append(btn)
         loc = LANGS.index(s.language) if s.language in LANGS else 1
-        menu("country", "issuing_country", {k:v[0][loc] for k,v in MARKETS[code].items()}, iso)
+        countries = {k: v[0][loc] for k, v in MARKETS[code].items()}
+        if len(countries) > 1:
+            countries = {"": t("card_unknown")} | countries
+        menu("country", "issuing_country", countries, iso)
         banks = {"":t("card_unknown"), **{k:k for k in issuers(code, iso, network)}, "other":t("card_other")}
-        menu("bank", "card_bank", banks, p.get("bank", ""))
-        if p.get("bank") == "Nubank":
-            menu("product", "card_product", {"":t("card_unknown"), "nu":t("card_nu")}, p.get("product"))
-        if code == "USD" and iso == "US" and network == "Visa" and p.get("bank") == "Chase":
-            menu("product", "card_product", {"": t("card_unknown"), "sapphire": "Sapphire Preferred"}, p.get("product"))
-        extra = Gtk.Expander(label=t("card_adjust"))
+        menu("bank", "card_bank", banks, bank)
+        if products := catalog().products(code, iso, network, bank):
+            menu("product", "card_product", {"": t("card_unknown")} | products, card["product"])
+        extra = Gtk.Expander(label=t("card_adjust"), expanded=bank == "other")
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         box.append(Gtk.Label(label=t("card_tip"), wrap=True, max_width_chars=24, xalign=0))
         def update(entry, field):
@@ -78,6 +80,7 @@ class PaymentEditor(Gtk.Box):
                 entry.add_css_class("error")
                 return
             entry.remove_css_class("error")
+            p.update(selected(code, p))
             p[field] = txt
             if field == "rate":
                 p["pair"] = s.currencies[0]

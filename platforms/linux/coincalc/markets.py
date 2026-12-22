@@ -1,4 +1,4 @@
-"""Issuer candidates. Country names from CLDR. See docs/issuers.md."""
+"""Countries of each currency and the most used issuers, which come first in the list. The catalog decides which ones are shown. Country names from CLDR. See docs/issuers.md."""
 
 MARKETS = {
   "BRL": {"BR": [["Brasil", "Brazil", "Brasil", "Brasilien", "Brésil", "ブラジル"], ["Itaú", "Nubank", "Bradesco", "Banco do Brasil", "Santander", "Inter"]]},

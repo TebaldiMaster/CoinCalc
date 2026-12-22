@@ -55,7 +55,7 @@ DEFAULT_EXTRA_CURRENCIES = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "USD", "BR
 
 from ..paths import ROOT_DIR
 from ..catalog import catalog
-from ..payments import card_cost, needs_ptax, ptax_key, FALLBACKS, MARKETS
+from ..payments import card_cost, needs_ptax, ptax_key, selected, FALLBACKS, MARKETS
 from .payment_editor import PaymentEditor
 
 class CoinCalcWindow(Adw.ApplicationWindow):
@@ -474,11 +474,17 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         def worker():
             try:
                 if catalog().update(http_get):
-                    GLib.idle_add(self._recalculate_all)
+                    GLib.idle_add(self._on_catalog_changed)
             except Exception as exc:
                 log_event("CATALOG_ERR", str(exc))
 
         threading.Thread(target=worker, daemon=True).start()
+
+    def _on_catalog_changed(self):
+        for col in self._columns:  # another catalog can have other issuers
+            if isinstance(editor := col.card_box.get_child(), PaymentEditor):
+                editor.refresh()
+        self._recalculate_all()
 
     def _on_ptax(self, base, quote):
         stored = self.cache.get_provider(ptax_key(base))
@@ -1244,7 +1250,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                                   self.settings.cards.get(col.code, {}), self.cache.get_provider(ptax_key(active_code)),
                                   self.settings.tariff_tolerance_days)
                 if quote:
-                    col.card_box.set_label(self.settings.cards.get(col.code, {}).get("brand", "Mastercard"))
+                    col.card_box.set_label(selected(col.code, self.settings.cards.get(col.code, {}))["brand"])
                     col.fallback_box.set_visible(quote.unofficial)
             if quote and quote.display is None:
                 waiting = self.settings.cards.get(col.code, {}).get("fallback") == "wait"

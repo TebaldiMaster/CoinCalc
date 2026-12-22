@@ -23,8 +23,6 @@ BACKUPS = 3  # previous downloads kept, besides the one in use and the copy insi
 # Terms of the issuer: another version of them needs authorization for each card.
 # Everything else in a rule, like its taxes, follows the newest catalog.
 COMMERCIAL = ("revision", "fx_model", "benefit", "valid_from", "valid_until", "scheduled_revisions")
-# Products saved before the catalog.
-OLD_PRODUCTS = {"nu": ("br.nubank.gold", "br.nubank.platinum_comum"), "sapphire": ("us.chase.sapphire_preferred",)}
 
 
 class _Package:
@@ -61,6 +59,10 @@ class _Package:
 def _newer(version, other):
     numbers = lambda text: [int(n) for n in re.findall(r"\d+", text)]
     return numbers(version) > numbers(other)
+
+
+def _differ(rules) -> bool:
+    return len({json.dumps([r.get(k) for k in (*COMMERCIAL[1:], "tax_rule_ids")], sort_keys=True) for r in rules}) > 1
 
 
 def _accept(origin, installed, package):
@@ -219,23 +221,29 @@ class Catalog:
             log_event("CATALOG_RESTORED", package.version)
             return True
 
-    def rules(self, code, iso, network, bank, product=None):
-        """Rules of the selected card with the terms applied to it. Empty if unknown or if its products differ."""
+    def cards(self, code, iso=""):
+        """(network, issuer, rule) of the cards billed in this currency, with the terms applied to each one.
+        An empty `iso` means every issuing country."""
         metadata = self.current.json("metadata")
-        issuer = next((i["issuer_id"] for i in metadata.get("issuers", [])
-                       if (i["market_iso"], i["brand_name"]) == (iso, bank)), None)
-        network = next((n["network_id"] for n in metadata.get("networks", []) if n["display_name"] == network), None)
+        issuers = {i["issuer_id"]: i["brand_name"] for i in metadata.get("issuers", [])}
+        networks = {n["network_id"]: n["display_name"] for n in metadata.get("networks", [])}
         rules = {r["rule_id"]: r for r in self.current.json(f"currencies/{code}").get("rules", [])}
         # A rule that left the catalog keeps the terms already applied.
         for rule_id, entry in self.applied.items():
             newest = rules.get(rule_id, entry["rule"])
             rules[rule_id] = newest | {key: entry["rule"].get(key) for key in COMMERCIAL}
-        products = OLD_PRODUCTS.get(product, (product,))
-        found = [r for r in rules.values()
-                 if (r["issuer_id"], r["network_id"], r["market_iso"], r["billing_currency"]) == (issuer, network, iso, code)
-                 and (not product or r["product_id"] in products)]
-        terms = {json.dumps([r.get(k) for k in (*COMMERCIAL[1:], "tax_rule_ids")], sort_keys=True) for r in found}
-        if len(terms) != 1:
+        return [(networks.get(r["network_id"]), issuers.get(r["issuer_id"]), r) for r in rules.values()
+                if r["billing_currency"] == code and iso in ("", r["market_iso"])]
+
+    def products(self, code, iso, network, bank):
+        """Product ID -> name, only if the terms change between the cards of this issuer."""
+        found = [r for *card, r in self.cards(code, iso) if card == [network, bank]]
+        return {r["product_id"]: r["product_name"] for r in found} if _differ(found) else {}
+
+    def rules(self, code, iso, network, bank, product=None):
+        """Rules of the selected card with the terms applied to it. Empty if unknown or if its products differ."""
+        found = [r for *card, r in self.cards(code, iso) if card == [network, bank] and product in (None, "", r["product_id"])]
+        if _differ(found):
             return []
         first_use = [r["rule_id"] for r in found if r["rule_id"] not in self.applied]
         if first_use:

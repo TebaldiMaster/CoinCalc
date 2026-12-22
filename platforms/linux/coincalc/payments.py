@@ -9,26 +9,68 @@ from .markets import MARKETS
 from .native_core import run
 from .i18n import tr
 
-NETWORKS = ("Mastercard", "Visa", "American Express", "UnionPay", "JCB", "Discover", "Diners Club")
+NETWORKS = ("Mastercard", "Visa", "American Express", "UnionPay", "JCB", "Discover", "Diners Club", "Elo")
 FALLBACKS = ("ask", "once", "always", "wait")
-BADGES = ("●●", "VISA", "AMEX", "UP", "JCB", "DISC", "DC")
+BADGES = ("●●", "VISA", "AMEX", "UP", "JCB", "DISC", "DC", "ELO")
 LANGS = ("pt_BR", "en", "es", "de", "fr", "ja")
 
 
+# Values typed for one card. They do not follow the selection to another one.
+MANUAL = ("tax", "spread", "rate", "pair", "fallback")
+# Products saved before the catalog.
+OLD_PRODUCTS = {"nu": "br.nubank.gold", "sapphire": "us.chase.sapphire_preferred"}
+
+
 def country(code, prefs):
+    """Issuing country, or empty while the user has not chosen one of the countries of this currency."""
     choices = MARKETS.get(code, {})
-    return prefs.get("country", "") if prefs.get("country") in choices else next(iter(choices), "")
+    if prefs.get("country") in choices:
+        return prefs["country"]
+    # The first country was the default when only the bank was saved.
+    legacy = prefs.get("bank") not in (None, "", "other")
+    return next(iter(choices), "") if legacy or len(choices) == 1 else ""
+
+
+def networks(code, iso):
+    """Networks with a known card. None in a country without data."""
+    known = {network for network, *_ in catalog().cards(code, iso)}
+    return [n for n in NETWORKS if n in known]
 
 
 def issuers(code, iso, network):
-    candidates = MARKETS[code][iso][1]
-    if code == "JPY" and iso == "JP" and network in ("American Express", "JCB"):
-        return ["Rakuten Card"]
-    if network == "American Express":
-        return [i for i in candidates if i in {"American Express", "Bradesco", "Banco do Brasil", "Santander", "Swisscard", "ICBC"}]
-    if network in ("Visa", "Mastercard"):
-        return [i for i in candidates if i != "American Express" and not (network == "Visa" and i in ("Nubank", "Inter"))]
-    return [i for i in candidates if network in i]
+    """Issuers with a known tariff. The most used ones come first."""
+    if not iso:
+        return []
+    order = MARKETS[code][iso][1]
+    known = {bank for name, bank, _ in catalog().cards(code, iso) if name == network}
+    return sorted(known, key=lambda bank: (order.index(bank) if bank in order else len(order), bank))
+
+
+def selected(code, prefs):
+    """The saved card, without the parts that are not available. The saved preference does not change,
+    so it is valid again if the catalog includes that card later."""
+    card = dict(prefs)
+    iso = card["country"] = country(code, prefs)
+    available = networks(code, iso) or NETWORKS
+    network = card["brand"] = prefs.get("brand", NETWORKS[0])
+    bank = prefs.get("bank", "")
+    if network not in available:
+        card["brand"] = NETWORKS[0] if NETWORKS[0] in available else available[0]
+    if bank not in ("", "other") and (network not in available or bank not in issuers(code, iso, network)):
+        # Typed costs still apply to a card that is not in the list.
+        bank = "other" if any(prefs.get(key) for key in ("tax", "spread", "rate")) else ""
+    card["bank"] = bank
+    product = OLD_PRODUCTS.get(prefs.get("product"), prefs.get("product"))
+    card["product"] = product if product in catalog().products(code, iso, card["brand"], bank) else ""
+    return card
+
+
+def choose(code, prefs, key, value):
+    """The preferences after this choice, with what is still compatible."""
+    card = {k: v for k, v in selected(code, prefs).items() if k not in MANUAL} | {key: value}
+    if key == "country" and card["bank"] != "other":  # another country has other issuers, even with the same name
+        card["bank"] = ""
+    return {k: v for k, v in selected(code, card).items() if v}
 
 
 def number(text, limit=1e12):
@@ -120,8 +162,9 @@ class Cost:
 
 def card_records(base, code, prefs, tolerance=3):
     """The selected card in the catalog: its rules, and the lines that describe its costs to the core."""
-    iso = country(code, prefs)
-    rules = catalog().rules(code, iso, prefs.get("brand", NETWORKS[0]), prefs.get("bank", ""), prefs.get("product"))
+    prefs = selected(code, prefs)
+    iso = prefs["country"]
+    rules = catalog().rules(code, iso, prefs["brand"], prefs["bank"], prefs["product"])
     known = lambda key: "" if (value := number(prefs.get(key), 1000)) is None else value
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M")
     allowed = int(prefs.get("fallback") in ("once", "always"))
@@ -152,7 +195,8 @@ def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, so
         return None
     records = []
     details = [code]
-    bank = prefs.get("bank", "")
+    prefs = selected(code, prefs)
+    bank = prefs["bank"]
     if base != code:
         rules, records = card_records(base, code, prefs, tolerance)
         custom = number(prefs.get("rate")) if prefs.get("pair") == base else None
@@ -165,7 +209,7 @@ def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, so
                 records.append(line.format(base, "USD", f"{1 / ptax['rates'][base]:.8g}"))
         if rate and rate > 0 and isfinite(rate):
             records.append(f"rate\treference\t{source}\t{base}\t{code}\t{rate}\t{date}")
-        details = [prefs.get("brand", NETWORKS[0]), country(code, prefs), bank if bank != "other" else "",
+        details = [prefs["brand"], prefs["country"], bank if bank != "other" else "",
                    rules[0]["product_name"] if len(rules) == 1 else "",
                    "PTAX · nubank.com.br/contratos" if rules and bank == "Nubank" else ""]
     result = run(12, expression, "\t".join(map(str, (base_scale, code_scale, decimals, base, code))), *records)
