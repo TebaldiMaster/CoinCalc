@@ -866,13 +866,13 @@ fun CoinCalcScreen() {
                                 OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(8.dp)) {
                                         TextButton(onClick = { expanded = !expanded }) {
-                                            Text((if (expanded) "▾ " else "▸ ") + (card["brand"] ?: brands.first()))
+                                            Text((if (expanded) "▾ " else "▸ ") + selectedCard(code, card).getValue("brand"))
                                         }
-                                        if (expanded) PaymentEditor(settings, code) { next ->
+                                        if (expanded) key(catalogVersion) { PaymentEditor(settings, code) { next ->
                                             persist(next)
                                             recalculate(next)
                                             if (android.os.SystemClock.elapsedRealtime() - ptaxAttempt > 60_000) refreshPtax(next)
-                                        }
+                                        } }
                                     }
                                 }
                                 val dateText = { raw: String ->

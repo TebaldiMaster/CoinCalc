@@ -40,9 +40,9 @@ class CatalogCheck : Instrumentation() {
     private fun markup(bank: String, product: String) =
         Catalog.rules("BRL", "BR", "Mastercard", bank, product).firstOrNull()?.getJSONObject("fx_model")
             ?.let { if (it.isNull("markup_pct")) it.getString("markup_mode") else it.getString("markup_pct") }
-    private fun nu() = markup("Nubank", "nu")
+    private fun nu() = markup("Nubank", "br.nubank.gold")
     private fun inter() = markup("Inter", "br.inter.gold")
-    private fun ids() = Catalog.rules("BRL", "BR", "Mastercard", "Nubank", "nu").map { it.getString("rule_id") }
+    private fun ids() = Catalog.rules("BRL", "BR", "Mastercard", "Nubank", "br.nubank.gold").map { it.getString("rule_id") }
     private fun copies() = Catalog.backups().map { it.version.removePrefix("2099.01.0").removeSuffix("-r1") }
     private fun revoked() = (field("revocations").get(Catalog) as List<*>).size
 
@@ -53,6 +53,13 @@ class CatalogCheck : Instrumentation() {
             val original = Catalog.version
             val before = nu()
             val interBefore = inter()
+            eq("old preference", selectedCard("BRL", mapOf("bank" to "Nubank", "product" to "nu"))["product"], "br.nubank.gold")
+            eq("no known tariff", listOf("Itaú" in issuersFor("BRL", "BR", "Mastercard"), selectedCard("BRL", mapOf("bank" to "Itaú"))["bank"],
+                selectedCard("BRL", mapOf("bank" to "Itaú", "spread" to "5"))["bank"]), listOf(false, "", "other"))
+            eq("country not guessed", listOf("BRL", "EUR").map { selectedCard(it, emptyMap())["country"] }, listOf("BR", ""))
+            eq("compatible choices", listOf("Santander", "Nubank").map { chooseCard("BRL", mapOf("bank" to it, "spread" to "5"), "brand", "Visa") },
+                listOf(mapOf("country" to "BR", "brand" to "Visa", "bank" to "Santander"), mapOf("country" to "BR", "brand" to "Visa")))
+            eq("card menu", listOf("Nubank", "Inter").map { Catalog.products("BRL", "BR", "Mastercard", it).size }, listOf(4, 0))
             eq("bundled copy only", copies(), emptyList<String>())
             eq("tampered", Catalog.update(from(1) { n, s -> if (n == "taxes.json") "$s " else s }), false)
             eq("interrupted", runCatching { Catalog.update(from(1) { n, s -> if (n == "taxes.json") error("network") else s }) }.isFailure, true)

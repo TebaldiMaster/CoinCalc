@@ -14,12 +14,6 @@ private const val BACKUPS = 3
  *  Everything else in a rule, like its taxes, follows the newest catalog. */
 private val commercial = listOf("revision", "fx_model", "benefit", "valid_from", "valid_until", "scheduled_revisions")
 
-/** Products saved before the catalog. */
-private val oldProducts = mapOf(
-    "nu" to listOf("br.nubank.gold", "br.nubank.platinum_comum"),
-    "sapphire" to listOf("us.chase.sapphire_preferred"),
-)
-
 private fun JSONArray?.objects(): List<JSONObject> = this?.let { a -> List(a.length()) { a.getJSONObject(it) } }.orEmpty()
 
 /** Card catalog: the copy inside the app, the newest verified download and the tariff applied to each card.
@@ -225,31 +219,48 @@ object Catalog {
 
     private fun terms(rule: JSONObject, keys: List<String>) = keys.map { rule.opt(it).toString() }
 
-    /** Rules of the selected card with the terms applied to it. Empty if unknown or if its products differ. */
-    fun rules(code: String, iso: String, network: String, bank: String, product: String): List<JSONObject> {
+    /** A card with the terms applied to it. */
+    class Card(val network: String, val issuer: String, val rule: JSONObject)
+
+    /** Cards billed in this currency. An empty [iso] means every issuing country. */
+    fun cards(code: String, iso: String): List<Card> {
         val now = current
-        val issuerId = now.json("metadata").optJSONArray("issuers").objects()
-            .firstOrNull { it.getString("market_iso") == iso && it.getString("brand_name") == bank }?.getString("issuer_id")
-        val networkId = now.json("metadata").optJSONArray("networks").objects()
-            .firstOrNull { it.getString("display_name") == network }?.getString("network_id")
+        fun names(list: String, id: String, name: String) = now.json("metadata").optJSONArray(list).objects()
+            .associate { it.getString(id) to it.getString(name) }
+        val issuers = names("issuers", "issuer_id", "brand_name")
+        val networks = names("networks", "network_id", "display_name")
         val rules = now.json("currencies/$code").optJSONArray("rules").objects()
             .associateBy { it.getString("rule_id") }.toMutableMap()
         // A rule that left the catalog keeps the terms already applied.
         applied.forEach { (id, entry) ->
             val old = entry.getJSONObject("rule")
+            if (old.getString("billing_currency") != code) return@forEach
             val newest = rules[id] ?: old
             rules[id] = JSONObject().also { rule ->
                 newest.keys().forEach { rule.put(it, newest.get(it)) }
                 commercial.forEach { rule.put(it, old.opt(it) ?: JSONObject.NULL) }
             }
         }
-        val products = oldProducts[product] ?: listOf(product)
-        val found = rules.values.filter {
-            it.getString("issuer_id") == issuerId && it.getString("network_id") == networkId &&
-                it.getString("market_iso") == iso && it.getString("billing_currency") == code &&
-                (product.isEmpty() || it.getString("product_id") in products)
+        return rules.values.filter { iso.isEmpty() || it.getString("market_iso") == iso }.map {
+            Card(networks[it.getString("network_id")].orEmpty(), issuers[it.getString("issuer_id")].orEmpty(), it)
         }
-        if (found.map { terms(it, commercial.drop(1) + "tax_rule_ids") }.toSet().size != 1) return emptyList()
+    }
+
+    private fun cardsOf(code: String, iso: String, network: String, bank: String) =
+        cards(code, iso).filter { it.network == network && it.issuer == bank }.map { it.rule }
+
+    private fun differ(rules: List<JSONObject>) =
+        rules.map { terms(it, commercial.drop(1) + "tax_rule_ids") }.toSet().size > 1
+
+    /** Product ID to name, only if the terms change between the cards of this issuer. */
+    fun products(code: String, iso: String, network: String, bank: String): Map<String, String> =
+        cardsOf(code, iso, network, bank).takeIf(::differ).orEmpty()
+            .associate { it.getString("product_id") to it.getString("product_name") }
+
+    /** Rules of the selected card with the terms applied to it. Empty if unknown or if its products differ. */
+    fun rules(code: String, iso: String, network: String, bank: String, product: String): List<JSONObject> {
+        val found = cardsOf(code, iso, network, bank).filter { product.isEmpty() || it.getString("product_id") == product }
+        if (differ(found)) return emptyList()
         val firstUse = found.map { it.getString("rule_id") }.filter { it !in applied }
         if (firstUse.isNotEmpty()) authorize(firstUse)
         return found

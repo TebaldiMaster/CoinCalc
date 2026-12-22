@@ -53,40 +53,36 @@ fun CardMenu(label: String, options: Map<String,String>, current: String, change
 fun PaymentEditor(s: AndroidAppSettings, code: String, change: (AndroidAppSettings) -> Unit) {
     val marketsForCode = markets[code] ?: return
     val lang = s.language
-    val card = s.cards[code].orEmpty()
-    val brand = card["brand"] ?: brands.first()
-    val iso = card["country"]?.takeIf { it in marketsForCode } ?: marketsForCode.keys.first()
+    val saved = s.cards[code].orEmpty()
+    val card = selectedCard(code, saved)
+    val brand = card.getValue("brand")
+    val iso = card.getValue("country")
+    val bank = card.getValue("bank")
     val locale = Locale.forLanguageTag(lang.replace('_','-'))
     fun save(next: Map<String,String>) = change(s.copy(cards = s.cards + (code to next)))
-    fun choose(key: String, value: String) {
-        val cleared = card - listOf("product","spread","tax","rate","pair","fallback")
-        val next = if (key == "brand" || key == "country") cleared - "bank" else cleared
-        save(next + (key to value))
-    }
+    fun choose(key: String, value: String) = save(chooseCard(code, saved, key, value))
     Column(verticalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
         Text(tr(lang,"card_brand")+" · "+brand, style = MaterialTheme.typography.labelMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            val available = networksFor(code, iso).ifEmpty { brands }
             brands.forEachIndexed { i, item ->
-                FilterChip(selected = brand == item, onClick = { if (brand != item) choose("brand", item) },
+                FilterChip(selected = brand == item, enabled = item in available, onClick = { if (brand != item) choose("brand", item) },
                     modifier = Modifier.semantics { contentDescription = item },
                     label = { Text(badges[i], fontSize = 11.sp) })
             }
         }
-        CardMenu(tr(lang,"issuing_country"), marketsForCode.keys.associateWith {
-            Locale("",it).getDisplayCountry(locale)
-        }, iso) { choose("country", it) }
+        val countries = marketsForCode.keys.associateWith { Locale("",it).getDisplayCountry(locale) }
+        CardMenu(tr(lang,"issuing_country"),
+            if (countries.size > 1) mapOf("" to tr(lang,"card_unknown")) + countries else countries, iso) { choose("country", it) }
         val banks = mapOf("" to tr(lang,"card_unknown")) +
             issuersFor(code, iso, brand).associateWith { it } + ("other" to tr(lang,"card_other"))
-        CardMenu(tr(lang,"card_bank"), banks, card["bank"].orEmpty()) { choose("bank", it) }
-        if (card["bank"] == "Nubank") {
-            CardMenu(tr(lang,"card_product"), mapOf("" to tr(lang,"card_unknown"),"nu" to tr(lang,"card_nu")),
-                card["product"].orEmpty()) { choose("product", it) }
+        CardMenu(tr(lang,"card_bank"), banks, bank) { choose("bank", it) }
+        val products = Catalog.products(code, iso, brand, bank)
+        if (products.isNotEmpty()) {
+            CardMenu(tr(lang,"card_product"), mapOf("" to tr(lang,"card_unknown")) + products,
+                card.getValue("product")) { choose("product", it) }
         }
-        if (code == "USD" && iso == "US" && brand == "Visa" && card["bank"] == "Chase") {
-            CardMenu(tr(lang,"card_product"), mapOf("" to tr(lang,"card_unknown"),"sapphire" to "Sapphire Preferred"),
-                card["product"].orEmpty()) { choose("product", it) }
-        }
-        var advanced by remember(code) { mutableStateOf(false) }
+        var advanced by remember(code, bank == "other") { mutableStateOf(bank == "other") }
         TextButton(onClick = { advanced = !advanced }) {
             Text(tr(lang,"card_adjust"))
             Icon(Icons.Default.ArrowDropDown, null)

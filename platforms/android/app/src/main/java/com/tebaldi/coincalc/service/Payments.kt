@@ -6,21 +6,65 @@ import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 
-val brands = listOf("Mastercard", "Visa", "American Express", "UnionPay", "JCB", "Discover", "Diners Club")
+val brands = listOf("Mastercard", "Visa", "American Express", "UnionPay", "JCB", "Discover", "Diners Club", "Elo")
 val fallbacks = listOf("ask", "once", "always", "wait")
-val badges = listOf("●●", "VISA", "AMEX", "UP", "JCB", "DISC", "DC")
+val badges = listOf("●●", "VISA", "AMEX", "UP", "JCB", "DISC", "DC", "ELO")
 
+/** Values typed for one card. They do not follow the selection to another one. */
+private val manual = listOf("tax", "spread", "rate", "pair", "fallback")
+/** Products saved before the catalog. */
+private val oldProducts = mapOf("nu" to "br.nubank.gold", "sapphire" to "us.chase.sapphire_preferred")
 
+/** Issuing country, or empty while the user has not chosen one of the countries of this currency. */
+private fun countryOf(code: String, p: Map<String, String>): String {
+    val choices = markets[code].orEmpty().keys
+    p["country"]?.takeIf { it in choices }?.let { return it }
+    // The first country was the default when only the bank was saved.
+    val legacy = p["bank"].orEmpty() !in listOf("", "other")
+    return if (legacy || choices.size == 1) choices.firstOrNull().orEmpty() else ""
+}
 
-fun issuersFor(code: String, country: String, brand: String) =
-    markets[code]?.get(country).orEmpty().filter { bank ->
-        if (code == "JPY" && country == "JP" && brand in listOf("American Express", "JCB")) bank == "Rakuten Card"
-        else when (brand) {
-            "American Express" -> bank in setOf("American Express", "Bradesco", "Banco do Brasil", "Santander", "Swisscard", "ICBC")
-            "Mastercard", "Visa" -> bank != "American Express" && !(brand == "Visa" && bank in setOf("Inter", "Nubank"))
-            else -> brand in bank
-        }
+/** Networks with a known card. None in a country without data. */
+fun networksFor(code: String, iso: String): List<String> {
+    val known = Catalog.cards(code, iso).map { it.network }.toSet()
+    return brands.filter { it in known }
+}
+
+/** Issuers with a known tariff. The most used ones come first. */
+fun issuersFor(code: String, iso: String, network: String): List<String> {
+    if (iso.isEmpty()) return emptyList()
+    val order = markets[code]?.get(iso).orEmpty()
+    return Catalog.cards(code, iso).filter { it.network == network }.map { it.issuer }.distinct()
+        .sortedWith(compareBy({ order.indexOf(it).let { i -> if (i < 0) order.size else i } }, { it }))
+}
+
+/** The saved card, without the parts that are not available. The saved preference does not change,
+ *  so it is valid again if the catalog includes that card later. */
+fun selectedCard(code: String, p: Map<String, String>): Map<String, String> {
+    val iso = countryOf(code, p)
+    val available = networksFor(code, iso).ifEmpty { brands }
+    val saved = p["brand"] ?: brands.first()
+    val network = when {
+        saved in available -> saved
+        brands.first() in available -> brands.first()
+        else -> available.first()
     }
+    var bank = p["bank"].orEmpty()
+    if (bank !in listOf("", "other") && (saved != network || bank !in issuersFor(code, iso, network))) {
+        // Typed costs still apply to a card that is not in the list.
+        bank = if (listOf("tax", "spread", "rate").any { !p[it].isNullOrEmpty() }) "other" else ""
+    }
+    val product = p["product"].orEmpty().let { oldProducts[it] ?: it }
+        .takeIf { it in Catalog.products(code, iso, network, bank) }.orEmpty()
+    return p + mapOf("country" to iso, "brand" to network, "bank" to bank, "product" to product)
+}
+
+/** The preferences after this choice, with what is still compatible. */
+fun chooseCard(code: String, p: Map<String, String>, key: String, value: String): Map<String, String> {
+    var card = selectedCard(code, p) - manual + (key to value)
+    if (key == "country" && card["bank"] != "other") card = card - "bank" // other issuers, even with the same name
+    return selectedCard(code, card).filterValues { it.isNotEmpty() }
+}
 
 fun cardNumber(text: String?, isRate: Boolean = false) =
     text?.trim()?.replace(',', '.')?.toDoubleOrNull()?.takeIf {
@@ -98,13 +142,11 @@ class CardQuote(
     }
 }
 
-private fun countryOf(code: String, p: Map<String, String>) =
-    markets.getValue(code).let { c -> p["country"]?.takeIf { it in c } ?: c.keys.first() }
-
 /** The selected card in the catalog: its rules, and the lines that describe its costs to the core. */
-private fun cardRecords(base: String, code: String, p: Map<String, String>, tolerance: Int = 3): Pair<List<JSONObject>, List<String>> {
-    val iso = countryOf(code, p)
-    val rules = Catalog.rules(code, iso, p["brand"] ?: brands.first(), p["bank"].orEmpty(), p["product"].orEmpty())
+private fun cardRecords(base: String, code: String, prefs: Map<String, String>, tolerance: Int = 3): Pair<List<JSONObject>, List<String>> {
+    val p = selectedCard(code, prefs)
+    val iso = p.getValue("country")
+    val rules = Catalog.rules(code, iso, p.getValue("brand"), p.getValue("bank"), p.getValue("product"))
     val now = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US)
         .apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date())
     val allowed = if (p["fallback"] in listOf("once", "always")) 1 else 0
@@ -128,14 +170,15 @@ fun needsPtax(s: AndroidAppSettings): Boolean {
 /** [ptax] is the stored official quote. [tolerance] is in business days, for a card tariff not confirmed again. */
 fun cardQuote(
     base: String, code: String, expression: String, baseScale: Double, codeScale: Double, decimals: Int,
-    rate: Double?, source: String, date: String, p: Map<String, String>, ptax: CachedQuote?,
+    rate: Double?, source: String, date: String, prefs: Map<String, String>, ptax: CachedQuote?,
     tolerance: Int = 3,
 ): CardQuote? {
     if (base !in markets || code !in markets) return null
     val records = mutableListOf(listOf(baseScale, codeScale, decimals, base, code).joinToString("\t"))
     fun add(vararg fields: Any) { records += fields.joinToString("\t") }
     var provider = code
-    val bank = p["bank"].orEmpty()
+    val p = selectedCard(code, prefs)
+    val bank = p.getValue("bank")
     if (base != code) {
         val (rules, costs) = cardRecords(base, code, p, tolerance)
         records += costs
@@ -148,7 +191,7 @@ fun cardQuote(
             }
         }
         rate?.takeIf { it.isFinite() && it > 0 }?.let { add("rate", "reference", source, base, code, it, date) }
-        provider = listOfNotNull(p["brand"] ?: brands.first(), countryOf(code, p), bank.takeIf { it.isNotEmpty() && it != "other" },
+        provider = listOfNotNull(p["brand"], p["country"]?.takeIf { it.isNotEmpty() }, bank.takeIf { it.isNotEmpty() && it != "other" },
             rules.singleOrNull()?.getString("product_name"),
             if (rules.isNotEmpty() && bank == "Nubank") "PTAX · nubank.com.br/contratos" else null).joinToString(" · ")
     }

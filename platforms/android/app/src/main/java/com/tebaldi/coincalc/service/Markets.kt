@@ -1,6 +1,6 @@
 package com.tebaldi.coincalc.service
 
-// Issuer candidates by ISO country. CLDR names. See docs/issuers.md.
+// Countries of each currency and the most used issuers, which come first in the list. The catalog decides which ones are shown. CLDR names. See docs/issuers.md.
 val markets = mapOf(
     "BRL" to linkedMapOf(
         "BR" to listOf("Itaú", "Nubank", "Bradesco", "Banco do Brasil", "Santander", "Inter"),
