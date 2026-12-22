@@ -404,7 +404,15 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
     let (mode, markup_percent, origin, date) = if same {
         ("none", Some(Decimal::ZERO), "", "")
     } else {
-        markup.unwrap_or(("added", None, "", ""))
+        match markup {
+            // Only the rate of the issuer includes its markup.
+            Some(("embedded", _, origin, date))
+                if rates.iter().any(|r| r.fields[0] == "reference") =>
+            {
+                ("added", None, origin, date)
+            }
+            markup => markup.unwrap_or(("added", None, "", "")),
+        }
     };
     // An entered percentage wins, but the benefits still belong to the card tariff.
     let mut markup_notices = Vec::new();
@@ -963,7 +971,7 @@ mod tests {
         check(
             BRL,
             &[
-                ONLINE,
+                "rate\tissuer\tbank\tUSD\tBRL\t5\t",
                 "markup\tembedded\t\t\t",
                 IOF,
                 "benefit\teffective_tax_cap\tiof\t1.10",
