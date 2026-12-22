@@ -53,6 +53,9 @@ field is an unknown value, never zero.
 | `validity` | Market (`BR` or `EU`), current UTC time as `YYYY-MM-DDTHH:MM`, business days allowed (0 to 30), reference allowed flag |
 | `markup` | `added` or `embedded`, %, origin, date |
 | `tax` | ID, %, base (`converted_plus_markup`, `principal_only` or `markup_only`), origin, date |
+| `terms` | Market of the card, current UTC time as `YYYY-MM-DDTHH:MM`, business days of commercial tolerance (0 to 30) |
+| `term` | `markup` or a tax ID, %, first day, last day, first day without confirmation: one revision |
+| `revoked` | `markup` or a tax ID, first day of the revocation |
 | `benefit` | `tax_cashback` (refund %) or `effective_tax_cap` (maximum %), tax ID, % |
 
 Send every `rate` line in conversion order, at most one `markup`, one `tax` per
@@ -72,12 +75,14 @@ Send an applicable tax with an unknown percentage as an empty field.
 | `tax` | ID, % charged, base, amount, origin, date |
 | `benefit` | Kind, tax ID, amount |
 | `net` | Total after the refunds, which the issuer credits later |
+| `notice` | `markup` or a tax ID, then `changed` or `scheduled` with the first day and %, or `unconfirmed` with the last day of the tolerance |
 | `missing` | `rate`, `markup`, or `tax` and its ID |
 
 With `official` lines, `missing rate` also has a reason: `official` (no quote) or
-`expired` and the date of the last one.
+`expired` and the date of the last one. With `term` lines, `missing markup` and
+`missing tax` also have a reason and a date: `revoked`, `expired` or `scheduled`.
 
-`net`, `rate`, `age`, `tax`, `benefit` and `missing` appear only when they apply.
+`net`, `rate`, `age`, `tax`, `benefit`, `notice` and `missing` appear only when they apply.
 
 - A manual rate for the exact pair and direction replaces the other rates, so a
   manual calculation does not need an online rate. The other rates must link the
@@ -88,9 +93,21 @@ With `official` lines, `missing rate` also has a reason: `official` (no quote) o
   the total is unavailable, unless the reference allowed flag is `1`. The rate
   line in the result shows which one was used. Without `official` lines, any
   quotes that link the pair are accepted.
-- Business days follow the market that publishes the quote: national bank
-  holidays for `BR` and TARGET closing days for `EU`. Quotes from other markets
-  are not accepted as official yet.
+- To let the core choose the percentage, leave it empty in `markup` or `tax` and
+  send one `terms` and every known `term`. The core uses the latest revision that
+  has started in the local date of the market. An entered percentage wins.
+- A card tariff past its last day, or without confirmation, is still used for the
+  business days of tolerance, with a notice. A tax has no tolerance. After that
+  the percentage is unknown, never zero.
+- `revoked` stops at once every revision that started before it, without
+  tolerance. Only a later revision can be used. Keep known revocations apart
+  from the catalog, so that restoring an old copy does not lose them.
+- When the card tariff is out of force, its benefits do not apply either.
+- All dates come from the source. The time of a download is never an input, so a
+  download or a restored copy cannot extend anything.
+- Business days use the national bank holidays for `BR` and the TARGET closing
+  days for `EU` and the euro countries. Other markets have only their weekends,
+  so a deadline can end early there, never late.
 - With the same purchase and billing currency, the store has already converted
   the price. Rates and markup are ignored.
 - An embedded markup is already in the rate and takes no percentage. A tax on
