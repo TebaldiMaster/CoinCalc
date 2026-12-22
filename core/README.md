@@ -105,9 +105,13 @@ With `official` lines, `missing rate` also has a reason: `official` (no quote) o
 - When the card tariff is out of force, its benefits do not apply either.
 - All dates come from the source. The time of a download is never an input, so a
   download or a restored copy cannot extend anything.
-- Business days use the national bank holidays for `BR` and the TARGET closing
-  days for `EU` and the euro countries. Other markets have only their weekends,
-  so a deadline can end early there, never late.
+- Business days skip weekends and holidays, so a holiday always moves a deadline
+  to a later day. `BR` uses the national bank holidays and `EU` the TARGET
+  closing days, both calculated. The other markets use `src/holidays.txt`, with
+  national, bank and government holidays from 2026 to 2035. The euro countries
+  also have the TARGET days. Later years have only weekends.
+- `tools/holidays_table.py` writes that table with the `holidays` package. Run it
+  every year, because governments change dates and some follow the Moon.
 - With the same purchase and billing currency, the store has already converted
   the price. Rates and markup are ignored.
 - An embedded markup is already in the rate and takes no percentage. A tax on
