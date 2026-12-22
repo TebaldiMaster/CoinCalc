@@ -1,7 +1,6 @@
 """Main Adwaita ApplicationWindow for CoinCalc."""
 
 import threading
-import time
 
 import gi
 
@@ -56,6 +55,7 @@ DEFAULT_EXTRA_CURRENCIES = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "USD", "BR
 from ..paths import ROOT_DIR
 from ..catalog import catalog
 from ..payments import card_cost, card_id, migrate, needs_ptax, preference, ptax_key, selected, MARKETS
+from ..updates import Update, authorize_cards, card_in_use, plan
 from .payment_editor import PaymentEditor, preference_menu
 
 class CoinCalcWindow(Adw.ApplicationWindow):
@@ -76,7 +76,10 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._is_offline = False
         self._rate_source = ""
         self._updated_at = ""
-        self._fetch_seq = 0
+        self._updates: list[Update] = []
+        self._chart_ready = self.settings.rate_update == "always"  # otherwise the app opens without a query
+        self._progress: Adw.MessageDialog | None = None
+        self._progress_id: int | None = None
         self._hist_seq = 0
         self._chart_source_override: str | None = (
             self.settings.chart_source
@@ -92,9 +95,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._columns: list[CurrencyColumn] = []
         self._simple_size: tuple[int, int] = (760, 380)
         self._last_error: AppErrorReport | None = None
-        self._ptax_attempt = float("-inf")
-        self._catalog_attempt = float("-inf")
         catalog()  # loaded here, before a worker thread needs it
+        self._cards_seen = self._complete_cards()
         self._window_scale: float = 1.0
         self._programmatic_resize = False
         self._resize_debounce_id: int | None = None
@@ -120,9 +122,10 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._update_translations()
         self._sync_mode_ui()
         self._sync_shortcut_button()
+        self._chart_ready = True
 
         # Auto-fetch rates, pending crash recovery, shortcut prompt, and update check on startup
-        GLib.idle_add(self.refresh_rates)
+        GLib.idle_add(self.refresh_rates, "open")
         GLib.idle_add(self._check_pending_crash)
         GLib.idle_add(self._prompt_first_desktop_shortcut)
         if self.settings.auto_check_updates:
@@ -214,7 +217,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         header.pack_end(self.shortcut_btn)
 
         self.refresh_btn = Gtk.Button.new_from_icon_name("view-refresh-symbolic")
-        self.refresh_btn.connect("clicked", lambda _b: self.refresh_rates())
+        self.refresh_btn.connect("clicked", lambda _b: self._cancel_updates() or self.refresh_rates("refresh"))
         header.pack_end(self.refresh_btn)
 
         # Main scrollable content (NEVER horizontal policy avoids wrap-label layout loops)
@@ -447,42 +450,23 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         for col in self._columns:
             if col.card_box.get_visible():
                 self._sync_fallback(col)
-        if time.monotonic() - self._ptax_attempt > 60:
-            self._refresh_ptax()
+        seen, self._cards_seen = self._cards_seen, self._complete_cards()
+        new = [code for code, card in self._cards_seen.items() if seen.get(code) != card]
+        if new:
+            self.refresh_rates("select", new, "official" if self._needs_official() else "")
 
-    def _refresh_ptax(self):
-        """Fetches the official rate only when a selected card requires it."""
+    def _complete_cards(self):
+        cards = self.settings.cards
+        return {code: card.id for code in cards if code in MARKETS and (card := card_in_use(code, cards))}
+
+    def _needs_official(self):
+        """The official rate is only for a selected card that requires it."""
         codes = self.settings.currencies
-        if not self.pay_mode or not needs_ptax(codes[0], self.settings.cards, codes[1:]):
-            return
-        self._ptax_attempt = time.monotonic()
-        base = codes[0]
-
-        def worker():
-            try:
-                GLib.idle_add(self._on_ptax, base, fetch_official_ptax(base))
-            except Exception as exc:
-                log_event("PTAX_ERR", str(exc))
-
-        threading.Thread(target=worker, daemon=True).start()
-
-    def _refresh_catalog(self):
-        """Compares the published catalog index. The request has no data about the purchase or the cards."""
-        if time.monotonic() - self._catalog_attempt < 60:
-            return
-        self._catalog_attempt = time.monotonic()
-
-        def worker():
-            try:
-                if catalog().update(http_get, self.settings.catalog_backups):
-                    GLib.idle_add(self._on_catalog_changed)
-            except Exception as exc:
-                log_event("CATALOG_ERR", str(exc))
-
-        threading.Thread(target=worker, daemon=True).start()
+        return self.pay_mode and needs_ptax(codes[0], self.settings.cards, codes[1:])
 
     def _on_catalog_changed(self):
         self._refresh_editors()  # another catalog can have other issuers
+        self._cards_seen = self._complete_cards()
 
     def _on_ptax(self, base, quote):
         stored = self.cache.get_provider(ptax_key(base))
@@ -783,7 +767,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self.settings.save()
             self._update_tax_visibility()
             self._load_cached_rates()
-            self.refresh_rates()
+            self.refresh_rates("select")
             self._refresh_chart()
 
     def _on_crypto_source_changed(self, dropdown: Gtk.DropDown, _pspec) -> None:
@@ -804,7 +788,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._user_selected_chart_period = False
             log_event("SOURCE", f"Changed crypto source to {self.settings.crypto_source}")
             self.settings.save()
-            self.refresh_rates()
+            self.refresh_rates("select")
             self._refresh_chart()
 
     def _on_col_scale_changed(self, idx: int, scale_name: str) -> None:
@@ -1020,14 +1004,14 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             self._update_tax_visibility()
             self._sync_mode_ui()
             self._recalculate_all()
-            self.refresh_rates()
+            self.refresh_rates("select", [code] if idx else [])
             return
         self._update_tax_visibility()
         self.settings.save()
         self._sync_column_constraints()
         self._update_window_geometry()
         self._recalculate_all()
-        self.refresh_rates()
+        self.refresh_rates("select", [code] if idx else [])
         self._refresh_chart()
 
     def _on_col_value_changed(self, idx: int, text: str) -> None:
@@ -1047,7 +1031,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
     def _debounced_wise_refresh(self) -> bool:
         self._wise_debounce_id = None
-        self.refresh_rates()
+        self.refresh_rates("typing")
         return False
 
     def _pick_calculable_fiat(self, used: set[str], available_rates: dict[str, float] | None = None) -> str:
@@ -1070,7 +1054,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self.settings.currencies.append(next_code)
         self.settings.save()
         self._rebuild_columns(animate=True)
-        self.refresh_rates()
+        self.refresh_rates("select", [next_code])
 
     def _on_col_remove(self, idx: int) -> None:
         if len(self.settings.currencies) <= 2:
@@ -1145,7 +1129,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                         self.source_dropdown.set_selected(sidx)
                 self.settings.save()
                 self._update_tax_visibility()
-                self.refresh_rates()
+                self.refresh_rates("select")
             else:
                 self._chart_source_override = new_source_id
                 self.settings.chart_source = new_source_id
@@ -1340,7 +1324,9 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         active_idx = 0 if self.pay_mode else self.settings.active_column
         src_col = self._columns[active_idx]
         tgt_col = self._columns[idx]
-        src_name = PROVIDER_MAP.get(self.settings.source).name if self.settings.source in PROVIDER_MAP else self.settings.source
+        # Without an update, the rates can still be from the previous source.
+        source = self._rate_source or self.settings.source
+        src_name = PROVIDER_MAP[source].name if source in PROVIDER_MAP else source
         return f"{src_col.get_value_text()} {src_col.code} = {tgt_col.get_value_text()} {tgt_col.code} ({src_name})"
 
     def _ask_wise_share(self) -> None:
@@ -1362,9 +1348,184 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         dialog.connect("response", answered)
         dialog.present()
 
-    def refresh_rates(self) -> bool:
-        self._fetch_seq += 1
-        seq = self._fetch_seq
+    def refresh_rates(self, event: str = "follow", codes=(), quotes: str = "rates") -> bool:
+        """Updates what the preferences allow. `event` is:
+        open, refresh (the button), select (a currency, source or card), typing, or follow (the rest).
+        `codes` are the currencies of the cards just selected. `quotes` is rates, official or empty."""
+        s = self.settings
+        if event in ("follow", "typing"):
+            # Selecting Wise with tax already authorizes its quotes, which depend on the amount.
+            if s.rate_update != "ask" or s.wise_tax_applies(self.pay_mode):
+                if s.asks_to_share(self.pay_mode):
+                    self._ask_wise_share()
+                self._start_update(Update(rates=True, official=self._needs_official(), user=event == "follow"))
+            return False
+        if event == "open":
+            codes = [code for code in s.cards if code in MARKETS]
+        elif not self.pay_mode:
+            codes = ()
+        elif event == "refresh":
+            codes = s.currencies[1:]
+        cards = {code: card for code in codes if code in MARKETS and (card := card_in_use(code, s.cards))}
+        modes = ({quotes: s.rate_update} if quotes else {}) | {code: c.mode(s.card_prefs) for code, c in cards.items()}
+        now, ask = plan(event, modes)
+        # Without a card, the button and the start of the app still look for another catalog.
+        other_cards = event != "select" and bool(plan(event, {"": preference(s.card_prefs, "update")[0]})[0])
+        if quotes in now + ask and s.asks_to_share(self.pay_mode):
+            if event == "open":
+                self._ask_wise_share()
+            else:
+                ask.append("wise")
+
+        def start(keys):
+            chosen = [card for code, card in cards.items() if code in keys]
+            tariffs = bool(chosen) or other_cards
+            rates = "rates" in keys
+            official = rates and self._needs_official() or "official" in keys
+            if event == "open":  # the quotes do not wait for the catalog
+                self._start_update(Update(tariffs=tariffs, cards=chosen, user=False))
+                self._start_update(Update(rates, official, user=False))
+            else:
+                self._start_update(Update(rates, official, tariffs, chosen))
+            if event == "refresh" and rates and not self.chart.has_points:
+                self._refresh_chart()
+
+        if ask:
+            self._ask_update(now, ask, cards, start)
+        else:
+            start(now)
+        return False
+
+    def _ask_update(self, now, ask, cards, start) -> None:
+        """One window for everything that needs authorization. Cancelling it updates nothing."""
+        t = lambda key: tr(self.settings.language, key)
+        names = {"rates": t("prefs_quotes"), "official": t("card_official"), "wise": t("wise_ask_title")}
+        names |= {code: card.label for code, card in cards.items()}
+        dialog = Adw.MessageDialog(transient_for=self, heading=t("update_ask_title"))
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        checks = {}
+        for key in ask:
+            # Sending the amount is never chosen in advance.
+            check = checks[key] = Gtk.CheckButton(active=key != "wise")
+            check.set_child(Gtk.Label(label=names[key], wrap=True, xalign=0))
+            box.append(check)
+            if key == "wise":
+                box.append(Gtk.Label(label=t("wise_ask_body"), wrap=True, xalign=0, css_classes=["caption"]))
+        if len(ask) > 1:
+            every = Gtk.CheckButton(label=t("update_ask_all"), active="wise" not in ask)
+            every.connect("toggled", lambda w: [c.set_active(w.get_active()) for c in checks.values()])
+            box.prepend(every)
+        if now:
+            box.append(Gtk.Label(label=t("update_ask_auto"), xalign=0, css_classes=["heading"]))
+            for key in now:
+                box.append(Gtk.Label(label=names[key], wrap=True, xalign=0))
+        dialog.set_extra_child(box)
+        dialog.add_response("cancel", t("cancel_btn"))
+        dialog.add_response("update", t("update_ask_yes"))
+        dialog.set_response_appearance("update", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("update")
+        dialog.set_close_response("cancel")
+
+        def answered(_dialog, response):
+            if response != "update":
+                return
+            if "wise" in checks:
+                self.settings.wise_consent = checks["wise"].get_active()
+            start(now + [key for key, check in checks.items() if check.get_active()])
+        dialog.connect("response", answered)
+        dialog.present()
+
+    def _start_update(self, update: Update) -> None:
+        if not (update.rates or update.official or update.tariffs):
+            return
+        self._updates = [old for old in self._updates if not update.replaces(old)] + [update]
+        source = self.settings.source
+        currencies = list(self.settings.currencies)
+        backups = self.settings.catalog_backups
+        jobs = {}
+        if update.rates:
+            jobs["rates"] = self._rates_job()
+        if update.official:
+            jobs["official"] = lambda: fetch_official_ptax(currencies[0])
+
+        def worker():
+            results = update.run(jobs, lambda checked, ready: catalog().update(checked(http_get), backups, ready))
+            if results is not None:
+                GLib.idle_add(self._on_update_done, update, results, source, currencies)
+
+        threading.Thread(target=worker, daemon=True).start()
+        self._sync_progress()
+
+    def _on_update_done(self, update, results, source, currencies) -> bool:
+        self._updates = [other for other in self._updates if other is not update]
+        self._sync_progress()
+        if "tariffs" in results:
+            changed, error = results["tariffs"]
+            if error:
+                log_event("CATALOG_ERR", error)
+                if update.user and update.cards:
+                    self._toast_overlay.add_toast(Adw.Toast.new(tr(self.settings.language, "update_tariffs_failed")))
+            else:
+                authorize_cards(update.cards, self.settings.cards)
+            if changed:
+                self._on_catalog_changed()
+        if "official" in results:
+            quote, error = results["official"]
+            if quote:
+                self._on_ptax(currencies[0], quote)
+            else:
+                log_event("PTAX_ERR", error)
+        # An answer for another selection is not used.
+        if "rates" in results and source == self.settings.source and set(self.settings.currencies) <= set(currencies):
+            value, error = results["rates"]
+            self._on_rates_fetched(source, *(value or (None, source, "")), error)
+        self._recalculate_all()
+        return False
+
+    def _cancel_updates(self) -> bool:
+        """Cancels what the user started. False if there was nothing to cancel."""
+        running = [update for update in self._updates if update.user]
+        self._updates = [update for update in self._updates if not (update.user and update.cancel())]
+        self._sync_progress()
+        return bool(running)
+
+    def _sync_progress(self) -> None:
+        """The start of the app only has the spinner. A tariff update by the user also has a window."""
+        lang = self.settings.language
+        self.spinner.set_visible(bool(self._updates))
+        self.spinner.set_spinning(bool(self._updates))
+        if any(update.rates for update in self._updates):
+            self.status_label.set_text(tr(lang, "updating"))
+        else:
+            self._update_status_label()
+        cancellable = any(update.user for update in self._updates)
+        self.refresh_btn.set_icon_name("process-stop-symbolic" if cancellable else "view-refresh-symbolic")
+        self.refresh_btn.set_tooltip_text(tr(lang, "cancel_btn") if cancellable else f"{tr(lang, 'refresh')} (Ctrl+R)")
+        waiting = any(update.user and update.cards for update in self._updates)
+        if waiting and not self._progress and not self._progress_id:
+            self._progress_id = GLib.timeout_add(300, self._show_progress)  # a fast answer does not flash a window
+        elif not waiting:
+            if self._progress_id:
+                GLib.source_remove(self._progress_id)
+                self._progress_id = None
+            if self._progress:
+                dialog, self._progress = self._progress, None
+                dialog.close()
+
+    def _show_progress(self) -> bool:
+        self._progress_id = None
+        labels = [card.label for update in self._updates if update.user for card in update.cards]
+        lang = self.settings.language
+        dialog = self._progress = Adw.MessageDialog(
+            transient_for=self, heading=tr(lang, "updating"), body="\n".join(labels))
+        dialog.set_extra_child(Gtk.Spinner(spinning=True, height_request=32))
+        dialog.add_response("cancel", tr(lang, "cancel_btn"))
+        dialog.set_close_response("cancel")
+        dialog.connect("response", lambda w, _: self._cancel_updates() if w is self._progress else None)
+        dialog.present()
+        return False
+
+    def _rates_job(self):
         source = self.settings.source
         crypto_source = self.settings.crypto_source
         active_idx = 0 if self.pay_mode else self.settings.active_column
@@ -1375,50 +1536,26 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         send_amt = (amt * scale) if (amt is not None and amt > 0) else 1000.0
         self._wise_share_used = self.settings.wise_share
         share_amount = self.settings.shares_amount(self.pay_mode)
-        if self.settings.asks_to_share(self.pay_mode):
-            self._ask_wise_share()
-
         auto_fallback = self.settings.auto_fallback_source
-
-        self._refresh_ptax()
-        self._refresh_catalog()
-        self.spinner.set_visible(True)
-        self.spinner.start()
-        self.status_label.set_text(tr(self.settings.language, "updating"))
         log_event("FETCH", f"fiat={source} crypto={crypto_source} base={base} all={currencies} share_amount={share_amount}")
-
-        def _worker() -> None:
-            try:
-                res, used_fiat, used_crypto = fetch_combined_rates(
-                    fiat_source=source,
-                    crypto_source=crypto_source,
-                    currencies=currencies,
-                    active_code=base,
-                    send_amount=send_amt,
-                    share_amount=share_amount,
-                    auto_fallback=auto_fallback,
-                )
-                GLib.idle_add(self._on_rates_fetched, seq, source, res, None, used_fiat, used_crypto)
-            except Exception as exc:
-                GLib.idle_add(self._on_rates_fetched, seq, source, None, str(exc), source, crypto_source)
-
-        threading.Thread(target=_worker, daemon=True).start()
-        return False
+        return lambda: fetch_combined_rates(
+            fiat_source=source,
+            crypto_source=crypto_source,
+            currencies=currencies,
+            active_code=base,
+            send_amount=send_amt,
+            share_amount=share_amount,
+            auto_fallback=auto_fallback,
+        )
 
     def _on_rates_fetched(
         self,
-        seq: int,
         source: str,
         res: QuoteResult | None,
-        err: str | None,
-        used_fiat: str = "",
-        used_crypto: str = "",
+        used_fiat: str,
+        used_crypto: str,
+        err: str,
     ) -> bool:
-        if seq != self._fetch_seq or source != self.settings.source:
-            return False
-        self.spinner.stop()
-        self.spinner.set_visible(False)
-
         if res is not None:
             if used_fiat and used_fiat != self.settings.source:
                 self.settings.source = used_fiat
@@ -1738,7 +1875,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         return effective_chart_source(source, has_crypto)
 
     def _refresh_chart(self) -> None:
-        if self.settings.mode != "advanced":
+        if self.settings.mode != "advanced" or not self._chart_ready:
             return
         if len(self.settings.currencies) > 2:
             self.chart.set_disabled_multi()

@@ -505,6 +505,10 @@ class HistoryChartWidget(Gtk.Revealer):
         self._refresh_stats()
         self.drawing_area.queue_draw()
 
+    @property
+    def has_points(self) -> bool:
+        return bool(self._points)
+
     def set_disabled_multi(self) -> None:
         self._points = []
         self._status_msg = tr(self.lang, "chart_disabled_multi")

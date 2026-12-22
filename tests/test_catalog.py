@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "platforms" / "linux"))
-from coincalc import catalog as module, native_core, payments, settings  # noqa: E402
+from coincalc import catalog as module, native_core, payments, settings, updates  # noqa: E402
 
 NUBANK = {"brand": "Mastercard", "bank": "Nubank", "product": "nu"}
 INTER = {"brand": "Mastercard", "bank": "Inter"}
@@ -345,6 +345,75 @@ class PreferenceTest(CatalogCase):
         settings.SETTINGS_FILE = settings.DATA_DIR / "settings.json"
         s.save()
         self.assertTrue(settings.AppSettings.load().asks_to_share(False))  # asks again in another session
+
+
+class UpdateTest(CatalogCase):
+    def request(self, *codes_and_prefs, **options):
+        cards = dict(codes_and_prefs)
+        return updates.Update(tariffs=True, cards=[updates.card_in_use(c, cards) for c in cards], **options), cards
+
+    def run_update(self, request, files, jobs={}):
+        get, requests = self.server(files)
+        update = lambda checked, ready: module.catalog().update(checked(get), 3, ready)
+        return request.run(jobs, update), requests
+
+    def test_when_to_update(self):
+        modes = {"rates": "always", "BRL": "click", "EUR": "ask"}
+        self.assertEqual(updates.plan("open", modes), (["rates"], []))
+        for event in ("select", "refresh"):
+            self.assertEqual(updates.plan(event, modes), (["rates", "BRL"], ["EUR"]))
+
+    def test_only_a_complete_card_is_updated(self):
+        card = lambda prefs: updates.card_in_use("BRL", {"BRL": prefs})
+        self.assertEqual(card(NUBANK).label, "BRL · Nubank · Gold")
+        self.assertEqual([card({}), card({"bank": "other"}), card({"bank": "Nubank"})], [None] * 3)
+        saved = {"BRL": {"update": "ask"}, card(NUBANK).id: {"update": "always"}}
+        self.assertEqual([card(NUBANK).mode(saved), card(INTER).mode(saved)], ["always", "ask"])
+
+    def test_only_the_chosen_card_changes(self):
+        before = self.markup(INTER), self.markup(NUBANK)
+        request, cards = self.request(("BRL", NUBANK))
+        results, requests = self.run_update(request, next_release(self.changed()))
+        self.assertEqual(results["tariffs"], (True, ""))
+        self.assertEqual(sum("BRL" in url for url in requests), 1)
+        self.assertEqual(self.markup(NUBANK), before[1])  # nothing before the answer is applied
+        updates.authorize_cards(request.cards, cards | {"BRL": INTER})
+        self.assertEqual(self.markup(NUBANK), before[1])  # the selection changed meanwhile
+        updates.authorize_cards(request.cards, cards)
+        self.assertEqual((self.markup(INTER), self.markup(NUBANK)), (before[0], "6.00"))
+
+    def test_cancelling_changes_nothing(self):
+        version = module.catalog().current.version
+        request, _ = self.request(("BRL", NUBANK))
+        # Cancelled while the last answer arrives, after the whole catalog was downloaded.
+        results, _ = self.run_update(request, next_release(self.changed()), {"rates": request.cancel})
+        self.assertIsNone(results)
+        self.assertEqual(module.catalog().current.version, version)
+        self.assertEqual(self.restart().current.version, version)
+        request, _ = self.request(("BRL", NUBANK))
+        request.cancel()
+        results, requests = self.run_update(request, next_release(self.changed()))
+        self.assertEqual((results, requests), (None, []))
+        request, _ = self.request(("BRL", NUBANK))
+        results, _ = self.run_update(request, next_release(self.changed()))
+        self.assertFalse(request.cancel())  # too late
+
+    def test_equivalent_requests_are_joined(self):
+        old, _ = self.request(("BRL", NUBANK), user=False)
+        new, _ = self.request(("BRL", INTER))
+        self.assertTrue(new.replaces(old))
+        self.assertEqual([c.prefs for c in new.cards], [INTER])  # the newest choice of each currency
+        self.assertIsNone(self.run_update(old, {})[0])
+        self.assertFalse(updates.Update(rates=True).replaces(new))
+        quotes = updates.Update(rates=True, tariffs=True)
+        self.assertTrue(quotes.replaces(new))
+        self.assertEqual(len(quotes.cards), 1)
+
+    def test_a_failure_does_not_stop_the_other_answers(self):
+        request, _ = self.request(("BRL", NUBANK))
+        results, _ = self.run_update(request, {}, {"rates": lambda: 5, "official": lambda: 1 / 0})
+        self.assertEqual(results["rates"], (5, ""))
+        self.assertTrue(results["tariffs"][1] and results["official"][1])
 
 
 if __name__ == "__main__":
