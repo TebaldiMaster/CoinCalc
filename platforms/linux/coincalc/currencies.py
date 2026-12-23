@@ -100,6 +100,11 @@ def is_crypto(code: str) -> bool:
     return get_currency(code).category == "crypto"
 
 
+def first_free_crypto(others: Collection[str]) -> str:
+    """The window has at most four columns, so one of the four is always free."""
+    return next(code for code in ("BTC", "ETH", "SOL", "ADA") if code not in others)
+
+
 def fiat_after_crypto(others: Collection[str], rates: Collection[str]) -> str:
     """USD when no other column uses it, otherwise a random free currency, among the quoted ones when possible."""
     if "USD" not in others:

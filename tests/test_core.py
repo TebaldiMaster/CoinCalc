@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from coincalc import desktop_shortcut
 from coincalc.calculator import evaluate_expression, format_amount, is_math_expression
-from coincalc.currencies import CURRENCIES, fiat_after_crypto, get_scale_factor, search_currencies
+from coincalc.currencies import CURRENCIES, fiat_after_crypto, first_free_crypto, get_scale_factor, search_currencies
 from coincalc.errors import (
     ERROR_CATALOG,
     AppErrorReport,
@@ -134,6 +134,11 @@ class TestCurrenciesAndI18n(unittest.TestCase):
         self.assertFalse(any(c.code == "BTC" for c in search_currencies("btc", category="fiat")))
         self.assertAlmostEqual(get_scale_factor("BTC", "sat"), 1e-8)
         self.assertAlmostEqual(get_scale_factor("ETH", "Gwei"), 1e-9)
+
+    def test_first_free_crypto_never_repeats(self) -> None:
+        self.assertEqual(first_free_crypto({"USD"}), "BTC")
+        self.assertEqual(first_free_crypto({"USD", "BTC"}), "ETH")
+        self.assertEqual(first_free_crypto({"BTC", "ETH", "SOL"}), "ADA")
 
     def test_fiat_after_crypto_never_repeats(self) -> None:
         self.assertEqual(fiat_after_crypto({"BRL"}, {}), "USD")

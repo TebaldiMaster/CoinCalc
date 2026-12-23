@@ -13,7 +13,7 @@ from .. import APP_NAME, __version__
 from ..calculator import evaluate_expression, format_amount
 from ..native_core import run as run_core
 from ..changelog_utils import extract_version_diff_markdown, split_update_preview_and_full
-from ..currencies import CURRENCIES, fiat_after_crypto, get_currency, get_scale_factor, is_crypto
+from ..currencies import CURRENCIES, fiat_after_crypto, first_free_crypto, get_currency, get_scale_factor, is_crypto
 from ..desktop_shortcut import create_desktop_shortcut, desktop_shortcut_exists
 from ..errors import (
     ERROR_CODES,
@@ -643,7 +643,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 on_remove=self._on_col_remove,
                 on_copy_formatted=self._format_column_summary,
                 on_scale_changed=self._on_col_scale_changed,
-                pick_fiat=self._pick_fiat_after_crypto,
+                pick_currency=self._pick_free_currency,
                 display_mode=self.settings.currency_display_mode,
                 on_toggle_keypad=self.toggle_keypad,
                 on_costs_help=self._show_costs,
@@ -1037,20 +1037,6 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             crypto = is_crypto(code)
             self.settings.source_view = "crypto" if crypto else "fiat"
             (self.src_crypto_btn if crypto else self.src_fiat_btn).set_active(True)
-        # If the change created an identical pair (e.g. BTC & BTC) in Advanced mode,
-        # collapse automatically back to Simple mode instead of failing chart history.
-        if (
-            self.settings.mode == "advanced"
-            and len(self.settings.currencies) == 2
-            and self.settings.currencies[0] == self.settings.currencies[1]
-        ):
-            self.settings.mode = "simple"
-            self.settings.save()
-            self._update_tax_visibility()
-            self._sync_mode_ui()
-            self._recalculate_all()
-            self.refresh_rates("select", [code] if idx else [])
-            return
         self._update_tax_visibility()
         self.settings.save()
         self._sync_column_constraints()
@@ -1090,8 +1076,10 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 return calculable
         return next((c for c in pool if c not in used), "EUR")
 
-    def _pick_fiat_after_crypto(self, idx: int) -> str:
+    def _pick_free_currency(self, idx: int, category: str) -> str:
         others = {code for i, code in enumerate(self.settings.currencies) if i != idx}
+        if category == "crypto":
+            return first_free_crypto(others)
         # Replaced after the next quote if the source does not have it.
         self._last_added_currency = fiat_after_crypto(others, self._rates)
         return self._last_added_currency
