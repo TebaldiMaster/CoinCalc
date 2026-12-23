@@ -76,6 +76,7 @@ data class AndroidAppSettings(
     val wiseShare: String = "tax", // tax | ask | never: send the typed amount, only while its tax option applies
     val rateUpdate: String = "always", // always | click | ask
     val quoteDays: Int = 3, // business days that a stored official quote is valid
+    val catalogMethod: String = "incremental", // incremental, selective or full
     val catalogBackups: Int = 3, // previous catalogs, besides the one in use and the copy inside the app
     val chartPeriod: String = "year",
     val chartCustomStart: String = "",
@@ -420,6 +421,7 @@ class SettingsStore(context: Context) {
             wiseShare = (prefs.getString("wiseShare", "tax") ?: "tax").let { if (it in listOf("tax", "ask", "never")) it else "ask" },
             rateUpdate = (prefs.getString("rateUpdate", "always") ?: "always").let { if (it in listOf("always", "click", "ask")) it else "always" },
             quoteDays = prefs.getInt("quoteDays", 3).coerceIn(0, 30),
+            catalogMethod = prefs.getString("catalogMethod", null)?.takeIf { it in listOf("incremental", "selective", "full") } ?: "incremental",
             catalogBackups = prefs.getInt("catalogBackups", 3).coerceIn(0, 10),
             chartPeriod = prefs.getString("chartPeriod", "year") ?: "year",
             chartCustomStart = prefs.getString("chartCustomStart", "") ?: "",
@@ -485,6 +487,7 @@ class SettingsStore(context: Context) {
             .putString("wiseShare", s.wiseShare)
             .putString("rateUpdate", s.rateUpdate)
             .putInt("quoteDays", s.quoteDays)
+            .putString("catalogMethod", s.catalogMethod)
             .putInt("catalogBackups", s.catalogBackups)
             .putString("chartPeriod", s.chartPeriod)
             .putString("chartCustomStart", s.chartCustomStart)

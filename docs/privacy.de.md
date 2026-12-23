@@ -2,7 +2,7 @@
 
 # Datenschutzerklärung von CoinCalc
 
-Gilt für die CoinCalc-Apps 0.5.3. Stand: 22.12.2026.
+Gilt für die CoinCalc-Apps 0.5.3. Stand: 23.12.2026.
 
 CoinCalc hat keine Konten, keine Werbung und kein Nutzungs-Tracking. Die App braucht nie deine Kartennummer. Gib sie nirgendwo in der App ein.
 
@@ -21,7 +21,7 @@ Jeder der folgenden Dienste erhält deine IP-Adresse, wie bei jeder Internetverb
 
 - **Quellen für Kurse und Diagramme** (Yahoo Finance, AwesomeAPI, Frankfurter, Banco Central do Brasil, Bank of Canada, ExchangeRate-API, CoinGecko, Binance, Kraken): beim Aktualisieren von Kursen oder Diagrammen. Sie erhalten die Währungen und die Daten oder den Zeitraum.
 - **Wise:** nur wenn du Wise auswählst. Der Dienst erhält die Währungen und einen Betrag: 1.000 oder im unten beschriebenen Fall den eingegebenen Betrag.
-- **GitHub:** wenn die App nach Updates oder einem neuen Tarifkatalog sucht. GitHub erhält den Namen der angeforderten Datei. Der Katalog ist nach Währungen aufgeteilt. GitHub kann daher die Währung erkennen, aber weder den Anbieter noch die Karte.
+- **GitHub:** wenn die App nach Updates oder einem neuen Tarifkatalog sucht. GitHub erhält den Namen der angeforderten Datei. Der Katalog ist nach Währungen aufgeteilt. GitHub kann daher die Währung erkennen, aber weder den Anbieter noch die Karte. Beim Katalog-Download **Nur verwendete Währungen** zeigen die angeforderten Dateien, welche Währungen Sie verwenden.
 - **Formspree:** nur wenn du in einem Feedback- oder Fehlerformular auf Senden tippst. Der Dienst erhält deine Nachricht, deine E-Mail-Adresse, falls du sie angibst, die App-Version und das System. Fehlerberichte enthalten außerdem die Quelle, die Währungen und das letzte Protokoll.
 
 ## Der an Wise gesendete Betrag

@@ -21,7 +21,7 @@ class CatalogCheck : Instrumentation() {
     private fun field(name: String) = Catalog::class.java.getDeclaredField(name).apply { isAccessible = true }
     private fun restart() {
         val empty = field("current").get(Catalog)!!.javaClass.declaredConstructors.first { it.parameterCount == 4 }.apply { isAccessible = true }
-            .newInstance("", "", emptyMap<String, Any>(), JSONObject())
+            .newInstance("", "", mutableMapOf<String, Any>(), JSONObject())
         field("dir").set(Catalog, null); field("current").set(Catalog, empty); field("bundled").set(Catalog, empty)
         field("highest").set(Catalog, empty); field("choice").set(Catalog, ""); field("packages").set(Catalog, emptyList<Any>())
         field("applied").set(Catalog, emptyMap<String, Any>()); field("revocations").set(Catalog, emptyList<Any>())
@@ -35,7 +35,9 @@ class CatalogCheck : Instrumentation() {
     private fun from(n: Int, change: (String, String) -> String = { _, t -> t }): (String) -> String = { url ->
         requests += url
         val name = url.substringAfterLast('/')
-        change(name, release(n, name))
+        change(name, runCatching { release(n, name) }.getOrElse { // a file that this release did not change
+            targetContext.assets.open("catalog/${name.replaceFirst('-', '/')}").use { it.readBytes().decodeToString() }
+        })
     }
     private fun markup(bank: String, product: String) =
         Catalog.rules("BRL", "BR", "Mastercard", bank, product).firstOrNull()?.getJSONObject("fx_model")
@@ -161,6 +163,31 @@ class CatalogCheck : Instrumentation() {
             eq("choice kept", listOf(Catalog.version, Catalog.damaged), listOf(original, false))
             home.deleteRecursively(); restart()
             eq("one copy", listOf(1, 2, 3).map { Catalog.update(from(it), 1) } + copies(), listOf(true, true, true, "2", original))
+            home.deleteRecursively(); restart()
+            fun files(n: Int, method: String, code: String): Pair<Boolean, List<String>> {
+                requests.clear()
+                val changed = Catalog.update(from(n), method = method, codes = listOf(code))
+                return changed to requests.drop(2).map { it.substringAfterLast('/') }.filter { it.startsWith("currencies") }
+            }
+            // Reading a card with rules() would put its currency in use.
+            fun newest() = Catalog.cards("BRL", "BR").first { it.issuer == "Nubank" && it.rule.getString("product_id") == "br.nubank.gold" }
+                .rule.getJSONObject("fx_model").getString("markup_pct")
+            val brl = listOf("currencies-BRL.json")
+            eq("selective skips", files(1, "selective", "USD"), true to emptyList<String>())
+            restart()
+            eq("skipped file is kept", listOf(Catalog.version, newest(), Catalog.damaged), listOf("2099.01.01-r1", before, false))
+            eq("currency comes into use", files(1, "selective", "BRL") to newest(), true to brl to "1.50")
+            eq("nothing new", files(1, "selective", "BRL"), false to emptyList<String>())
+            files(2, "selective", "USD"); restart()
+            eq("kept from an earlier download", listOf(Catalog.version, newest(), Catalog.damaged), listOf("2099.01.02-r1", "1.50", false))
+            eq("incremental completes it", files(2, "incremental", "USD") to newest(), true to brl to "2.50")
+            nu()
+            eq("used card", files(3, "selective", "USD") to listOf(nu(), newest(), Catalog.pending(ids()).size), true to brl to listOf("2.50", "2.50", ids().size))
+            home.deleteRecursively(); restart()
+            files(1, "full", "USD")
+            eq("full", requests.toSet().size, 2 + JSONObject(release(1, "manifest.json")).getJSONObject("files").length())
+            home.deleteRecursively(); restart()
+            Catalog.update(from(3))
             val current = field("current").get(Catalog)!!
             @Suppress("UNCHECKED_CAST")
             val texts = current.javaClass.getDeclaredField("texts").apply { isAccessible = true }.get(current) as MutableMap<String, String>

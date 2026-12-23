@@ -2,7 +2,7 @@
 
 # Politique de confidentialité de CoinCalc
 
-S’applique aux applications CoinCalc 0.5.3. Mise à jour le 22/12/2026.
+S’applique aux applications CoinCalc 0.5.3. Mise à jour le 23/12/2026.
 
 CoinCalc n’a ni compte, ni publicité, ni suivi d’utilisation. L’application n’a jamais besoin du numéro de votre carte. Ne le saisissez nulle part dans l’application.
 
@@ -21,7 +21,7 @@ Chaque service ci-dessous reçoit votre adresse IP, comme pour toute connexion �
 
 - **Sources des cours et des graphiques** (Yahoo Finance, AwesomeAPI, Frankfurter, Banco Central do Brasil, Bank of Canada, ExchangeRate-API, CoinGecko, Binance, Kraken) : lors de la mise à jour des cours ou des graphiques. Elles reçoivent les devises et les dates ou la période.
 - **Wise :** uniquement lorsque vous le sélectionnez. Il reçoit les devises et un montant : 1 000, ou le montant saisi dans le cas décrit ci-dessous.
-- **GitHub :** lorsque l’application cherche une mise à jour ou un nouveau catalogue de tarifs. Il reçoit le nom du fichier demandé. Le catalogue est divisé par devise : GitHub peut donc connaître la devise, mais pas l’émetteur ni la carte.
+- **GitHub :** lorsque l’application cherche une mise à jour ou un nouveau catalogue de tarifs. Il reçoit le nom du fichier demandé. Le catalogue est divisé par devise : GitHub peut donc connaître la devise, mais pas l’émetteur ni la carte. Avec le téléchargement du catalogue **Devises utilisées seulement**, les fichiers demandés montrent quelles devises vous utilisez.
 - **Formspree :** uniquement lorsque vous appuyez sur Envoyer dans un formulaire d’avis ou d’erreur. Il reçoit votre message, votre e-mail si vous l’indiquez, la version de l’application et le système. Les rapports d’erreur incluent aussi la source, les devises et le journal récent.
 
 ## Le montant envoyé à Wise

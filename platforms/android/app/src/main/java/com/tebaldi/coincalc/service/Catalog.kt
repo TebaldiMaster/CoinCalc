@@ -46,11 +46,22 @@ object Catalog {
     private class Bundle(
         val version: String = "",
         val digest: String = "",
-        val files: Map<String, CatalogFile> = emptyMap(),
+        val files: MutableMap<String, CatalogFile> = mutableMapOf(),
         val content: JSONObject = JSONObject(), // the manifest and its signatures, as published
     ) {
         val texts = mutableMapOf<String, String>()
+        /** Key to the publication of a file that a selective download did not replace. */
+        val older = mutableMapOf<String, JSONObject>()
         private val parsed = mutableMapOf<String, JSONObject>()
+
+        /** The publication, and the earlier ones that signed the files it did not replace. */
+        fun saved(): JSONObject {
+            val groups = older.entries.groupBy({ it.value.toString() }, { it.key })
+            if (groups.isEmpty()) return content
+            return JSONObject(content.toString()).put("older", JSONArray(groups.map { (text, keys) ->
+                JSONObject().put("content", JSONObject(text)).put("keys", JSONArray(keys))
+            }))
+        }
 
         @Synchronized
         fun json(key: String): JSONObject = parsed.getOrPut(key) { JSONObject(texts[key] ?: "{}") }
@@ -96,7 +107,25 @@ object Catalog {
             check(!download || lines[0][1] == "regressive") { "Catalog rejected: ${lines[0][1]}" }
             return null
         }
-        return Bundle(lines[0][1], lines[0][2], lines.drop(1).associate { it[1] to CatalogFile(it[2], it[3], it[4]) }, content)
+        return Bundle(lines[0][1], lines[0][2], lines.drop(1).associate { it[1] to CatalogFile(it[2], it[3], it[4]) }.toMutableMap(), content)
+    }
+
+    /** A saved download. Every file comes from a publication with a trusted signature, or from the app. */
+    private fun open(saved: JSONObject): Bundle? {
+        val groups = saved.optJSONArray("older").objects()
+        val next = accept("signed", Bundle(), JSONObject(saved.toString()).apply { remove("older") }) ?: return null
+        groups.forEach { group ->
+            val content = group.getJSONObject("content")
+            val source = if (content.has("signatures")) accept("signed", Bundle(), content) else bundled
+            val keys = group.getJSONArray("keys")
+            (0 until keys.length()).map(keys::getString).filter { it.startsWith("currencies/") }.forEach { key ->
+                source?.files?.get(key)?.let {
+                    next.files[key] = it
+                    next.older[key] = content
+                }
+            }
+        }
+        return next
     }
 
     private fun readFile(file: File) = if (file.exists()) file.readText() else ""
@@ -132,7 +161,7 @@ object Catalog {
         val active = File(dir, "active.json")
         val saved = readJson(active)
         // A package without a trusted signature is dropped.
-        packages = saved.optJSONArray("packages").objects().mapNotNull { accept("signed", Bundle(), it) }
+        packages = saved.optJSONArray("packages").objects().mapNotNull(::open)
         fun afterApp(next: Bundle) = accept("signed", bundled, next.content) != null
         highest = packages.firstOrNull()?.takeIf(::afterApp) ?: bundled
         val chosen = packages.firstOrNull { it.digest == saved.optString("use") }
@@ -147,11 +176,12 @@ object Catalog {
         keepRevocations()
     }
 
-    /** Reads every file from the current package, the store or [fetch]. False if one is not valid. */
-    private fun fill(next: Bundle, fetch: (String) -> String = { "" }): Boolean = next.files.all { (key, file) ->
+    /** Reads every file from a package in memory, the store or [fetch]. False if one is not valid.
+     *  Without [reuse], everything comes from [fetch]. */
+    private fun fill(next: Bundle, reuse: Boolean = true, fetch: (String) -> String = { "" }): Boolean = next.files.all { (key, file) ->
         fun valid(text: String) = text.isNotEmpty() && NativeCore.run(14, file.sha, file.bytes, JSONObject.quote(text)) == "1"
-        val text = if (current.files[key]?.sha == file.sha) current.texts[key]
-            else readFile(stored(file.sha)).takeIf(::valid) ?: fetch(key).takeIf(::valid)
+        val known = listOf(current, bundled).firstOrNull { reuse && it.files[key]?.sha == file.sha && key in it.texts }
+        val text = known?.texts?.get(key) ?: (if (reuse) readFile(stored(file.sha)) else "").takeIf(::valid) ?: fetch(key).takeIf(::valid)
         if (text == null) SessionLogger.log("CATALOG_REJECTED", "file $key") else next.texts[key] = text
         text != null
     }
@@ -171,7 +201,7 @@ object Catalog {
             if (readFile(stored(file.sha)) != text) write(stored(file.sha), text)
         }
         write(File(dir, "active.json"), JSONObject().put("use", next.digest).put("app", bundled.digest)
-            .put("packages", JSONArray(downloads.map { it.content })).toString())
+            .put("packages", JSONArray(downloads.map { it.saved() })).toString())
         packages = downloads
         choice = next.digest
         current = next
@@ -197,29 +227,41 @@ object Catalog {
         }
     }
 
-    /** Compares the published index and downloads only the changed files. True if the catalog changed.
+    /** Compares the published index and downloads what changed. True if the catalog changed.
+     *  [method]: incremental gets the changed files, selective skips the currencies that are not in [codes]
+     *  nor billed by a card already used, and full gets every file again.
      *  The requests have no data about the purchase or the cards.
      *  [backups] is how many previous downloads stay, besides the one in use and the copy inside the app.
      *  [ready] is called before the first change. If it returns false, nothing changes.
      *  Throws if the answer cannot be used. */
     @Synchronized
-    fun update(get: (String) -> String, backups: Int = 3, ready: () -> Boolean = { true }): Boolean {
+    fun update(get: (String) -> String, backups: Int = 3, ready: () -> Boolean = { true },
+               method: String = "incremental", codes: Collection<String> = emptyList()): Boolean {
         if (dir == null) return false
         val latest = "$RELEASES/latest/download"
         val content = JSONObject().put("manifest", get("$latest/manifest.json")).put("signatures", get("$latest/manifest.sig.json"))
         val next = accept("signed", highest, content, download = true) ?: return false
         // The newest one stays unused after a restore, but is downloaded again if it was in use and got damaged.
         val repair = next.digest == choice && next.digest != current.digest
-        if (next.digest == highest.digest && !repair) return false
+        val used = codes + applied.values.map { it.getJSONObject("rule").getString("billing_currency") }
+        val old = next.files.filter { (key, file) -> (current.files[key] ?: file).sha != file.sha }.keys
+        val skipped = old.filter { method == "selective" && it.startsWith("currencies/") && it.substringAfter('/') !in used }
+        // The version in use can still have files that an earlier selective download skipped.
+        val incomplete = next.digest == current.digest && old.size > skipped.size
+        if (next.digest == highest.digest && !repair && !incomplete) return false
+        skipped.forEach { key ->
+            next.files[key] = current.files.getValue(key)
+            next.older[key] = current.older[key] ?: current.content
+        }
         val folder = "$RELEASES/download/data-v${next.version}"
-        check(fill(next) { key -> get("$folder/${key.replace('/', '-')}.json") }) { "Catalog rejected: file" }
+        check(fill(next, method != "full") { key -> get("$folder/${key.replace('/', '-')}.json") }) { "Catalog rejected: file" }
         val previous = packages.filter { it.digest != next.digest && fill(it) }.take(backups)
         if (!ready()) return false
         activate(next, listOf(next) + previous)
         highest = next
         keepRevocations()
-        val used = packages.flatMap { it.files.values }.map { "${it.sha}.json" }.toSet()
-        File(dir, "files").listFiles()?.filter { it.name !in used }?.forEach { it.delete() }
+        val kept = packages.flatMap { it.files.values }.map { "${it.sha}.json" }.toSet()
+        File(dir, "files").listFiles()?.filter { it.name !in kept }?.forEach { it.delete() }
         SessionLogger.log("CATALOG_OK", next.version)
         return true
     }

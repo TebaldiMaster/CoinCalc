@@ -385,6 +385,9 @@ fun SettingsScreenDialog(
                                         CountRow(tr(lang, "tariff_days"), tr(lang, "business_days_sub"), settings.tariffToleranceDays, 30) {
                                             onUpdateSettings(settings.copy(tariffToleranceDays = it))
                                         }
+                                        CardMenu(tr(lang, "catalog_method"), listOf("incremental", "selective", "full").associateWith { tr(lang, "catalog_method_$it") },
+                                            settings.catalogMethod) { onUpdateSettings(settings.copy(catalogMethod = it)) }
+                                        Text(tr(lang, "catalog_method_sub"), style = MaterialTheme.typography.bodySmall)
                                         CountRow(tr(lang, "catalog_backups"), tr(lang, "catalog_backups_sub"), settings.catalogBackups, 10) {
                                             onUpdateSettings(settings.copy(catalogBackups = it))
                                         }
@@ -404,7 +407,7 @@ fun SettingsScreenDialog(
                                         TextButton(onClick = {
                                             val initial = AndroidAppSettings()
                                             onUpdateSettings(settings.copy(tariffToleranceDays = initial.tariffToleranceDays,
-                                                catalogBackups = initial.catalogBackups, cardPrefs = withPreference(settings.cardPrefs, "", "update", "")))
+                                                catalogMethod = initial.catalogMethod, catalogBackups = initial.catalogBackups, cardPrefs = withPreference(settings.cardPrefs, "", "update", "")))
                                         }) { Text(tr(lang, "prefs_reset")) }
                                     }
                                 }

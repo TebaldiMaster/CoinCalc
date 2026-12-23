@@ -560,7 +560,8 @@ fun CoinCalcScreen() {
                 }
                 scope.launch {
                     val received = update.run(jobs) { checked, ready ->
-                        Catalog.update(checked(::httpGet), curSettings.catalogBackups, ready)
+                        Catalog.update(checked(::httpGet), curSettings.catalogBackups, ready,
+                            curSettings.catalogMethod, curSettings.currencies.drop(1))
                     }
                     updates = updates - update
                     if (received == null) return@launch
