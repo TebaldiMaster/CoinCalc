@@ -1438,6 +1438,68 @@ class _HomeScreenState extends State<HomeScreen> {
     },
   );
 
+  /// The source in use, only as wide as its name.
+  Widget _sourceMenu() {
+    final s = widget.settings;
+    final crypto = !_paying && s.sourceView == 'crypto';
+    final sources = crypto ? kCryptoProviders : kProviders;
+    final current = crypto ? s.cryptoSource : s.source;
+    return PopupMenuButton<String>(
+      tooltip: tr(s.language, 'quote_source_title'),
+      initialValue: current,
+      position: PopupMenuPosition.under,
+      borderRadius: BorderRadius.circular(8),
+      onSelected: (id) {
+        if (id == current) return;
+        if (s.chartSourceSync == 'auto') {
+          _chartSourceOverride = null;
+          s.chartSource = '';
+        }
+        if (crypto) {
+          s.cryptoSource = id;
+        } else {
+          s.source = id;
+        }
+        s.save();
+        crypto ? _refreshRates('select') : _loadCacheAndRefresh();
+      },
+      itemBuilder: (_) => [for (final p in sources) PopupMenuItem(value: p.id, child: Text(p.name))],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(sources.firstWhere((p) => p.id == current, orElse: () => sources.first).name,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(color: Theme.of(context).colorScheme.primary)),
+          const Icon(Icons.arrow_drop_down, size: 20),
+        ]),
+      ),
+    );
+  }
+
+  Widget _wiseTax([StateSetter? dialogState]) {
+    final s = widget.settings;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Checkbox(
+          value: s.wiseWithTax,
+          onChanged: (v) {
+            s.wiseWithTax = v ?? false;
+            s.activeColumn = 0;
+            if (_controllers.isNotEmpty) {
+              s.lastAmount = _controllers[0].text;
+            }
+            s.save();
+            dialogState?.call(() {});
+            setState(() {});
+            _recalculateAll();
+            _refreshRates();
+          },
+        ),
+        Flexible(child: Text(tr(s.language, 'with_tax'), style: Theme.of(context).textTheme.bodySmall)),
+      ],
+    );
+  }
+
   void _showCompactSourcesDialog() {
     final s = widget.settings;
     final lang = s.language;
@@ -1502,29 +1564,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   }
                 },
               ),
-              if (s.wiseTaxAvailable(_paying))
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Checkbox(
-                      value: s.wiseWithTax,
-                      onChanged: (v) {
-                        s.wiseWithTax = v ?? false;
-                        s.activeColumn = 0;
-                        if (_controllers.isNotEmpty) {
-                          s.lastAmount = _controllers[0].text;
-                        }
-                        s.save();
-                        setDlg(() {});
-                        setState(() {});
-                        _recalculateAll();
-                        _refreshRates();
-                      },
-                    ),
-                    Flexible(child: Text(tr(lang, 'with_tax'))),
-                  ],
-                ),
+              if (s.wiseTaxAvailable(_paying)) Center(child: _wiseTax(setDlg)),
             ],
           ),
           actions: [
@@ -1586,17 +1626,27 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Scaffold(
           appBar: AppBar(
             title: isNarrowHeader
-                ? OutlinedButton.icon(
-                    onPressed: _showCompactSourcesDialog,
-                    icon: const Icon(Icons.account_balance_wallet_outlined, size: 18),
-                    label: Text(tr(lang, 'sources_btn')),
+                ? Tooltip(
+                    message: tr(lang, 'sources_popup_title'),
+                    child: OutlinedButton(
+                      onPressed: _showCompactSourcesDialog,
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                      ),
+                      child: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [Icon(Icons.account_balance_wallet_outlined, size: 20), Icon(Icons.arrow_drop_down, size: 20)],
+                      ),
+                    ),
                   )
                 : Container(
+                    height: 44,
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Theme.of(context).dividerColor),
+                      color: Theme.of(context).colorScheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -1616,67 +1666,13 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         const SizedBox(width: 8),
                         _modeSelector(lang),
-                        DropdownButtonHideUnderline(
-                          child: !_paying && s.sourceView == 'crypto'
-                              ? DropdownButton<String>(
-                                  value: s.cryptoSource,
-                                  items: kCryptoProviders
-                                      .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
-                                      .toList(),
-                                  onChanged: (v) {
-                                    if (v != null) {
-                                      if (s.chartSourceSync == 'auto') {
-                                        _chartSourceOverride = null;
-                                        s.chartSource = '';
-                                      }
-                                      s.cryptoSource = v;
-                                      s.save();
-                                      _refreshRates('select');
-                                    }
-                                  },
-                                )
-                              : DropdownButton<String>(
-                                  value: s.source,
-                                  items: kProviders
-                                      .map((p) => DropdownMenuItem(value: p.id, child: Text(p.name)))
-                                      .toList(),
-                                  onChanged: (v) {
-                                    if (v != null) {
-                                      if (s.chartSourceSync == 'auto') {
-                                        _chartSourceOverride = null;
-                                        s.chartSource = '';
-                                      }
-                                      s.source = v;
-                                      s.save();
-                                      _loadCacheAndRefresh();
-                                    }
-                                  },
-                                ),
-                        ),
+                        const SizedBox(width: 8),
+                        _sourceMenu(),
+                        if (s.wiseTaxAvailable(_paying)) _wiseTax(),
                       ],
                     ),
                   ),
             actions: [
-              if (!isNarrowHeader && s.wiseTaxAvailable(_paying))
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Checkbox(
-                      value: s.wiseWithTax,
-                      onChanged: (v) {
-                        s.wiseWithTax = v ?? false;
-                        s.activeColumn = 0;
-                        if (_controllers.isNotEmpty) {
-                          s.lastAmount = _controllers[0].text;
-                        }
-                        s.save();
-                        _recalculateAll();
-                        _refreshRates();
-                      },
-                    ),
-                    Text(tr(lang, 'with_tax'), style: Theme.of(context).textTheme.bodySmall),
-                  ],
-                ),
               if (_updates.any((u) => u.user))
                 IconButton(icon: const Icon(Icons.close), tooltip: tr(lang, 'update_cancel'), onPressed: _cancelUpdates)
               else

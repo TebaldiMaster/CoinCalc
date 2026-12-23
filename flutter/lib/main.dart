@@ -106,6 +106,15 @@ class _CoinCalcAppState extends State<CoinCalcApp> {
         textTheme: effectiveFg != null
             ? base.textTheme.apply(bodyColor: effectiveFg, displayColor: effectiveFg)
             : base.textTheme,
+        // The same small rounded buttons of the Linux and Android apps.
+        segmentedButtonTheme: SegmentedButtonThemeData(
+          style: SegmentedButton.styleFrom(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            textStyle: base.textTheme.labelMedium,
+            visualDensity: VisualDensity.compact,
+          ),
+        ),
       );
     }
 
