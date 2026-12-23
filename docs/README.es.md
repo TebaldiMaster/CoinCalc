@@ -8,7 +8,7 @@
 
 **Calculadora de divisas y gráficos de tipos de cambio para Linux, Android, Windows, macOS e iOS.**
 
-[![Versión](https://img.shields.io/badge/versión-0.5.2.1-blue.svg)](CHANGELOG.es.md)
+[![Versión](https://img.shields.io/badge/versión-0.5.3-blue.svg)](CHANGELOG.es.md)
 [![Licencia: MIT](https://img.shields.io/badge/Licencia-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -41,9 +41,9 @@ Las versiones estables se recomiendan para el uso diario. Las experimentales apa
 | macOS | [v0.4.3.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.4.3.2) | [macos-v0.5.2.1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/macos-v0.5.2.1) |
 | iOS | [ios-v0.4.4](https://github.com/TebaldiMaster/CoinCalc/releases/tag/ios-v0.4.4) | [v0.5.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.5.2) |
 
-La tabla incluye paquetes históricos. Los paquetes para macOS e iOS se distribuyen como `.dmg` e `.ipa`, sin la firma de desarrollador de pago de Apple. Para la v0.5.2.1, consulta las instrucciones de instalación y las sumas SHA-256 en las páginas de cada versión.
+La tabla incluye paquetes históricos. Los paquetes para macOS e iOS se distribuyen como `.dmg` e `.ipa`, sin la firma de desarrollador de pago de Apple. Consulta las instrucciones de instalación y las sumas SHA-256 en las páginas de cada versión.
 
-El núcleo compartido en Rust expone la ABI C 1.2 versionada. Linux usa GTK y Python, Android usa Jetpack Compose y Kotlin, y Windows, macOS e iOS usan Flutter y Dart. La v0.5.3 está en desarrollo y añade los modos Cambio y Pagar, con un catálogo de tarifas de tarjetas. [Política de privacidad](privacy.es.md). [Ramas de desarrollo y estructura del repositorio](../docs/repository-layout.md).
+El núcleo compartido en Rust expone la ABI C 1.2 versionada. Linux usa GTK y Python, Android usa Jetpack Compose y Kotlin, y Windows, macOS e iOS usan Flutter y Dart. La v0.5.3 añade los modos Cambio y Pagar, con un catálogo de tarifas de tarjetas. [Política de privacidad](privacy.es.md). [Ramas de desarrollo y estructura del repositorio](../docs/repository-layout.md).
 
 ## Características
 
@@ -67,8 +67,8 @@ El núcleo compartido en Rust expone la ABI C 1.2 versionada. Linux usa GTK y Py
 
 | Plataforma | Sistema Operativo y Versión | Arquitectura | Formatos de Paquete, Código e Interfaz | Dependencias y Seguridad | Espacio en Disco y Modo Offline |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Linux** | Zorin OS 18+, Ubuntu, Debian, Fedora, Arch (X11 / Wayland) | `x86_64` / `arm64` | `.deb`, `.flatpak`, `.tar.gz` portátil, fuente (`platforms/linux/coincalc/` — **GTK 4 + Libadwaita nativo**, gráficos Cairo, icono unificado) | `.flatpak`: runtime GNOME Platform 47 incluido; `.deb`/fuente: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo` · Endurecimiento OWASP (`0o600`, AST/`#RRGGBB`) | ~25 MB · Caché sin conexión completa (`rates_cache.json`) |
-| **Windows** | Windows 10 / 11 (64 bits) | `x86_64` | Instalador (`-setup.exe`) y Portátil (`.zip`) en **Zorin OS (GTK 4)** o **Material You (Flutter `flutter/`)**, icono unificado | Ninguna (GTK 4/Cairo o motor Flutter integrados; instalación simple sin admin; protección HTTPS OWASP) | ~30 MB (Flutter) a ~65 MB (GTK 4) · Caché sin conexión |
+| **Linux** | Zorin OS 18+, Ubuntu, Debian, Fedora, Arch (X11 / Wayland) | `x86_64` | `.deb`, `.flatpak`, `.tar.gz` portátil, fuente (`platforms/linux/coincalc/` — **GTK 4 + Libadwaita nativo**, gráficos Cairo, icono unificado) | `.flatpak`: runtime GNOME Platform 50 incluido; `.deb`/fuente: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo` · Endurecimiento OWASP (`0o600`, AST/`#RRGGBB`) | ~25 MB · Caché sin conexión completa (`rates_cache.json`) |
+| **Windows** | Windows 10 / 11 (64 bits) | `x86_64` | Instalador (`-setup.exe`) y Portátil (`.zip`) (`flutter/`), icono unificado | Ninguna (motor Flutter integrado; instalación simple sin admin; protección HTTPS OWASP) | ~30 MB · Caché sin conexión |
 | **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | `.apk` firmado (`platforms/android/` — **Kotlin + Jetpack Compose Glassmorphism**, gráficos `Canvas`, icono unificado) | Ninguna (cero telemetría y sin Google Play Services; permisos mínimos: Internet + instalar APK; R8, `allowBackup=false`) | ~10 MB · Caché sin conexión local |
 | **iOS** | iOS 15+ (iPhone y iPad) | 64 bits (`arm64`) | `.ipa` sin firma por **Sideload** (`flutter/` — **Flutter Material 3**, icono unificado) | **AltStore**, **SideStore** o **Sideloadly** (Apple ID gratuito, renovación cada 7 días; `ITSAppUsesNonExemptEncryption = false`) | ~20 MB · Caché sin conexión local |
 | **macOS** | macOS 12+ (Apple Silicon e Intel) | `arm64` (M1–M4) y `x86_64` | `.dmg` firmado ad-hoc (`flutter/` — **Flutter Material 3**, icono unificado) | Ninguna (motor Flutter incluido; permitir en Privacidad y seguridad en la 1.ª apertura) | ~45 MB · Caché sin conexión local |
@@ -78,31 +78,34 @@ El núcleo compartido en Rust expone la ABI C 1.2 versionada. Linux usa GTK y Py
 > Descarga instaladores y paquetes desde el [**Sitio Web Oficial**](https://tebaldimaster.github.io/CoinCalc/#downloads) o [**GitHub Releases**](https://github.com/TebaldiMaster/CoinCalc/releases).
 
 ### 1. Linux (`.deb` / `.flatpak` / `.tar.gz` / Código Fuente)
-- **Ubuntu / Zorin OS / Debian (`.deb`):** `sudo apt install ./CoinCalc-linux-all.deb`
-- **Flatpak:** descarga `CoinCalc-linux-x86_64.flatpak` y ejecuta `flatpak install ./CoinCalc-linux-x86_64.flatpak` *(publicación oficial en **Flathub** prevista para `v0.6`)*.
-- **Portátil (`.tar.gz`):** `tar -xzf CoinCalc-linux-x86_64.tar.gz && python3 CoinCalc-linux/main.py`
+- **Ubuntu / Zorin OS / Debian (`.deb`):** `sudo apt install ./CoinCalc-linux-0.5.3-amd64.deb`
+- **Flatpak:** descarga `CoinCalc-linux-0.5.3-x86_64.flatpak` y ejecuta `flatpak install ./CoinCalc-linux-0.5.3-x86_64.flatpak` *(publicación oficial en **Flathub** prevista para `v0.6`)*.
+- **Portátil (`.tar.gz`):** `tar -xzf CoinCalc-linux-0.5.3-x86_64.tar.gz && python3 CoinCalc-linux/main.py`
 - **Desde el Código Fuente:**
   1. **Instalar dependencias:**
      - Ubuntu/Debian/Zorin: `sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1`
      - Fedora: `sudo dnf install -y git python3 python3-gobject python3-cairo gtk4 libadwaita`
      - Arch: `sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita`
-  2. **Clonar y ejecutar:**
+  2. **Instalar Rust** desde [rustup.rs](https://rustup.rs) y un compilador de C (`gcc`). Compilan el núcleo compartido.
+  3. **Clonar, compilar el núcleo y ejecutar:**
      ```bash
      git clone https://github.com/TebaldiMaster/CoinCalc.git ~/.CoinCalc
-     cd ~/.CoinCalc && python3 main.py
+     cd ~/.CoinCalc
+     cargo build --release --locked --manifest-path core/Cargo.toml
+     python3 main.py
      ```
 
 ### 2. Windows (`-setup.exe` / `.zip` Portátil)
-1. Descarga **`CoinCalc-windows-x86_64-setup.exe`** (Zorin GTK 4) o **`CoinCalc-flutter-windows-setup.exe`** (Material You Flutter) — o su `.zip` portátil.
+1. Descarga **`CoinCalc-Windows-0.5.3-x64-setup.exe`** o el portátil **`CoinCalc-Windows-0.5.3-x64.zip`**.
 2. Ejecuta el instalador (sin privilegios de administrador) o extrae el `.zip` y abre `CoinCalc.exe`. Si SmartScreen avisa, pulsa **Más información** → **Ejecutar de todas formas**.
 
 ### 3. Android (`.apk`)
-1. Descarga **`CoinCalc-android-kotlin.apk`** en el teléfono y tócalo para instalar.
+1. Descarga **`CoinCalc-android-0.5.3.apk`** en el teléfono y tócalo para instalar.
 2. En la 1.ª instalación, concede **Instalar aplicaciones desconocidas** cuando Android lo solicite.
 
 ### 4. iOS (`.ipa` Sideload)
-1. Necesitas un ordenador, un cable, una cuenta de Apple (la gratuita sirve) y iOS 15 o posterior. Descarga **`CoinCalc-iOS-unsigned.ipa`** en el ordenador.
-2. Instala Sideloadly en Windows o Mac. En Windows, instala también iTunes e iCloud desde el sitio de Apple, no desde Microsoft Store. Conecta el iPhone o iPad, arrastra **`CoinCalc-iOS-unsigned.ipa`** a Sideloadly, introduce tu cuenta de Apple e inicia.
+1. Necesitas un ordenador, un cable, una cuenta de Apple (la gratuita sirve) y iOS 15 o posterior. Descarga **`CoinCalc-iOS-0.5.3.ipa`** en el ordenador.
+2. Instala Sideloadly en Windows o Mac. En Windows, instala también iTunes e iCloud desde el sitio de Apple, no desde Microsoft Store. Conecta el iPhone o iPad, arrastra **`CoinCalc-iOS-0.5.3.ipa`** a Sideloadly, introduce tu cuenta de Apple e inicia.
 3. En iOS 16 o posterior, ve a Ajustes → Privacidad y seguridad → Modo de desarrollador, al final de la lista, actívalo y reinicia el dispositivo.
 4. Ve a Ajustes → General → VPN y gestión de dispositivos, toca tu cuenta de Apple y luego Confiar. Después, abre CoinCalc.
 5. Con una cuenta gratuita, la app deja de abrirse a los 7 días y el límite es de 3 apps instaladas así. Para renovarla, repite el paso 2 con la misma cuenta, sin borrar la app. AltStore Classic y SideStore son alternativas que renuevan las apps en segundo plano.
@@ -110,7 +113,7 @@ El núcleo compartido en Rust expone la ABI C 1.2 versionada. Linux usa GTK y Py
 Ayuda oficial: [Sideloadly](https://sideloadly.io/) · [AltStore Classic](https://faq.altstore.io/) · [SideStore](https://docs.sidestore.io/)
 
 ### 5. macOS (`.dmg`)
-1. Requiere macOS 12 o posterior. Descarga y abre **`CoinCalc-macOS.dmg`**, y arrastra CoinCalc a la carpeta Aplicaciones.
+1. Requiere macOS 12 o posterior. Descarga y abre **`CoinCalc-macOS-0.5.3.dmg`**, y arrastra CoinCalc a la carpeta Aplicaciones.
 2. Abre CoinCalc. macOS muestra un aviso porque la app no tiene el certificado de pago de Apple. Cierra el aviso sin mover la app a la papelera.
 3. Ve a Ajustes del Sistema → Privacidad y seguridad, baja hasta Seguridad y haz clic en Abrir igualmente. El botón está disponible durante aproximadamente una hora. Confirma con tu contraseña. Solo hace falta la primera vez que abres cada versión.
 4. Si macOS dice que la app está dañada o el botón no aparece, vuelve a descargar el archivo desde la página de la versión. Si continúa, ejecuta en Terminal:
