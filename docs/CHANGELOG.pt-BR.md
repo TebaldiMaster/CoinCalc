@@ -46,6 +46,7 @@ e este projeto adere ao [Versionamento Semântico (SemVer)](https://semver.org/s
 - **Windows:** a área da carteira (fonte de cotação e tipo de transação) agora segue o visual do Linux e do Android.
 - **Linux (Flatpak):** o atalho na área de trabalho agora é criado de verdade. Para isso, o pacote pode acessar a pasta da área de trabalho.
 - **Android:** os valores não ficam mais em branco ao adicionar ou remover uma moeda.
+- **Android:** ao abrir o gráfico, a tela agora desce até ele, com o celular em pé ou deitado.
 - **Windows:** o app agora traz as bibliotecas do Visual C++ e os certificados raiz de que precisa. Em um Windows recém-instalado, ele não abria ou abria sem atualizar as tarifas dos cartões.
 - **Windows:** a barra de fontes e as caixinhas de moeda não ficam mais cortadas em janelas de largura média.
 - **Linux:** o app reconhece um atalho do CoinCalc na área de trabalho com qualquer grafia, como **COIN calc** ou **coin_calc**, e oculta o botão de criar atalho.
