@@ -8,7 +8,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import Gdk, GLib, Gtk, Pango
 
 from ..calculator import evaluate_expression, format_amount, is_math_expression
-from ..currencies import get_currency, is_crypto, search_currencies
+from ..currencies import currency_name, get_currency, is_crypto, search_currencies
 from ..i18n import tr
 from .theme import CHART_COLOR_PRESETS, set_tip
 
@@ -300,7 +300,7 @@ class CurrencyColumn(Gtk.Box):
             hbox.set_margin_bottom(6)
             hbox.set_margin_start(8)
             hbox.set_margin_end(8)
-            name = cur.name_pt if self.lang == "pt_BR" else cur.name_en
+            name = currency_name(cur, self.lang)
             lbl = Gtk.Label(label=f"{cur.flag}  {cur.code} — {name}", xalign=0.0)
             lbl.set_ellipsize(3)
             hbox.append(lbl)
@@ -385,7 +385,7 @@ class CurrencyColumn(Gtk.Box):
         self._chart_color_lbl.set_text(tr(self.lang, key))
 
     def _format_selector_label(self, cur) -> str:
-        name = cur.name_pt if self.lang == "pt_BR" else cur.name_en
+        name = currency_name(cur, self.lang)
         if self.display_mode == "code":
             return f"{cur.flag}  {cur.code}"
         if self.display_mode == "name":

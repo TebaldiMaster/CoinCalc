@@ -8,7 +8,7 @@ from xml.etree import ElementTree
 
 from coincalc import __version__, desktop_shortcut
 from coincalc.calculator import copied_formula, evaluate_expression, format_amount, is_math_expression
-from coincalc.currencies import CURRENCIES, fiat_after_crypto, first_free_crypto, fitting_unit, get_scale_factor, rate_text, search_currencies
+from coincalc.currencies import CURRENCIES, currency_name, fiat_after_crypto, first_free_crypto, fitting_unit, get_scale_factor, rate_text, search_currencies
 from coincalc.errors import (
     ERROR_CATALOG,
     AppErrorReport,
@@ -145,6 +145,12 @@ class TestCurrenciesAndI18n(unittest.TestCase):
         self.assertTrue(any(c.code == "GBP" for c in search_currencies("gbp")))
         self.assertTrue(any(c.code == "PEARL" for c in search_currencies("pearl", category="crypto")))
         self.assertFalse(any(c.code == "BTC" for c in search_currencies("btc", category="fiat")))
+        self.assertEqual([c.code for c in search_currencies("韓国")], ["KRW"])
+        usd = search_currencies("USD", category="fiat")[0]
+        self.assertEqual([currency_name(usd, lang) for lang in ("pt_BR", "en", "es", "de_DE", "fr", "ja")],
+                         ["Dólar Americano", "US Dollar", "Dólar estadounidense", "US-Dollar", "Dollar des États-Unis", "米ドル"])
+        for cur in (c for c in CURRENCIES if c.category == "fiat"):
+            self.assertNotEqual(currency_name(cur, "ja"), cur.name_en)
         self.assertAlmostEqual(get_scale_factor("BTC", "sat"), 1e-8)
         self.assertAlmostEqual(get_scale_factor("ETH", "Gwei"), 1e-9)
 
