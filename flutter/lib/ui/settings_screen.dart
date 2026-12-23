@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../services/calculator.dart';
 import '../services/catalog.dart';
 import '../services/changelog_utils.dart';
 import '../services/i18n.dart';
@@ -312,6 +313,15 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                           },
                         ),
                       ),
+                    _menu('copy_style', 'copy_style', copyStyles, s.copyStyle, (v) => s.copyStyle = v),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(MathEvaluator.copiedFormula('10+5', s.copyStyle, 'USD', null, 2),
+                            style: Theme.of(context).textTheme.bodySmall),
+                      ),
+                    ),
                     ExpansionTile(title: Text(tr(lang, 'prefs_quotes')), children: [
                       _menu('card_update', 'card_update', cardPreferences['update']!, s.rateUpdate, (v) => s.rateUpdate = v),
                       _count('quote_days', 'business_days_sub', s.quoteDays, 30, (v) => s.quoteDays = v),

@@ -2232,8 +2232,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   tooltip: tr(s.language, 'copy_formula'),
                   onPressed: () {
                     final raw = _controllers[idx].text.trim();
-                    final evalVal = MathEvaluator.evaluate(raw);
-                    final txt = evalVal != null ? '$raw = ${MathEvaluator.formatAmount(evalVal, s.decimals)}' : '$raw ${cur.code}';
+                    final txt = MathEvaluator.copiedFormula(raw, s.copyStyle, cur.code, s.columnScales['$idx'], s.decimals);
                     Clipboard.setData(ClipboardData(text: txt));
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(content: Text(tr(s.language, 'copied_formula_toast')), duration: const Duration(seconds: 1)),

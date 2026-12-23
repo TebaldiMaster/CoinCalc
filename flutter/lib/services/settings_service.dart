@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/currency.dart';
+import 'calculator.dart';
 
 class AppSettings {
   String language = 'pt_BR';
@@ -13,6 +14,7 @@ class AppSettings {
   bool autoContrast = true;
   String currencyDisplayMode = 'code_name'; // code | code_name | name
   String mobileInputMode = 'calculator'; // calculator | keyboard
+  String copyStyle = 'sides'; // pure | sides | terms
   String desktopCalcBehavior = 'manual'; // manual | auto
   int decimals = 2;
   String mode = 'simple'; // simple | advanced
@@ -75,6 +77,8 @@ class AppSettings {
     currencyDisplayMode = (disp == 'code' || disp == 'code_name' || disp == 'name') ? disp : 'code_name';
     final minp = prefs.getString('mobileInputMode') ?? 'calculator';
     mobileInputMode = (minp == 'calculator' || minp == 'keyboard') ? minp : 'calculator';
+    final style = prefs.getString('copyStyle') ?? 'sides';
+    copyStyle = copyStyles.contains(style) ? style : 'sides';
     final dcb = prefs.getString('desktopCalcBehavior') ?? 'manual';
     desktopCalcBehavior = (dcb == 'manual' || dcb == 'auto') ? dcb : 'manual';
     decimals = (prefs.getInt('decimals') ?? 2).clamp(2, 10);
@@ -159,6 +163,7 @@ class AppSettings {
     await prefs.setBool('autoContrast', autoContrast);
     await prefs.setString('currencyDisplayMode', currencyDisplayMode);
     await prefs.setString('mobileInputMode', mobileInputMode);
+    await prefs.setString('copyStyle', copyStyle);
     await prefs.setString('desktopCalcBehavior', desktopCalcBehavior);
     await prefs.setInt('decimals', decimals);
     await prefs.setString('mode', mode);

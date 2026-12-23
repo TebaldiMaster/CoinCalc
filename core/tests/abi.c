@@ -49,6 +49,7 @@ int main(void) {
     expect(CC_V1_EXPRESSION, "-5 % 2", "1");
     expect(CC_V1_EXPRESSION, "1e-8 + 2e-8", "0.00000003");
     expect(CC_V1_HISTORY_CHANGE, "5\n4.75", "-5");
+    expect(CC_V1_FORMULA, "10+5\nterms\nUSD\n2", "10 USD + 5 USD = 15 USD");
 
     expect(CC_V1_SCALED_CONVERSION, "0.1 + 0.2\n1.5\n1\n1\n2", "0.45");
     expect(CC_V1_SCALED_CONVERSION, "-2,5\n3e-3\n1000\n1\n2", "-7.50");
