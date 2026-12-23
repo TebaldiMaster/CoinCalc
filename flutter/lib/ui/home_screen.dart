@@ -25,6 +25,7 @@ import 'update_dialogs.dart';
 import '../services/payments.dart';
 import '../services/markets.dart';
 import 'custom_date_row.dart';
+import 'end_follower.dart';
 import 'help_tiles.dart';
 import 'markdown_dialog.dart';
 import 'settings_screen.dart';
@@ -41,6 +42,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final ScrollController _scrollCtrl = ScrollController();
+  late final EndFollower _chartFollower = EndFollower(_scrollCtrl);
   final List<TextEditingController> _controllers = [];
   final List<FocusNode> _focusNodes = [];
   Map<String, double> _rates = {};
@@ -76,6 +78,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     _wiseTimer?.cancel();
     _progressTimer?.cancel();
+    _chartFollower.stop();
     _scrollCtrl.dispose();
     for (final fn in _focusNodes) {
       fn.dispose();
@@ -298,17 +301,9 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _scrollToChartBottom() {
+  void _followChart() {
     if (!_isMobilePlatform) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollCtrl.hasClients) {
-        _scrollCtrl.animateTo(
-          _scrollCtrl.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 350),
-          curve: Curves.easeOut,
-        );
-      }
-    });
+    widget.settings.mode == 'advanced' ? _chartFollower.start() : _chartFollower.stop();
   }
 
   void _syncControllers() {
@@ -1607,7 +1602,7 @@ class _HomeScreenState extends State<HomeScreen> {
           s.save();
           setState(() {});
           _refreshHistory();
-          if (s.mode == 'advanced') _scrollToChartBottom();
+          _followChart();
         },
         const SingleActivator(LogicalKeyboardKey.keyH, control: true): _showHelpPopup,
         const SingleActivator(LogicalKeyboardKey.comma, control: true): _openSettings,
@@ -1722,7 +1717,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   s.save();
                   setState(() {});
                   _refreshHistory();
-                  if (s.mode == 'advanced') _scrollToChartBottom();
+                  _followChart();
                 },
               ),
               IconButton(
@@ -1753,64 +1748,67 @@ class _HomeScreenState extends State<HomeScreen> {
                 final isLandscapePairs = !isWide &&
                     MediaQuery.orientationOf(ctx) == Orientation.landscape &&
                     constraints.maxWidth >= 460;
-                return SingleChildScrollView(
-                  controller: _scrollCtrl,
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      isWide
-                          ? _buildWideColumns()
-                          : (isLandscapePairs
-                              ? _buildMobilePairedColumns(inlineKeypad: _isMobilePlatform && s.mobileInputMode == 'calculator')
-                              : _buildMobileColumns(inlineKeypad: _isMobilePlatform && s.mobileInputMode == 'calculator')),
-                      if (s.keypadVisible && !(!isWide && _isMobilePlatform && s.mobileInputMode == 'calculator'))
-                        GestureDetector(onTap: () {}, child: _buildKeypad()),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          if (_loading)
-                            const Padding(
-                              padding: EdgeInsets.only(right: 8),
-                              child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                return NotificationListener<Notification>(
+                  onNotification: _chartFollower.onNotification,
+                  child: SingleChildScrollView(
+                    controller: _scrollCtrl,
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        isWide
+                            ? _buildWideColumns()
+                            : (isLandscapePairs
+                                ? _buildMobilePairedColumns(inlineKeypad: _isMobilePlatform && s.mobileInputMode == 'calculator')
+                                : _buildMobileColumns(inlineKeypad: _isMobilePlatform && s.mobileInputMode == 'calculator')),
+                        if (s.keypadVisible && !(!isWide && _isMobilePlatform && s.mobileInputMode == 'calculator'))
+                          GestureDetector(onTap: () {}, child: _buildKeypad()),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            if (_loading)
+                              const Padding(
+                                padding: EdgeInsets.only(right: 8),
+                                child: SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                              ),
+                            Expanded(
+                              child: Text(
+                                _loading
+                                    ? tr(lang, 'updating')
+                                    : (_updatedAt.isNotEmpty
+                                        ? '${tr(lang, 'last_update')} ${formatAppDateTime(_updatedAt, lang, s.dateFormat, s.timeFormat)}'
+                                        : ''),
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
                             ),
-                          Expanded(
-                            child: Text(
-                              _loading
-                                  ? tr(lang, 'updating')
-                                  : (_updatedAt.isNotEmpty
-                                      ? '${tr(lang, 'last_update')} ${formatAppDateTime(_updatedAt, lang, s.dateFormat, s.timeFormat)}'
-                                      : ''),
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                          if (_offline)
-                            Chip(
-                              label: Text(tr(lang, 'offline_cache')),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                          if (_failures.isNotEmpty)
-                            TextButton(onPressed: _showFailures, child: Text(tr(lang, 'failure_details')))
-                          else if (_lastError != null)
-                            TextButton(
-                              onPressed: _showErrorDialog,
-                              child: Text('${tr(lang, 'report_error')} (${_lastError!.code})'),
-                            ),
-                        ],
-                      ),
-                      if (s.mode == 'advanced')
-                        _buildChartCard(
-                          getProvider(
-                            _chartSourceOverride ??
-                                effectiveChartSource(
-                                  (s.currencies.length >= 2 && (isCrypto(s.currencies[0]) || isCrypto(s.currencies[1])))
-                                      ? s.cryptoSource
-                                      : s.source,
-                                  s.currencies.length >= 2 && (isCrypto(s.currencies[0]) || isCrypto(s.currencies[1])),
-                                ),
-                          ),
+                            if (_offline)
+                              Chip(
+                                label: Text(tr(lang, 'offline_cache')),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            if (_failures.isNotEmpty)
+                              TextButton(onPressed: _showFailures, child: Text(tr(lang, 'failure_details')))
+                            else if (_lastError != null)
+                              TextButton(
+                                onPressed: _showErrorDialog,
+                                child: Text('${tr(lang, 'report_error')} (${_lastError!.code})'),
+                              ),
+                          ],
                         ),
-                    ],
+                        if (s.mode == 'advanced')
+                          _buildChartCard(
+                            getProvider(
+                              _chartSourceOverride ??
+                                  effectiveChartSource(
+                                    (s.currencies.length >= 2 && (isCrypto(s.currencies[0]) || isCrypto(s.currencies[1])))
+                                        ? s.cryptoSource
+                                        : s.source,
+                                    s.currencies.length >= 2 && (isCrypto(s.currencies[0]) || isCrypto(s.currencies[1])),
+                                  ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 );
               },
