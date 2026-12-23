@@ -36,7 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Android, iOS and macOS:** **Update automatically** is dimmed until the app is in the official stores. Checking for updates still works, manually and on start.
 - **Payment and Wise help:** each cost now shows the amount it applies to, and the help adds up the parts to the total. Taxes show their source, the date they took effect and when they were checked. Where CoinCalc adds a tax to the Wise fee, the fee and the tax appear separately.
 - **Pay:** the line below the amount now shows only the parts of the total, each with an abbreviation, such as **FX**, **FEE** and **IOF**. Their meaning, the rate, its source, its date and the notices are in the **?** of the currency.
-- **Small crypto amounts:** when the amount is below the decimal places you chose, the unit changes to the smallest one, such as **sat** for Bitcoin. It goes back to your unit when the amount fits.
+- **Small crypto amounts:** when the amount is below the decimal places you chose, the unit changes to the smallest one, such as **sat** for Bitcoin. It goes back to your unit when the amount fits. You can turn this off in the app behavior settings.
 - **Windows, macOS and iOS:** the currencies have their flags on Windows, and the currency cards look like the ones on Linux and Android.
 - **Windows:** the wallet area (quote source and transaction type) now looks like the one on Linux and Android.
 - **Linux (Flatpak):** the desktop shortcut is now really created. The package can access the desktop folder for this.

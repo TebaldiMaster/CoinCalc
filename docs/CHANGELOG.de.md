@@ -38,7 +38,7 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - **Android, iOS und macOS:** **Automatisch aktualisieren** ist ausgegraut, bis die App in den offiziellen Stores ist. Die Suche nach Updates funktioniert weiterhin, manuell und beim Start.
 - **Hilfe unter „Zahlen“ und zu Wise:** Jede Kostenposition zeigt jetzt den Betrag, auf den sie sich bezieht, und die Hilfe addiert die Teile bis zur Summe. Steuern zeigen Quelle, Gültigkeitsbeginn und Prüfdatum. Wenn CoinCalc eine Steuer auf die Wise-Gebühr addiert, erscheinen Gebühr und Steuer getrennt.
 - **Zahlen:** Die Zeile unter dem Betrag zeigt jetzt nur die Teile der Summe, jeweils mit einem Kürzel wie **KUR**, **AUF** und **IOF**. Ihre Bedeutung, Kurs, Quelle, Datum und Hinweise stehen im **?** der Währung.
-- **Kleine Kryptobeträge:** Liegt der Betrag unter den gewählten Nachkommastellen, wechselt die Einheit zur kleinsten, bei Bitcoin zum Beispiel **sat**. Sobald der Betrag passt, kehrt Ihre Einheit zurück.
+- **Kleine Kryptobeträge:** Liegt der Betrag unter den gewählten Nachkommastellen, wechselt die Einheit zur kleinsten, bei Bitcoin zum Beispiel **sat**. Sobald der Betrag passt, kehrt Ihre Einheit zurück. In den Einstellungen zum App-Verhalten lässt sich das abschalten.
 - **Windows, macOS und iOS:** Die Währungen haben unter Windows Flaggen, und die Währungskarten sehen wie unter Linux und Android aus.
 - **Windows:** Der Wallet-Bereich (Kursquelle und Transaktionsart) sieht jetzt wie unter Linux und Android aus.
 - **Linux (Flatpak):** Die Desktop-Verknüpfung wird jetzt wirklich erstellt. Dafür kann das Paket auf den Desktop-Ordner zugreifen.
