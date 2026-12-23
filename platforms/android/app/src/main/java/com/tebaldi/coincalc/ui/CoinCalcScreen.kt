@@ -1069,8 +1069,7 @@ fun CoinCalcScreen() {
                                     else -> ""
                                 }
                                 if (summary.isNotEmpty()) {
-                                    val rateText = if (result == "—") "" else quote?.rateText(lang, ::dateText).orEmpty()
-                                    CostSummary("$summary\n$rateText".trim(), "${tr(lang, "card_costs")} · $code",
+                                    CostSummary(if (result == "—" || quote == null) summary else quote.legend(summary), "${tr(lang, "card_costs")} · $code",
                                         quote?.breakdown(lang, ::dateText, summary).orEmpty())
                                 }
                                 if (quote?.unofficial == true) {

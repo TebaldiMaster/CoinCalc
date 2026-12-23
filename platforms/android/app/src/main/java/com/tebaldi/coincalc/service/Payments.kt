@@ -194,21 +194,24 @@ class CardQuote(
         )
     } + rows("age").filter { it[0] != "0" }.map { "${tr(lang, "card_lag")} · ${it[0]}" }
 
-    /** The quote in use and the notices about the costs. */
-    fun rateText(lang: String, date: (String) -> String) = (rates(lang, date) + validity(lang, date)).joinToString("\n")
+    /** How the known parts add up. Null when there is only one. */
+    private val sum: String? get() {
+        val (total, code) = rows("total").first()
+        val parts = (listOf(rows("converted").first()[0]) + rows("markup").map { it[2] } + rows("tax").map { it[3] }).filter { it.isNotEmpty() }
+        if (total.isEmpty() || parts.size < 2 || rows("markup").first()[0] == "none") return null
+        // Each part is rounded on its own, so the sum can differ from the total in the last place.
+        val sign = if (parts.sumOf(::BigDecimal).compareTo(BigDecimal(total)) == 0) "=" else "≈"
+        return "${parts.joinToString(" + ", transform = ::money)} $sign ${money(total)} $code"
+    }
+
+    /** The line below the amount: the sum, or [total] when there is no sum or a part is unknown. */
+    fun legend(total: String) = sum?.takeIf { !partial } ?: total
 
     /** Each known cost and benefit, and how they add up. The unknown ones are in the notices. */
     private fun costs(lang: String): List<String> {
         val code = rows("total").first()[1]
         val unknownMarkup = rows("missing").any { it[0] == "markup" }
         val converted = rows("converted").first()[0]
-        val total = rows("total").first()[0]
-        val parts = (listOf(converted) + rows("markup").map { it[2] } + rows("tax").map { it[3] }).filter { it.isNotEmpty() }
-        val sum = if (total.isEmpty() || parts.size < 2 || rows("markup").first()[0] == "none") null else {
-            // Each part is rounded on its own, so the sum can differ from the total in the last place.
-            val sign = if (parts.sumOf(::BigDecimal).compareTo(BigDecimal(total)) == 0) "=" else "≈"
-            "${tr(lang, "cost_calculation")} · ${parts.joinToString(" + ", transform = ::money)} $sign ${money(total)} $code"
-        }
         fun line(label: String, percent: String, amount: String, origin: String, base: String, baseAmount: String, exempt: Boolean = false): String {
             val value = "$percent% ${tr(lang, "cost_on_$base")}" + (if (baseAmount.isEmpty()) "" else " (${money(baseAmount)} $code)") +
                 if (exempt) " (${tr(lang, "cost_exempt")})" else ""
@@ -225,7 +228,7 @@ class CardQuote(
         } + rows("tax").filter { it[1].isNotEmpty() }.map {
             val (tax, percent, base, amount, origin) = it
             line(taxes[tax]?.name ?: tr(lang, "cost_tax_local"), percent, amount, origin, base, it[6], origin == "catalog" && percent.toDouble() == 0.0)
-        } + listOfNotNull(sum) + rows("benefit").filter { it[2].isNotEmpty() }.map { "${tr(lang, "cost_${it[0]}")} · ${money(it[2])} $code" } +
+        } + listOfNotNull(sum?.let { "${tr(lang, "cost_calculation")} · $it" }) + rows("benefit").filter { it[2].isNotEmpty() }.map { "${tr(lang, "cost_${it[0]}")} · ${money(it[2])} $code" } +
             rows("net").filter { it[0].isNotEmpty() }.map { "${tr(lang, "cost_net")} · ${money(it[0])} $code" }
     }
 
