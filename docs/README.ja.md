@@ -27,7 +27,7 @@
 > OS の仕様により実装不可能な制限事項は [`WARNINGS.md`](../WARNINGS.md) に記録しています:
 - **Android (`.apk`):** Google Play 以外ではシステムの確認画面なしでのサイレント APK 更新が制限されます。初回更新時は不明なアプリのインストール許可画面へ案内し、`.apk` インストーラを直接起動します。
 - **iOS (`.ipa` Sideload):** iOS サンドボックス制限により直接インストールできないため、`AltStore` / `SideStore` / `Sideloadly` のガイド（無料アカウントは7日ごとに再署名）を表示します。
-- **macOS (`.dmg`)・Windows ポータブル (`.zip`):** サイレント置換の代わりに GitHub Releases を開きます。
+- **macOS (`.dmg`)・Windows ポータブル (`.zip`):** サイレント置換の代わりに GitHub Releases を開きます。macOS での初回起動時は、**システム設定 → プライバシーとセキュリティ → このまま開く** でアプリを許可します。
 
 ## 配布チャンネル
 
@@ -41,7 +41,7 @@
 | macOS | [v0.4.3.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.4.3.2) | [macos-v0.5.2.1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/macos-v0.5.2.1) |
 | iOS | [ios-v0.4.4](https://github.com/TebaldiMaster/CoinCalc/releases/tag/ios-v0.4.4) | [v0.5.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.5.2) |
 
-表には過去のパッケージも含まれています。macOSとiOS向けv0.5.2.1の正式配布は準備中です。v0.5.2.1のインストール手順とSHA-256チェックサムは、各リリースページをご覧ください。
+表には過去のパッケージも含まれています。macOSとiOS向けのパッケージは、有料のApple開発者署名なしの `.dmg` と `.ipa` で配布しています。v0.5.2.1のインストール手順とSHA-256チェックサムは、各リリースページをご覧ください。
 
 共有Rustコアはバージョン管理されたC ABI 1.2を提供します。LinuxはGTKとPython、AndroidはJetpack ComposeとKotlin、Windows、macOS、iOSはFlutterとDartを使用します。v0.5.3は開発中で、両替モードと支払いモード、カード手数料カタログを追加します。[プライバシーポリシー](privacy.ja.md)。 [開発ブランチとリポジトリ構成](../docs/repository-layout.md).
 
@@ -70,8 +70,8 @@
 | **Linux** | Zorin OS 18+ / Ubuntu / Debian / Fedora / Arch (X11 / Wayland) | `x86_64` / `arm64` | `.deb`・`.flatpak`・`.tar.gz`・ソース (`platforms/linux/coincalc/` — **GTK 4 + Libadwaita**・Cairo・統一アイコン) | `.flatpak`: GNOME Platform 47 同梱；`.deb`/ソース: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo`・OWASP (`0o600`, AST/`#RRGGBB`) | 約25 MB・完全オフラインキャッシュ (`rates_cache.json`) |
 | **Windows** | Windows 10 / 11 (64ビット) | `x86_64` | インストーラー (`-setup.exe`)・ポータブル (`.zip`)（**Zorin GTK 4** / **Material You Flutter `flutter/`**・統一アイコン） | 不要（GTK 4/Cairo または Flutter 同梱・管理者権限不要・OWASP HTTPS 保護） | 約30 MB (Flutter) 〜 約65 MB (GTK 4)・オフライン対応 |
 | **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | 署名済み `.apk`（`platforms/android/` — **Kotlin + Jetpack Compose Glassmorphism**・`Canvas` チャート・統一アイコン） | 不要（テレメトリー・Google Play サービス不要；最小権限；R8、`allowBackup=false`） | 約10 MB・ローカルオフラインキャッシュ |
-| **iOS** | iOS 12+ (iPhone & iPad) | 64ビット (`arm64`) | 未署名 `.ipa` **サイドロード**（`flutter/` — **Flutter Material 3**・統一アイコン） | **AltStore**・**SideStore**・**Sideloadly**（無料 Apple ID は7日ごと再署名；`ITSAppUsesNonExemptEncryption = false`） | 約20 MB・ローカルオフラインキャッシュ |
-| **macOS** | macOS (Apple Silicon & Intel) | `arm64` (M1–M4) & `x86_64` | アドホック署名 `.dmg`（`flutter/` — **Flutter Material 3**・統一アイコン） | 不要（Flutter 同梱・初回起動時は Gatekeeper 許可が必要） | 約45 MB・ローカルオフラインキャッシュ |
+| **iOS** | iOS 15+ (iPhone & iPad) | 64ビット (`arm64`) | 未署名 `.ipa` **サイドロード**（`flutter/` — **Flutter Material 3**・統一アイコン） | **AltStore**・**SideStore**・**Sideloadly**（無料 Apple ID は7日ごと再署名；`ITSAppUsesNonExemptEncryption = false`） | 約20 MB・ローカルオフラインキャッシュ |
+| **macOS** | macOS 12+ (Apple Silicon & Intel) | `arm64` (M1–M4) & `x86_64` | アドホック署名 `.dmg`（`flutter/` — **Flutter Material 3**・統一アイコン） | 不要（Flutter 同梱・初回起動時は「プライバシーとセキュリティ」での許可が必要） | 約45 MB・ローカルオフラインキャッシュ |
 
 ## 各プラットフォームのインストール方法
 
@@ -101,12 +101,24 @@
 2. 初回のみ **設定** から「不明なアプリのインストール」を許可してください。
 
 ### 4. iOS (`CoinCalc-iOS-unsigned.ipa` サイドロード)
-1. **`CoinCalc-iOS-unsigned.ipa`** を **AltStore**・**SideStore**・**Sideloadly** で Apple ID を用いて転送します。
-2. **設定 → 一般 → VPNとデバイス管理** で開発元を信頼してください（無料アカウントは7日ごとの更新が必要です）。
+1. パソコン、ケーブル、Apple アカウント（無料で可）、iOS 15 以降が必要です。パソコンに **`CoinCalc-iOS-unsigned.ipa`** をダウンロードします。
+2. Windows または Mac に Sideloadly をインストールします。Windows では、Microsoft Store 版ではなく Apple のサイトから iTunes と iCloud もインストールします。iPhone または iPad を接続し、**`CoinCalc-iOS-unsigned.ipa`** を Sideloadly にドラッグして Apple アカウントを入力し、開始します。
+3. iOS 16 以降では、「設定 → プライバシーとセキュリティ」の一番下にある「デベロッパモード」をオンにし、デバイスを再起動します。
+4. 「設定 → 一般 → VPNとデバイス管理」で自分の Apple アカウントをタップし、「信頼」を選びます。その後、CoinCalc を開きます。
+5. 無料アカウントでは、7 日後にアプリが開けなくなります。この方法で入れられるアプリは 3 個までです。更新するには、アプリを削除せずに同じアカウントで手順 2 を繰り返します。AltStore Classic と SideStore は、バックグラウンドでアプリを更新できる代替手段です。
+
+公式ヘルプ：[Sideloadly](https://sideloadly.io/) · [AltStore Classic](https://faq.altstore.io/) · [SideStore](https://docs.sidestore.io/)
 
 ### 5. macOS (`.dmg`)
-1. **`CoinCalc-macOS.dmg`** を開き、**CoinCalc** を **アプリケーション** フォルダへドラッグします。
-2. 初回起動時に Gatekeeper でブロックされた場合は、右クリック → **開く**、またはターミナルで `xattr -cr /Applications/coincalc.app` を実行してください。
+1. macOS 12 以降が必要です。**`CoinCalc-macOS.dmg`** をダウンロードして開き、CoinCalc を「アプリケーション」フォルダへドラッグします。
+2. CoinCalc を開きます。有料の Apple 証明書がないため、macOS が警告を表示します。アプリをゴミ箱に入れずに警告を閉じます。
+3. 「システム設定 → プライバシーとセキュリティ」の「セキュリティ」までスクロールし、「このまま開く」をクリックします。ボタンは約 1 時間表示されます。パスワードを入力して確認します。この操作は、各バージョンを初めて開くときだけ必要です。
+4. アプリが壊れていると表示される場合やボタンが表示されない場合は、リリースページからファイルをもう一度ダウンロードします。それでも解決しない場合は、ターミナルで次を実行します。
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/coincalc.app
+   ```
+
+公式ヘルプ：[Apple](https://support.apple.com/102445)
 
 ## キーボードショートカット
 

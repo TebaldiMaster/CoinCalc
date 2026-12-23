@@ -27,7 +27,7 @@
 > Non-implementable operating-system restrictions tracked in [`WARNINGS.md`](WARNINGS.md):
 - **Android (`.apk`):** Outside Google Play, Android blocks silent background `.apk` replacement without system package-installer confirmation. CoinCalc guides unknown-sources permission on the first update and launches the `.apk` installer directly.
 - **iOS (`.ipa` Sideload):** Apple's sandbox prohibits programmatic `.ipa` installation outside the App Store. CoinCalc opens a step-by-step sideload tutorial (`AltStore` / `SideStore` / `Sideloadly`, with 7-day re-signing for free Apple IDs) pointing to GitHub Releases.
-- **macOS (`.dmg`) & Portable Windows (`.zip`):** Opens GitHub Releases for manual download rather than silent background replacement (`flatpak update` on Linux Flatpak). Bypass Gatekeeper on first macOS launch via Right-click → **Open** (`xattr -cr /Applications/coincalc.app`).
+- **macOS (`.dmg`) & Portable Windows (`.zip`):** Opens GitHub Releases for manual download rather than silent background replacement (`flatpak update` on Linux Flatpak). On first macOS launch, allow the app in **System Settings → Privacy & Security → Open Anyway**.
 
 ## Release channels
 
@@ -41,7 +41,7 @@ Stable releases are recommended for everyday use. Experimental builds are marked
 | macOS | [v0.4.3.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.4.3.2) | [macos-v0.5.2.1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/macos-v0.5.2.1) |
 | iOS | [ios-v0.4.4](https://github.com/TebaldiMaster/CoinCalc/releases/tag/ios-v0.4.4) | [v0.5.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.5.2) |
 
-The table includes historical packages. Official distribution of v0.5.2.1 for macOS and iOS is pending. For v0.5.2.1, use the installation instructions and SHA-256 checksums on the linked release pages.
+The table includes historical packages. macOS and iOS packages are distributed as `.dmg` and `.ipa` without a paid Apple developer signature. For v0.5.2.1, use the installation instructions and SHA-256 checksums on the linked release pages.
 
 The shared Rust core exposes versioned C ABI 1.2. Linux uses GTK and Python, Android uses Jetpack Compose and Kotlin, and Windows, macOS and iOS use Flutter and Dart. Version 0.5.3 is in development and adds the Exchange and Pay modes with a card tariff catalog. [Privacy policy](docs/privacy.md). [Development branches and repository layout](docs/repository-layout.md).
 
@@ -83,8 +83,8 @@ The shared Rust core exposes versioned C ABI 1.2. Linux uses GTK and Python, And
 | **Linux** | Zorin OS 18+, Ubuntu, Debian, Fedora, Arch (X11 / Wayland) | `x86_64` / `arm64` | `.deb`, `.flatpak`, portable `.tar.gz`, source (`platforms/linux/coincalc/` — **Native GTK 4 + Libadwaita**, Cairo charts, unified icon) | `.flatpak`: GNOME Platform 47 runtime included; `.deb`/source: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo` · OWASP hardening (`0o600` logs, `#RRGGBB` / AST guards) | ~25 MB · Full offline rate cache (`rates_cache.json`) |
 | **Windows** | Windows 10 / 11 (64-bit) | `x86_64` | Installer (`-setup.exe`) & Portable (`.zip`) in **Zorin OS Layout (GTK 4)** or **Material You (Flutter `flutter/`)**, unified icon | None (GTK 4/Cairo or Flutter engine bundled; per-user install, no admin password; OWASP HTTPS/guards) | ~30 MB (Flutter) to ~65 MB (GTK 4) · Offline cache |
 | **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | Signed `.apk` (`platforms/android/` — **Kotlin + Jetpack Compose Glassmorphism**, interactive Canvas charts, unified icon) | None (zero telemetry & zero Google Play Services; minimal permissions: Internet + package install on updates; R8, `allowBackup=false`) | ~10 MB · Local offline cache |
-| **iOS** | iOS 12+ (iPhone & iPad) | 64-bit (`arm64`) | Unsigned `.ipa` via **Sideload** (`flutter/` — **Flutter Material 3**, unified icon) | **AltStore**, **SideStore**, or **Sideloadly** (free Apple ID, 7-day renewal; `ITSAppUsesNonExemptEncryption = false`) | ~20 MB · Local offline cache |
-| **macOS** | macOS (Apple Silicon & Intel) | `arm64` (M1–M4) & `x86_64` | Ad-hoc signed `.dmg` (`flutter/` — **Flutter Material 3**, unified icon) | None (Flutter engine bundled; bypass Gatekeeper on first launch) | ~45 MB · Local offline cache |
+| **iOS** | iOS 15+ (iPhone & iPad) | 64-bit (`arm64`) | Unsigned `.ipa` via **Sideload** (`flutter/` — **Flutter Material 3**, unified icon) | **AltStore**, **SideStore**, or **Sideloadly** (free Apple ID, 7-day renewal; `ITSAppUsesNonExemptEncryption = false`) | ~20 MB · Local offline cache |
+| **macOS** | macOS 12+ (Apple Silicon & Intel) | `arm64` (M1–M4) & `x86_64` | Ad-hoc signed `.dmg` (`flutter/` — **Flutter Material 3**, unified icon) | None (Flutter engine bundled; allow in Privacy & Security on first launch) | ~45 MB · Local offline cache |
 
 ## Installation
 
@@ -154,16 +154,25 @@ The shared Rust core exposes versioned C ABI 1.2. Linux uses GTK and Python, And
 
 ### 4. iOS (`CoinCalc-iOS-unsigned.ipa` Sideload)
 
-1. Download **`CoinCalc-iOS-unsigned.ipa`** and sideload it using **AltStore**, **SideStore**, or **Sideloadly** with your Apple ID.
-2. On first launch, go to **Settings → General → VPN & Device Management → Trust** for your developer profile. *(Free Apple IDs require refreshing the signature every 7 days via AltStore/SideStore.)*
+1. You need a computer, a cable, an Apple Account (a free one works), and iOS 15 or later. Download **`CoinCalc-iOS-unsigned.ipa`** on the computer.
+2. Install Sideloadly on Windows or Mac. On Windows, also install iTunes and iCloud from Apple’s website, not from the Microsoft Store. Connect the iPhone or iPad, drag **`CoinCalc-iOS-unsigned.ipa`** into Sideloadly, enter your Apple Account, and start.
+3. On iOS 16 or later, go to Settings → Privacy & Security → Developer Mode, at the bottom of the list, turn it on, and restart the device.
+4. Go to Settings → General → VPN & Device Management, tap your Apple Account, then Trust. Now open CoinCalc.
+5. With a free account, the app stops opening after 7 days, and you can have up to 3 apps installed this way. To renew, repeat step 2 with the same account, without deleting the app. AltStore Classic and SideStore are alternatives that renew apps in the background.
+
+Official help: [Sideloadly](https://sideloadly.io/) · [AltStore Classic](https://faq.altstore.io/) · [SideStore](https://docs.sidestore.io/)
 
 ### 5. macOS (`CoinCalc-macOS.dmg`)
 
-1. Download **`CoinCalc-macOS.dmg`**, open it, and drag **CoinCalc** into **Applications**.
-2. If macOS Gatekeeper blocks the first launch because the build is ad-hoc signed, Right-click → **Open** (or run in Terminal):
+1. Requires macOS 12 or later. Download and open **`CoinCalc-macOS.dmg`**, then drag CoinCalc into Applications.
+2. Open CoinCalc. macOS shows a warning because the app does not have the paid Apple certificate. Close the warning without moving the app to the Trash.
+3. Go to System Settings → Privacy & Security, scroll to Security, and click Open Anyway. The button is available for about an hour. Confirm with your password. This is only needed the first time you open each version.
+4. If macOS says the app is damaged or the button does not appear, download the file again from the release page. If it still happens, run in Terminal:
    ```bash
-   xattr -cr /Applications/coincalc.app
+   xattr -dr com.apple.quarantine /Applications/coincalc.app
    ```
+
+Official help: [Apple](https://support.apple.com/102445)
 
 ## Keyboard Shortcuts
 

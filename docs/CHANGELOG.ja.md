@@ -12,7 +12,7 @@
 > OS の仕様により実装不可能な制限事項は `WARNINGS.md` に記録しています:
 - **Android (`.apk`):** Google Play 以外ではシステムの確認画面なしでのサイレント APK 更新が制限されます。初回更新時は不明なアプリのインストール許可画面へ案内し、`.apk` インストーラを直接起動します。
 - **iOS (`.ipa` Sideload):** iOS サンドボックス制限によりアプリ内から直接 `.ipa` をインストールできないため、`AltStore` / `SideStore` / `Sideloadly` を使う手順（無料アカウントは7日ごとに再署名）と GitHub Releases を案内します。
-- **macOS (`.dmg`)・Windows ポータブル (`.zip`):** サイレント置換（Linux Flatpak の `flatpak update`）の代わりに GitHub Releases を開きます。macOS 初回起動でブロックされた場合は右クリック → **開く**（`xattr -cr /Applications/coincalc.app`）を実行してください。
+- **macOS (`.dmg`)・Windows ポータブル (`.zip`):** サイレント置換（Linux Flatpak の `flatpak update`）の代わりに GitHub Releases を開きます。macOS での初回起動時は、**システム設定 → プライバシーとセキュリティ → このまま開く** でアプリを許可します。
 
 ## [0.5.3] - 未リリース
 
