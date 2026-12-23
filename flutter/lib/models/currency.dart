@@ -87,6 +87,14 @@ CurrencyInfo getCurrency(String code) {
 
 bool isCrypto(String code) => getCurrency(code).category == 'crypto';
 
+/// USD when no other column uses it, otherwise a random free currency, among the quoted ones when possible.
+String fiatAfterCrypto(Iterable<String> others, Iterable<String> rates) {
+  if (!others.contains('USD')) return 'USD';
+  final free = [for (final c in kCurrencies) if (c.category == 'fiat' && !others.contains(c.code)) c.code];
+  final quoted = free.where(rates.contains).toList();
+  return ((quoted.isEmpty ? free : quoted)..shuffle()).first;
+}
+
 double getScaleFactor(String code, String? scaleName) {
   final cur = getCurrency(code);
   if (cur.scales.isEmpty || scaleName == null) return 1.0;
