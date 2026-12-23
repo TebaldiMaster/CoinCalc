@@ -1167,6 +1167,7 @@
           if (!asset) continue;
           matched = true;
           link.href = asset.browser_download_url;
+          link.hidden = false;
           downloadReleaseOrder.set(link, order);
           link.title = release.version;
           const size = link.querySelector('[data-size-asset]');
