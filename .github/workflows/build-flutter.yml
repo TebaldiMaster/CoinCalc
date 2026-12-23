@@ -41,6 +41,10 @@ jobs:
         run: |
           $version = $env:GITHUB_REF_NAME.Split('/')[-1].TrimStart('v')
           $bundle = 'build/windows/x64/runner/Release'
+          # The runner has these libraries installed, so opening the app does not show that they are missing.
+          foreach ($file in @('msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll')) {
+            if (-not (Test-Path (Join-Path $bundle $file))) { throw "Missing $file in $bundle" }
+          }
           New-Item -ItemType Directory -Force ../review | Out-Null
           $zip = (Join-Path (Resolve-Path ../review).Path "CoinCalc-Windows-$version-x64.zip")
           $installer = (Join-Path (Resolve-Path ../review).Path "CoinCalc-Windows-$version-x64-setup.exe")

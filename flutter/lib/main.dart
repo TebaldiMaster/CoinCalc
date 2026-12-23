@@ -1,13 +1,20 @@
+import 'dart:io';
 import 'dart:ui';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'services/catalog.dart';
 import 'services/logger.dart';
 import 'services/payments.dart';
+import 'services/root_certificates.dart';
 import 'services/settings_service.dart';
 import 'ui/home_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!kIsWeb && Platform.isWindows) {
+    HttpOverrides.global = RootCertificates((await rootBundle.load('assets/roots.pem')).buffer.asUint8List());
+  }
   final settings = AppSettings();
   await settings.load();
   await catalog.load();

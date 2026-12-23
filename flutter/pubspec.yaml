@@ -26,6 +26,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/LICENSE
+    - assets/roots.pem
     - assets/catalog/
     - assets/catalog/currencies/
     - assets/catalog/rates/
