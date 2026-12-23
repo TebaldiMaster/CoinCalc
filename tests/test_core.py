@@ -8,7 +8,7 @@ from xml.etree import ElementTree
 
 from coincalc import __version__, desktop_shortcut
 from coincalc.calculator import copied_formula, evaluate_expression, format_amount, is_math_expression
-from coincalc.currencies import CURRENCIES, fiat_after_crypto, first_free_crypto, get_scale_factor, search_currencies
+from coincalc.currencies import CURRENCIES, fiat_after_crypto, first_free_crypto, fitting_unit, get_scale_factor, rate_text, search_currencies
 from coincalc.errors import (
     ERROR_CATALOG,
     AppErrorReport,
@@ -147,6 +147,16 @@ class TestCurrenciesAndI18n(unittest.TestCase):
         self.assertFalse(any(c.code == "BTC" for c in search_currencies("btc", category="fiat")))
         self.assertAlmostEqual(get_scale_factor("BTC", "sat"), 1e-8)
         self.assertAlmostEqual(get_scale_factor("ETH", "Gwei"), 1e-9)
+
+    def test_small_crypto_amounts_use_the_smallest_unit(self):
+        for code, unit, amount, decimals, want in [
+            ("BTC", "BTC", 0.00211, 2, "sat"), ("BTC", "BTC", 0.00211, 3, "BTC"), ("BTC", None, 0.01, 2, "BTC"),
+            ("BTC", "mBTC", 0.00211, 2, "mBTC"), ("BTC", "mBTC", 0.000001, 2, "sat"), ("BTC", "sat", 1e-12, 2, "sat"),
+            ("BTC", "BTC", 0, 2, "BTC"), ("ETH", "sat", 0.0001, 2, "Gwei"), ("XRP", None, 0.0001, 2, None),
+        ]:
+            self.assertEqual(fitting_unit(code, unit, amount, decimals), want, (code, unit, amount, decimals))
+        self.assertEqual(rate_text(0.0000211, "BTC", 2), "2110.00 sat")
+        self.assertEqual(rate_text(0.18, "USD", 2), "0.18 USD")
 
     def test_first_free_crypto_never_repeats(self) -> None:
         self.assertEqual(first_free_crypto({"USD"}), "BTC")

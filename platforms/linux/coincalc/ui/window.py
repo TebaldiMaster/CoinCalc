@@ -13,7 +13,7 @@ from .. import APP_NAME, __version__
 from ..calculator import copied_formula, evaluate_expression, format_amount
 from ..native_core import run as run_core
 from ..changelog_utils import extract_version_diff_markdown, split_update_preview_and_full
-from ..currencies import CURRENCIES, fiat_after_crypto, first_free_crypto, get_currency, get_scale_factor, is_crypto
+from ..currencies import CURRENCIES, fiat_after_crypto, first_free_crypto, fitting_unit, get_currency, get_scale_factor, is_crypto, rate_text
 from ..desktop_shortcut import create_desktop_shortcut, desktop_shortcut_exists
 from ..errors import (
     ERROR_CODES,
@@ -858,8 +858,24 @@ class CoinCalcWindow(Adw.ApplicationWindow):
 
     def _on_col_scale_changed(self, idx: int, scale_name: str) -> None:
         self.settings.column_scales[str(idx)] = scale_name
+        self.settings.chosen_units.pop(self._columns[idx].code, None)
         self.settings.save()
         self._recalculate_all()
+
+    def _fit_unit(self, idx: int, value: float) -> None:
+        """Shows a small crypto amount in the smallest unit, and goes back to the chosen one when it fits."""
+        col, chosen_units = self._columns[idx], self.settings.chosen_units
+        chosen = chosen_units.get(col.code, col.scale_name)
+        unit = fitting_unit(col.code, chosen, value, self.settings.decimals)
+        if unit is None or unit == col.scale_name:
+            return
+        if unit == chosen:
+            chosen_units.pop(col.code, None)
+        else:
+            chosen_units[col.code] = chosen
+        col.show_unit(unit)
+        self.settings.column_scales[str(idx)] = unit
+        self.settings.save()
 
     def _apply_current_theme(self) -> None:
         apply_theme(
@@ -1100,6 +1116,9 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         if len(self.settings.currencies) <= 2:
             return
         self.settings.currencies.pop(idx)
+        self.settings.column_scales = {
+            str(int(k) - (int(k) > idx)): v for k, v in self.settings.column_scales.items() if int(k) != idx
+        }
         if self.settings.active_column >= len(self.settings.currencies):
             self.settings.active_column = 0
         self.settings.save()
@@ -1112,6 +1131,9 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             return
         c = self.settings.currencies
         c[left_idx], c[right_idx] = c[right_idx], c[left_idx]
+        # The units follow the currencies, as the amount does.
+        swapped = {str(left_idx): str(right_idx), str(right_idx): str(left_idx)}
+        self.settings.column_scales = {swapped.get(k, k): v for k, v in self.settings.column_scales.items()}
         lc_left = self._get_chart_color_for_col(left_idx) if left_idx >= 1 else ""
         lc_right = self._get_chart_color_for_col(right_idx)
         if left_idx >= 1 and lc_right:
@@ -1254,7 +1276,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                     other_code = self._columns[other_idx].code
                     r = self._get_pair_rate(active_code, other_code)
                     if r and not self.pay_mode:
-                        col.set_rate_info(f"1 {active_code} = {r:.{decimals}f} {other_code}")
+                        col.set_rate_info(f"1 {active_code} = {rate_text(r, other_code, decimals)}")
                     else:
                         col.set_rate_info("")
                 continue
@@ -1320,6 +1342,9 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                     tax_note = tr(self.settings.language, "card_total" if quote.status == "total" else "card_partial")
                 else:
                     tax_note = tr(self.settings.language, "card_unavailable")
+            if not quote:
+                self._fit_unit(idx, amount * effective_rate)
+                col_scale = get_scale_factor(col.code, col.scale_name)
             converted = quote.display if quote else run_core(
                 11, expression, effective_rate, active_scale, col_scale, decimals)
             if converted is None:
@@ -1335,7 +1360,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 tax_note = quote.legend(lang, tax_note)
                 col.tax_help_btn.set_visible(True)
             inv = (1.0 / rate) if rate and rate > 0 else 0.0
-            col.set_rate_info(f"1 {col.code} = {inv:.{decimals}f} {active_code}" if rate and not self.pay_mode else "")
+            col.set_rate_info(f"1 {col.code} = {rate_text(inv, active_code, decimals)}" if rate and not self.pay_mode else "")
             col.set_tax_info(tax_note, tooltip=tax_tip)
 
     @staticmethod

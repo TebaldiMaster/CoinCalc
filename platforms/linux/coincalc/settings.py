@@ -66,6 +66,7 @@ class AppSettings:
     copy_style: str = "sides"              # pure | sides | terms
     currencies: list[str] = field(default_factory=lambda: ["USD", "BRL"])
     column_scales: dict[str, str] = field(default_factory=dict)
+    chosen_units: dict[str, str] = field(default_factory=dict)  # by currency, while a smaller unit is shown
     last_amount: str = "100"
     active_column: int = 0
     auto_check_updates: bool = True

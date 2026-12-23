@@ -431,6 +431,15 @@ class CurrencyColumn(Gtk.Box):
             self.scale_box.append(btn)
         self.scale_box.set_visible(True)
 
+    def show_unit(self, name: str) -> None:
+        """Changes the unit without counting as a choice of the user."""
+        self.scale_name = name
+        btn = self.scale_box.get_first_child()
+        while btn:
+            if btn.get_label() == name:
+                btn.set_active(True)
+            btn = btn.get_next_sibling()
+
     def _on_scale_btn_toggled(self, btn: Gtk.ToggleButton, name: str) -> None:
         if btn.get_active() and self.scale_name != name:
             self.scale_name = name
