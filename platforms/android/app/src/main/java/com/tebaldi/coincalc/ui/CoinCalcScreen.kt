@@ -182,7 +182,8 @@ fun CoinCalcScreen() {
             LocalContentColor provides fgColor,
         ) {
             val lang = settings.language
-            val values = remember(settings.currencies.size) {
+            // One list for the whole screen: an update that is running keeps writing to it when a currency is added or removed.
+            val values = remember {
                 mutableStateListOf<String>().apply {
                     repeat(settings.currencies.size) { i ->
                         add(if (i == settings.activeColumn) settings.lastAmount else "")
@@ -1548,7 +1549,7 @@ fun CoinCalcScreen() {
                                         chartLineColors = settings.chartLineColors + (newIdx to nextColor),
                                     )
                                     persist(next)
-                                    values.add("")
+                                    recalculate(next)
                                     refresh(next, "select", listOf(nextFiat))
                                 },
                                 shape = RoundedCornerShape(14.dp),

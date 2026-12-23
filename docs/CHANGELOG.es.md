@@ -37,6 +37,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - El botón **fx** copia la fórmula con el resultado y el código de la moneda, como `10+5 USD = 15 USD`. En General, en el comportamiento de la app, puedes elegir el código en ambos lados, en cada término o solo la fórmula.
 - **Android, iOS y macOS:** **Actualizar automáticamente** queda atenuado hasta que la app esté en las tiendas oficiales. La búsqueda de actualizaciones sigue funcionando, manual y al abrir.
 - **Ayuda de Pagar y de Wise:** cada coste muestra ahora el importe sobre el que se aplica, y la ayuda suma las partes hasta el total. Los impuestos muestran la fuente, el inicio de la vigencia y la fecha de verificación. Cuando CoinCalc suma un impuesto a la tarifa de Wise, la tarifa y el impuesto aparecen por separado.
+- **Android:** los importes ya no quedan en blanco al añadir o quitar una moneda.
 - **Windows:** la app ahora incluye las bibliotecas de Visual C++ y los certificados raíz que necesita. En un Windows recién instalado, no se abría o se abría sin actualizar las tarifas de las tarjetas.
 - **Windows:** la barra de fuentes y las casillas de moneda ya no se cortan en ventanas de ancho medio.
 - **Linux:** la app reconoce un acceso directo de CoinCalc en el escritorio con cualquier grafía, como **COIN calc** o **coin_calc**, y oculta el botón para crearlo.
