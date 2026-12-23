@@ -10,6 +10,7 @@ import '../services/logger.dart';
 import '../services/payments.dart';
 import '../services/providers.dart';
 import '../services/settings_service.dart';
+import 'help_tiles.dart';
 import 'markdown_dialog.dart';
 import 'update_dialogs.dart';
 
@@ -406,62 +407,6 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
-              Text(tr(lang, 'group_updates_diag'), style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: 6),
-              Card(
-                child: Column(
-                  children: [
-                    SwitchListTile(
-                      title: Text(tr(lang, 'auto_check_updates')),
-                      value: s.autoCheckUpdates,
-                      onChanged: (v) {
-                        s.autoCheckUpdates = v;
-                        _save();
-                      },
-                    ),
-                    const Divider(height: 1),
-                    SwitchListTile(
-                      title: Text(tr(lang, 'auto_update')),
-                      value: s.autoUpdate,
-                      onChanged: s.autoCheckUpdates
-                          ? (v) {
-                              s.autoUpdate = v;
-                              _save();
-                            }
-                          : null,
-                    ),
-                    const Divider(height: 1),
-                    SwitchListTile(
-                      title: Text(tr(lang, 'persist_logs')),
-                      value: s.persistLogs,
-                      onChanged: (v) {
-                        s.persistLogs = v;
-                        SessionLogger.persistLogs = v;
-                        SessionLogger.deleteAfter7Days = s.deleteLogsAfter7Days;
-                        if (v && s.deleteLogsAfter7Days) {
-                          SessionLogger.pruneOldEntries();
-                        }
-                        _save();
-                      },
-                    ),
-                    const Divider(height: 1),
-                    SwitchListTile(
-                      title: Text(tr(lang, 'delete_logs_7d')),
-                      subtitle: Text(tr(lang, 'delete_logs_7d_sub')),
-                      value: s.deleteLogsAfter7Days,
-                      onChanged: s.persistLogs
-                          ? (v) {
-                              s.deleteLogsAfter7Days = v;
-                              SessionLogger.deleteAfter7Days = v;
-                              if (v) SessionLogger.pruneOldEntries();
-                              _save();
-                            }
-                          : null,
-                    ),
-                  ],
-                ),
-              ),
             ],
           ),
 
@@ -793,131 +738,153 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
             ],
           ),
 
-          // Tab 3: Help (About is clickable + all options grouped together)
+          // Tab 3: Help
           ListView(
             padding: const EdgeInsets.all(16),
             children: [
+              Text(tr(lang, 'group_navigation'), style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 6),
+              Card(
+                child: Column(
+                  children: [
+                    TutorialsTile(lang),
+                    const Divider(height: 1),
+                    ShortcutsTile(lang),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Text(tr(lang, 'group_updates_diag'), style: Theme.of(context).textTheme.titleSmall),
+              const SizedBox(height: 6),
               Card(
                 child: Column(
                   children: [
                     ListTile(
-                      leading: const Icon(Icons.info_outline),
-                      title: Text(tr(lang, 'about')),
-                      subtitle: Text('CoinCalc · ${tr(lang, 'about_version')}'),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () {
-                        final currentPlat = kIsWeb
-                            ? ''
-                            : (Platform.isLinux
-                                ? 'linux'
-                                : (Platform.isAndroid
-                                    ? 'android'
-                                    : (Platform.isIOS
-                                        ? 'ios'
-                                        : (Platform.isMacOS ? 'macos' : (Platform.isWindows ? 'windows' : '')))));
-                        final otherPlatforms = const [
-                          ('linux', 'Linux'),
-                          ('android', 'Android'),
-                          ('ios', 'iOS'),
-                          ('macos', 'macOS'),
-                          ('windows', 'Windows'),
-                        ].where((e) => e.$1 != currentPlat).toList();
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => Scaffold(
-                              appBar: AppBar(title: Text(tr(lang, 'about'))),
-                              body: ListView(
-                                padding: const EdgeInsets.all(20),
-                                children: [
-                                  Center(
-                                    child: Column(
-                                      children: [
-                                        const Icon(Icons.currency_exchange, size: 64),
-                                        const SizedBox(height: 10),
-                                        Text('CoinCalc', style: Theme.of(context).textTheme.headlineSmall),
-                                        const SizedBox(height: 4),
-                                        Text(tr(lang, 'about_version')),
-                                        const SizedBox(height: 8),
-                                        Row(
-                                          mainAxisAlignment: MainAxisAlignment.center,
-                                          children: [
-                                            Text('${tr(lang, 'about_dev_prefix')} '),
-                                            MouseRegion(
-                                              cursor: SystemMouseCursors.click,
-                                              child: GestureDetector(
-                                                onTap: () => launchUrl(Uri.parse('https://github.com/TebaldiMaster'), mode: LaunchMode.externalApplication),
-                                                child: Text(
-                                                  'Tebaldi',
-                                                  style: TextStyle(color: Theme.of(context).colorScheme.primary),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          tr(lang, 'about_assist'),
-                                          style: Theme.of(context).textTheme.bodySmall,
-                                          textAlign: TextAlign.center,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(height: 20),
-                                  Card(
-                                    child: Column(
-                                      children: [
-                                        ListTile(
-                                          title: Text('${tr(lang, 'link_website')}:'),
-                                          trailing: Text('tebaldimaster.github.io', style: TextStyle(color: Theme.of(context).colorScheme.primary)),
-                                          onTap: () => launchUrl(Uri.parse('https://tebaldimaster.github.io/CoinCalc/'), mode: LaunchMode.externalApplication),
-                                        ),
-                                        const Divider(height: 1),
-                                        ListTile(
-                                          title: Text('${tr(lang, 'link_github')}:'),
-                                          trailing: Text('TebaldiMaster/CoinCalc', style: TextStyle(color: Theme.of(context).colorScheme.primary)),
-                                          onTap: () => launchUrl(Uri.parse('https://github.com/TebaldiMaster/CoinCalc'), mode: LaunchMode.externalApplication),
-                                        ),
-                                        const Divider(height: 1),
-                                        ListTile(
-                                          title: Text('${tr(lang, 'link_flathub')}:'),
-                                          trailing: Text(tr(lang, 'coming_soon'), style: Theme.of(context).textTheme.bodySmall),
-                                        ),
-                                        const Divider(height: 1),
-                                        ExpansionTile(
-                                          title: Text('${tr(lang, 'other_platforms')}:'),
-                                          children: otherPlatforms
-                                              .map(
-                                                (p) => ListTile(
-                                                  title: Text(p.$2),
-                                                  trailing: Text(tr(lang, 'link_website'), style: TextStyle(color: Theme.of(context).colorScheme.primary)),
-                                                  onTap: () => launchUrl(Uri.parse('https://tebaldimaster.github.io/CoinCalc/#downloads'), mode: LaunchMode.externalApplication),
-                                                ),
-                                              )
-                                              .toList(),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
+                      leading: const Icon(Icons.system_update),
+                      title: Text(tr(lang, 'check_updates')),
+                      subtitle: _updateStatus.isNotEmpty ? Text(_updateStatus) : null,
+                      trailing: const Icon(Icons.refresh),
+                      onTap: _checkGitHubUpdates,
+                    ),
+                    if (_pendingUpdate != null && _pendingUpdate!.status == 'update_available') ...[
+                      ListTile(
+                        leading: const Icon(Icons.upgrade),
+                        title: Text(tr(lang, 'update_invite_title')),
+                        subtitle: Text(
+                          'v$kAppVersion → ${_pendingUpdate!.latestVersion}'
+                          '${widget.autoUpdateError.isNotEmpty ? ' · ${tr(lang, 'update_auto_failed_title')}' : ''}',
+                        ),
+                        trailing: FilledButton(
+                          onPressed: () {
+                            final upd = _pendingUpdate!;
+                            if (widget.onTriggerUpdate != null) {
+                              widget.onTriggerUpdate!(upd);
+                            } else if (upd.releaseUrl.isNotEmpty) {
+                              launchUrl(Uri.parse(upd.releaseUrl), mode: LaunchMode.externalApplication);
+                            }
+                          },
+                          child: Text(tr(lang, 'update_now')),
+                        ),
+                      ),
+                      ListTile(
+                        leading: const Icon(Icons.notes),
+                        title: Builder(builder: (_) {
+                          final upd = _pendingUpdate!;
+                          final bullets = extractShortUpdateBullets(
+                            upd.changelogBody.isNotEmpty ? upd.changelogBody : upd.summary,
+                            maxItems: 4,
+                          );
+                          return Text(
+                            bullets.isNotEmpty
+                                ? bullets.map((b) => '• $b').join('\n')
+                                : (upd.summary.isNotEmpty ? upd.summary : tr(lang, 'update_summary_fallback')),
+                          );
+                        }),
+                        trailing: OutlinedButton(
+                          onPressed: () async {
+                            final upd = _pendingUpdate!;
+                            final fileMap = {
+                              'pt_BR': 'assets/CHANGELOG.pt-BR.md',
+                              'es': 'assets/CHANGELOG.es.md',
+                              'de': 'assets/CHANGELOG.de.md',
+                              'fr': 'assets/CHANGELOG.fr.md',
+                              'ja': 'assets/CHANGELOG.ja.md',
+                              'en': 'assets/CHANGELOG.md',
+                            };
+                            var localCh = '';
+                            try {
+                              localCh = await rootBundle.loadString(fileMap[lang] ?? 'assets/CHANGELOG.md');
+                            } catch (_) {}
+                            var diffMd = extractVersionDiffMarkdown(
+                              changelogContent: localCh,
+                              installedVersion: kAppVersion,
+                              latestVersion: upd.latestVersion,
+                              remoteBody: upd.changelogBody,
+                            );
+                            if (diffMd.isEmpty) {
+                              diffMd = upd.summary.isNotEmpty ? upd.summary : tr(lang, 'update_summary_fallback');
+                            }
+                            if (upd.releaseUrl.isNotEmpty) {
+                              diffMd = '$diffMd\n\n[${tr(lang, 'update_open_release')}](${upd.releaseUrl})';
+                            }
+                            if (!context.mounted) return;
+                            showFormattedMarkdownModal(
+                              context,
+                              title: '${tr(lang, 'update_changelog_title')} (${upd.latestVersion})',
+                              markdown: diffMd,
+                            );
+                          },
+                          child: Text(tr(lang, 'update_view_changes')),
+                        ),
+                      ),
+                    ],
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: Text(tr(lang, 'auto_check_updates')),
+                      value: s.autoCheckUpdates,
+                      onChanged: (v) {
+                        s.autoCheckUpdates = v;
+                        _save();
                       },
                     ),
                     const Divider(height: 1),
-                    ExpansionTile(
-                      leading: const Icon(Icons.keyboard),
-                      title: Text(tr(lang, 'shortcuts')),
-                      children: [
-                        ListTile(title: const Text('Ctrl+R'), trailing: Text(tr(lang, 'shortcut_refresh'))),
-                        ListTile(title: const Text('Ctrl+G'), trailing: Text(tr(lang, 'shortcut_mode'))),
-                        ListTile(title: const Text('Ctrl+H'), trailing: Text(tr(lang, 'shortcut_help'))),
-                        ListTile(title: const Text('Ctrl+T'), trailing: Text(tr(lang, 'shortcut_keypad'))),
-                        ListTile(title: const Text('Ctrl + Scroll / Ctrl+0'), trailing: Text(tr(lang, 'shortcut_zoom'))),
-                        ListTile(title: const Text('Ctrl+, / Ctrl+S'), trailing: Text(tr(lang, 'shortcut_settings'))),
-                      ],
+                    SwitchListTile(
+                      title: Text(tr(lang, 'auto_update')),
+                      value: s.autoUpdate,
+                      onChanged: s.autoCheckUpdates
+                          ? (v) {
+                              s.autoUpdate = v;
+                              _save();
+                            }
+                          : null,
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: Text(tr(lang, 'persist_logs')),
+                      value: s.persistLogs,
+                      onChanged: (v) {
+                        s.persistLogs = v;
+                        SessionLogger.persistLogs = v;
+                        SessionLogger.deleteAfter7Days = s.deleteLogsAfter7Days;
+                        if (v && s.deleteLogsAfter7Days) {
+                          SessionLogger.pruneOldEntries();
+                        }
+                        _save();
+                      },
+                    ),
+                    const Divider(height: 1),
+                    SwitchListTile(
+                      title: Text(tr(lang, 'delete_logs_7d')),
+                      subtitle: Text(tr(lang, 'delete_logs_7d_sub')),
+                      value: s.deleteLogsAfter7Days,
+                      onChanged: s.persistLogs
+                          ? (v) {
+                              s.deleteLogsAfter7Days = v;
+                              SessionLogger.deleteAfter7Days = v;
+                              if (v) SessionLogger.pruneOldEntries();
+                              _save();
+                            }
+                          : null,
                     ),
                     const Divider(height: 1),
                     ExpansionTile(
@@ -1022,88 +989,35 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                         ),
                       ],
                     ),
-                    const Divider(height: 1),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Card(
+                child: Column(
+                  children: [
                     ListTile(
-                      leading: const Icon(Icons.system_update),
-                      title: Text(tr(lang, 'check_updates')),
-                      subtitle: _updateStatus.isNotEmpty ? Text(_updateStatus) : null,
-                      trailing: FilledButton.tonal(
-                        onPressed: _checkGitHubUpdates,
-                        child: Text(tr(lang, 'check_updates')),
-                      ),
+                      leading: const Icon(Icons.history),
+                      title: Text(tr(lang, 'changelog')),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () async {
+                        final fileMap = {
+                          'pt_BR': 'assets/CHANGELOG.pt-BR.md',
+                          'es': 'assets/CHANGELOG.es.md',
+                          'de': 'assets/CHANGELOG.de.md',
+                          'fr': 'assets/CHANGELOG.fr.md',
+                          'ja': 'assets/CHANGELOG.ja.md',
+                          'en': 'assets/CHANGELOG.md',
+                        };
+                        final raw = await rootBundle.loadString(fileMap[lang] ?? 'assets/CHANGELOG.md');
+                        if (!context.mounted) return;
+                        showFormattedMarkdownModal(
+                          context,
+                          title: tr(lang, 'changelog'),
+                          markdown: raw,
+                        );
+                      },
                     ),
-                    if (_pendingUpdate != null && _pendingUpdate!.status == 'update_available') ...[
-                      ListTile(
-                        leading: const Icon(Icons.upgrade),
-                        title: Text(tr(lang, 'update_invite_title')),
-                        subtitle: Text(
-                          'v$kAppVersion → ${_pendingUpdate!.latestVersion}'
-                          '${widget.autoUpdateError.isNotEmpty ? ' · ${tr(lang, 'update_auto_failed_title')}' : ''}',
-                        ),
-                        trailing: FilledButton(
-                          onPressed: () {
-                            final upd = _pendingUpdate!;
-                            if (widget.onTriggerUpdate != null) {
-                              widget.onTriggerUpdate!(upd);
-                            } else if (upd.releaseUrl.isNotEmpty) {
-                              launchUrl(Uri.parse(upd.releaseUrl), mode: LaunchMode.externalApplication);
-                            }
-                          },
-                          child: Text(tr(lang, 'update_now')),
-                        ),
-                      ),
-                      ListTile(
-                        leading: const Icon(Icons.notes),
-                        title: Builder(builder: (_) {
-                          final upd = _pendingUpdate!;
-                          final bullets = extractShortUpdateBullets(
-                            upd.changelogBody.isNotEmpty ? upd.changelogBody : upd.summary,
-                            maxItems: 4,
-                          );
-                          return Text(
-                            bullets.isNotEmpty
-                                ? bullets.map((b) => '• $b').join('\n')
-                                : (upd.summary.isNotEmpty ? upd.summary : tr(lang, 'update_summary_fallback')),
-                          );
-                        }),
-                        trailing: OutlinedButton(
-                          onPressed: () async {
-                            final upd = _pendingUpdate!;
-                            final fileMap = {
-                              'pt_BR': 'assets/CHANGELOG.pt-BR.md',
-                              'es': 'assets/CHANGELOG.es.md',
-                              'de': 'assets/CHANGELOG.de.md',
-                              'fr': 'assets/CHANGELOG.fr.md',
-                              'ja': 'assets/CHANGELOG.ja.md',
-                              'en': 'assets/CHANGELOG.md',
-                            };
-                            var localCh = '';
-                            try {
-                              localCh = await rootBundle.loadString(fileMap[lang] ?? 'assets/CHANGELOG.md');
-                            } catch (_) {}
-                            var diffMd = extractVersionDiffMarkdown(
-                              changelogContent: localCh,
-                              installedVersion: kAppVersion,
-                              latestVersion: upd.latestVersion,
-                              remoteBody: upd.changelogBody,
-                            );
-                            if (diffMd.isEmpty) {
-                              diffMd = upd.summary.isNotEmpty ? upd.summary : tr(lang, 'update_summary_fallback');
-                            }
-                            if (upd.releaseUrl.isNotEmpty) {
-                              diffMd = '$diffMd\n\n[${tr(lang, 'update_open_release')}](${upd.releaseUrl})';
-                            }
-                            if (!context.mounted) return;
-                            showFormattedMarkdownModal(
-                              context,
-                              title: '${tr(lang, 'update_changelog_title')} (${upd.latestVersion})',
-                              markdown: diffMd,
-                            );
-                          },
-                          child: Text(tr(lang, 'update_view_changes')),
-                        ),
-                      ),
-                    ],
                     const Divider(height: 1),
                     ListTile(
                       leading: const Icon(Icons.description_outlined),
@@ -1141,28 +1055,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       },
                     ),
                     const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.history),
-                      title: Text(tr(lang, 'changelog')),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () async {
-                        final fileMap = {
-                          'pt_BR': 'assets/CHANGELOG.pt-BR.md',
-                          'es': 'assets/CHANGELOG.es.md',
-                          'de': 'assets/CHANGELOG.de.md',
-                          'fr': 'assets/CHANGELOG.fr.md',
-                          'ja': 'assets/CHANGELOG.ja.md',
-                          'en': 'assets/CHANGELOG.md',
-                        };
-                        final raw = await rootBundle.loadString(fileMap[lang] ?? 'assets/CHANGELOG.md');
-                        if (!context.mounted) return;
-                        showFormattedMarkdownModal(
-                          context,
-                          title: tr(lang, 'changelog'),
-                          markdown: raw,
-                        );
-                      },
-                    ),
+                    AboutTile(lang),
                   ],
                 ),
               ),

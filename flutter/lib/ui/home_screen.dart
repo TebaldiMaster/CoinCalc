@@ -24,6 +24,7 @@ import 'update_dialogs.dart';
 import '../services/payments.dart';
 import '../services/markets.dart';
 import 'custom_date_row.dart';
+import 'help_tiles.dart';
 import 'markdown_dialog.dart';
 import 'settings_screen.dart';
 
@@ -1304,6 +1305,26 @@ class _HomeScreenState extends State<HomeScreen> {
     _recalculateAll();
   }
 
+  Future<void> _openSettings() async {
+    final s = widget.settings;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => SettingsScreen(
+          settings: s,
+          pendingUpdate: _pendingUpdate,
+          autoUpdateError: _autoUpdateError,
+          onTriggerUpdate: _triggerUpdateFlow,
+          onChanged: () {
+            widget.onThemeChanged();
+            _recalculateAll();
+            setState(() {});
+          },
+        ),
+      ),
+    );
+  }
+
   void _showHelpPopup() {
     final s = widget.settings;
     final lang = s.language;
@@ -1314,32 +1335,7 @@ class _HomeScreenState extends State<HomeScreen> {
         content: SizedBox(
           width: 420,
           child: SingleChildScrollView(
-            child: ExpansionTile(
-              leading: const Icon(Icons.keyboard),
-              title: Text(tr(lang, 'shortcuts')),
-              initiallyExpanded: false,
-              children: [
-                for (final row in [
-                  (tr(lang, 'shortcut_refresh'), 'Ctrl+R'),
-                  (tr(lang, 'shortcut_mode'), 'Ctrl+G'),
-                  (tr(lang, 'shortcut_help'), 'Ctrl+H'),
-                  (tr(lang, 'shortcut_keypad'), 'Ctrl+T'),
-                  (tr(lang, 'shortcut_zoom'), 'Ctrl + Scroll / Ctrl+0'),
-                  (tr(lang, 'shortcut_settings'), 'Ctrl+, / Ctrl+S'),
-                ])
-                  ListTile(
-                    dense: true,
-                    title: Text(row.$1),
-                    trailing: Text(
-                      row.$2,
-                      style: TextStyle(
-                        fontFamily: 'monospace',
-                        color: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
+            child: Column(children: [TutorialsTile(lang), ShortcutsTile(lang), AboutTile(lang)]),
           ),
         ),
         actions: [
@@ -1557,6 +1553,8 @@ class _HomeScreenState extends State<HomeScreen> {
           if (s.mode == 'advanced') _scrollToChartBottom();
         },
         const SingleActivator(LogicalKeyboardKey.keyH, control: true): _showHelpPopup,
+        const SingleActivator(LogicalKeyboardKey.comma, control: true): _openSettings,
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): _openSettings,
         const SingleActivator(LogicalKeyboardKey.keyT, control: true): () {
           s.keypadVisible = !s.keypadVisible;
           s.save();
@@ -1722,24 +1720,7 @@ class _HomeScreenState extends State<HomeScreen> {
               IconButton(
                 icon: const Icon(Icons.settings),
                 tooltip: _isDesktopPlatform ? '${tr(lang, 'settings')} (Ctrl+, / Ctrl+S)' : tr(lang, 'settings'),
-                onPressed: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => SettingsScreen(
-                        settings: s,
-                        pendingUpdate: _pendingUpdate,
-                        autoUpdateError: _autoUpdateError,
-                        onTriggerUpdate: _triggerUpdateFlow,
-                        onChanged: () {
-                          widget.onThemeChanged();
-                          _recalculateAll();
-                          setState(() {});
-                        },
-                      ),
-                    ),
-                  );
-                },
+                onPressed: _openSettings,
               ),
             ],
           ),
