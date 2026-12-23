@@ -95,7 +95,7 @@ def about_row(lang: str, parent: Gtk.Window) -> Adw.ActionRow:
 
 
 def show_about(parent: Gtk.Window, lang: str) -> None:
-    base_w, base_h = 450, 515
+    base_w, base_h = 450, 566
     win = Adw.Window(
         transient_for=parent,
         modal=True,
@@ -140,7 +140,7 @@ def show_about(parent: Gtk.Window, lang: str) -> None:
     assist_lbl = Gtk.Label(label=tr(lang, "about_assistant"))
     assist_lbl.add_css_class("dim-label")
     assist_lbl.set_wrap(True)
-    assist_lbl.set_justify(Gtk.Justification.CENTER)
+    assist_lbl.set_halign(Gtk.Align.CENTER)
     box.append(assist_lbl)
 
     links_list = Gtk.ListBox()
