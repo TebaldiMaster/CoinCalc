@@ -122,7 +122,6 @@ class AboutTile extends StatelessWidget {
                         Text(
                           tr(lang, 'about_assist'),
                           style: Theme.of(context).textTheme.bodySmall,
-                          textAlign: TextAlign.center,
                         ),
                       ],
                     ),
