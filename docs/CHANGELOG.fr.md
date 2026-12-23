@@ -37,6 +37,7 @@ et ce projet respecte [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Le bouton **fx** copie la formule avec le résultat et le code de la devise, par exemple `10+5 USD = 15 USD`. Dans Général, au comportement de l'application, vous pouvez choisir le code des deux côtés, dans chaque terme ou la formule seule.
 - **Android, iOS et macOS :** **Mettre à jour automatiquement** est grisé jusqu'à ce que l'application soit dans les boutiques officielles. La vérification des mises à jour fonctionne toujours, manuellement et au démarrage.
 - **Aide de Payer et de Wise :** chaque coût indique désormais le montant sur lequel il s’applique, et l’aide additionne les éléments jusqu’au total. Les taxes indiquent leur source, leur date d’entrée en vigueur et la date de vérification. Lorsque CoinCalc ajoute une taxe aux frais de Wise, les frais et la taxe apparaissent séparément.
+- **Windows :** l'application inclut désormais les bibliothèques Visual C++ et les certificats racine dont elle a besoin. Sur un Windows fraîchement installé, elle ne s'ouvrait pas ou s'ouvrait sans mettre à jour les tarifs des cartes.
 - **Windows :** la barre des sources et les cases de devise ne sont plus coupées dans les fenêtres de largeur moyenne.
 - **Linux :** l'application reconnaît un raccourci CoinCalc sur le bureau quelle que soit sa graphie, comme **COIN calc** ou **coin_calc**, et masque le bouton de création.
 - Le calcul de toutes les plateformes est effectué par le noyau Rust partagé (ABI C 1.2).
