@@ -1,4 +1,4 @@
-#define MyAppName "CoinCalc Flutter"
+#define MyAppName "CoinCalc"
 #ifndef MyAppVersion
   #define MyAppVersion "0.4.3.2"
 #endif
@@ -14,8 +14,11 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
-DefaultDirName={autopf}\{#MyAppName}
+; The old GTK edition uses the folder "CoinCalc", so this one keeps its own.
+DefaultDirName={autopf}\CoinCalc Flutter
 DefaultGroupName={#MyAppName}
+UsePreviousGroup=no
+UninstallDisplayName={#MyAppName}
 AllowNoIcons=yes
 LicenseFile=..\..\LICENSE
 OutputDir=..\..\flutter
@@ -38,6 +41,11 @@ Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+
+[InstallDelete]
+; Shortcuts of the versions named "CoinCalc Flutter".
+Type: filesandordirs; Name: "{autoprograms}\CoinCalc Flutter"
+Type: files; Name: "{autodesktop}\CoinCalc Flutter.lnk"
 
 [Files]
 Source: "..\..\flutter\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs

@@ -31,6 +31,10 @@ jobs:
           Copy-Item ../assets/coincalc.ico windows/runner/resources/app_icon.ico -Force
           (Get-Content windows/runner/main.cpp -Raw).Replace('L"coincalc"', 'L"CoinCalc"') | Set-Content windows/runner/main.cpp
           if (-not (Select-String -Path windows/runner/main.cpp -SimpleMatch 'L"CoinCalc"' -Quiet)) { throw 'The window title was not set' }
+          $rc = Get-Content windows/runner/Runner.rc -Raw
+          $named = $rc.Replace('"FileDescription", "coincalc"', '"FileDescription", "CoinCalc"').Replace('"ProductName", "coincalc"', '"ProductName", "CoinCalc"')
+          if ($named -ceq $rc) { throw 'The program name was not set' }
+          Set-Content windows/runner/Runner.rc $named
       - run: flutter test test/release_version_test.dart
         if: "!contains(github.event.head_commit.message, '[build-only]')"
       - run: flutter test integration_test/core_parity_test.dart -d windows
@@ -96,6 +100,7 @@ jobs:
       - name: Configure the Rust core and app icons
         run: |
           bash scripts/apple-core.sh macos
+          sed -i '' 's/^PRODUCT_NAME = .*/PRODUCT_NAME = CoinCalc/' macos/Runner/Configs/AppInfo.xcconfig
           for icon in macos/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do
             width=$(sips -g pixelWidth "$icon" | awk '/pixelWidth/ {print $2}')
             sips -s format png -z "$width" "$width" ../assets/coincalc-1024.png --out "$icon" >/dev/null
@@ -119,6 +124,7 @@ jobs:
           hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount"
           trap 'hdiutil detach "$mount"' EXIT
           codesign --verify --deep --strict "$mount/CoinCalc.app"
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleName' "$mount/CoinCalc.app/Contents/Info.plist")" = CoinCalc
           set -o pipefail
           lipo -archs "$mount/CoinCalc.app/Contents/Frameworks/libcoincalc_core.dylib" | grep -F arm64
           lipo -archs "$mount/CoinCalc.app/Contents/Frameworks/libcoincalc_core.dylib" | grep -F x86_64
@@ -143,6 +149,7 @@ jobs:
       - name: Configure the Rust core and app icons
         run: |
           bash scripts/apple-core.sh ios
+          /usr/libexec/PlistBuddy -c 'Set CFBundleDisplayName CoinCalc' -c 'Set CFBundleName CoinCalc' ios/Runner/Info.plist
           for icon in ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do
             width=$(sips -g pixelWidth "$icon" | awk '/pixelWidth/ {print $2}')
             sips -s format png -z "$width" "$width" ../assets/coincalc-ios-1024.png --out "$icon" >/dev/null
