@@ -12,6 +12,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from .. import APP_NAME, __version__
+from ..calculator import copied_formula
 from ..catalog import catalog
 from ..changelog_utils import extract_short_update_bullets, extract_version_diff_markdown
 from ..errors import build_github_issue_url, format_feedback_report_body, send_formspree_report
@@ -19,7 +20,7 @@ from ..i18n import LANGUAGES, tr
 from ..logger import set_persist_logs
 from ..paths import ROOT_DIR
 from ..payments import PREFERENCES, preference, set_preference
-from ..settings import AppSettings
+from ..settings import COPY_STYLES, AppSettings
 from ..updater import UpdateCheckResult, check_for_updates
 from .markdown_view import show_markdown_modal
 from .recovery import restore_dialog
@@ -294,6 +295,11 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._calc_behavior_row.set_selected(1 if self.settings.desktop_calc_behavior == "auto" else 0)
         self._calc_behavior_row.connect("notify::selected", self._on_calc_behavior_changed)
         app_behavior_group.add(self._calc_behavior_row)
+        copy_row = Adw.ComboRow(title=tr(lang, "copy_style"), subtitle=self._copy_example())
+        copy_row.set_model(Gtk.StringList.new([tr(lang, f"copy_style_{style}") for style in COPY_STYLES]))
+        copy_row.set_selected(COPY_STYLES.index(self.settings.copy_style))
+        copy_row.connect("notify::selected", self._on_copy_style_changed)
+        app_behavior_group.add(copy_row)
         self._quotes_section = Adw.ExpanderRow(title=tr(lang, "prefs_quotes"))
         self._tariffs_section = Adw.ExpanderRow(title=tr(lang, "prefs_tariffs"))
         for section, fill in ((self._quotes_section, self._fill_quotes), (self._tariffs_section, self._fill_tariffs)):
@@ -885,6 +891,14 @@ class SettingsDialog(Adw.PreferencesWindow):
 
     def _on_calc_behavior_changed(self, row: Adw.ComboRow, _pspec) -> None:
         self.settings.desktop_calc_behavior = "auto" if row.get_selected() == 1 else "manual"
+        self._emit()
+
+    def _copy_example(self) -> str:
+        return copied_formula("10+5", self.settings.copy_style, "USD", None, 2)
+
+    def _on_copy_style_changed(self, row: Adw.ComboRow, _pspec) -> None:
+        self.settings.copy_style = COPY_STYLES[row.get_selected()]
+        row.set_subtitle(self._copy_example())
         self._emit()
 
     def _on_date_format_changed(self, row: Adw.ComboRow, _pspec) -> None:

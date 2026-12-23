@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from coincalc import desktop_shortcut
-from coincalc.calculator import evaluate_expression, format_amount, is_math_expression
+from coincalc.calculator import copied_formula, evaluate_expression, format_amount, is_math_expression
 from coincalc.currencies import CURRENCIES, fiat_after_crypto, first_free_crypto, get_scale_factor, search_currencies
 from coincalc.errors import (
     ERROR_CATALOG,
@@ -119,6 +119,12 @@ class TestCalculator(unittest.TestCase):
         self.assertEqual(run(11, "-2,5", 0.003, 1000, 1, 2), "-7.50")
         self.assertEqual(run(2, 20, 5, 4, 3.5), "107.64\n100\n4\n3.64\n0")
         self.assertEqual(run(7, "awesome", "30y", 0, 1).splitlines()[0], "bcb\t30y")
+
+    def test_copied_formula(self) -> None:
+        self.assertEqual(copied_formula("10+5", "sides", "USD", None, 2), "10+5 USD = 15 USD")
+        self.assertEqual(copied_formula("0.001+0.002", "terms", "BTC", "BTC", 2), "0.001 BTC + 0.002 BTC = 0.003 BTC")
+        self.assertEqual(copied_formula("5+1", "sides", "BTC", "sat", 2), "5+1 sat = 6 sat")
+        self.assertEqual(copied_formula("10+", "sides", "USD", None, 2), "10+")
 
     def test_format_amount(self) -> None:
         self.assertEqual(format_amount(1234.5678, 2), "1,234.57")

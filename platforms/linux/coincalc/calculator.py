@@ -1,11 +1,19 @@
 """Calculation entry points and amount formatting for GTK."""
 
+from .currencies import is_crypto
 from .native_core import run
 
 
 def evaluate_expression(expr: str) -> float | None:
     result = run(9, expr)
     return float(result) if result is not None else None
+
+
+def copied_formula(expr: str, style: str, code: str, unit: str | None, decimals: int) -> str:
+    """The text for the clipboard, or the typed text if it is not a valid expression."""
+    # Two places would turn a small crypto amount into zero.
+    places = max(decimals, 8) if is_crypto(code) else decimals
+    return run(16, expr, style, unit or code, places) or expr
 
 
 def is_math_expression(expr: str) -> bool:

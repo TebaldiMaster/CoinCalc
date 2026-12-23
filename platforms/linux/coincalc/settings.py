@@ -30,6 +30,7 @@ def _resolve_data_dir() -> Path:
 DATA_DIR = _resolve_data_dir()
 SETTINGS_FILE = DATA_DIR / "settings.json"
 CACHE_FILE = DATA_DIR / "rates_cache.json"
+COPY_STYLES = ("pure", "sides", "terms")
 
 
 @dataclass
@@ -61,6 +62,7 @@ class AppSettings:
     chart_custom_start: str = ""   # YYYY-MM-DD
     chart_custom_end: str = ""     # YYYY-MM-DD
     desktop_calc_behavior: str = "manual"  # manual | auto
+    copy_style: str = "sides"              # pure | sides | terms
     currencies: list[str] = field(default_factory=lambda: ["USD", "BRL"])
     column_scales: dict[str, str] = field(default_factory=dict)
     last_amount: str = "100"
@@ -112,6 +114,8 @@ class AppSettings:
                 obj.bg_color_mode = "auto"
             if obj.desktop_calc_behavior not in ("manual", "auto"):
                 obj.desktop_calc_behavior = "manual"
+            if obj.copy_style not in COPY_STYLES:
+                obj.copy_style = "sides"
             if obj.font_color_mode not in ("auto", "custom"):
                 obj.font_color_mode = "auto"
             if obj.chart_fallback_mode not in ("manual", "auto"):

@@ -10,7 +10,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk
 
 from .. import APP_NAME, __version__
-from ..calculator import evaluate_expression, format_amount
+from ..calculator import copied_formula, evaluate_expression, format_amount
 from ..native_core import run as run_core
 from ..changelog_utils import extract_version_diff_markdown, split_update_preview_and_full
 from ..currencies import CURRENCIES, fiat_after_crypto, first_free_crypto, get_currency, get_scale_factor, is_crypto
@@ -642,6 +642,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 on_focus=self._on_col_focus,
                 on_remove=self._on_col_remove,
                 on_copy_formatted=self._format_column_summary,
+                on_copy_formula=self._format_column_formula,
                 on_scale_changed=self._on_col_scale_changed,
                 pick_currency=self._pick_free_currency,
                 display_mode=self.settings.currency_display_mode,
@@ -1346,6 +1347,12 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         if details:
             title = tr(self.settings.language, "card_costs" if self.pay_mode else "wise_fees")
             show_markdown_modal(self, f"{title} · {self._columns[idx].code}", details)
+
+    def _format_column_formula(self, idx: int) -> str:
+        col = self._columns[idx]
+        return copied_formula(
+            col.get_value_text().strip(), self.settings.copy_style, col.code, col.scale_name, self.settings.decimals
+        )
 
     def _format_column_summary(self, idx: int) -> str:
         active_idx = 0 if self.pay_mode else self.settings.active_column

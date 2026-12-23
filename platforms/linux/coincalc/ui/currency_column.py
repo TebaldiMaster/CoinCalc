@@ -40,6 +40,7 @@ class CurrencyColumn(Gtk.Box):
         on_focus: Callable[[int], None],
         on_remove: Callable[[int], None],
         on_copy_formatted: Callable[[int], str],
+        on_copy_formula: Callable[[int], str],
         on_scale_changed: Callable[[int, str], None],
         pick_currency: Callable[[int, str], str],
         display_mode: str = "code_name",
@@ -61,6 +62,7 @@ class CurrencyColumn(Gtk.Box):
         self._on_focus = on_focus
         self._on_remove = on_remove
         self._on_copy_formatted = on_copy_formatted
+        self._on_copy_formula = on_copy_formula
         self._on_scale_changed = on_scale_changed
         self._pick_currency = pick_currency
         self._on_toggle_keypad = on_toggle_keypad
@@ -489,15 +491,8 @@ class CurrencyColumn(Gtk.Box):
         self._copy_text(raw)
 
     def _copy_formula_text(self) -> None:
-        raw = self.entry.get_text().strip()
-        if not raw:
-            return
-        if is_math_expression(raw):
-            val = evaluate_expression(raw)
-            if val is not None:
-                self._copy_text(f"{raw} = {val:.6f}".rstrip("0").rstrip("."))
-                return
-        self._copy_text(f"{raw} {self.code}")
+        if self.entry.get_text().strip():
+            self._copy_text(self._on_copy_formula(self.index))
 
     def _sync_entry_calc_icon(self) -> None:
         if self._has_focus:
