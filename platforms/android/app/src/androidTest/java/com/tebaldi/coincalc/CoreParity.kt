@@ -30,6 +30,7 @@ class CoreParity : Instrumentation() {
             check(fittingUnit("BTC", "mBTC", 0.00211, 2) == "mBTC" && fittingUnit("BTC", null, 0.0, 2) == "BTC")
             check(fittingUnit("ETH", "sat", 0.0001, 2) == "Gwei" && fittingUnit("XRP", null, 0.0001, 2) == null)
             check(rateText(0.0000211, "BTC", 2) == "2110.00 sat" && rateText(0.18, "USD", 2) == "0.18 USD")
+            check(fittingUnit("BTC", "BTC", 0.00211, 2, auto = false) == "BTC" && rateText(0.0000211, "BTC", 2, auto = false) == "0.00 BTC")
             val releases = JSONArray()
             fun release(tag: String, name: String, preview: Boolean = false, draft: Boolean = false) {
                 val asset = JSONObject().put("name", name).put(

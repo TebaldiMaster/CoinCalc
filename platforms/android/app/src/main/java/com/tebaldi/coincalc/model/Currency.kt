@@ -97,16 +97,16 @@ fun getScaleFactor(code: String, scaleName: String?): Double {
     return cur.scales.firstOrNull { it.name == scaleName }?.factor ?: 1.0
 }
 
-/** The chosen unit, or the smallest one when the amount is below its last decimal place. */
-fun fittingUnit(code: String, unit: String?, amount: Double, decimals: Int): String? {
+/** The chosen unit, or with [auto] the smallest one when the amount is below its last decimal place. */
+fun fittingUnit(code: String, unit: String?, amount: Double, decimals: Int, auto: Boolean = true): String? {
     val scales = getCurrency(code).scales
     if (scales.isEmpty()) return null
     val chosen = scales.firstOrNull { it.name == unit } ?: scales.first()
     val shown = Math.abs(amount) / chosen.factor
-    return if (shown > 0 && shown < Math.pow(10.0, -decimals.toDouble())) scales.last().name else chosen.name
+    return if (auto && shown > 0 && shown < Math.pow(10.0, -decimals.toDouble())) scales.last().name else chosen.name
 }
 
-fun rateText(rate: Double, code: String, decimals: Int): String {
-    val unit = fittingUnit(code, code, rate, decimals) ?: code
+fun rateText(rate: Double, code: String, decimals: Int, auto: Boolean = true): String {
+    val unit = fittingUnit(code, code, rate, decimals, auto) ?: code
     return "${MathEvaluator.formatAmount(rate / getScaleFactor(code, unit), decimals)} $unit"
 }

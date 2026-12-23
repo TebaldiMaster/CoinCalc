@@ -365,7 +365,7 @@ fun CoinCalcScreen() {
                     // A small crypto amount is shown in the smallest unit, and in the chosen one when it fits.
                     val code = curSettings.currencies[i]
                     val chosen = chosenUnits[code] ?: units[i] ?: code
-                    val unit = fittingUnit(code, chosen, rawAmt * activeScale * usedRate, curSettings.decimals)
+                    val unit = fittingUnit(code, chosen, rawAmt * activeScale * usedRate, curSettings.decimals, curSettings.cryptoUnit == "auto")
                     if (unit != null && unit != (units[i] ?: code)) {
                         if (unit == chosen) chosenUnits.remove(code) else chosenUnits[code] = chosen
                         units[i] = unit
@@ -1113,7 +1113,7 @@ fun CoinCalcScreen() {
                             val unitRate = neighborCode?.takeIf { !paying }?.let { getPairRate(code, it) }
                             Text(
                                 text = if (unitRate != null && neighborCode != null && code != neighborCode) {
-                                    "1 $code = ${rateText(unitRate, neighborCode, settings.decimals)}"
+                                    "1 $code = ${rateText(unitRate, neighborCode, settings.decimals, settings.cryptoUnit == "auto")}"
                                 } else "",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
