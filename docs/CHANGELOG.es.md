@@ -39,6 +39,9 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **Ayuda de Pagar y de Wise:** cada coste muestra ahora el importe sobre el que se aplica, y la ayuda suma las partes hasta el total. Los impuestos muestran la fuente, el inicio de la vigencia y la fecha de verificación. Cuando CoinCalc suma un impuesto a la tarifa de Wise, la tarifa y el impuesto aparecen por separado.
 - **Pagar:** la línea debajo del importe ahora solo muestra las partes del total, cada una con una sigla, como **COT**, **REC** e **IOF**. Su significado, la cotización, la fuente, la fecha y los avisos están en el **?** de la moneda.
 - **Importes pequeños en cripto:** cuando el importe queda por debajo de los decimales elegidos, la unidad cambia a la más pequeña, como **sat** en Bitcoin. Vuelve a su unidad cuando el importe cabe. Se puede desactivar en el comportamiento de la app, en los ajustes.
+- **Android, Windows, iOS y macOS:** las diez monedas fiduciarias que solo tenía Linux ya están disponibles: CZK, HUF, ILS, AED, SAR, TWD, THB, IDR, MYR y PHP. Todas las apps tienen las mismas 38.
+- **Nombres de las monedas:** ahora aparecen en español, alemán, francés y japonés, y la búsqueda los encuentra.
+- **Windows y macOS:** las teclas de la calculadora mantienen su altura en ventanas anchas, y el teclado completo cabe en la pantalla.
 - **Windows, macOS e iOS:** las monedas tienen banderas en Windows, y las tarjetas de moneda se ven como en Linux y Android.
 - **Windows:** el área de la cartera (fuente de cotización y tipo de transacción) ahora se ve como en Linux y Android.
 - **Linux (Flatpak):** el acceso directo del escritorio ahora se crea de verdad. Para ello, el paquete puede acceder a la carpeta del escritorio.

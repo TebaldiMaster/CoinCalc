@@ -2067,6 +2067,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Data da compra:** em Pagar, informe quando a compra foi feita. O app usa a cotação, a tarifa e os impostos registrados para aquele dia, mostra a data da cotação e, sem histórico, pede a sua cotação. A data volta para hoje quando você fecha o app.
 - **Catálogo de tarifas de cartões:** cobre 62 mercados e 38 moedas, vem dentro do app e funciona sem internet. Quando a tarifa é desconhecida, o app mostra um subtotal e aceita os seus valores.
 - **Preferências de atualização:** escolha quando atualizar as cotações e as tarifas, para todos os cartões, para uma moeda ou para um cartão. É possível revisar, cancelar e restaurar uma cópia anterior do catálogo.
+- **Download do catálogo:** escolha entre baixar só o que mudou (padrão), só as moedas em uso ou o catálogo completo.
 - **Privacidade da Wise:** o valor digitado só é enviado à Wise em Câmbio com **Com imposto** marcado. Você pode pedir uma pergunta antes do envio ou nunca enviar.
 - **Política de privacidade** no app, abaixo da licença, em seis idiomas.
 
@@ -2081,6 +2082,16 @@ fun trChangelogText(lang: String): String = when (lang) {
 - O botão **fx** copia a fórmula com o resultado e a sigla da moeda, como `10+5 USD = 15 USD`. Em Geral, em Comportamento do App, dá para escolher a sigla nos dois lados, em cada termo ou só a fórmula.
 - **Android, iOS e macOS:** **Atualizar automaticamente** fica esmaecido até o app estar nas lojas oficiais. A verificação de atualizações continua funcionando, manual e ao abrir.
 - **Ajuda de Pagar e da Wise:** cada custo agora mostra o valor sobre o qual incide, e a ajuda soma as parcelas até o total. Os impostos mostram a fonte, o início da vigência e a data da conferência. Quando o CoinCalc soma um imposto à tarifa da Wise, a tarifa e o imposto aparecem separados.
+- **Pagar:** a linha abaixo do valor agora mostra só as partes do total, cada uma com uma sigla, como **COT**, **ACR** e **IOF**. O significado delas, a cotação, a fonte, a data e os avisos ficam no **?** da moeda.
+- **Valores pequenos em cripto:** quando o valor fica abaixo das casas decimais escolhidas, a unidade muda para a menor, como **sat** no Bitcoin. Ela volta para a sua unidade quando o valor couber. É possível desligar isso no comportamento do app, nas configurações.
+- **Android, Windows, iOS e macOS:** as dez moedas fiduciárias que só o Linux tinha agora estão disponíveis: CZK, HUF, ILS, AED, SAR, TWD, THB, IDR, MYR e PHP. Todos os apps têm as mesmas 38.
+- **Nomes das moedas** agora aparecem em espanhol, alemão, francês e japonês, e a busca os encontra.
+- **Windows e macOS:** as teclas da calculadora mantêm a altura em janelas largas, e o teclado inteiro cabe na tela.
+- **Windows, macOS e iOS:** as moedas têm bandeiras no Windows, e os cartões de moeda seguem o visual do Linux e do Android.
+- **Windows:** a área da carteira (fonte de cotação e tipo de transação) agora segue o visual do Linux e do Android.
+- **Linux (Flatpak):** o atalho na área de trabalho agora é criado de verdade. Para isso, o pacote pode acessar a pasta da área de trabalho.
+- **Android:** os valores não ficam mais em branco ao adicionar ou remover uma moeda.
+- **Windows:** o app agora traz as bibliotecas do Visual C++ e os certificados raiz de que precisa. Em um Windows recém-instalado, ele não abria ou abria sem atualizar as tarifas dos cartões.
 - **Windows:** a barra de fontes e as caixinhas de moeda não ficam mais cortadas em janelas de largura média.
 - **Linux:** o app reconhece um atalho do CoinCalc na área de trabalho com qualquer grafia, como **COIN calc** ou **coin_calc**, e oculta o botão de criar atalho.
 - O cálculo de todas as plataformas é feito no núcleo Rust compartilhado (ABI C 1.2).
@@ -2115,6 +2126,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Fecha de la compra:** en Pagar, indica cuándo se hizo la compra. La app usa la cotización, la tarifa y los impuestos registrados para ese día, muestra la fecha de la cotización y, si no hay historial, te pide la cotización. La fecha vuelve a hoy cuando cierras la app.
 - **Catálogo de tarifas de tarjetas:** cubre 62 mercados y 38 monedas, viene dentro de la app y funciona sin conexión. Si no se conoce una tarifa, la app muestra un subtotal y acepta tus propios valores.
 - **Preferencias de actualización:** elige cuándo actualizar las cotizaciones y las tarifas, para todas las tarjetas, una moneda o una sola tarjeta. Puedes revisar, cancelar y restaurar una copia anterior del catálogo.
+- **Descarga del catálogo:** elige entre descargar solo lo que cambió (predeterminado), solo las monedas en uso o el catálogo completo.
 - **Privacidad de Wise:** el importe que escribes solo se envía a Wise en Cambio con **Con impuesto** activado. Puedes pedir que la app pregunte antes o no enviarlo nunca.
 - **Política de privacidad** en la app, debajo de la licencia, en seis idiomas.
 
@@ -2129,6 +2141,16 @@ fun trChangelogText(lang: String): String = when (lang) {
 - El botón **fx** copia la fórmula con el resultado y el código de la moneda, como `10+5 USD = 15 USD`. En General, en el comportamiento de la app, puedes elegir el código en ambos lados, en cada término o solo la fórmula.
 - **Android, iOS y macOS:** **Actualizar automáticamente** queda atenuado hasta que la app esté en las tiendas oficiales. La búsqueda de actualizaciones sigue funcionando, manual y al abrir.
 - **Ayuda de Pagar y de Wise:** cada coste muestra ahora el importe sobre el que se aplica, y la ayuda suma las partes hasta el total. Los impuestos muestran la fuente, el inicio de la vigencia y la fecha de verificación. Cuando CoinCalc suma un impuesto a la tarifa de Wise, la tarifa y el impuesto aparecen por separado.
+- **Pagar:** la línea debajo del importe ahora solo muestra las partes del total, cada una con una sigla, como **COT**, **REC** e **IOF**. Su significado, la cotización, la fuente, la fecha y los avisos están en el **?** de la moneda.
+- **Importes pequeños en cripto:** cuando el importe queda por debajo de los decimales elegidos, la unidad cambia a la más pequeña, como **sat** en Bitcoin. Vuelve a su unidad cuando el importe cabe. Se puede desactivar en el comportamiento de la app, en los ajustes.
+- **Android, Windows, iOS y macOS:** las diez monedas fiduciarias que solo tenía Linux ya están disponibles: CZK, HUF, ILS, AED, SAR, TWD, THB, IDR, MYR y PHP. Todas las apps tienen las mismas 38.
+- **Nombres de las monedas:** ahora aparecen en español, alemán, francés y japonés, y la búsqueda los encuentra.
+- **Windows y macOS:** las teclas de la calculadora mantienen su altura en ventanas anchas, y el teclado completo cabe en la pantalla.
+- **Windows, macOS e iOS:** las monedas tienen banderas en Windows, y las tarjetas de moneda se ven como en Linux y Android.
+- **Windows:** el área de la cartera (fuente de cotización y tipo de transacción) ahora se ve como en Linux y Android.
+- **Linux (Flatpak):** el acceso directo del escritorio ahora se crea de verdad. Para ello, el paquete puede acceder a la carpeta del escritorio.
+- **Android:** los importes ya no quedan en blanco al añadir o quitar una moneda.
+- **Windows:** la app ahora incluye las bibliotecas de Visual C++ y los certificados raíz que necesita. En un Windows recién instalado, no se abría o se abría sin actualizar las tarifas de las tarjetas.
 - **Windows:** la barra de fuentes y las casillas de moneda ya no se cortan en ventanas de ancho medio.
 - **Linux:** la app reconoce un acceso directo de CoinCalc en el escritorio con cualquier grafía, como **COIN calc** o **coin_calc**, y oculta el botón para crearlo.
 - El cálculo de todas las plataformas se hace en el núcleo compartido en Rust (ABI C 1.2).
@@ -2157,6 +2179,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Kaufdatum:** Gib unter Zahlen an, wann der Kauf stattfand. Die App nutzt den Kurs sowie die für diesen Tag erfassten Tarife und Steuern, zeigt das Datum des Kurses und fragt ohne Verlaufsdaten nach deinem Kurs. Beim Schließen der App wird das Datum wieder auf heute gesetzt.
 - **Katalog der Kartentarife:** umfasst 62 Märkte und 38 Währungen, ist in der App enthalten und funktioniert offline. Ist ein Tarif unbekannt, zeigt die App eine Zwischensumme und nimmt eigene Werte an.
 - **Aktualisierungseinstellungen:** Du legst fest, wann Kurse und Kartentarife aktualisiert werden, für alle Karten, eine Währung oder eine einzelne Karte. Du kannst prüfen, abbrechen und eine frühere Kopie des Katalogs wiederherstellen.
+- **Katalog-Download:** Du wählst zwischen nur Änderungen (Standard), nur verwendeten Währungen oder dem vollständigen Katalog.
 - **Datenschutz bei Wise:** Der eingegebene Betrag wird nur im Modus Wechseln mit aktivierter Option **Mit Gebühr/Steuer** an Wise gesendet. Du kannst vorher gefragt werden oder das Senden ganz ausschließen.
 - **Datenschutzerklärung** in der App, unter der Lizenz, in sechs Sprachen.
 
@@ -2171,6 +2194,16 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Die Schaltfläche **fx** kopiert die Formel mit Ergebnis und Währungskürzel, etwa `10+5 USD = 15 USD`. Unter Allgemein, beim App-Verhalten, lässt sich das Kürzel auf beiden Seiten, in jedem Term oder nur die Formel wählen.
 - **Android, iOS und macOS:** **Automatisch aktualisieren** ist ausgegraut, bis die App in den offiziellen Stores ist. Die Suche nach Updates funktioniert weiterhin, manuell und beim Start.
 - **Hilfe unter „Zahlen“ und zu Wise:** Jede Kostenposition zeigt jetzt den Betrag, auf den sie sich bezieht, und die Hilfe addiert die Teile bis zur Summe. Steuern zeigen Quelle, Gültigkeitsbeginn und Prüfdatum. Wenn CoinCalc eine Steuer auf die Wise-Gebühr addiert, erscheinen Gebühr und Steuer getrennt.
+- **Zahlen:** Die Zeile unter dem Betrag zeigt jetzt nur die Teile der Summe, jeweils mit einem Kürzel wie **KUR**, **AUF** und **IOF**. Ihre Bedeutung, Kurs, Quelle, Datum und Hinweise stehen im **?** der Währung.
+- **Kleine Kryptobeträge:** Liegt der Betrag unter den gewählten Nachkommastellen, wechselt die Einheit zur kleinsten, bei Bitcoin zum Beispiel **sat**. Sobald der Betrag passt, kehrt Ihre Einheit zurück. In den Einstellungen zum App-Verhalten lässt sich das abschalten.
+- **Android, Windows, iOS und macOS:** Die zehn Fiatwährungen, die es nur unter Linux gab, sind jetzt verfügbar: CZK, HUF, ILS, AED, SAR, TWD, THB, IDR, MYR und PHP. Alle Apps haben dieselben 38.
+- **Währungsnamen** erscheinen jetzt auf Spanisch, Deutsch, Französisch und Japanisch, und die Suche findet sie.
+- **Windows und macOS:** Die Tasten des Rechners behalten in breiten Fenstern ihre Höhe, sodass das ganze Tastenfeld auf den Bildschirm passt.
+- **Windows, macOS und iOS:** Die Währungen haben unter Windows Flaggen, und die Währungskarten sehen wie unter Linux und Android aus.
+- **Windows:** Der Wallet-Bereich (Kursquelle und Transaktionsart) sieht jetzt wie unter Linux und Android aus.
+- **Linux (Flatpak):** Die Desktop-Verknüpfung wird jetzt wirklich erstellt. Dafür kann das Paket auf den Desktop-Ordner zugreifen.
+- **Android:** Die Beträge bleiben beim Hinzufügen oder Entfernen einer Währung nicht mehr leer.
+- **Windows:** Die App bringt jetzt die benötigten Visual-C++-Bibliotheken und Stammzertifikate mit. Auf einem neu installierten Windows startete sie nicht oder aktualisierte die Kartentarife nicht.
 - **Windows:** Die Quellenleiste und die Währungsfelder werden in mittelbreiten Fenstern nicht mehr abgeschnitten.
 - **Linux:** Die App erkennt eine CoinCalc-Verknüpfung auf dem Desktop in jeder Schreibweise, etwa **COIN calc** oder **coin_calc**, und blendet die Schaltfläche zum Erstellen aus.
 - Die Berechnung läuft auf allen Plattformen im gemeinsamen Rust-Kern (C-ABI 1.2).
@@ -2199,6 +2232,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Date de l’achat :** dans Payer, indiquez quand l’achat a été fait. L’application utilise le cours, le tarif et les taxes enregistrés pour ce jour, affiche la date du cours et demande votre propre cours en l’absence d’historique. La date revient à aujourd’hui à la fermeture de l’application.
 - **Catalogue des tarifs de cartes :** il couvre 62 marchés et 38 devises, est inclus dans l’application et fonctionne hors ligne. Si un tarif est inconnu, l’application affiche un sous-total et accepte vos propres valeurs.
 - **Préférences de mise à jour :** choisissez quand actualiser les cours et les tarifs, pour toutes les cartes, une devise ou une seule carte. Vous pouvez vérifier, annuler et restaurer une copie antérieure du catalogue.
+- **Téléchargement du catalogue :** choisissez entre les seuls changements (par défaut), les seules devises utilisées ou le catalogue complet.
 - **Confidentialité avec Wise :** le montant saisi n’est envoyé à Wise qu’en mode Change avec **Avec frais/taxes** activé. Vous pouvez demander une confirmation avant l’envoi ou ne jamais l’envoyer.
 - **Politique de confidentialité** dans l’application, sous la licence, en six langues.
 
@@ -2213,6 +2247,16 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Le bouton **fx** copie la formule avec le résultat et le code de la devise, par exemple `10+5 USD = 15 USD`. Dans Général, au comportement de l'application, vous pouvez choisir le code des deux côtés, dans chaque terme ou la formule seule.
 - **Android, iOS et macOS :** **Mettre à jour automatiquement** est grisé jusqu'à ce que l'application soit dans les boutiques officielles. La vérification des mises à jour fonctionne toujours, manuellement et au démarrage.
 - **Aide de Payer et de Wise :** chaque coût indique désormais le montant sur lequel il s’applique, et l’aide additionne les éléments jusqu’au total. Les taxes indiquent leur source, leur date d’entrée en vigueur et la date de vérification. Lorsque CoinCalc ajoute une taxe aux frais de Wise, les frais et la taxe apparaissent séparément.
+- **Payer :** la ligne sous le montant n'affiche plus que les parties du total, chacune avec un sigle, comme **CRS**, **MAJ** et **IOF**. Leur signification, le taux, sa source, sa date et les avis sont dans le **?** de la devise.
+- **Petits montants en crypto :** quand le montant est inférieur aux décimales choisies, l'unité passe à la plus petite, comme **sat** pour le Bitcoin. Votre unité revient dès que le montant le permet. Cette option se désactive dans le comportement de l'application, dans les paramètres.
+- **Android, Windows, iOS et macOS :** les dix devises fiduciaires que seul Linux proposait sont maintenant disponibles : CZK, HUF, ILS, AED, SAR, TWD, THB, IDR, MYR et PHP. Toutes les applications ont les mêmes 38.
+- **Noms des devises :** ils s’affichent maintenant en espagnol, allemand, français et japonais, et la recherche les trouve.
+- **Windows et macOS :** les touches de la calculatrice gardent leur hauteur dans les fenêtres larges, et le clavier entier tient à l’écran.
+- **Windows, macOS et iOS :** les devises ont leur drapeau sous Windows, et les cartes de devise ont la même apparence que sous Linux et Android.
+- **Windows :** la zone du portefeuille (source du taux et type d'opération) a maintenant la même apparence que sous Linux et Android.
+- **Linux (Flatpak) :** le raccourci sur le bureau est maintenant réellement créé. Pour cela, le paquet peut accéder au dossier du bureau.
+- **Android :** les montants ne deviennent plus vides lorsque vous ajoutez ou retirez une devise.
+- **Windows :** l'application inclut désormais les bibliothèques Visual C++ et les certificats racine dont elle a besoin. Sur un Windows fraîchement installé, elle ne s'ouvrait pas ou s'ouvrait sans mettre à jour les tarifs des cartes.
 - **Windows :** la barre des sources et les cases de devise ne sont plus coupées dans les fenêtres de largeur moyenne.
 - **Linux :** l'application reconnaît un raccourci CoinCalc sur le bureau quelle que soit sa graphie, comme **COIN calc** ou **coin_calc**, et masque le bouton de création.
 - Le calcul de toutes les plateformes est effectué par le noyau Rust partagé (ABI C 1.2).
@@ -2241,6 +2285,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **購入日:** 支払いモードで購入した日を指定できます。その日のレートと、記録されているその日の手数料と税を使い、レートの日付を表示します。履歴がない場合は、レートの入力を案内します。アプリを閉じると日付は今日に戻ります。
 - **カード手数料カタログ:** 62市場・38通貨に対応し、アプリに同梱されているためオフラインでも使えます。手数料が不明な場合は小計を表示し、自分で値を入力できます。
 - **更新の設定:** レートとカード手数料をいつ更新するかを、全カード、通貨、カードごとに選べます。内容の確認、キャンセル、以前のカタログの復元もできます。
+- **カタログのダウンロード:** 変更分のみ（標準）、使用中の通貨のみ、カタログ全体から選べます。
 - **Wiseのプライバシー:** 入力した金額がWiseに送信されるのは、両替モードで「手数料・税込み」がオンの場合だけです。送信前に確認するか、送信しない設定にもできます。
 - **プライバシーポリシー** をアプリ内のライセンスの下に追加しました（6言語）。
 
@@ -2255,6 +2300,16 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **fx** ボタンで、数式を結果と通貨コード付きでコピーします（例：`10+5 USD = 15 USD`）。「一般」のアプリの動作で、両辺、各項、数式のみから選べます。
 - **Android、iOS、macOS：** アプリが公式ストアで公開されるまで、自動アップデートは選択できません。更新の確認は、手動でも起動時でも引き続き利用できます。
 - **支払いとWiseのヘルプ：** 各費用に計算の対象額を表示し、合計までの足し算を示すようになりました。税金には出典、適用開始日、確認日を表示します。CoinCalcがWiseの手数料に税を加算する場合は、手数料と税を分けて表示します。
+- **支払い：** 金額の下の行は合計の内訳だけになり、それぞれに **換算**、**上乗せ**、**IOF** などの略称が付きます。略称の意味、レート、取得元、日付、お知らせは通貨の **?** にあります。
+- **少額の暗号資産:** 金額が設定した小数点以下の桁数より小さい場合、単位は最小のもの（ビットコインなら **sat**）に切り替わります。金額が収まると、選んだ単位に戻ります。設定の「アプリの動作」でオフにできます。
+- **Android、Windows、iOS、macOS:** これまで Linux だけにあった 10 の法定通貨（CZK, HUF, ILS, AED, SAR, TWD, THB, IDR, MYR、PHP）を利用できるようになりました。すべてのアプリで同じ 38 通貨です。
+- **通貨名:** スペイン語、ドイツ語、フランス語、日本語で表示され、検索でも見つかります。
+- **Windows、macOS:** 幅の広いウィンドウでも電卓のキーの高さが変わらず、キーパッド全体が画面に収まります。
+- **Windows、macOS、iOS：** Windows で通貨の旗が表示され、通貨カードの見た目が Linux 版と Android 版にそろいました。
+- **Windows：** ウォレット部分（レートの取得元と取引の種類）の見た目を Linux 版と Android 版にそろえました。
+- **Linux (Flatpak)：** デスクトップのショートカットが実際に作成されるようになりました。そのため、パッケージはデスクトップフォルダーにアクセスできます。
+- **Android：** 通貨を追加または削除したときに、金額が空欄にならなくなりました。
+- **Windows：** 必要な Visual C++ ライブラリとルート証明書をアプリに同梱しました。新しくインストールした Windows では、アプリが起動しない、または起動してもカードの手数料が更新されないことがありました。
 - **Windows：** 中くらいの幅のウィンドウで、情報源バーと通貨の欄が切れなくなりました。
 - **Linux:** **COIN calc** や **coin_calc** など、表記が異なるデスクトップ上のCoinCalcショートカットも認識し、作成ボタンを非表示にします。
 - すべてのプラットフォームの計算を、共有Rustコア（C ABI 1.2）で行います。
@@ -2283,6 +2338,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Purchase date:** in Pay, enter when the purchase was made. The app uses the rate, the tariff, and the taxes recorded for that day, shows the date of the rate, and asks for your own rate when there is no history. The date goes back to today when you close the app.
 - **Card tariff catalog:** covers 62 markets and 38 currencies, comes inside the app, and works offline. Where a tariff is unknown, the app shows a subtotal and accepts your own values.
 - **Update preferences:** choose when to update quotes and card tariffs, for every card, a currency, or one card. You can review, cancel, and restore an earlier copy of the catalog.
+- **Catalog download:** choose between getting only what changed (default), only the currencies in use, or the full catalog.
 - **Wise privacy:** the amount you type is sent to Wise only in Exchange with **With tax** on. You can ask to be prompted first or never send it.
 - **Privacy policy** in the app, below the license, in six languages.
 
@@ -2297,6 +2353,16 @@ fun trChangelogText(lang: String): String = when (lang) {
 - The **fx** button copies the formula with its result and the currency code, such as `10+5 USD = 15 USD`. In General, under App behavior, you can choose the code on both sides, in each term, or the formula only.
 - **Android, iOS and macOS:** **Update automatically** is dimmed until the app is in the official stores. Checking for updates still works, manually and on start.
 - **Payment and Wise help:** each cost now shows the amount it applies to, and the help adds up the parts to the total. Taxes show their source, the date they took effect and when they were checked. Where CoinCalc adds a tax to the Wise fee, the fee and the tax appear separately.
+- **Pay:** the line below the amount now shows only the parts of the total, each with an abbreviation, such as **FX**, **FEE** and **IOF**. Their meaning, the rate, its source, its date and the notices are in the **?** of the currency.
+- **Small crypto amounts:** when the amount is below the decimal places you chose, the unit changes to the smallest one, such as **sat** for Bitcoin. It goes back to your unit when the amount fits. You can turn this off in the app behavior settings.
+- **Android, Windows, iOS and macOS:** the ten fiat currencies that only Linux had are now available: CZK, HUF, ILS, AED, SAR, TWD, THB, IDR, MYR, and PHP. All apps have the same 38.
+- **Currency names** now appear in Spanish, German, French, and Japanese, and the search finds them.
+- **Windows and macOS:** the calculator keys keep their height in wide windows, so the whole keypad fits on the screen.
+- **Windows, macOS and iOS:** the currencies have their flags on Windows, and the currency cards look like the ones on Linux and Android.
+- **Windows:** the wallet area (quote source and transaction type) now looks like the one on Linux and Android.
+- **Linux (Flatpak):** the desktop shortcut is now really created. The package can access the desktop folder for this.
+- **Android:** the amounts no longer go blank when you add or remove a currency.
+- **Windows:** the app now brings the Visual C++ libraries and the root certificates it needs. On a newly installed Windows it did not open, or opened without updating the card tariffs.
 - **Windows:** the source bar and the currency boxes are no longer cut off in medium-width windows.
 - **Linux:** the app recognizes a CoinCalc shortcut on the desktop under any spelling, such as **COIN calc** or **coin_calc**, and hides the button that creates one.
 - The calculation for all platforms runs in the shared Rust core (C ABI 1.2).

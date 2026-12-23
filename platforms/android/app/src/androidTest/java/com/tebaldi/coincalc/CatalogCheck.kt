@@ -3,6 +3,7 @@ package com.tebaldi.coincalc
 import android.app.Activity
 import android.app.Instrumentation
 import android.os.Bundle
+import com.tebaldi.coincalc.model.*
 import com.tebaldi.coincalc.service.*
 import org.json.JSONObject
 import java.io.File
@@ -55,6 +56,12 @@ class CatalogCheck : Instrumentation() {
             val original = Catalog.version
             val before = nu()
             val interBefore = inter()
+            val fiat = searchCurrencies("", "fiat")
+            eq("currencies with cards", fiat.map { it.code }.toSet(), markets.keys)
+            eq("names in English only", fiat.filter { currencyName(it, "ja") == it.nameEn }, emptyList<CurrencyInfo>())
+            eq("currency names", listOf("pt_BR", "en", "es", "de", "fr", "ja").map { currencyName(getCurrency("USD"), it) },
+                listOf("Dólar Americano", "US Dollar", "Dólar estadounidense", "US-Dollar", "Dollar des États-Unis", "米ドル"))
+            eq("search by name", searchCurrencies("韓国").map { it.code }, listOf("KRW"))
             eq("old preference", selectedCard("BRL", mapOf("bank" to "Nubank", "product" to "nu"))["product"], "br.nubank.gold")
             eq("no known tariff", listOf("Itaú" in issuersFor("BRL", "BR", "Mastercard"), selectedCard("BRL", mapOf("bank" to "Itaú"))["bank"]),
                 listOf(false, ""))

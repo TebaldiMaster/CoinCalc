@@ -837,7 +837,7 @@ fun CoinCalcScreen() {
             }
 
             fun formatCurrencyButton(cur: CurrencyInfo): String {
-                val name = if (lang == "pt_BR") cur.namePt else cur.nameEn
+                val name = currencyName(cur, lang)
                 return when (settings.currencyDisplayMode) {
                     "code" -> cur.code
                     "name" -> name
@@ -1698,7 +1698,7 @@ fun CoinCalcScreen() {
                                 LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
                                     items(items, key = { it.code }) { opt ->
                                         val isTaken = opt.code in takenByOthers
-                                        val name = if (lang == "pt_BR") opt.namePt else opt.nameEn
+                                        val name = currencyName(opt, lang)
                                         ListItem(
                                             leadingContent = { Text(opt.flag, fontSize = 20.sp) },
                                             headlineContent = { Text("${opt.code} — $name", fontWeight = FontWeight.Medium) },

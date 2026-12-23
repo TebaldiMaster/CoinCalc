@@ -17,7 +17,7 @@ data class CurrencyInfo(
 )
 
 val kCurrencies = listOf(
-    // Fiat (28 major & global currencies)
+    // Fiat (38 major & global currencies)
     CurrencyInfo("BRL", "🇧🇷", "R$", "Real Brasileiro", "Brazilian Real", "brasil brazil"),
     CurrencyInfo("USD", "🇺🇸", "$", "Dólar Americano", "US Dollar", "eua usa united states dolar"),
     CurrencyInfo("EUR", "🇪🇺", "€", "Euro", "Euro", "europa europe"),
@@ -46,6 +46,16 @@ val kCurrencies = listOf(
     CurrencyInfo("PLN", "🇵🇱", "zł", "Złoty Polonês", "Polish Zloty", "polonia poland"),
     CurrencyInfo("SGD", "🇸🇬", "S$", "Dólar de Singapura", "Singapore Dollar", "singapura singapore"),
     CurrencyInfo("HKD", "🇭🇰", "HK$", "Dólar de Hong Kong", "Hong Kong Dollar", "hong kong"),
+    CurrencyInfo("CZK", "🇨🇿", "Kč", "Coroa Tcheca", "Czech Koruna", "tchequia czech"),
+    CurrencyInfo("HUF", "🇭🇺", "Ft", "Florim Húngaro", "Hungarian Forint", "hungria hungary"),
+    CurrencyInfo("ILS", "🇮🇱", "₪", "Novo Shekel Israelense", "Israeli New Shekel", "israel"),
+    CurrencyInfo("AED", "🇦🇪", "د.إ", "Dirham dos Emirados", "UAE Dirham", "dubai emirados uae"),
+    CurrencyInfo("SAR", "🇸🇦", "﷼", "Riyal Saudita", "Saudi Riyal", "arabia saudita saudi"),
+    CurrencyInfo("TWD", "🇹🇼", "NT$", "Novo Dólar Taiwanês", "New Taiwan Dollar", "taiwan"),
+    CurrencyInfo("THB", "🇹🇭", "฿", "Baht Tailandês", "Thai Baht", "tailandia thailand"),
+    CurrencyInfo("IDR", "🇮🇩", "Rp", "Rúpia Indonésia", "Indonesian Rupiah", "indonesia"),
+    CurrencyInfo("MYR", "🇲🇾", "RM", "Ringgit Malaio", "Malaysian Ringgit", "malasia malaysia"),
+    CurrencyInfo("PHP", "🇵🇭", "₱", "Peso Filipino", "Philippine Peso", "filipinas philippines"),
     // Crypto (13 coins)
     CurrencyInfo("BTC", "₿", "₿", "Bitcoin", "Bitcoin", "btc satoshi sat", "crypto", "bitcoin",
         listOf(CurrencyScale("BTC", 1.0), CurrencyScale("mBTC", 1e-3), CurrencyScale("sat", 1e-8))),
@@ -65,6 +75,54 @@ val kCurrencies = listOf(
     CurrencyInfo("EURC", "💶", "EURC", "Euro Coin (EURC)", "Euro Coin (EURC)", "euro stable", "crypto", "euro-coin"),
     CurrencyInfo("PEARL", "🦪", "PEARL", "Pearl (AI PoUW)", "Pearl (AI PoUW)", "pearl pouw ai", "crypto", "pearl-2"),
 )
+
+/** Spanish, German, French and Japanese names, from Unicode CLDR. */
+private val names = mapOf(
+    "BRL" to listOf("Real brasileño", "Brasilianischer Real", "Réal brésilien", "ブラジル レアル"),
+    "USD" to listOf("Dólar estadounidense", "US-Dollar", "Dollar des États-Unis", "米ドル"),
+    "EUR" to listOf("Euro", "Euro", "Euro", "ユーロ"),
+    "GBP" to listOf("Libra esterlina", "Britisches Pfund", "Livre sterling", "英国ポンド"),
+    "JPY" to listOf("Yen", "Japanischer Yen", "Yen japonais", "日本円"),
+    "CHF" to listOf("Franco suizo", "Schweizer Franken", "Franc suisse", "スイス フラン"),
+    "CAD" to listOf("Dólar canadiense", "Kanadischer Dollar", "Dollar canadien", "カナダ ドル"),
+    "AUD" to listOf("Dólar australiano", "Australischer Dollar", "Dollar australien", "オーストラリア ドル"),
+    "CNY" to listOf("Yuan", "Renminbi Yuan", "Yuan renminbi chinois", "中国人民元"),
+    "ARS" to listOf("Peso argentino", "Argentinischer Peso", "Peso argentin", "アルゼンチン ペソ"),
+    "CLP" to listOf("Peso chileno", "Chilenischer Peso", "Peso chilien", "チリ ペソ"),
+    "UYU" to listOf("Peso uruguayo", "Uruguayischer Peso", "Peso uruguayen", "ウルグアイ ペソ"),
+    "PYG" to listOf("Guaraní paraguayo", "Paraguayischer Guaraní", "Guaraní paraguayen", "パラグアイ グアラニ"),
+    "COP" to listOf("Peso colombiano", "Kolumbianischer Peso", "Peso colombien", "コロンビア ペソ"),
+    "MXN" to listOf("Peso mexicano", "Mexikanischer Peso", "Peso mexicain", "メキシコ ペソ"),
+    "PEN" to listOf("Sol peruano", "Peruanischer Sol", "Sol péruvien", "ペルー ソル"),
+    "KRW" to listOf("Won surcoreano", "Südkoreanischer Won", "Won sud-coréen", "韓国ウォン"),
+    "INR" to listOf("Rupia india", "Indische Rupie", "Roupie indienne", "インド ルピー"),
+    "RUB" to listOf("Rublo ruso", "Russischer Rubel", "Rouble russe", "ロシア ルーブル"),
+    "TRY" to listOf("Lira turca", "Türkische Lira", "Livre turque", "トルコ リラ"),
+    "ZAR" to listOf("Rand", "Südafrikanischer Rand", "Rand sud-africain", "南アフリカ ランド"),
+    "NZD" to listOf("Dólar neozelandés", "Neuseeland-Dollar", "Dollar néo-zélandais", "ニュージーランド ドル"),
+    "SEK" to listOf("Corona sueca", "Schwedische Krone", "Couronne suédoise", "スウェーデン クローナ"),
+    "NOK" to listOf("Corona noruega", "Norwegische Krone", "Couronne norvégienne", "ノルウェー クローネ"),
+    "DKK" to listOf("Corona danesa", "Dänische Krone", "Couronne danoise", "デンマーク クローネ"),
+    "PLN" to listOf("Esloti", "Polnischer Złoty", "Zloty polonais", "ポーランド ズウォティ"),
+    "CZK" to listOf("Corona checa", "Tschechische Krone", "Couronne tchèque", "チェコ コルナ"),
+    "HUF" to listOf("Forinto húngaro", "Ungarischer Forint", "Forint hongrois", "ハンガリー フォリント"),
+    "ILS" to listOf("Nuevo séquel israelí", "Israelischer Neuer Schekel", "Nouveau shekel israélien", "イスラエル新シェケル"),
+    "AED" to listOf("Dírham de los Emiratos Árabes Unidos", "VAE-Dirham", "Dirham des Émirats arabes unis", "アラブ首長国連邦ディルハム"),
+    "SAR" to listOf("Rial saudí", "Saudi-Rial", "Riyal saoudien", "サウジ リヤル"),
+    "SGD" to listOf("Dólar singapurense", "Singapur-Dollar", "Dollar de Singapour", "シンガポール ドル"),
+    "HKD" to listOf("Dólar hongkonés", "Hongkong-Dollar", "Dollar de Hong Kong", "香港ドル"),
+    "TWD" to listOf("Nuevo dólar taiwanés", "Neuer Taiwan-Dollar", "Nouveau dollar taïwanais", "新台湾ドル"),
+    "THB" to listOf("Bat", "Thailändischer Baht", "Baht thaïlandais", "タイ バーツ"),
+    "IDR" to listOf("Rupia indonesia", "Indonesische Rupiah", "Roupie indonésienne", "インドネシア ルピア"),
+    "MYR" to listOf("Ringit", "Malaysischer Ringgit", "Ringgit malais", "マレーシア リンギット"),
+    "PHP" to listOf("Peso filipino", "Philippinischer Peso", "Peso philippin", "フィリピン ペソ"),
+)
+
+fun currencyName(cur: CurrencyInfo, lang: String): String {
+    val short = lang.take(2)
+    if (short == "pt") return cur.namePt
+    return names[cur.code]?.getOrNull(listOf("es", "de", "fr", "ja").indexOf(short)) ?: cur.nameEn
+}
 
 fun getCurrency(code: String): CurrencyInfo =
     kCurrencies.firstOrNull { it.code == code } ?: CurrencyInfo(code, "🏳️", code, code, code)
@@ -86,6 +144,7 @@ fun searchCurrencies(query: String, category: String? = null): List<CurrencyInfo
                 cur.code.lowercase().contains(q) ||
                 cur.namePt.lowercase().contains(q) ||
                 cur.nameEn.lowercase().contains(q) ||
+                names[cur.code].orEmpty().any { it.lowercase().contains(q) } ||
                 cur.keywords.lowercase().contains(q)
             )
     }
