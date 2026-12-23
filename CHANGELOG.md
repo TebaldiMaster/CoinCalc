@@ -44,6 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Windows:** the wallet area (quote source and transaction type) now looks like the one on Linux and Android.
 - **Linux (Flatpak):** the desktop shortcut is now really created. The package can access the desktop folder for this.
 - **Android:** the amounts no longer go blank when you add or remove a currency.
+- **Android:** opening the chart now scrolls down to it, upright and sideways.
 - **Windows:** the app now brings the Visual C++ libraries and the root certificates it needs. On a newly installed Windows it did not open, or opened without updating the card tariffs.
 - **Windows:** the source bar and the currency boxes are no longer cut off in medium-width windows.
 - **Linux:** the app recognizes a CoinCalc shortcut on the desktop under any spelling, such as **COIN calc** or **coin_calc**, and hides the button that creates one.
