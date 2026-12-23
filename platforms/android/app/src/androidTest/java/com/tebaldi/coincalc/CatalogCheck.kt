@@ -43,7 +43,7 @@ class CatalogCheck : Instrumentation() {
     private fun nu() = markup("Nubank", "br.nubank.gold")
     private fun inter() = markup("Inter", "br.inter.gold")
     private fun ids() = Catalog.rules("BRL", "BR", "Mastercard", "Nubank", "br.nubank.gold").map { it.getString("rule_id") }
-    private fun copies() = Catalog.backups().map { it.version.removePrefix("2099.01.0").removeSuffix("-r1") }
+    private fun copies() = Catalog.backups().map { it.version.replace(Regex("^2099\\.01\\.0(.)-r1$"), "$1") }
     private fun revoked() = (field("revocations").get(Catalog) as List<*>).size
 
     override fun onStart() {
@@ -102,11 +102,11 @@ class CatalogCheck : Instrumentation() {
             eq("IOF of the date", listOf("2022-12-30", "2024-06-03", "2025-05-22", "2025-05-23").map { d ->
                 past(d, d).breakdown("en", { it }, "").split("\n").first { it.startsWith("IOF") }.split(" · ")[1].substringBefore("%")
             }, listOf("6.38", "4.38", "3.38", "3.5"))
-            val changed = org.json.JSONObject("""{"fx_model":"new","history":[{"fx_model":"old","replaced_on":"2026-06-10","end_detected":true}]}""")
-            eq("tariff of the date", listOf("2026-05-01", "2026-06-09", "2026-06-10", "2026-08-01", "").map { d ->
+            val changed = org.json.JSONObject("""{"fx_model":"new","history":[{"fx_model":"old","replaced_on":"2026-06-10","end_detected":true,"last_seen":"2026-05-20"}]}""")
+            eq("tariff of the date", listOf("2026-05-20", "2026-06-09", "2026-06-10", "2026-08-01", "").map { d ->
                 onDay(changed, d).let { it.getString("fx_model") + it.optString("change_seen") }
             }, listOf("old", "old2026-06-10", "new2026-06-10", "new", "new"))
-            eq("later check", "may have been different on that date" in past("2026-02-17", "2026-02-13").rateText("en") { it }, true)
+            eq("later check", listOf("2024-12-09", "2026-02-13").map { "may have been different on that date" in past(it, it).rateText("en") { d -> d } }, listOf(true, false))
             eq("no quote for the date", listOf(null, "2026-12-21", "2026-01-05").map { past("2026-02-17", it).notice("en", false) { it }.take(30) }.distinct(),
                 listOf("No rate for the purchase date."))
             eq("Wise taxes", listOf("BRL" to "USD", "USD" to "BRL", "AED" to "USD", "USD" to "AED",

@@ -7,7 +7,6 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlin.math.abs
 
 private const val RELEASES = "https://github.com/TebaldiMaster/CoinCalc-Data/releases"
 
@@ -21,12 +20,15 @@ private fun JSONArray?.objects(): List<JSONObject> = this?.let { a -> List(a.len
 fun onDay(rule: JSONObject, day: String): JSONObject {
     val history = rule.optJSONArray("history").objects()
     if (day.isEmpty() || history.isEmpty()) return rule
-    fun near(end: String) = abs(parseIsoDateOnly(end)!!.time - parseIsoDateOnly(day)!!.time) <= 31.5 * 86_400_000
+    fun near(change: JSONObject): Boolean {
+        val days = (parseIsoDateOnly(day)!!.time - parseIsoDateOnly(change.getString("replaced_on"))!!.time) / 86_400_000.0
+        val lastSeen = change.optString("last_seen")
+        return days <= 31.5 && if (lastSeen.isEmpty()) days >= -31.5 else day > lastSeen
+    }
     val entry = history.firstOrNull { day < it.getString("replaced_on") }
     return JSONObject().also { result ->
-        listOfNotNull(rule, entry).forEach { from -> from.keys().forEach { result.put(it, from.get(it)) } }
-        result.put("change_seen", history.map { it.getString("replaced_on") to it.optBoolean("end_detected") }
-            .firstOrNull { (end, detected) -> detected && near(end) }?.first.orEmpty())
+        listOfNotNull(rule, entry?.let { JSONObject().put("confirmed_since", JSONObject.NULL) }, entry).forEach { from -> from.keys().forEach { result.put(it, from.get(it)) } }
+        result.put("change_seen", history.firstOrNull { it.optBoolean("end_detected") && near(it) }?.getString("replaced_on").orEmpty())
     }
 }
 

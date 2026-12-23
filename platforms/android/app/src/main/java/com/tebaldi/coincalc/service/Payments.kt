@@ -124,6 +124,7 @@ class CardQuote(
     private val day: String = "", // date of the purchase, empty for today
     private val settlement: Boolean = false, // the contract uses the rate of a later day
     private val noDay: Boolean = false, // no quote was found for that date
+    private val since: String = "", // first date on which the source showed this tariff
     private val changeSeen: String = "", // the tariff changed near that date, on a day that the issuer did not state
 ) {
     private val lines = result?.split("\n")?.map { it.split("\t") }.orEmpty()
@@ -161,7 +162,7 @@ class CardQuote(
             rows("missing").filter { it[0] != "rate" }.map { if (it[0] == "tax") it.drop(1) else it }
                 .map { "${line(it[0], it.getOrElse(1) { "missing" }, it.getOrElse(2) { "" })}. ${tr(lang, "card_enter_manual")}" } +
             listOfNotNull(
-                tr(lang, "card_day_costs").takeIf { day.isNotEmpty() && stored && (checked.isEmpty() || day < checked) },
+                tr(lang, "card_day_costs").takeIf { day.isNotEmpty() && stored && (since.isEmpty() || day < since) },
                 tr(lang, "card_day_change").replace("{d}", date(changeSeen)).takeIf { changeSeen.isNotEmpty() },
                 tr(lang, "card_day_settlement").takeIf { day.isNotEmpty() && settlement },
             )
@@ -308,5 +309,6 @@ fun cardQuote(
     return CardQuote(provider, result, records.any { it.startsWith("official\t") }, bank, Catalog.taxNames(),
         rule?.let(Catalog::source).orEmpty(), rule?.getString("verified_at").orEmpty(), day,
         rule?.getJSONObject("fx_model")?.getString("quote_timing") == "settlement_date", day.isNotEmpty() && rate == null && base != code,
+        rule?.run { if (isNull("confirmed_since")) getString("verified_at") else getString("confirmed_since") }.orEmpty(),
         rule?.optString("change_seen").orEmpty())
 }
