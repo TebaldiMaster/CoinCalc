@@ -30,8 +30,7 @@ unless runner.copy_files_build_phases.any? { |phase| phase.name == name }
 end
 RUBY
         ;;
-    ios)
-        build_core aarch64-apple-ios
+    ios-simulator)
         build_core aarch64-apple-ios-sim
         build_core x86_64-apple-ios
         lipo -create \
@@ -45,10 +44,34 @@ RUBY
             fi
         done
         cat > ios/Flutter/CoinCalcCore.xcconfig <<'CONFIG'
-COINCALC_CORE_LIBRARY[sdk=iphoneos*] = $(SRCROOT)/../../core/target/aarch64-apple-ios/release/libcoincalc_core.a
-COINCALC_CORE_LIBRARY[sdk=iphonesimulator*] = $(SRCROOT)/../../core/target/libcoincalc_core-simulator.a
+COINCALC_CORE_LIBRARY = $(SRCROOT)/../../core/target/libcoincalc_core-simulator.a
 OTHER_LDFLAGS = $(inherited) -force_load "$(COINCALC_CORE_LIBRARY)" -Wl,-export_dynamic
 CONFIG
+        ;;
+    ios)
+        build_core aarch64-apple-ios
+        ruby -rxcodeproj - <<'RUBY'
+project = Xcodeproj::Project.open('ios/Runner.xcodeproj')
+runner = project.targets.find { |target| target.name == 'Runner' } or abort 'Missing Runner'
+runner.build_configurations.each do |config|
+  settings = config.build_settings
+  # Flutter's static FFI loader needs the global symbols in release builds.
+  settings['STRIP_STYLE'] = 'non-global'
+  settings['COINCALC_CORE_LIBRARY[sdk=iphoneos*]'] =
+    '$(SRCROOT)/../../core/target/aarch64-apple-ios/release/libcoincalc_core.a'
+  # Set the Runner target's flags so CocoaPods and archive configurations
+  # inherit the Rust link flags even if they use a different base xcconfig.
+  flags = Array(settings['OTHER_LDFLAGS'] || '$(inherited)')
+  unless flags.include?('-force_load')
+    settings['OTHER_LDFLAGS'] = flags + [
+      '-force_load', '$(COINCALC_CORE_LIBRARY)', '-Wl,-export_dynamic',
+      '-Wl,-u,_cc_v1_run', '-Wl,-u,_cc_abi_version',
+      '-Wl,-exported_symbol,_cc_v1_run', '-Wl,-exported_symbol,_cc_abi_version'
+    ]
+  end
+end
+project.save
+RUBY
         ;;
     *)
         exit 2
