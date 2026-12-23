@@ -1,13 +1,37 @@
 """Cross-platform Desktop shortcut detection and creation (Linux, Windows, macOS)."""
 
+import configparser
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
 
 from .paths import LAUNCHER_DIR, ROOT_DIR
+
+_COINCALC = r"coin[\W_]*calc"
+# The name alone or followed by a version or a note: "COIN calc", "coin_calc", "CoinCalc 0.5.3 (Preview)".
+_NAME = re.compile(rf"\s*{_COINCALC}\s*(v?\d[\w.\-]*)?\s*(\(.*\))?\s*", re.IGNORECASE)
+_COMMAND = re.compile(rf"(?<![^\W_]){_COINCALC}(?![^\W_])", re.IGNORECASE)
+
+
+def _opens_coincalc(path: Path) -> bool:
+    """Whether a .desktop file is a CoinCalc shortcut, whatever its file name is."""
+    parser = configparser.RawConfigParser(strict=False)
+    parser.optionxform = str
+    try:
+        parser.read_string(path.read_text(encoding="utf-8"))
+        entry = dict(parser["Desktop Entry"])
+    except (OSError, ValueError, KeyError, configparser.Error):
+        return False
+    if entry.get("Type") != "Application" or entry.get("Hidden") == "true":
+        return False
+    command = entry.get("Exec", "")
+    program = " ".join(word for word in command.split() if "://" not in word)
+    return bool(_NAME.fullmatch(entry.get("Name", ""))) and (
+        str(LAUNCHER_DIR / "main.py") in command or bool(_COMMAND.search(program)))
 
 
 def _resolve_desktop_dir() -> Path:
@@ -46,7 +70,10 @@ def desktop_shortcut_exists() -> bool:
         return False
     p = _desktop_shortcut_path()
     if "linux" in sys_name:
-        return p.exists() or (_resolve_desktop_dir() / "com.tebaldi.CoinCalc.desktop").exists()
+        try:
+            return any(_opens_coincalc(f) for f in p.parent.iterdir() if f.suffix.lower() == ".desktop")
+        except OSError:  # the folder cannot be read
+            return False
     return p.exists() or p.is_symlink()
 
 
@@ -97,6 +124,8 @@ def create_desktop_shortcut() -> tuple[bool, str]:
 
     # Linux (.desktop file on $DESKTOP)
     desktop_file = desktop / "coincalc.desktop"
+    if desktop_file.exists() and not _opens_coincalc(desktop_file):  # keep the shortcut of another program
+        desktop_file = desktop / "com.tebaldi.CoinCalc.desktop"
     if Path("/.flatpak-info").exists():
         exec_cmd = "flatpak run com.tebaldi.CoinCalc"
         icon_val = "com.tebaldi.CoinCalc"

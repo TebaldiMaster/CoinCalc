@@ -30,6 +30,7 @@ et ce projet respecte [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Wise n’est plus utilisé comme source de secours automatique.
 - Les frais Wise n’affichent que les taxes que Wise déclare prélever et incluent la taxe absente de son cours pour AED, INR, MXN et PHP.
 - Lorsqu’une source échoue, l’application indique laquelle et pourquoi, et propose de réessayer, d’utiliser les dernières données valides ou de continuer hors ligne.
+- **Linux :** l'application reconnaît un raccourci CoinCalc sur le bureau quelle que soit sa graphie, comme **COIN calc** ou **coin_calc**, et masque le bouton de création.
 - Le calcul de toutes les plateformes est effectué par le noyau Rust partagé (ABI C 1.2).
 
 ## [0.5.2.1] - 2026-12-18

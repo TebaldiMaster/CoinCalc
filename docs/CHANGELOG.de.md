@@ -30,6 +30,7 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Wise wird nicht mehr automatisch als Ersatzquelle verwendet.
 - Die Wise-Gebühren zeigen nur Steuern, die Wise nach eigenen Angaben erhebt, und enthalten die Steuer, die im Wise-Kurs für AED, INR, MXN und PHP fehlt.
 - Fällt eine Quelle aus, nennt die App Quelle und Grund und bietet an, es erneut zu versuchen, die letzten gültigen Daten zu verwenden oder offline fortzufahren.
+- **Linux:** Die App erkennt eine CoinCalc-Verknüpfung auf dem Desktop in jeder Schreibweise, etwa **COIN calc** oder **coin_calc**, und blendet die Schaltfläche zum Erstellen aus.
 - Die Berechnung läuft auf allen Plattformen im gemeinsamen Rust-Kern (C-ABI 1.2).
 
 ## [0.5.2.1] - 2026-12-18

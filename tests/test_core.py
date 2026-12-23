@@ -1,7 +1,11 @@
 """Unit tests for CoinCalc core logic."""
 
+import tempfile
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
+from coincalc import desktop_shortcut
 from coincalc.calculator import evaluate_expression, format_amount, is_math_expression
 from coincalc.currencies import get_scale_factor, search_currencies
 from coincalc.errors import (
@@ -16,6 +20,50 @@ from coincalc.logger import log_event
 from coincalc.providers import PROVIDER_MAP, HistoryPoint, resolve_chart_cascade, supported_periods_for_category
 from coincalc.taxes import get_wise_tax_info
 from coincalc.updater import check_for_updates, select_linux_update
+
+
+class TestDesktopShortcut(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.desktop = Path(folder.name)
+        patcher = patch.object(desktop_shortcut, "_resolve_desktop_dir", lambda: self.desktop)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def found(self, name, command, file="x.desktop", extra=""):
+        path = self.desktop / file
+        path.write_text(f"[Desktop Entry]\nType=Application\nName={name}\nExec={command}\n{extra}", encoding="utf-8")
+        try:
+            return desktop_shortcut.desktop_shortcut_exists()
+        finally:
+            path.unlink()
+
+    def test_finds_a_shortcut_under_any_spelling(self):
+        self.assertFalse(desktop_shortcut.desktop_shortcut_exists())
+        for name in ("CoinCalc", "COIN calc", "coin_calc", "coin-calc", "Coin - Calc", "cOiNcAlC", "CoinCalc 0.5.3 (Prévia)"):
+            self.assertTrue(self.found(name, "coincalc"), name)
+        for command in ("flatpak run com.tebaldi.CoinCalc", '"/usr/bin/python3" "/home/ana/.CoinCalc/main.py"', "/opt/abrir-coincalc.sh %U", '"/opt/Coin Calc/run"',
+                        f'python3 "{desktop_shortcut.LAUNCHER_DIR / "main.py"}"'):
+            self.assertTrue(self.found("CoinCalc", command), command)
+
+    def test_ignores_other_programs(self):
+        for name, command in (("CoinCalculator", "coincalculator"), ("Coin Calc", "firefox https://example.com/coincalc"), ("CoinCalc", "othercoin"),
+                              ("Bitcoin Calc", "coincalc"), ("CoinCalc Pro", "coincalc-pro"), ("Calc", "libreoffice --calc")):
+            self.assertFalse(self.found(name, command), (name, command))
+        self.assertFalse(self.found("CoinCalc", "coincalc", extra="Hidden=true\n"))
+        self.assertFalse(self.found("CoinCalc", "coincalc", "notes.txt"))
+        (self.desktop / "broken.desktop").write_bytes(b"\xff\xfe")
+        (self.desktop / "gone.desktop").symlink_to(self.desktop / "missing")
+        self.assertFalse(desktop_shortcut.desktop_shortcut_exists())
+
+    def test_creates_a_shortcut_that_it_finds(self):
+        other = self.desktop / "coincalc.desktop"
+        other.write_text("[Desktop Entry]\nType=Application\nName=Other\nExec=other\n", encoding="utf-8")
+        ok, path = desktop_shortcut.create_desktop_shortcut()
+        self.assertEqual((ok, Path(path).name), (True, "com.tebaldi.CoinCalc.desktop"))
+        self.assertIn("Exec=other", other.read_text(encoding="utf-8"))
+        self.assertTrue(desktop_shortcut.desktop_shortcut_exists())
 
 
 class TestLinuxReleaseSelection(unittest.TestCase):

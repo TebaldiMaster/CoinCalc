@@ -128,6 +128,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._rebuild_columns(animate=False)
         self._update_translations()
         self._sync_mode_ui()
+        self._has_shortcut = desktop_shortcut_exists()  # checked once per start
         self._sync_shortcut_button()
         self._chart_ready = True
 
@@ -1835,11 +1836,11 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         return False
 
     def _sync_shortcut_button(self) -> None:
-        show_btn = bool(self.settings.show_desktop_shortcut_btn) and not desktop_shortcut_exists()
+        show_btn = bool(self.settings.show_desktop_shortcut_btn) and not self._has_shortcut
         self.shortcut_btn.set_visible(show_btn)
 
     def _prompt_first_desktop_shortcut(self) -> bool:
-        if self.settings.desktop_shortcut_prompted or desktop_shortcut_exists():
+        if self.settings.desktop_shortcut_prompted or self._has_shortcut:
             return False
         self.settings.desktop_shortcut_prompted = True
         self.settings.save()
@@ -1865,6 +1866,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         lang = self.settings.language
         ok, info = create_desktop_shortcut()
         if ok:
+            self._has_shortcut = True
             self._sync_shortcut_button()
             self._toast_overlay.add_toast(Adw.Toast.new(tr(lang, "desktop_shortcut_created")))
         else:
