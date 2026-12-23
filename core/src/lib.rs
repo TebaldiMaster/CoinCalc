@@ -133,6 +133,10 @@ fn dispatch(op: u32, input: &str) -> Result<String> {
             Ok(u8::from(catalog::file_matches(sha, bytes, content)?).to_string())
         }
         (15, [header, data]) => catalog::card_records(header, data),
+        (16, [input, style, unit, places]) if !unit.is_empty() => {
+            let places = places.parse().map_err(|_| Error::Invalid)?;
+            expression::formula(input, style, unit, places)
+        }
         _ => Err(Error::Invalid),
     }
 }

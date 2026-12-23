@@ -7,9 +7,50 @@ use rust_decimal::{
 struct Parser<'a> {
     rest: &'a str,
     nodes: u8,
+    /// Characters left at each plus or minus between the terms of the whole expression.
+    cuts: Vec<usize>,
 }
 
 pub fn evaluate(text: &str) -> Result<Decimal> {
+    parse(text).map(|(answer, _)| answer)
+}
+
+/// The expression as copied: alone (`pure`), or with its result and the unit on both sides (`sides`) or in each
+/// term (`terms`). Factors stay together, since only the whole term is an amount.
+pub fn formula(text: &str, style: &str, unit: &str, places: u32) -> Result<String> {
+    let text = text.trim();
+    let (answer, cuts) = parse(text)?;
+    let unsigned = text.trim_start_matches(['+', '-', '−']);
+    let plain = unsigned
+        .chars()
+        .all(|c| c.is_ascii_digit() || matches!(c, '.' | ','));
+    let left = match style {
+        "pure" => return Ok(text.to_string()),
+        "terms" => {
+            let mut left = String::new();
+            let mut remaining = text.chars().count();
+            for c in text.chars() {
+                if cuts.contains(&remaining) {
+                    left.truncate(left.trim_end().len());
+                    left.push_str(&format!(" {unit} {c} "));
+                } else if !(c.is_whitespace() && left.ends_with(' ')) {
+                    left.push(c);
+                }
+                remaining -= 1;
+            }
+            left
+        }
+        "sides" => text.to_string(),
+        _ => return Err(Error::Invalid),
+    };
+    if plain {
+        return Ok(format!("{left} {unit}"));
+    }
+    let result = money::round(answer, places)?.normalize();
+    Ok(format!("{left} {unit} = {result} {unit}"))
+}
+
+fn parse(text: &str) -> Result<(Decimal, Vec<usize>)> {
     if text.chars().count() > 256 {
         return Err(Error::Invalid);
     }
@@ -17,10 +58,11 @@ pub fn evaluate(text: &str) -> Result<Decimal> {
     let mut parser = Parser {
         rest: &text,
         nodes: 0,
+        cuts: Vec::new(),
     };
     let answer = parser.expression(0, 0)?;
     if parser.rest.trim().is_empty() {
-        Ok(answer)
+        Ok((answer, parser.cuts))
     } else {
         Err(Error::Invalid)
     }
@@ -87,6 +129,9 @@ impl Parser<'_> {
                 break;
             }
             self.node()?;
+            if depth == 0 && precedence == 1 {
+                self.cuts.push(next.chars().count());
+            }
             self.rest = &next[op.len()..];
             let right = self.expression(right_limit, depth + 1)?;
             left = apply(op, left, right)?;
@@ -187,4 +232,43 @@ fn power(mut base: Decimal, exponent: Decimal) -> Result<Decimal> {
         }
     }
     Ok(product)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn copies_the_formula_in_each_style() {
+        let check = |text: &str, sides: &str, terms: &str| {
+            assert_eq!(formula(text, "pure", "USD", 2).unwrap(), text.trim());
+            assert_eq!(formula(text, "sides", "USD", 2).unwrap(), sides);
+            assert_eq!(formula(text, "terms", "USD", 2).unwrap(), terms);
+        };
+        check("10+5", "10+5 USD = 15 USD", "10 USD + 5 USD = 15 USD");
+        check(
+            " 10 − 5×2 ",
+            "10 − 5×2 USD = 0 USD",
+            "10 USD − 5×2 USD = 0 USD",
+        );
+        check(
+            "(10+5)*-2",
+            "(10+5)*-2 USD = -30 USD",
+            "(10+5)*-2 USD = -30 USD",
+        );
+        check(
+            "-1,50+1e-2",
+            "-1,50+1e-2 USD = -1.49 USD",
+            "-1,50 USD + 1e-2 USD = -1.49 USD",
+        );
+        check("10/3", "10/3 USD = 3.33 USD", "10/3 USD = 3.33 USD");
+        check("1.234,50", "1.234,50 USD", "1.234,50 USD");
+        check("-5", "-5 USD", "-5 USD");
+        assert_eq!(
+            formula("0.1+0.2", "terms", "sat", 8).unwrap(),
+            "0.1 sat + 0.2 sat = 0.3 sat"
+        );
+        assert!(formula("10+", "sides", "USD", 2).is_err());
+        assert!(formula("10+5", "other", "USD", 2).is_err());
+    }
 }

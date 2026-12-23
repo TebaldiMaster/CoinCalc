@@ -359,6 +359,9 @@ fun SettingsScreenDialog(
                                             }
                                         }
                                     }
+                                    CardMenu(tr(lang, "copy_style"), copyStyles.associateWith { tr(lang, "copy_style_$it") },
+                                        settings.copyStyle) { onUpdateSettings(settings.copy(copyStyle = it)) }
+                                    Text(MathEvaluator.copiedFormula("10+5", settings.copyStyle, "USD", null, 2), style = MaterialTheme.typography.bodySmall)
                                     HorizontalDivider()
                                     Section(tr(lang, "prefs_quotes")) {
                                         CardMenu(tr(lang, "card_update"), cardPreferences.getValue("update").associateWith { tr(lang, "card_update_$it") },

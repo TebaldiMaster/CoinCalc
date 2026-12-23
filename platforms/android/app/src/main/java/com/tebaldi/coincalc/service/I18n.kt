@@ -75,6 +75,10 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "display_code_only" to "Apenas sigla",
         "display_code_name" to "Sigla e nome (padrão)",
         "display_name_only" to "Apenas nome",
+        "copy_style" to "Cópia da fórmula",
+        "copy_style_pure" to "Só a fórmula",
+        "copy_style_sides" to "Sigla nos dois lados (padrão)",
+        "copy_style_terms" to "Sigla em cada termo",
         "mobile_input_mode" to "Comportamento da calculadora",
         "mobile_input_calculator" to "Calculadora interna (padrão)",
         "mobile_input_keyboard" to "Teclado numérico c/ símbolos",
@@ -393,6 +397,10 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "display_code_only" to "Code only",
         "display_code_name" to "Code & name (default)",
         "display_name_only" to "Name only",
+        "copy_style" to "Formula copy",
+        "copy_style_pure" to "Formula only",
+        "copy_style_sides" to "Code on both sides (default)",
+        "copy_style_terms" to "Code in each term",
         "mobile_input_mode" to "Calculator behavior",
         "mobile_input_calculator" to "Internal calculator (default)",
         "mobile_input_keyboard" to "Numeric keyboard w/ symbols",
@@ -711,6 +719,10 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "display_code_only" to "Solo código",
         "display_code_name" to "Código y nombre (predeterminado)",
         "display_name_only" to "Solo nombre",
+        "copy_style" to "Copia de la fórmula",
+        "copy_style_pure" to "Solo la fórmula",
+        "copy_style_sides" to "Código en ambos lados (predeterminado)",
+        "copy_style_terms" to "Código en cada término",
         "mobile_input_mode" to "Comportamiento de la calculadora",
         "mobile_input_calculator" to "Calculadora interna (predeterminado)",
         "mobile_input_keyboard" to "Teclado numérico con símbolos",
@@ -1029,6 +1041,10 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "display_code_only" to "Nur Kürzel",
         "display_code_name" to "Kürzel & Name (Standard)",
         "display_name_only" to "Nur Name",
+        "copy_style" to "Formel kopieren als",
+        "copy_style_pure" to "Nur die Formel",
+        "copy_style_sides" to "Kürzel auf beiden Seiten (Standard)",
+        "copy_style_terms" to "Kürzel in jedem Term",
         "mobile_input_mode" to "Rechner-Verhalten",
         "mobile_input_calculator" to "Interner Rechner (Standard)",
         "mobile_input_keyboard" to "Zifferntastatur m. Symbolen",
@@ -1347,6 +1363,10 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "display_code_only" to "Code uniquement",
         "display_code_name" to "Code et nom (par défaut)",
         "display_name_only" to "Nom uniquement",
+        "copy_style" to "Copie de la formule",
+        "copy_style_pure" to "Formule seule",
+        "copy_style_sides" to "Code des deux côtés (par défaut)",
+        "copy_style_terms" to "Code dans chaque terme",
         "mobile_input_mode" to "Comportement de la calculatrice",
         "mobile_input_calculator" to "Calculatrice interne (par défaut)",
         "mobile_input_keyboard" to "Clavier numérique av. symboles",
@@ -1665,6 +1685,10 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "display_code_only" to "通貨コードのみ",
         "display_code_name" to "コードと名称（既定）",
         "display_name_only" to "通貨名称のみ",
+        "copy_style" to "数式のコピー",
+        "copy_style_pure" to "数式のみ",
+        "copy_style_sides" to "両辺に通貨コード（既定）",
+        "copy_style_terms" to "各項に通貨コード",
         "mobile_input_mode" to "電卓の動作",
         "mobile_input_calculator" to "内蔵電卓（既定）",
         "mobile_input_keyboard" to "記号付きテンキー",
@@ -1946,6 +1970,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Ajuda** em três blocos: navegação, atualizações e diagnóstico (antes em Geral) e informações do app. O **?** da tela principal também abre **Sobre**.
 - Quando uma caixinha volta de cripto para fiduciária e USD já está em uso, o app sorteia outra moeda livre em vez de repetir USD.
 - **Linux, Windows, iOS e macOS:** uma segunda caixinha passada para cripto recebe outra criptomoeda em vez de repetir BTC.
+- O botão **fx** copia a fórmula com o resultado e a sigla da moeda, como `10+5 USD = 15 USD`. Em Geral, em Comportamento do App, dá para escolher a sigla nos dois lados, em cada termo ou só a fórmula.
 - **Linux:** o app reconhece um atalho do CoinCalc na área de trabalho com qualquer grafia, como **COIN calc** ou **coin_calc**, e oculta o botão de criar atalho.
 - O cálculo de todas as plataformas é feito no núcleo Rust compartilhado (ABI C 1.2).
 
@@ -1990,6 +2015,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Ayuda** en tres bloques: navegación, actualizaciones y diagnóstico (antes en General) e información de la app. El **?** de la pantalla principal también abre **Acerca de**.
 - Cuando una columna vuelve de cripto a fiduciaria y USD ya está en uso, la app elige al azar otra moneda libre en lugar de repetir USD.
 - **Linux, Windows, iOS y macOS:** una segunda columna cambiada a cripto recibe otra criptomoneda en lugar de repetir BTC.
+- El botón **fx** copia la fórmula con el resultado y el código de la moneda, como `10+5 USD = 15 USD`. En General, en el comportamiento de la app, puedes elegir el código en ambos lados, en cada término o solo la fórmula.
 - **Linux:** la app reconoce un acceso directo de CoinCalc en el escritorio con cualquier grafía, como **COIN calc** o **coin_calc**, y oculta el botón para crearlo.
 - El cálculo de todas las plataformas se hace en el núcleo compartido en Rust (ABI C 1.2).
 
@@ -2028,6 +2054,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Hilfe** in drei Blöcken: Navigation, Updates und Diagnose (bisher unter Allgemein) und Informationen zur App. Das **?** im Hauptbildschirm öffnet auch **Über**.
 - Wechselt eine Spalte von Krypto zurück zu Fiat und USD wird bereits verwendet, wählt die App zufällig eine andere freie Währung, statt USD zu wiederholen.
 - **Linux, Windows, iOS und macOS:** Eine zweite auf Krypto umgestellte Spalte erhält eine andere Kryptowährung, statt BTC zu wiederholen.
+- Die Schaltfläche **fx** kopiert die Formel mit Ergebnis und Währungskürzel, etwa `10+5 USD = 15 USD`. Unter Allgemein, beim App-Verhalten, lässt sich das Kürzel auf beiden Seiten, in jedem Term oder nur die Formel wählen.
 - **Linux:** Die App erkennt eine CoinCalc-Verknüpfung auf dem Desktop in jeder Schreibweise, etwa **COIN calc** oder **coin_calc**, und blendet die Schaltfläche zum Erstellen aus.
 - Die Berechnung läuft auf allen Plattformen im gemeinsamen Rust-Kern (C-ABI 1.2).
 
@@ -2066,6 +2093,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Aide** en trois blocs : navigation, mises à jour et diagnostic (auparavant dans Général) et informations sur l'application. Le **?** de l'écran principal ouvre aussi **À propos**.
 - Quand une colonne repasse de crypto à fiduciaire et que l'USD est déjà utilisé, l'application choisit au hasard une autre devise libre au lieu de répéter l'USD.
 - **Linux, Windows, iOS et macOS :** une deuxième colonne passée en crypto reçoit une autre cryptomonnaie au lieu de répéter le BTC.
+- Le bouton **fx** copie la formule avec le résultat et le code de la devise, par exemple `10+5 USD = 15 USD`. Dans Général, au comportement de l'application, vous pouvez choisir le code des deux côtés, dans chaque terme ou la formule seule.
 - **Linux :** l'application reconnaît un raccourci CoinCalc sur le bureau quelle que soit sa graphie, comme **COIN calc** ou **coin_calc**, et masque le bouton de création.
 - Le calcul de toutes les plateformes est effectué par le noyau Rust partagé (ABI C 1.2).
 
@@ -2104,6 +2132,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **ヘルプ**を、ナビゲーション、アップデートと診断（「一般」から移動）、アプリ情報の3つに整理しました。メイン画面の**？**から**アプリについて**も開けます。
 - 列を暗号資産から法定通貨に戻すとき、USDがすでに使われていれば、USDを重複させずに空いている別の通貨をランダムに選びます。
 - **Linux、Windows、iOS、macOS：** 2つ目の列を暗号資産に切り替えると、BTCを重複させずに別の暗号資産を選びます。
+- **fx** ボタンで、数式を結果と通貨コード付きでコピーします（例：`10+5 USD = 15 USD`）。「一般」のアプリの動作で、両辺、各項、数式のみから選べます。
 - **Linux:** **COIN calc** や **coin_calc** など、表記が異なるデスクトップ上のCoinCalcショートカットも認識し、作成ボタンを非表示にします。
 - すべてのプラットフォームの計算を、共有Rustコア（C ABI 1.2）で行います。
 
@@ -2142,6 +2171,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Help** has three blocks: navigation, updates and diagnostics (moved from General), and information about the app. The **?** of the main screen also opens **About**.
 - When a column goes from crypto back to fiat and USD is already in use, the app picks another free currency at random instead of repeating USD.
 - **Linux, Windows, iOS and macOS:** a second column switched to crypto gets another cryptocurrency instead of repeating BTC.
+- The **fx** button copies the formula with its result and the currency code, such as `10+5 USD = 15 USD`. In General, under App behavior, you can choose the code on both sides, in each term, or the formula only.
 - **Linux:** the app recognizes a CoinCalc shortcut on the desktop under any spelling, such as **COIN calc** or **coin_calc**, and hides the button that creates one.
 - The calculation for all platforms runs in the shared Rust core (C ABI 1.2).
 

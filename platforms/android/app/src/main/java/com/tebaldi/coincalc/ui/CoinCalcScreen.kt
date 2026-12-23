@@ -1117,7 +1117,9 @@ fun CoinCalcScreen() {
                             }
                             IconButton(
                                 onClick = {
-                                    val formulaTxt = values.getOrNull(idx) ?: ""
+                                    val formulaTxt = MathEvaluator.copiedFormula(
+                                        values.getOrNull(idx) ?: "", settings.copyStyle, code, settings.columnScales[idx], settings.decimals,
+                                    )
                                     val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                     cm.setPrimaryClip(ClipData.newPlainText("formula", formulaTxt))
                                     showBottomToast(tr(lang, "copied_formula_toast"))

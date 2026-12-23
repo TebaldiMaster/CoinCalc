@@ -61,6 +61,7 @@ data class AndroidAppSettings(
     val autoContrast: Boolean = true,
     val currencyDisplayMode: String = "code_name", // code | code_name | name
     val mobileInputMode: String = "calculator", // calculator | keyboard
+    val copyStyle: String = "sides", // pure | sides | terms
     val decimals: Int = 2,
     val mode: String = "simple", // simple | advanced
     val fiatSource: String = "wise",
@@ -404,6 +405,7 @@ class SettingsStore(context: Context) {
             autoContrast = prefs.getBoolean("autoContrast", true),
             currencyDisplayMode = if (disp in listOf("code", "code_name", "name")) disp else "code_name",
             mobileInputMode = if (inp in listOf("calculator", "keyboard")) inp else "calculator",
+            copyStyle = prefs.getString("copyStyle", null)?.takeIf { it in copyStyles } ?: "sides",
             decimals = prefs.getInt("decimals", 2).coerceIn(2, 10),
             mode = prefs.getString("mode", "simple") ?: "simple",
             fiatSource = prefs.getString("fiatSource", "wise") ?: "wise",
@@ -468,6 +470,7 @@ class SettingsStore(context: Context) {
             .putBoolean("autoContrast", s.autoContrast)
             .putString("currencyDisplayMode", s.currencyDisplayMode)
             .putString("mobileInputMode", s.mobileInputMode)
+            .putString("copyStyle", s.copyStyle)
             .putInt("decimals", s.decimals)
             .putString("mode", s.mode)
             .putString("fiatSource", s.fiatSource)
