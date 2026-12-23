@@ -46,7 +46,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **Windows:** el área de la cartera (fuente de cotización y tipo de transacción) ahora se ve como en Linux y Android.
 - **Linux (Flatpak):** el acceso directo del escritorio ahora se crea de verdad. Para ello, el paquete puede acceder a la carpeta del escritorio.
 - **Android:** los importes ya no quedan en blanco al añadir o quitar una moneda.
-- **Android:** al abrir el gráfico, la pantalla ahora baja hasta él, en vertical y en horizontal.
+- **Android e iOS:** al abrir el gráfico, la pantalla ahora baja hasta él, en vertical y en horizontal.
 - **Windows:** la app ahora incluye las bibliotecas de Visual C++ y los certificados raíz que necesita. En un Windows recién instalado, no se abría o se abría sin actualizar las tarifas de las tarjetas.
 - **Windows:** la barra de fuentes y las casillas de moneda ya no se cortan en ventanas de ancho medio.
 - **Linux:** la app reconoce un acceso directo de CoinCalc en el escritorio con cualquier grafía, como **COIN calc** o **coin_calc**, y oculta el botón para crearlo.
