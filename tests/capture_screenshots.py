@@ -45,11 +45,16 @@ def _pump(ms: int = 250) -> None:
 
 def _snapshot_widget(widget: Gtk.Widget, out_path: str) -> bool:
     paintable = Gtk.WidgetPaintable.new(widget)
-    w = max(1, widget.get_width())
-    h = max(1, widget.get_height())
-    snap = Gtk.Snapshot.new()
-    paintable.snapshot(snap, float(w), float(h))
-    node = snap.to_node()
+    # A slow computer can take a while to draw the first frame.
+    for _attempt in range(40):
+        w = max(1, widget.get_width())
+        h = max(1, widget.get_height())
+        snap = Gtk.Snapshot.new()
+        paintable.snapshot(snap, float(w), float(h))
+        node = snap.to_node()
+        if node is not None:
+            break
+        _pump(250)
     if node is None:
         return False
     native = widget.get_native()
