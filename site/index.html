@@ -284,9 +284,9 @@
                 <span class="compat-pill" data-i18n="compat_details_btn">Ver requisitos ▾</span>
               </summary>
               <ul class="compat-list">
-                <li data-i18n="compat_apple_1">iOS (iPhone/iPad): Arquitetura 64 bits (iOS 12+) · Requer AltStore, SideStore ou Sideloadly</li>
+                <li data-i18n="compat_apple_1">iOS (iPhone/iPad): iOS 15 ou mais novo, 64 bits · Instalação pelo Sideloadly, AltStore Classic ou SideStore</li>
                 <li data-i18n="compat_apple_2">Criptografia iOS: Nenhuma proprietária (ITSAppUsesNonExemptEncryption = false)</li>
-                <li data-i18n="compat_apple_3">macOS: Apple Silicon (M1–M4) e Intel Mac via .dmg (assinado ad-hoc)</li>
+                <li data-i18n="compat_apple_3">macOS: macOS 12 ou mais novo, Apple Silicon ou Intel, via .dmg (sem certificado pago da Apple)</li>
                 <li data-i18n="compat_apple_4">Dependências externas: Nenhuma (motor Flutter e bibliotecas incluídos no pacote)</li>
                 <li data-i18n="compat_apple_5">Espaço requerido: ~20 MB (iOS) / ~45 MB (macOS) livres</li>
               </ul>
@@ -321,14 +321,21 @@
             </div>
             <div class="install-item">
               <h4>📱 iOS (.ipa Sideload)</h4>
-              <p data-i18n="inst_ios_p">1. Baixe o pacote CoinCalc-iOS-unsigned.ipa e abra com AltStore, SideStore ou Sideloadly (usando seu Apple ID gratuito).</p>
-              <p data-i18n="inst_ios_trust">2. Se o iOS exibir aviso de desenvolvedor não confiável ao abrir, acesse Ajustes → Geral → VPN e Gerenciamento de Dispositivos → Confiar. Contas gratuitas exigem renovação a cada 7 dias.</p>
+              <p data-i18n="inst_ios_p">1. Você precisa de um computador, um cabo, uma conta Apple (a gratuita serve) e iOS 15 ou mais novo. Baixe CoinCalc-iOS-unsigned.ipa no computador.</p>
+              <p data-i18n="inst_ios_load">2. Instale o Sideloadly no Windows ou no Mac. No Windows, instale também o iTunes e o iCloud do site da Apple, não os da Microsoft Store. Conecte o iPhone ou iPad, arraste CoinCalc-iOS-unsigned.ipa para o Sideloadly, informe sua conta Apple e inicie.</p>
+              <p data-i18n="inst_ios_dev">3. No iOS 16 ou mais novo, vá em Ajustes → Privacidade e Segurança → Modo de Desenvolvedor, no fim da lista, ative e reinicie o aparelho.</p>
+              <p data-i18n="inst_ios_trust">4. Vá em Ajustes → Geral → VPN e Gerenciamento de Dispositivos, toque na sua conta Apple e em Confiar. Depois, abra o CoinCalc.</p>
+              <p data-i18n="inst_ios_renew">5. Com a conta gratuita, o app para de abrir após 7 dias, e o limite é de 3 apps instalados assim. Para renovar, repita o passo 2 com a mesma conta, sem apagar o app. O AltStore Classic e o SideStore são alternativas que renovam os apps em segundo plano.</p>
+              <p><span data-i18n="inst_apple_help">Ajuda oficial:</span> <a href="https://sideloadly.io/" target="_blank" rel="noopener noreferrer">Sideloadly</a> · <a href="https://faq.altstore.io/" target="_blank" rel="noopener noreferrer">AltStore Classic</a> · <a href="https://docs.sidestore.io/" target="_blank" rel="noopener noreferrer">SideStore</a></p>
             </div>
             <div class="install-item">
               <h4>💻 macOS (.dmg)</h4>
-              <p data-i18n="inst_macos_p">1. Baixe e abra CoinCalc-macOS.dmg, depois arraste o CoinCalc para a pasta Aplicativos.</p>
-              <p data-i18n="inst_macos_gate">2. Se o Gatekeeper bloquear a 1ª abertura, clique com o Botão Direito → Abrir (ou execute no Terminal):</p>
-              <pre><code>xattr -cr /Applications/coincalc.app</code></pre>
+              <p data-i18n="inst_macos_p">1. Requer macOS 12 ou mais novo. Baixe e abra CoinCalc-macOS.dmg, depois arraste o CoinCalc para a pasta Aplicativos.</p>
+              <p data-i18n="inst_macos_warn">2. Abra o CoinCalc. O macOS mostra um aviso, porque o app não tem o certificado pago da Apple. Feche o aviso sem mover o app para o Lixo.</p>
+              <p data-i18n="inst_macos_gate">3. Vá em Ajustes do Sistema → Privacidade e Segurança, role até Segurança e clique em Abrir Mesmo Assim. O botão fica disponível por cerca de uma hora. Confirme com a sua senha. Isso só é preciso na primeira abertura de cada versão.</p>
+              <p data-i18n="inst_macos_term">4. Se o macOS disser que o app está danificado ou o botão não aparecer, baixe o arquivo de novo por esta página. Se continuar, execute no Terminal:</p>
+              <pre><code>xattr -dr com.apple.quarantine /Applications/coincalc.app</code></pre>
+              <p><span data-i18n="inst_apple_help">Ajuda oficial:</span> <a href="https://support.apple.com/102445" target="_blank" rel="noopener noreferrer">Apple</a></p>
             </div>
           </div>
         </details>
