@@ -27,7 +27,7 @@ O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / 
 > Restrições não implementáveis impostas pelos sistemas operacionais, rastreadas em [`WARNINGS.md`](../WARNINGS.md):
 - **Android (`.apk`):** Fora da Google Play, o Android restringe a substituição silenciosa do APK sem confirmação no instalador do sistema; na 1ª atualização, o CoinCalc guia a permissão *Instalar apps desconhecidos* e abre o instalador `.apk`.
 - **iOS (`.ipa` Sideload):** O sandbox da Apple proíbe instalação programática de `.ipa` fora da App Store; ao detectar atualização, o CoinCalc exibe um tutorial passo a passo (`AltStore` / `SideStore` / `Sideloadly`, com re-assinatura a cada 7 dias em contas gratuitas) apontando para as GitHub Releases.
-- **macOS (`.dmg`) e Windows Portátil (`.zip`):** Abre as GitHub Releases para download manual em vez de substituição silenciosa (`flatpak update` no Linux Flatpak). No macOS, se o Gatekeeper bloquear a 1ª abertura, clique com o Botão Direito → **Abrir** (`xattr -cr /Applications/coincalc.app`).
+- **macOS (`.dmg`) e Windows Portátil (`.zip`):** Abre as GitHub Releases para download manual em vez de substituição silenciosa (`flatpak update` no Linux Flatpak). Na primeira abertura no macOS, libere o app em **Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim**.
 
 ## Canais de distribuição
 
@@ -41,7 +41,7 @@ As versões estáveis são recomendadas para o uso diário. As experimentais lev
 | macOS | [v0.4.3.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.4.3.2) | [macos-v0.5.2.1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/macos-v0.5.2.1) |
 | iOS | [ios-v0.4.4](https://github.com/TebaldiMaster/CoinCalc/releases/tag/ios-v0.4.4) | [v0.5.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.5.2) |
 
-A tabela inclui pacotes históricos. A distribuição oficial da v0.5.2.1 para macOS e iOS está pendente. Para a v0.5.2.1, consulte as instruções de instalação e os checksums SHA-256 nas páginas das releases.
+A tabela inclui pacotes históricos. Os pacotes para macOS e iOS são distribuídos como `.dmg` e `.ipa`, sem a assinatura paga de desenvolvedor da Apple. Para a v0.5.2.1, consulte as instruções de instalação e os checksums SHA-256 nas páginas das releases.
 
 O núcleo compartilhado em Rust expõe a ABI C versionada 1.2. O Linux usa GTK e Python, o Android usa Jetpack Compose e Kotlin, e Windows, macOS e iOS usam Flutter e Dart. A v0.5.3 está em desenvolvimento e acrescenta os modos Câmbio e Pagar, com um catálogo de tarifas de cartões. [Política de privacidade](privacy.pt-BR.md). [Branches de desenvolvimento e estrutura do repositório](../docs/repository-layout.md).
 
@@ -83,8 +83,8 @@ O núcleo compartilhado em Rust expõe a ABI C versionada 1.2. O Linux usa GTK e
 | **Linux** | Zorin OS 18+, Ubuntu, Debian, Fedora, Arch (X11 / Wayland) | `x86_64` / `arm64` | `.deb`, `.flatpak`, `.tar.gz` portátil, fonte (`platforms/linux/coincalc/` — **GTK 4 + Libadwaita nativo**, gráficos Cairo, ícone unificado) | `.flatpak`: runtime GNOME Platform 47 incluso; `.deb`/fonte: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo` · Hardening OWASP (`0o600`, travas `#RRGGBB` / AST) | ~25 MB · Cache offline completo (`rates_cache.json`) |
 | **Windows** | Windows 10 / 11 (64 bits) | `x86_64` | Instalador (`-setup.exe`) e Portátil (`.zip`) em **Layout Zorin OS (GTK 4)** ou **Material You (Flutter `flutter/`)**, ícone unificado | Nenhuma (GTK 4/Cairo ou motor Flutter embutidos; instalação simples por usuário sem senha de admin; travas OWASP HTTPS) | ~30 MB (Flutter) a ~65 MB (GTK 4) · Cache offline |
 | **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | `.apk` assinado (`platforms/android/` — **Kotlin + Jetpack Compose Glassmorphism**, gráficos `Canvas`, ícone unificado) | Nenhuma (zero telemetria e sem Google Play Services; permissões mínimas: Internet + instalar pacote ao atualizar; R8, `allowBackup=false`) | ~10 MB · Cache offline local |
-| **iOS** | iOS 12+ (iPhone e iPad) | 64 bits (`arm64`) | `.ipa` sem assinatura via **Sideload** (`flutter/` — **Flutter Material 3**, ícone unificado) | **AltStore**, **SideStore** ou **Sideloadly** (Apple ID gratuito, renovação a cada 7 dias; `ITSAppUsesNonExemptEncryption = false`) | ~20 MB · Cache offline local |
-| **macOS** | macOS (Apple Silicon e Intel) | `arm64` (M1–M4) e `x86_64` | `.dmg` assinado ad-hoc (`flutter/` — **Flutter Material 3**, ícone unificado) | Nenhuma (motor Flutter embutido; liberar no Gatekeeper na 1ª abertura) | ~45 MB · Cache offline local |
+| **iOS** | iOS 15+ (iPhone e iPad) | 64 bits (`arm64`) | `.ipa` sem assinatura via **Sideload** (`flutter/` — **Flutter Material 3**, ícone unificado) | **AltStore**, **SideStore** ou **Sideloadly** (Apple ID gratuito, renovação a cada 7 dias; `ITSAppUsesNonExemptEncryption = false`) | ~20 MB · Cache offline local |
+| **macOS** | macOS 12+ (Apple Silicon e Intel) | `arm64` (M1–M4) e `x86_64` | `.dmg` assinado ad-hoc (`flutter/` — **Flutter Material 3**, ícone unificado) | Nenhuma (motor Flutter embutido; liberar em Privacidade e Segurança na 1ª abertura) | ~45 MB · Cache offline local |
 
 ## Instalação em Todas as Plataformas
 
@@ -154,16 +154,25 @@ O núcleo compartilhado em Rust expõe a ABI C versionada 1.2. O Linux usa GTK e
 
 ### 4. iOS (`CoinCalc-iOS-unsigned.ipa` Sideload)
 
-1. Baixe **`CoinCalc-iOS-unsigned.ipa`** e instale via **AltStore**, **SideStore** ou **Sideloadly** com seu Apple ID.
-2. Ao abrir pela 1ª vez, acesse **Ajustes → Geral → VPN e Gerenciamento de Dispositivos → Confiar**. *(Contas gratuitas exigem renovação a cada 7 dias pelo AltStore/SideStore.)*
+1. Você precisa de um computador, um cabo, uma conta Apple (a gratuita serve) e iOS 15 ou mais novo. Baixe **`CoinCalc-iOS-unsigned.ipa`** no computador.
+2. Instale o Sideloadly no Windows ou no Mac. No Windows, instale também o iTunes e o iCloud do site da Apple, não os da Microsoft Store. Conecte o iPhone ou iPad, arraste **`CoinCalc-iOS-unsigned.ipa`** para o Sideloadly, informe sua conta Apple e inicie.
+3. No iOS 16 ou mais novo, vá em Ajustes → Privacidade e Segurança → Modo de Desenvolvedor, no fim da lista, ative e reinicie o aparelho.
+4. Vá em Ajustes → Geral → VPN e Gerenciamento de Dispositivos, toque na sua conta Apple e em Confiar. Depois, abra o CoinCalc.
+5. Com a conta gratuita, o app para de abrir após 7 dias, e o limite é de 3 apps instalados assim. Para renovar, repita o passo 2 com a mesma conta, sem apagar o app. O AltStore Classic e o SideStore são alternativas que renovam os apps em segundo plano.
+
+Ajuda oficial: [Sideloadly](https://sideloadly.io/) · [AltStore Classic](https://faq.altstore.io/) · [SideStore](https://docs.sidestore.io/)
 
 ### 5. macOS (`CoinCalc-macOS.dmg`)
 
-1. Baixe **`CoinCalc-macOS.dmg`**, abra o arquivo e arraste o **CoinCalc** para a pasta **Aplicativos**.
-2. Se o Gatekeeper bloquear a 1ª abertura (assinatura ad-hoc), clique com o **Botão Direito → Abrir** (ou execute no Terminal):
+1. Requer macOS 12 ou mais novo. Baixe e abra **`CoinCalc-macOS.dmg`**, depois arraste o CoinCalc para a pasta Aplicativos.
+2. Abra o CoinCalc. O macOS mostra um aviso, porque o app não tem o certificado pago da Apple. Feche o aviso sem mover o app para o Lixo.
+3. Vá em Ajustes do Sistema → Privacidade e Segurança, role até Segurança e clique em Abrir Mesmo Assim. O botão fica disponível por cerca de uma hora. Confirme com a sua senha. Isso só é preciso na primeira abertura de cada versão.
+4. Se o macOS disser que o app está danificado ou o botão não aparecer, baixe o arquivo de novo da página da release. Se continuar, execute no Terminal:
    ```bash
-   xattr -cr /Applications/coincalc.app
+   xattr -dr com.apple.quarantine /Applications/coincalc.app
    ```
+
+Ajuda oficial: [Apple](https://support.apple.com/102445)
 
 ## Atalhos de Teclado
 
