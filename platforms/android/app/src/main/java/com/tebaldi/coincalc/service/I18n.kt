@@ -1895,6 +1895,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - A Wise não é mais usada como fonte alternativa automática.
 - As taxas da Wise mostram só os impostos que a Wise diz cobrar, e incluem o imposto que a cotação dela omite em AED, INR, MXN e PHP.
 - Quando uma fonte falha, o app diz qual foi e por quê, e oferece tentar de novo, usar o último dado válido ou continuar offline.
+- **Linux:** o app reconhece um atalho do CoinCalc na área de trabalho com qualquer grafia, como **COIN calc** ou **coin_calc**, e oculta o botão de criar atalho.
 - O cálculo de todas as plataformas é feito no núcleo Rust compartilhado (ABI C 1.2).
 
 ## [v0.5.2.1] - 2026-12-18
@@ -1935,6 +1936,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Wise ya no se usa como fuente alternativa automática.
 - Las tarifas de Wise muestran solo los impuestos que Wise dice cobrar e incluyen el impuesto que su cotización omite en AED, INR, MXN y PHP.
 - Cuando falla una fuente, la app indica cuál y por qué, y ofrece reintentar, usar el último dato válido o seguir sin conexión.
+- **Linux:** la app reconoce un acceso directo de CoinCalc en el escritorio con cualquier grafía, como **COIN calc** o **coin_calc**, y oculta el botón para crearlo.
 - El cálculo de todas las plataformas se hace en el núcleo compartido en Rust (ABI C 1.2).
 
 ## [v0.5.2.1] - 2026-12-18
@@ -1969,6 +1971,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Wise wird nicht mehr automatisch als Ersatzquelle verwendet.
 - Die Wise-Gebühren zeigen nur Steuern, die Wise nach eigenen Angaben erhebt, und enthalten die Steuer, die im Wise-Kurs für AED, INR, MXN und PHP fehlt.
 - Fällt eine Quelle aus, nennt die App Quelle und Grund und bietet an, es erneut zu versuchen, die letzten gültigen Daten zu verwenden oder offline fortzufahren.
+- **Linux:** Die App erkennt eine CoinCalc-Verknüpfung auf dem Desktop in jeder Schreibweise, etwa **COIN calc** oder **coin_calc**, und blendet die Schaltfläche zum Erstellen aus.
 - Die Berechnung läuft auf allen Plattformen im gemeinsamen Rust-Kern (C-ABI 1.2).
 
 ## [v0.5.2.1] - 2026-12-18
@@ -2003,6 +2006,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Wise n’est plus utilisé comme source de secours automatique.
 - Les frais Wise n’affichent que les taxes que Wise déclare prélever et incluent la taxe absente de son cours pour AED, INR, MXN et PHP.
 - Lorsqu’une source échoue, l’application indique laquelle et pourquoi, et propose de réessayer, d’utiliser les dernières données valides ou de continuer hors ligne.
+- **Linux :** l'application reconnaît un raccourci CoinCalc sur le bureau quelle que soit sa graphie, comme **COIN calc** ou **coin_calc**, et masque le bouton de création.
 - Le calcul de toutes les plateformes est effectué par le noyau Rust partagé (ABI C 1.2).
 
 ## [v0.5.2.1] - 2026-12-18
@@ -2037,6 +2041,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Wiseを自動の代替取得元として使わなくなりました。
 - Wiseの手数料には、Wiseが徴収すると説明している税金だけを表示します。AED、INR、MXN、PHPでは、見積もりに含まれない税金も加算します。
 - 取得に失敗した場合は、取得元と理由を表示し、再試行、最後の有効なデータの使用、オフラインでの継続を選べます。
+- **Linux:** **COIN calc** や **coin_calc** など、表記が異なるデスクトップ上のCoinCalcショートカットも認識し、作成ボタンを非表示にします。
 - すべてのプラットフォームの計算を、共有Rustコア（C ABI 1.2）で行います。
 
 ## [v0.5.2.1] - 2026-12-18
@@ -2071,6 +2076,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Wise is no longer used as an automatic fallback source.
 - Wise fees now show only taxes that Wise says it charges, and include the tax that its quote leaves out for AED, INR, MXN, and PHP.
 - When a source fails, the app says which one and why, and offers to retry, use the last valid data, or continue offline.
+- **Linux:** the app recognizes a CoinCalc shortcut on the desktop under any spelling, such as **COIN calc** or **coin_calc**, and hides the button that creates one.
 - The calculation for all platforms runs in the shared Rust core (C ABI 1.2).
 
 ## [v0.5.2.1] - 2026-12-18
