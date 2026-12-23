@@ -1069,7 +1069,7 @@ fun CoinCalcScreen() {
                                     else -> ""
                                 }
                                 if (summary.isNotEmpty()) {
-                                    CostSummary(if (result == "—" || quote == null) summary else quote.legend(summary), "${tr(lang, "card_costs")} · $code",
+                                    CostSummary(if (result == "—" || quote == null) summary else quote.legend(lang, summary), "${tr(lang, "card_costs")} · $code",
                                         quote?.breakdown(lang, ::dateText, summary).orEmpty())
                                 }
                                 if (quote?.unofficial == true) {

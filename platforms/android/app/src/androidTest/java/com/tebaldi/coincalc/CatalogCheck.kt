@@ -89,10 +89,10 @@ class CatalogCheck : Instrumentation() {
                 "Mastercard · BR · Nubank · Ultravioleta Black",
                 "Preço · 1,000.00 USD",
                 "Cotação informada · 1 USD = 5.5 BRL",
-                "Valor convertido · 5,500.00 BRL",
-                "Acréscimo · 3.5% sobre o valor convertido (5,500.00 BRL) · 192.50 BRL · taxa armazenada",
+                "COT · Valor convertido pela cotação · 5,500.00 BRL",
+                "ACR · Acréscimo · 3.5% sobre o valor convertido (5,500.00 BRL) · 192.50 BRL · taxa armazenada",
                 "IOF (Imposto sobre Operações Financeiras) · 3.5% sobre o valor convertido com acréscimo (5,692.50 BRL) · 199.24 BRL · taxa armazenada",
-                "Cálculo · 5,500.00 + 192.50 + 199.24 = 5,891.74 BRL",
+                "Cálculo · COT 5,500.00 + ACR 192.50 + IOF 199.24 = 5,891.74 BRL",
                 "Benefício: imposto devolvido depois pelo emissor · 199.24 BRL",
                 "Valor líquido após a devolução · 5,692.50 BRL",
                 "total",
@@ -103,7 +103,7 @@ class CatalogCheck : Instrumentation() {
             fun past(day: String, closing: String?) = cardQuote("USD", "BRL", "100", 1.0, 1.0, 2, null, "", "", common,
                 closing?.let { CachedQuote("USD", mapOf("BRL" to 5.0), "$it 13:00:00") }, day = day)!!
             eq("earlier purchase", listOf(past("2026-02-17", "2026-02-13").status, past("2022-07-28", "2022-07-28").status), listOf("total", "subtotal"))
-            eq("legend", listOf(costs.legend("total"), past("2022-07-28", "2022-07-28").legend("subtotal")), listOf("5,500.00 + 192.50 + 199.24 = 5,891.74 BRL", "subtotal"))
+            eq("legend", listOf(costs.legend("pt_BR", "total"), past("2022-07-28", "2022-07-28").legend("en", "subtotal")), listOf("COT 5,500.00 + ACR 192.50 + IOF 199.24", "subtotal"))
             eq("IOF of the date", listOf("2022-12-30", "2024-06-03", "2025-05-22", "2025-05-23").map { d ->
                 past(d, d).breakdown("en", { it }, "").split("\n").first { it.startsWith("IOF") }.split(" · ")[1].substringBefore("%")
             }, listOf("6.38", "4.38", "3.38", "3.5"))

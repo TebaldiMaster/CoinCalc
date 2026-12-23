@@ -194,24 +194,39 @@ class CardQuote(
         )
     } + rows("age").filter { it[0] != "0" }.map { "${tr(lang, "card_lag")} · ${it[0]}" }
 
-    /** How the known parts add up. Null when there is only one. */
-    private val sum: String? get() {
-        val (total, code) = rows("total").first()
-        val parts = (listOf(rows("converted").first()[0]) + rows("markup").map { it[2] } + rows("tax").map { it[3] }).filter { it.isNotEmpty() }
-        if (total.isEmpty() || parts.size < 2 || rows("markup").first()[0] == "none") return null
-        // Each part is rounded on its own, so the sum can differ from the total in the last place.
-        val sign = if (parts.sumOf(::BigDecimal).compareTo(BigDecimal(total)) == 0) "=" else "≈"
-        return "${parts.joinToString(" + ", transform = ::money)} $sign ${money(total)} $code"
+    /** IOF or VAT, for example. A general one when the catalog does not have the tax. */
+    private fun abbreviation(lang: String, tax: String) = taxes[tax]?.code ?: tr(lang, "cost_abbr_tax")
+
+    /** The known parts, each with its abbreviation. Empty when there is only one. */
+    private fun sum(lang: String): List<Pair<String, String>> {
+        val parts = (listOf(tr(lang, "cost_abbr_rate") to rows("converted").first()[0]) +
+            rows("markup").map { tr(lang, "cost_abbr_markup") to it[2] } +
+            rows("tax").map { abbreviation(lang, it[0]) to it[3] }).filter { it.second.isNotEmpty() }
+        val sameCurrency = rows("markup").first()[0] == "none"
+        return if (rows("total").first()[0].isEmpty() || parts.size < 2 || sameCurrency) emptyList() else parts
     }
 
-    /** The line below the amount: the sum, or [total] when there is no sum or a part is unknown. */
-    fun legend(total: String) = sum?.takeIf { !partial } ?: total
+    private fun join(parts: List<Pair<String, String>>) = parts.joinToString(" + ") { (name, amount) -> "$name ${money(amount)}" }
+
+    /** The line below the amount: the parts, or [total] when there is only one or a part is unknown. */
+    fun legend(lang: String, total: String) = if (partial) total else join(sum(lang)).ifEmpty { total }
 
     /** Each known cost and benefit, and how they add up. The unknown ones are in the notices. */
     private fun costs(lang: String): List<String> {
         val code = rows("total").first()[1]
         val unknownMarkup = rows("missing").any { it[0] == "markup" }
         val converted = rows("converted").first()[0]
+        val total = rows("total").first()[0]
+        val sum = sum(lang).takeIf { it.isNotEmpty() }?.let { parts ->
+            // Each part is rounded on its own, so the sum can differ from the total in the last place.
+            val sign = if (parts.sumOf { BigDecimal(it.second) }.compareTo(BigDecimal(total)) == 0) "=" else "≈"
+            "${tr(lang, "cost_calculation")} · ${join(parts)} $sign ${money(total)} $code"
+        }
+        fun taxName(tax: String): String {
+            val name = taxes[tax]?.name ?: tr(lang, "cost_tax_local")
+            val short = abbreviation(lang, tax)
+            return if (name.startsWith(short)) name else "$short · $name"
+        }
         fun line(label: String, percent: String, amount: String, origin: String, base: String, baseAmount: String, exempt: Boolean = false): String {
             val value = "$percent% ${tr(lang, "cost_on_$base")}" + (if (baseAmount.isEmpty()) "" else " (${money(baseAmount)} $code)") +
                 if (exempt) " (${tr(lang, "cost_exempt")})" else ""
@@ -222,13 +237,13 @@ class CardQuote(
             when {
                 kind == "none" -> tr(lang, "cost_same_currency")
                 kind == "embedded" && !unknownMarkup -> "${tr(lang, "cost_markup")} · ${tr(lang, "cost_embedded")}"
-                percent.isNotEmpty() -> line(tr(lang, "cost_markup"), percent, amount, origin, "principal_only", converted)
+                percent.isNotEmpty() -> line("${tr(lang, "cost_abbr_markup")} · ${tr(lang, "cost_markup")}", percent, amount, origin, "principal_only", converted)
                 else -> null
             }
         } + rows("tax").filter { it[1].isNotEmpty() }.map {
             val (tax, percent, base, amount, origin) = it
-            line(taxes[tax]?.name ?: tr(lang, "cost_tax_local"), percent, amount, origin, base, it[6], origin == "catalog" && percent.toDouble() == 0.0)
-        } + listOfNotNull(sum?.let { "${tr(lang, "cost_calculation")} · $it" }) + rows("benefit").filter { it[2].isNotEmpty() }.map { "${tr(lang, "cost_${it[0]}")} · ${money(it[2])} $code" } +
+            line(taxName(tax), percent, amount, origin, base, it[6], origin == "catalog" && percent.toDouble() == 0.0)
+        } + listOfNotNull(sum) + rows("benefit").filter { it[2].isNotEmpty() }.map { "${tr(lang, "cost_${it[0]}")} · ${money(it[2])} $code" } +
             rows("net").filter { it[0].isNotEmpty() }.map { "${tr(lang, "cost_net")} · ${money(it[0])} $code" }
     }
 
@@ -238,7 +253,7 @@ class CardQuote(
         val code = rows("total").first()[1]
         val converted = rows("converted").first()[0]
         return (listOf(provider, "${tr(lang, "cost_price")} · ${money(amount)} $base") + rates(lang, date) +
-            (if (converted.isEmpty() || base == code) "" else "${tr(lang, "cost_converted")} · ${money(converted)} $code") +
+            (if (converted.isEmpty() || base == code) "" else "${tr(lang, "cost_abbr_rate")} · ${tr(lang, "cost_converted")} · ${money(converted)} $code") +
             costs(lang) + validity(lang, date) + total +
             (if (status == "subtotal") tr(lang, "cost_partial_help") else "") +
             (if (rows("rate").any(::estimated)) tr(lang, "card_estimate_help") else "") +
