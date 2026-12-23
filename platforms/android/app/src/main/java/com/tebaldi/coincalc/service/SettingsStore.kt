@@ -50,6 +50,9 @@ fun sanitizeLogText(text: String): String =
         .replace(Regex("/data/user/[0-9]+/[^\\s/]+"), "/data/app/[redacted]")
         .replace(Regex("(?<=sendAmount=)[^&\\s]+"), "[redacted]")
 
+/** Off until the app is in the official stores. A preference saved before that has no effect. */
+const val AUTO_UPDATE_AVAILABLE = false
+
 data class AndroidAppSettings(
     val language: String = "pt_BR",
     val theme: String = "glass", // glass | system | light | dark
@@ -426,7 +429,7 @@ class SettingsStore(context: Context) {
             lastAmount = prefs.getString("lastAmount", "100") ?: "100",
             activeColumn = active,
             autoCheckUpdates = prefs.getBoolean("autoCheckUpdates", true),
-            autoUpdate = prefs.getBoolean("autoUpdate", false),
+            autoUpdate = AUTO_UPDATE_AVAILABLE && prefs.getBoolean("autoUpdate", false),
             dismissedUpdateVersion = prefs.getString("dismissedUpdateVersion", "") ?: "",
             persistLogs = prefs.getBoolean("persistLogs", false),
             deleteLogsAfter7Days = prefs.getBoolean("deleteLogsAfter7Days", true),

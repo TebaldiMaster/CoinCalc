@@ -931,9 +931,12 @@ fun SettingsScreenDialog(
                                         SwitchRow(
                                             label = tr(lang, "auto_update"),
                                             checked = settings.autoUpdate,
-                                            enabled = settings.autoCheckUpdates,
+                                            enabled = AUTO_UPDATE_AVAILABLE && settings.autoCheckUpdates,
                                             onCheckedChange = { onUpdateSettings(settings.copy(autoUpdate = it)) },
                                         )
+                                        if (!AUTO_UPDATE_AVAILABLE) {
+                                            Text(tr(lang, "auto_update_store"), style = MaterialTheme.typography.bodySmall)
+                                        }
                                         SwitchRow(
                                             label = tr(lang, "persist_logs"),
                                             checked = settings.persistLogs,

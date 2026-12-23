@@ -58,6 +58,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "language" to "Idioma",
         "auto_fallback" to "Troca automática de fonte de cotação",
         "auto_check_updates" to "Verificar atualizações automaticamente",
+        "auto_update_store" to "Disponível quando o app estiver nas lojas oficiais.",
         "auto_update" to "Atualizar automaticamente",
         "persist_logs" to "Salvar logs entre sessões",
         "theme" to "Tema",
@@ -380,6 +381,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "language" to "Language",
         "auto_fallback" to "Auto-switch quote source",
         "auto_check_updates" to "Check for updates automatically",
+        "auto_update_store" to "Available once the app is in the official stores.",
         "auto_update" to "Update automatically",
         "persist_logs" to "Persist logs across sessions",
         "theme" to "Theme",
@@ -702,6 +704,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "language" to "Idioma",
         "auto_fallback" to "Cambio automático de fuente de cotización",
         "auto_check_updates" to "Buscar actualizaciones automáticamente",
+        "auto_update_store" to "Disponible cuando la app esté en las tiendas oficiales.",
         "auto_update" to "Actualizar automáticamente",
         "persist_logs" to "Guardar registros entre sesiones",
         "theme" to "Tema",
@@ -1024,6 +1027,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "language" to "Sprache",
         "auto_fallback" to "Automatischer Kursquellen-Wechsel",
         "auto_check_updates" to "Automatisch nach Updates suchen",
+        "auto_update_store" to "Verfügbar, sobald die App in den offiziellen Stores ist.",
         "auto_update" to "Automatisch aktualisieren",
         "persist_logs" to "Protokolle zwischen Sitzungen speichern",
         "theme" to "Design",
@@ -1346,6 +1350,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "language" to "Langue",
         "auto_fallback" to "Changer de source automatiquement",
         "auto_check_updates" to "Vérifier les mises à jour automatiquement",
+        "auto_update_store" to "Disponible lorsque l'application sera dans les boutiques officielles.",
         "auto_update" to "Mettre à jour automatiquement",
         "persist_logs" to "Conserver les journaux entre sessions",
         "theme" to "Thème",
@@ -1668,6 +1673,7 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "language" to "言語",
         "auto_fallback" to "ソースを自動切替",
         "auto_check_updates" to "起動時に更新を確認",
+        "auto_update_store" to "アプリが公式ストアで公開されると利用できます。",
         "auto_update" to "自動アップデート",
         "persist_logs" to "ログを終了後も保存",
         "theme" to "テーマ",
@@ -1971,6 +1977,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Quando uma caixinha volta de cripto para fiduciária e USD já está em uso, o app sorteia outra moeda livre em vez de repetir USD.
 - **Linux, Windows, iOS e macOS:** uma segunda caixinha passada para cripto recebe outra criptomoeda em vez de repetir BTC.
 - O botão **fx** copia a fórmula com o resultado e a sigla da moeda, como `10+5 USD = 15 USD`. Em Geral, em Comportamento do App, dá para escolher a sigla nos dois lados, em cada termo ou só a fórmula.
+- **Android, iOS e macOS:** **Atualizar automaticamente** fica esmaecido até o app estar nas lojas oficiais. A verificação de atualizações continua funcionando, manual e ao abrir.
 - **Linux:** o app reconhece um atalho do CoinCalc na área de trabalho com qualquer grafia, como **COIN calc** ou **coin_calc**, e oculta o botão de criar atalho.
 - O cálculo de todas as plataformas é feito no núcleo Rust compartilhado (ABI C 1.2).
 
@@ -2016,6 +2023,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Cuando una columna vuelve de cripto a fiduciaria y USD ya está en uso, la app elige al azar otra moneda libre en lugar de repetir USD.
 - **Linux, Windows, iOS y macOS:** una segunda columna cambiada a cripto recibe otra criptomoneda en lugar de repetir BTC.
 - El botón **fx** copia la fórmula con el resultado y el código de la moneda, como `10+5 USD = 15 USD`. En General, en el comportamiento de la app, puedes elegir el código en ambos lados, en cada término o solo la fórmula.
+- **Android, iOS y macOS:** **Actualizar automáticamente** queda atenuado hasta que la app esté en las tiendas oficiales. La búsqueda de actualizaciones sigue funcionando, manual y al abrir.
 - **Linux:** la app reconoce un acceso directo de CoinCalc en el escritorio con cualquier grafía, como **COIN calc** o **coin_calc**, y oculta el botón para crearlo.
 - El cálculo de todas las plataformas se hace en el núcleo compartido en Rust (ABI C 1.2).
 
@@ -2055,6 +2063,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Wechselt eine Spalte von Krypto zurück zu Fiat und USD wird bereits verwendet, wählt die App zufällig eine andere freie Währung, statt USD zu wiederholen.
 - **Linux, Windows, iOS und macOS:** Eine zweite auf Krypto umgestellte Spalte erhält eine andere Kryptowährung, statt BTC zu wiederholen.
 - Die Schaltfläche **fx** kopiert die Formel mit Ergebnis und Währungskürzel, etwa `10+5 USD = 15 USD`. Unter Allgemein, beim App-Verhalten, lässt sich das Kürzel auf beiden Seiten, in jedem Term oder nur die Formel wählen.
+- **Android, iOS und macOS:** **Automatisch aktualisieren** ist ausgegraut, bis die App in den offiziellen Stores ist. Die Suche nach Updates funktioniert weiterhin, manuell und beim Start.
 - **Linux:** Die App erkennt eine CoinCalc-Verknüpfung auf dem Desktop in jeder Schreibweise, etwa **COIN calc** oder **coin_calc**, und blendet die Schaltfläche zum Erstellen aus.
 - Die Berechnung läuft auf allen Plattformen im gemeinsamen Rust-Kern (C-ABI 1.2).
 
@@ -2094,6 +2103,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Quand une colonne repasse de crypto à fiduciaire et que l'USD est déjà utilisé, l'application choisit au hasard une autre devise libre au lieu de répéter l'USD.
 - **Linux, Windows, iOS et macOS :** une deuxième colonne passée en crypto reçoit une autre cryptomonnaie au lieu de répéter le BTC.
 - Le bouton **fx** copie la formule avec le résultat et le code de la devise, par exemple `10+5 USD = 15 USD`. Dans Général, au comportement de l'application, vous pouvez choisir le code des deux côtés, dans chaque terme ou la formule seule.
+- **Android, iOS et macOS :** **Mettre à jour automatiquement** est grisé jusqu'à ce que l'application soit dans les boutiques officielles. La vérification des mises à jour fonctionne toujours, manuellement et au démarrage.
 - **Linux :** l'application reconnaît un raccourci CoinCalc sur le bureau quelle que soit sa graphie, comme **COIN calc** ou **coin_calc**, et masque le bouton de création.
 - Le calcul de toutes les plateformes est effectué par le noyau Rust partagé (ABI C 1.2).
 
@@ -2133,6 +2143,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - 列を暗号資産から法定通貨に戻すとき、USDがすでに使われていれば、USDを重複させずに空いている別の通貨をランダムに選びます。
 - **Linux、Windows、iOS、macOS：** 2つ目の列を暗号資産に切り替えると、BTCを重複させずに別の暗号資産を選びます。
 - **fx** ボタンで、数式を結果と通貨コード付きでコピーします（例：`10+5 USD = 15 USD`）。「一般」のアプリの動作で、両辺、各項、数式のみから選べます。
+- **Android、iOS、macOS：** アプリが公式ストアで公開されるまで、自動アップデートは選択できません。更新の確認は、手動でも起動時でも引き続き利用できます。
 - **Linux:** **COIN calc** や **coin_calc** など、表記が異なるデスクトップ上のCoinCalcショートカットも認識し、作成ボタンを非表示にします。
 - すべてのプラットフォームの計算を、共有Rustコア（C ABI 1.2）で行います。
 
@@ -2172,6 +2183,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - When a column goes from crypto back to fiat and USD is already in use, the app picks another free currency at random instead of repeating USD.
 - **Linux, Windows, iOS and macOS:** a second column switched to crypto gets another cryptocurrency instead of repeating BTC.
 - The **fx** button copies the formula with its result and the currency code, such as `10+5 USD = 15 USD`. In General, under App behavior, you can choose the code on both sides, in each term, or the formula only.
+- **Android, iOS and macOS:** **Update automatically** is dimmed until the app is in the official stores. Checking for updates still works, manually and on start.
 - **Linux:** the app recognizes a CoinCalc shortcut on the desktop under any spelling, such as **COIN calc** or **coin_calc**, and hides the button that creates one.
 - The calculation for all platforms runs in the shared Rust core (C ABI 1.2).
 
