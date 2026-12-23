@@ -12,7 +12,53 @@ e este projeto adere ao [Versionamento Semântico (SemVer)](https://semver.org/s
 > Restrições não implementáveis impostas pelos sistemas operacionais, rastreadas em `WARNINGS.md`:
 - **Android (`.apk`):** Fora da Google Play, o Android restringe a substituição silenciosa de APKs sem confirmação no instalador do sistema; na 1ª atualização, o CoinCalc guia a permissão *Instalar apps desconhecidos* e abre o instalador `.apk` diretamente.
 - **iOS (`.ipa` Sideload):** O sandbox da Apple proíbe instalação programática de `.ipa` fora da App Store; ao detectar atualização, o CoinCalc exibe um tutorial passo a passo (`AltStore` / `SideStore` / `Sideloadly`, com re-assinatura a cada 7 dias em contas gratuitas) apontando para as GitHub Releases.
-- **macOS (`.dmg`) e Windows Portátil (`.zip`):** Abre as GitHub Releases para download em vez de atualização silenciosa (`flatpak update` no Linux Flatpak). No macOS, se o Gatekeeper bloquear a 1ª abertura, clique com o Botão Direito → **Abrir** (`xattr -cr /Applications/coincalc.app`).
+- **macOS (`.dmg`) e Windows Portátil (`.zip`):** Abre as GitHub Releases para download em vez de atualização silenciosa (`flatpak update` no Linux Flatpak). Na primeira abertura no macOS, libere o app em **Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim**.
+
+## [0.5.3] - 2026-12-23
+
+### Novidades
+
+- **Modos Câmbio e Pagar:** Pagar estima uma compra no exterior com o cartão escolhido em cada moeda. O total tem um **?** que lista a cotação, o acréscimo do emissor, os impostos, os benefícios, as fontes, as datas e o que estiver faltando.
+- **Data da compra:** em Pagar, informe quando a compra foi feita. O app usa a cotação, a tarifa e os impostos registrados para aquele dia, mostra a data da cotação e, sem histórico, pede a sua cotação. A data volta para hoje quando você fecha o app.
+- **Catálogo de tarifas de cartões:** cobre 62 mercados e 38 moedas, vem dentro do app e funciona sem internet. Quando a tarifa é desconhecida, o app mostra um subtotal e aceita os seus valores.
+- **Preferências de atualização:** escolha quando atualizar as cotações e as tarifas, para todos os cartões, para uma moeda ou para um cartão. É possível revisar, cancelar e restaurar uma cópia anterior do catálogo.
+- **Download do catálogo:** escolha entre baixar só o que mudou (padrão), só as moedas em uso ou o catálogo completo.
+- **Privacidade da Wise:** o valor digitado só é enviado à Wise em Câmbio com **Com imposto** marcado. Você pode pedir uma pergunta antes do envio ou nunca enviar.
+- **Política de privacidade** no app, abaixo da licença, em seis idiomas.
+
+### Melhorias e correções
+
+- A Wise não é mais usada como fonte alternativa automática.
+- As taxas da Wise mostram só os impostos que a Wise diz cobrar, e incluem o imposto que a cotação dela omite em AED, INR, MXN e PHP.
+- Quando uma fonte falha, o app diz qual foi e por quê, e oferece tentar de novo, usar o último dado válido ou continuar offline.
+- **Ajuda** em três blocos: navegação, atualizações e diagnóstico (antes em Geral) e informações do app. O **?** da tela principal também abre **Sobre**.
+- Quando uma caixinha volta de cripto para fiduciária e USD já está em uso, o app sorteia outra moeda livre em vez de repetir USD.
+- **Linux, Windows, iOS e macOS:** uma segunda caixinha passada para cripto recebe outra criptomoeda em vez de repetir BTC.
+- O botão **fx** copia a fórmula com o resultado e a sigla da moeda, como `10+5 USD = 15 USD`. Em Geral, em Comportamento do App, dá para escolher a sigla nos dois lados, em cada termo ou só a fórmula.
+- **Android, iOS e macOS:** **Atualizar automaticamente** fica esmaecido até o app estar nas lojas oficiais. A verificação de atualizações continua funcionando, manual e ao abrir.
+- **Ajuda de Pagar e da Wise:** cada custo agora mostra o valor sobre o qual incide, e a ajuda soma as parcelas até o total. Os impostos mostram a fonte, o início da vigência e a data da conferência. Quando o CoinCalc soma um imposto à tarifa da Wise, a tarifa e o imposto aparecem separados.
+- **Pagar:** a linha abaixo do valor agora mostra só as partes do total, cada uma com uma sigla, como **COT**, **ACR** e **IOF**. O significado delas, a cotação, a fonte, a data e os avisos ficam no **?** da moeda.
+- **Valores pequenos em cripto:** quando o valor fica abaixo das casas decimais escolhidas, a unidade muda para a menor, como **sat** no Bitcoin. Ela volta para a sua unidade quando o valor couber. É possível desligar isso no comportamento do app, nas configurações.
+- **Android, Windows, iOS e macOS:** as dez moedas fiduciárias que só o Linux tinha agora estão disponíveis: CZK, HUF, ILS, AED, SAR, TWD, THB, IDR, MYR e PHP. Todos os apps têm as mesmas 38.
+- **Nomes das moedas** agora aparecem em espanhol, alemão, francês e japonês, e a busca os encontra.
+- **Windows e macOS:** as teclas da calculadora mantêm a altura em janelas largas, e o teclado inteiro cabe na tela.
+- **Windows, macOS e iOS:** as moedas têm bandeiras no Windows, e os cartões de moeda seguem o visual do Linux e do Android.
+- **Windows:** a área da carteira (fonte de cotação e tipo de transação) agora segue o visual do Linux e do Android.
+- **Linux (Flatpak):** o atalho na área de trabalho agora é criado de verdade. Para isso, o pacote pode acessar a pasta da área de trabalho.
+- **Android:** os valores não ficam mais em branco ao adicionar ou remover uma moeda.
+- **Android e iOS:** ao abrir o gráfico, a tela agora desce até ele, com o celular em pé ou deitado.
+- **Windows:** o app agora traz as bibliotecas do Visual C++ e os certificados raiz de que precisa. Em um Windows recém-instalado, ele não abria ou abria sem atualizar as tarifas dos cartões.
+- **Windows:** a barra de fontes e as caixinhas de moeda não ficam mais cortadas em janelas de largura média.
+- **Linux:** o app reconhece um atalho do CoinCalc na área de trabalho com qualquer grafia, como **COIN calc** ou **coin_calc**, e oculta o botão de criar atalho.
+- O cálculo de todas as plataformas é feito no núcleo Rust compartilhado (ABI C 1.2).
+
+## [0.5.2.1] - 2026-12-18
+
+### Reestruturação técnica
+
+- O núcleo compartilhado em Rust expõe a ABI C versionada 1.1. O Linux usa GTK e Python, o Android usa Jetpack Compose e Kotlin, e Windows, macOS e iOS usam Flutter e Dart. Os controles Câmbio e Pagar estão previstos para a v0.5.3.
+- O atualizador verifica sistema operacional, canal e pacote compatível. Por padrão, procura versões estáveis. As notas da release abrem um formulário de feedback com plataforma, versão, revisão e commit do pacote preenchidos.
+- A distribuição oficial da v0.5.2.1 para macOS e iOS está pendente. Para a v0.5.2.1, consulte as instruções de instalação e os checksums SHA-256 nas páginas das releases. [Linux](https://github.com/TebaldiMaster/CoinCalc/releases/tag/linux-v0.5.2.1-r1) · [Android](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.5.2.1-r1) · [Windows](https://github.com/TebaldiMaster/CoinCalc/releases/tag/windows-v0.5.2.1-r1).
 
 ## [0.5.2] - 2026-12-16
 

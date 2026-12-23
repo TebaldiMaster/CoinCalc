@@ -6,9 +6,9 @@
 
 # CoinCalc
 
-**Calculadora de moedas e gráficos de câmbio nativa em GTK 4 & Libadwaita para Linux.**
+**Calculadora de moedas e gráficos de câmbio para Linux, Android, Windows, macOS e iOS.**
 
-[![Versão](https://img.shields.io/badge/versão-0.5.2-blue.svg)](CHANGELOG.pt-BR.md)
+[![Versão](https://img.shields.io/badge/versão-0.5.3-blue.svg)](CHANGELOG.pt-BR.md)
 [![Licença: MIT](https://img.shields.io/badge/Licença-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -27,13 +27,29 @@ O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / 
 > Restrições não implementáveis impostas pelos sistemas operacionais, rastreadas em [`WARNINGS.md`](../WARNINGS.md):
 - **Android (`.apk`):** Fora da Google Play, o Android restringe a substituição silenciosa do APK sem confirmação no instalador do sistema; na 1ª atualização, o CoinCalc guia a permissão *Instalar apps desconhecidos* e abre o instalador `.apk`.
 - **iOS (`.ipa` Sideload):** O sandbox da Apple proíbe instalação programática de `.ipa` fora da App Store; ao detectar atualização, o CoinCalc exibe um tutorial passo a passo (`AltStore` / `SideStore` / `Sideloadly`, com re-assinatura a cada 7 dias em contas gratuitas) apontando para as GitHub Releases.
-- **macOS (`.dmg`) e Windows Portátil (`.zip`):** Abre as GitHub Releases para download manual em vez de substituição silenciosa (`flatpak update` no Linux Flatpak). No macOS, se o Gatekeeper bloquear a 1ª abertura, clique com o Botão Direito → **Abrir** (`xattr -cr /Applications/coincalc.app`).
+- **macOS (`.dmg`) e Windows Portátil (`.zip`):** Abre as GitHub Releases para download manual em vez de substituição silenciosa (`flatpak update` no Linux Flatpak). Na primeira abertura no macOS, libere o app em **Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim**.
+
+## Canais de distribuição
+
+As versões estáveis são recomendadas para o uso diário. As experimentais levam a marca “Pre-release” no GitHub e podem conter erros. Cada plataforma tem seu próprio canal.
+
+| Plataforma | Estável | Experimental |
+| --- | --- | --- |
+| Linux | [linux-v0.4.4](https://github.com/TebaldiMaster/CoinCalc/releases/tag/linux-v0.4.4) | [linux-v0.5.2.1-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/linux-v0.5.2.1-r1) |
+| Android | [android-v0.4.4.1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.4.4.1) | [android-v0.5.2.1-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.5.2.1-r1) |
+| Windows | [v0.4.3.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.4.3.2) | [windows-v0.5.2.1-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/windows-v0.5.2.1-r1) |
+| macOS | [v0.4.3.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.4.3.2) | [macos-v0.5.2.1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/macos-v0.5.2.1) |
+| iOS | [ios-v0.4.4](https://github.com/TebaldiMaster/CoinCalc/releases/tag/ios-v0.4.4) | [v0.5.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.5.2) |
+
+A tabela inclui pacotes históricos. Os pacotes para macOS e iOS são distribuídos como `.dmg` e `.ipa`, sem a assinatura paga de desenvolvedor da Apple. Consulte as instruções de instalação e os checksums SHA-256 nas páginas das releases.
+
+O núcleo compartilhado em Rust expõe a ABI C versionada 1.2. O Linux usa GTK e Python, o Android usa Jetpack Compose e Kotlin, e Windows, macOS e iOS usam Flutter e Dart. A v0.5.3 acrescenta os modos Câmbio e Pagar, com um catálogo de tarifas de cartões. [Política de privacidade](privacy.pt-BR.md). [Branches de desenvolvimento e estrutura do repositório](../docs/repository-layout.md).
 
 ## Funcionalidades
 
 - **Conversor Multi-Moedas (2 a 4 Colunas):** Compare 2 moedas por padrão ou adicione até 4 colunas simultâneas (`+`), remova colunas extras (`×`), edite em qualquer coluna de forma bidirecional, inverta moedas adjacentes (`⇄`) e recupere automaticamente as últimas moedas usadas.
 - **Múltiplas Fontes Simultâneas (Fiduciária + Cripto):**
-  - **Fiduciárias:** **Wise** (com opção **Com imposto** exibindo sigla local conforme o par — `IOF`, `GST / TCS`, `BSMV`, dedução ao vivo nas duas moedas com quebra de linha dinâmica e ícone **`?`** explicativo), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (BCE)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada** e **Open ExchangeRate-API**.
+  - **Fiduciárias:** **Wise** (com opção **Com imposto** exibindo sigla local conforme o par — `IOF`, `VAT`, `IVA`, `GST`, dedução ao vivo nas duas moedas com quebra de linha dinâmica e ícone **`?`** explicativo), **Yahoo Finance**, **AwesomeAPI**, **Frankfurter (BCE)**, **Banco Central do Brasil (PTAX)**, **Bank of Canada** e **Open ExchangeRate-API**.
   - **Criptomoedas e Stablecoins:** **CoinGecko**, **Binance**, **Kraken** e **Yahoo Finance (Crypto)** com 12 moedas consolidadas (`BTC`, `ETH`, `SOL`, `BNB`, `XRP`, `ADA`, `LTC`, `LINK`, `USDT`, `USDC`, `DAI`, `EURC`) + **Pearl (`PEARL`)**.
   - **Execução Simultânea e Troca Automática:** Ambas as fontes rodam juntas para misturar fiduciárias e criptos na mesma tela, com fallback automático configurável.
 - **Switch de Escala (Subunidades):** Seletor de escala abaixo das criptos fracionadas (`BTC / mBTC / sat`, `ETH / mETH / Gwei`, `SOL / mSOL / lamport`, `LTC / mLTC / litoshi`).
@@ -55,8 +71,8 @@ O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / 
 - **Python 3** — Lógica principal, avaliador seguro de expressões (`ast`), provedores HTTPS/JSON, configurações, cache offline, atalhos de área de trabalho e logs privados (`0600`)
 - **GTK 4 & Libadwaita + Pango (`PyGObject`)** — Interface nativa Linux, renderização Markdown/links, preferências e build GTK 4 para Windows (`PyInstaller`)
 - **Cairo (`pycairo`)** — Renderização 2D dos gráficos históricos e tooltips interativos
-- **Dart & Flutter (`flutter_app/`)** — Portes multiplataforma **Material You (Material 3)** para **Windows**, **iOS** e **macOS** (`fl_chart`, `http`, `shared_preferences`, `url_launcher`)
-- **Kotlin & Jetpack Compose (`android_kotlin/`)** — App Android nativo com tema **Glassmorphism** / Material 3, gráficos em `Canvas`, atalhos de teclado físico, atualização guiada via `FileProvider` e hardening R8/ProGuard (`Gradle`)
+- **Dart & Flutter (`flutter/`)** — Portes multiplataforma **Material You (Material 3)** para **Windows**, **iOS** e **macOS** (`fl_chart`, `http`, `shared_preferences`, `url_launcher`)
+- **Kotlin & Jetpack Compose (`platforms/android/`)** — App Android nativo com tema **Glassmorphism** / Material 3, gráficos em `Canvas`, atalhos de teclado físico, atualização guiada via `FileProvider` e hardening R8/ProGuard (`Gradle`)
 - **HTML5, CSS3 & JavaScript Puro (`site/`)** — Site oficial multilíngue no GitHub Pages com suporte direto via **API Formspree**
 - **CSS, SVG / PNG / ICO & Empacotamento** — Temas dinâmicos, ícone unificado em todas as plataformas, `.deb`, `.flatpak`, **Inno Setup** (`.exe`), `.ipa`, `.dmg` (`/Applications` symlink) e **GitHub Actions CI/CD**
 
@@ -64,11 +80,11 @@ O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / 
 
 | Plataforma | Sistema Operacional e Versão | Arquitetura | Formatos de Pacote, Código e Interface | Dependências e Segurança | Espaço em Disco e Uso Offline |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Linux** | Zorin OS 18+, Ubuntu, Debian, Fedora, Arch (X11 / Wayland) | `x86_64` / `arm64` | `.deb`, `.flatpak`, `.tar.gz` portátil, fonte (`coincalc/` — **GTK 4 + Libadwaita nativo**, gráficos Cairo, ícone unificado) | `.flatpak`: runtime GNOME Platform 47 incluso; `.deb`/fonte: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo` · Hardening OWASP (`0o600`, travas `#RRGGBB` / AST) | ~25 MB · Cache offline completo (`rates_cache.json`) |
-| **Windows** | Windows 10 / 11 (64 bits) | `x86_64` | Instalador (`-setup.exe`) e Portátil (`.zip`) em **Layout Zorin OS (GTK 4)** ou **Material You (Flutter `flutter_app/`)**, ícone unificado | Nenhuma (GTK 4/Cairo ou motor Flutter embutidos; instalação simples por usuário sem senha de admin; travas OWASP HTTPS) | ~30 MB (Flutter) a ~65 MB (GTK 4) · Cache offline |
-| **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | `.apk` assinado (`android_kotlin/` — **Kotlin + Jetpack Compose Glassmorphism**, gráficos `Canvas`, ícone unificado) | Nenhuma (zero telemetria e sem Google Play Services; permissões mínimas: Internet + instalar pacote ao atualizar; R8, `allowBackup=false`) | ~10 MB · Cache offline local |
-| **iOS** | iOS 12+ (iPhone e iPad) | 64 bits (`arm64`) | `.ipa` sem assinatura via **Sideload** (`flutter_app/` — **Flutter Material 3**, ícone unificado) | **AltStore**, **SideStore** ou **Sideloadly** (Apple ID gratuito, renovação a cada 7 dias; `ITSAppUsesNonExemptEncryption = false`) | ~20 MB · Cache offline local |
-| **macOS** | macOS (Apple Silicon e Intel) | `arm64` (M1–M4) e `x86_64` | `.dmg` assinado ad-hoc (`flutter_app/` — **Flutter Material 3**, ícone unificado) | Nenhuma (motor Flutter embutido; liberar no Gatekeeper na 1ª abertura) | ~45 MB · Cache offline local |
+| **Linux** | Zorin OS 18+, Ubuntu, Debian, Fedora, Arch (X11 / Wayland) | `x86_64` | `.deb`, `.flatpak`, `.tar.gz` portátil, fonte (`platforms/linux/coincalc/` — **GTK 4 + Libadwaita nativo**, gráficos Cairo, ícone unificado) | `.flatpak`: runtime GNOME Platform 50 incluso; `.deb`/fonte: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo` · Hardening OWASP (`0o600`, travas `#RRGGBB` / AST) | ~25 MB · Cache offline completo (`rates_cache.json`) |
+| **Windows** | Windows 10 / 11 (64 bits) | `x86_64` | Instalador (`-setup.exe`) e Portátil (`.zip`) (`flutter/`), ícone unificado | Nenhuma (motor Flutter embutido; instalação simples por usuário sem senha de admin; travas OWASP HTTPS) | ~30 MB · Cache offline |
+| **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | `.apk` assinado (`platforms/android/` — **Kotlin + Jetpack Compose Glassmorphism**, gráficos `Canvas`, ícone unificado) | Nenhuma (zero telemetria e sem Google Play Services; permissões mínimas: Internet + instalar pacote ao atualizar; R8, `allowBackup=false`) | ~10 MB · Cache offline local |
+| **iOS** | iOS 15+ (iPhone e iPad) | 64 bits (`arm64`) | `.ipa` sem assinatura via **Sideload** (`flutter/` — **Flutter Material 3**, ícone unificado) | **AltStore**, **SideStore** ou **Sideloadly** (Apple ID gratuito, renovação a cada 7 dias; `ITSAppUsesNonExemptEncryption = false`) | ~20 MB · Cache offline local |
+| **macOS** | macOS 12+ (Apple Silicon e Intel) | `arm64` (M1–M4) e `x86_64` | `.dmg` assinado ad-hoc (`flutter/` — **Flutter Material 3**, ícone unificado) | Nenhuma (motor Flutter embutido; liberar em Privacidade e Segurança na 1ª abertura) | ~45 MB · Cache offline local |
 
 ## Instalação em Todas as Plataformas
 
@@ -77,26 +93,26 @@ O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / 
 ### 1. Linux (`.deb` / `.flatpak` / `.tar.gz` Portátil / Código-Fonte)
 
 - **Ubuntu / Zorin OS / Debian (`.deb`):**
-  Baixe `CoinCalc-linux-all.deb` nas Releases e instale:
+  Baixe `CoinCalc-linux-0.5.3-amd64.deb` nas Releases e instale:
   ```bash
-  sudo apt install ./CoinCalc-linux-all.deb
+  sudo apt install ./CoinCalc-linux-0.5.3-amd64.deb
   ```
 - **Flatpak (Universal Linux):**
-  Baixe `CoinCalc-linux-x86_64.flatpak` nas Releases e instale localmente *(a publicação oficial no **Flathub** como `com.tebaldi.CoinCalc` está planejada para a `v0.6`)*:
+  Baixe `CoinCalc-linux-0.5.3-x86_64.flatpak` nas Releases e instale localmente *(a publicação oficial no **Flathub** como `com.tebaldi.CoinCalc` está planejada para a `v0.6`)*:
   ```bash
-  flatpak install ./CoinCalc-linux-x86_64.flatpak
+  flatpak install ./CoinCalc-linux-0.5.3-x86_64.flatpak
   ```
 - **Arquivo Portátil (`.tar.gz`):**
-  Baixe `CoinCalc-linux-x86_64.tar.gz`, extraia e execute:
+  Baixe `CoinCalc-linux-0.5.3-x86_64.tar.gz`, extraia e execute:
   ```bash
-  tar -xzf CoinCalc-linux-x86_64.tar.gz && python3 CoinCalc-linux/main.py
+  tar -xzf CoinCalc-linux-0.5.3-x86_64.tar.gz && python3 CoinCalc-linux/main.py
   ```
 - **Executar pelo Código-Fonte:**
   1. **Instale as dependências do sistema:**
      - **Ubuntu / Zorin OS / Debian:**
        ```bash
        sudo apt update
-       sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1
+       sudo apt install -y git python3 python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1
        ```
      - **Fedora:**
        ```bash
@@ -106,13 +122,15 @@ O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / 
        ```bash
        sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita
        ```
-  2. **Clone o repositório e execute:**
+  2. **Instale o Rust** pelo [rustup.rs](https://rustup.rs) e um compilador C (`gcc`). Eles compilam o núcleo compartilhado.
+  3. **Clone o repositório, compile o núcleo e execute:**
      ```bash
      git clone https://github.com/TebaldiMaster/CoinCalc.git ~/.CoinCalc
      cd ~/.CoinCalc
+     cargo build --release --locked --manifest-path core/Cargo.toml
      python3 main.py
      ```
-  3. *(Opcional)* **Adicionar ao menu de aplicativos** *(o pacote `.deb` já cria automaticamente; na execução pela fonte, rode este comando para gravar caminhos absolutos sem depender de `$HOME`)*:
+  4. *(Opcional)* **Adicionar ao menu de aplicativos** *(o pacote `.deb` já cria automaticamente; na execução pela fonte, rode este comando para gravar caminhos absolutos sem depender de `$HOME`)*:
      ```bash
      cat << EOF > ~/.local/share/applications/com.tebaldi.CoinCalc.desktop
      [Desktop Entry]
@@ -127,27 +145,36 @@ O **CoinCalc** foi desenvolvido para se integrar ao visual nativo do Zorin OS / 
 
 ### 2. Windows (`-setup.exe` / `.zip` Portátil)
 
-1. Baixe **`CoinCalc-windows-x86_64-setup.exe`** (visual Zorin OS GTK 4) ou **`CoinCalc-flutter-windows-setup.exe`** (visual Material You Flutter) — ou o `.zip` portátil correspondente.
+1. Baixe **`CoinCalc-Windows-0.5.3-x64-setup.exe`** ou o portátil **`CoinCalc-Windows-0.5.3-x64.zip`**.
 2. Execute o instalador `.exe` (não pede senha de administrador). No `.zip` portátil, extraia e abra o executável `CoinCalc.exe` (`coincalc.exe`).
 3. Caso o Windows Defender SmartScreen exiba o aviso *"O Windows protegeu o computador"*, clique em **Mais informações** → **Executar assim mesmo**.
 
 ### 3. Android (`.apk`)
 
-1. Baixe **`CoinCalc-android-kotlin.apk`** no celular pelas Releases ou Site Oficial e toque no arquivo para abrir.
+1. Baixe **`CoinCalc-android-0.5.3.apk`** no celular pelas Releases ou Site Oficial e toque no arquivo para abrir.
 2. Na 1ª instalação, toque em **Configurações** → permita **Instalar apps desconhecidos** para o navegador/gerenciador e confirme **Instalar**. Nas atualizações seguintes, o próprio app guia o fluxo.
 
-### 4. iOS (`CoinCalc-iOS-unsigned.ipa` Sideload)
+### 4. iOS (`CoinCalc-iOS-0.5.3.ipa` Sideload)
 
-1. Baixe **`CoinCalc-iOS-unsigned.ipa`** e instale via **AltStore**, **SideStore** ou **Sideloadly** com seu Apple ID.
-2. Ao abrir pela 1ª vez, acesse **Ajustes → Geral → VPN e Gerenciamento de Dispositivos → Confiar**. *(Contas gratuitas exigem renovação a cada 7 dias pelo AltStore/SideStore.)*
+1. Você precisa de um computador, um cabo, uma conta Apple (a gratuita serve) e iOS 15 ou mais novo. Baixe **`CoinCalc-iOS-0.5.3.ipa`** no computador.
+2. Instale o Sideloadly no Windows ou no Mac. No Windows, instale também o iTunes e o iCloud do site da Apple, não os da Microsoft Store. Conecte o iPhone ou iPad, arraste **`CoinCalc-iOS-0.5.3.ipa`** para o Sideloadly, informe sua conta Apple e inicie.
+3. No iOS 16 ou mais novo, vá em Ajustes → Privacidade e Segurança → Modo de Desenvolvedor, no fim da lista, ative e reinicie o aparelho.
+4. Vá em Ajustes → Geral → VPN e Gerenciamento de Dispositivos, toque na sua conta Apple e em Confiar. Depois, abra o CoinCalc.
+5. Com a conta gratuita, o app para de abrir após 7 dias, e o limite é de 3 apps instalados assim. Para renovar, repita o passo 2 com a mesma conta, sem apagar o app. O AltStore Classic e o SideStore são alternativas que renovam os apps em segundo plano.
 
-### 5. macOS (`CoinCalc-macOS.dmg`)
+Ajuda oficial: [Sideloadly](https://sideloadly.io/) · [AltStore Classic](https://faq.altstore.io/) · [SideStore](https://docs.sidestore.io/)
 
-1. Baixe **`CoinCalc-macOS.dmg`**, abra o arquivo e arraste o **CoinCalc** para a pasta **Aplicativos**.
-2. Se o Gatekeeper bloquear a 1ª abertura (assinatura ad-hoc), clique com o **Botão Direito → Abrir** (ou execute no Terminal):
+### 5. macOS (`CoinCalc-macOS-0.5.3.dmg`)
+
+1. Requer macOS 12 ou mais novo. Baixe e abra **`CoinCalc-macOS-0.5.3.dmg`**, depois arraste o CoinCalc para a pasta Aplicativos.
+2. Abra o CoinCalc. O macOS mostra um aviso, porque o app não tem o certificado pago da Apple. Feche o aviso sem mover o app para o Lixo.
+3. Vá em Ajustes do Sistema → Privacidade e Segurança, role até Segurança e clique em Abrir Mesmo Assim. O botão fica disponível por cerca de uma hora. Confirme com a sua senha. Isso só é preciso na primeira abertura de cada versão.
+4. Se o macOS disser que o app está danificado ou o botão não aparecer, baixe o arquivo de novo da página da release. Se continuar, execute no Terminal:
    ```bash
-   xattr -cr /Applications/coincalc.app
+   xattr -dr com.apple.quarantine /Applications/coincalc.app
    ```
+
+Ajuda oficial: [Apple](https://support.apple.com/102445)
 
 ## Atalhos de Teclado
 

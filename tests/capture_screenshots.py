@@ -3,6 +3,8 @@
 import os
 import sys
 import time
+import traceback
+import urllib.request
 
 import gi
 
@@ -24,6 +26,14 @@ from coincalc.providers import HistoryPoint
 from coincalc.ui.window import CoinCalcWindow
 
 
+def _offline(*_args, **_kwargs):
+    raise OSError("no network in this test")
+
+
+# The window only shows the values set below, never an answer from the network.
+urllib.request.urlopen = _offline
+
+
 def _pump(ms: int = 250) -> None:
     ctx = GLib.MainContext.default()
     end = time.monotonic() + (ms / 1000.0)
@@ -35,11 +45,16 @@ def _pump(ms: int = 250) -> None:
 
 def _snapshot_widget(widget: Gtk.Widget, out_path: str) -> bool:
     paintable = Gtk.WidgetPaintable.new(widget)
-    w = max(1, widget.get_width())
-    h = max(1, widget.get_height())
-    snap = Gtk.Snapshot.new()
-    paintable.snapshot(snap, float(w), float(h))
-    node = snap.to_node()
+    # A slow computer can take a while to draw the first frame.
+    for _attempt in range(40):
+        w = max(1, widget.get_width())
+        h = max(1, widget.get_height())
+        snap = Gtk.Snapshot.new()
+        paintable.snapshot(snap, float(w), float(h))
+        node = snap.to_node()
+        if node is not None:
+            break
+        _pump(250)
     if node is None:
         return False
     native = widget.get_native()
@@ -60,10 +75,18 @@ class ScreenshotApp(Adw.Application):
         self.results: list[str] = []
 
     def do_activate(self) -> None:
+        # GTK only prints an exception raised here, and the window would stay open forever.
+        try:
+            self._capture()
+        except Exception:
+            traceback.print_exc()
+            self.results.clear()
+        finally:
+            self.quit()
+
+    def _capture(self) -> None:
         os.makedirs(self.out_dir, exist_ok=True)
         win = CoinCalcWindow(self)
-        # Prevent background network calls from popping dialogs in headless test
-        win._fetch_seq += 9999
         win.spinner.stop()
         win.spinner.set_visible(False)
         win._rates = {"USD": 1.0, "BRL": 5.77, "EUR": 0.92, "BTC": 0.00001}
@@ -86,6 +109,12 @@ class ScreenshotApp(Adw.Application):
                 "effective_rate": 5.3264,
             }
         }
+        win.mode_groups[1][1].set_active(True)
+        assert win.pay_mode and win.mode_groups[0][1].get_active()
+        assert not win.tax_check.get_visible()
+        win.mode_groups[0][0].set_active(True)
+        assert not win.pay_mode and win.mode_groups[1][0].get_active()
+        assert win.tax_check.get_visible()
         win.tax_check.set_active(True)
         win._rebuild_columns(animate=False)
         win._sync_mode_ui()
@@ -137,12 +166,14 @@ class ScreenshotApp(Adw.Application):
         if _snapshot_widget(win, p4):
             self.results.append(p4)
 
-        # 5. Switching Crypto -> Fiat when USD is already selected auto-collapses Advanced -> Simple
+        # 5. Switching Crypto -> Fiat when USD is already selected picks another free currency
         win._columns[1].fiat_btn.set_active(True)
         _pump(400)
-        assert win.settings.mode == "simple", "Duplicate USD/USD in Advanced must regress to Simple"
-        assert win.chart.get_visible() is False, "Chart must hide on duplicate USD/USD collapse"
-        # Also restore USD -> BTC and collapse check
+        assert win.settings.currencies[0] == "USD" != win.settings.currencies[1], "USD must not repeat"
+        assert win.settings.mode == "advanced", "The chart must stay open with a different pair"
+        # Back to USD -> BTC in Simple mode
+        win.settings.mode = "simple"
+        win._sync_mode_ui()
         win.settings.currencies = ["USD", "BTC"]
         win._rebuild_columns(animate=False)
         win._update_window_geometry()
@@ -152,7 +183,6 @@ class ScreenshotApp(Adw.Application):
             self.results.append(p5)
 
         win.close()
-        self.quit()
 
 
 def main() -> int:

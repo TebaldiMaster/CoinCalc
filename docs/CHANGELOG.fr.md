@@ -12,7 +12,53 @@ et ce projet respecte [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 > Limitations non implémentables liées aux systèmes d'exploitation, suivies dans `WARNINGS.md` :
 - **Android (`.apk`) :** Hors Google Play, Android bloque le remplacement silencieux de l'APK sans confirmation système ; à la 1re mise à jour, CoinCalc guide vers l'autorisation requise et lance directement l'installateur `.apk`.
 - **iOS (`.ipa` Sideload) :** Le sandbox Apple interdit l'installation programmatique d'`.ipa` hors App Store ; CoinCalc affiche un tutoriel guidé (`AltStore` / `SideStore` / `Sideloadly`, renouvellement tous les 7 jours pour comptes gratuits) vers GitHub Releases.
-- **macOS (`.dmg`) & Windows Portable (`.zip`) :** Ouvre GitHub Releases plutôt qu'un remplacement silencieux (`flatpak update` sous Linux Flatpak). Sur macOS au 1er lancement : Clic droit → **Ouvrir** (`xattr -cr /Applications/coincalc.app`).
+- **macOS (`.dmg`) & Windows Portable (`.zip`) :** Ouvre GitHub Releases plutôt qu'un remplacement silencieux (`flatpak update` sous Linux Flatpak). Au premier lancement sur macOS, autorisez l’app dans **Réglages Système → Confidentialité et sécurité → Ouvrir quand même**.
+
+## [0.5.3] - 2026-12-23
+
+### Nouveautés
+
+- **Modes Change et Payer :** Payer estime un achat à l’étranger avec la carte choisie pour chaque devise. Le **?** du total détaille le cours, la majoration de l’émetteur, les taxes, les avantages, les sources, les dates et ce qui manque.
+- **Date de l’achat :** dans Payer, indiquez quand l’achat a été fait. L’application utilise le cours, le tarif et les taxes enregistrés pour ce jour, affiche la date du cours et demande votre propre cours en l’absence d’historique. La date revient à aujourd’hui à la fermeture de l’application.
+- **Catalogue des tarifs de cartes :** il couvre 62 marchés et 38 devises, est inclus dans l’application et fonctionne hors ligne. Si un tarif est inconnu, l’application affiche un sous-total et accepte vos propres valeurs.
+- **Préférences de mise à jour :** choisissez quand actualiser les cours et les tarifs, pour toutes les cartes, une devise ou une seule carte. Vous pouvez vérifier, annuler et restaurer une copie antérieure du catalogue.
+- **Téléchargement du catalogue :** choisissez entre les seuls changements (par défaut), les seules devises utilisées ou le catalogue complet.
+- **Confidentialité avec Wise :** le montant saisi n’est envoyé à Wise qu’en mode Change avec **Avec frais/taxes** activé. Vous pouvez demander une confirmation avant l’envoi ou ne jamais l’envoyer.
+- **Politique de confidentialité** dans l’application, sous la licence, en six langues.
+
+### Améliorations et corrections
+
+- Wise n’est plus utilisé comme source de secours automatique.
+- Les frais Wise n’affichent que les taxes que Wise déclare prélever et incluent la taxe absente de son cours pour AED, INR, MXN et PHP.
+- Lorsqu’une source échoue, l’application indique laquelle et pourquoi, et propose de réessayer, d’utiliser les dernières données valides ou de continuer hors ligne.
+- **Aide** en trois blocs : navigation, mises à jour et diagnostic (auparavant dans Général) et informations sur l'application. Le **?** de l'écran principal ouvre aussi **À propos**.
+- Quand une colonne repasse de crypto à fiduciaire et que l'USD est déjà utilisé, l'application choisit au hasard une autre devise libre au lieu de répéter l'USD.
+- **Linux, Windows, iOS et macOS :** une deuxième colonne passée en crypto reçoit une autre cryptomonnaie au lieu de répéter le BTC.
+- Le bouton **fx** copie la formule avec le résultat et le code de la devise, par exemple `10+5 USD = 15 USD`. Dans Général, au comportement de l'application, vous pouvez choisir le code des deux côtés, dans chaque terme ou la formule seule.
+- **Android, iOS et macOS :** **Mettre à jour automatiquement** est grisé jusqu'à ce que l'application soit dans les boutiques officielles. La vérification des mises à jour fonctionne toujours, manuellement et au démarrage.
+- **Aide de Payer et de Wise :** chaque coût indique désormais le montant sur lequel il s’applique, et l’aide additionne les éléments jusqu’au total. Les taxes indiquent leur source, leur date d’entrée en vigueur et la date de vérification. Lorsque CoinCalc ajoute une taxe aux frais de Wise, les frais et la taxe apparaissent séparément.
+- **Payer :** la ligne sous le montant n'affiche plus que les parties du total, chacune avec un sigle, comme **CRS**, **MAJ** et **IOF**. Leur signification, le taux, sa source, sa date et les avis sont dans le **?** de la devise.
+- **Petits montants en crypto :** quand le montant est inférieur aux décimales choisies, l'unité passe à la plus petite, comme **sat** pour le Bitcoin. Votre unité revient dès que le montant le permet. Cette option se désactive dans le comportement de l'application, dans les paramètres.
+- **Android, Windows, iOS et macOS :** les dix devises fiduciaires que seul Linux proposait sont maintenant disponibles : CZK, HUF, ILS, AED, SAR, TWD, THB, IDR, MYR et PHP. Toutes les applications ont les mêmes 38.
+- **Noms des devises :** ils s’affichent maintenant en espagnol, allemand, français et japonais, et la recherche les trouve.
+- **Windows et macOS :** les touches de la calculatrice gardent leur hauteur dans les fenêtres larges, et le clavier entier tient à l’écran.
+- **Windows, macOS et iOS :** les devises ont leur drapeau sous Windows, et les cartes de devise ont la même apparence que sous Linux et Android.
+- **Windows :** la zone du portefeuille (source du taux et type d'opération) a maintenant la même apparence que sous Linux et Android.
+- **Linux (Flatpak) :** le raccourci sur le bureau est maintenant réellement créé. Pour cela, le paquet peut accéder au dossier du bureau.
+- **Android :** les montants ne deviennent plus vides lorsque vous ajoutez ou retirez une devise.
+- **Android et iOS :** à l’ouverture du graphique, l’écran défile maintenant jusqu’à lui, en portrait comme en paysage.
+- **Windows :** l'application inclut désormais les bibliothèques Visual C++ et les certificats racine dont elle a besoin. Sur un Windows fraîchement installé, elle ne s'ouvrait pas ou s'ouvrait sans mettre à jour les tarifs des cartes.
+- **Windows :** la barre des sources et les cases de devise ne sont plus coupées dans les fenêtres de largeur moyenne.
+- **Linux :** l'application reconnaît un raccourci CoinCalc sur le bureau quelle que soit sa graphie, comme **COIN calc** ou **coin_calc**, et masque le bouton de création.
+- Le calcul de toutes les plateformes est effectué par le noyau Rust partagé (ABI C 1.2).
+
+## [0.5.2.1] - 2026-12-18
+
+### Migration technique
+
+- Le noyau partagé en Rust expose l’ABI C versionnée 1.1. Linux utilise GTK et Python, Android Jetpack Compose et Kotlin. Windows, macOS et iOS utilisent Flutter et Dart. Les commandes de change et de paiement sont prévues pour la v0.5.3.
+- La recherche de mises à jour filtre selon le système, le canal et la compatibilité du paquet. Par défaut, elle recherche les versions stables. Les notes ouvrent un formulaire prérempli avec la plateforme, la version, la révision et le commit du paquet.
+- La distribution officielle de la v0.5.2.1 pour macOS et iOS est en attente. Pour la v0.5.2.1, les pages des versions indiquent les étapes d’installation et les sommes de contrôle SHA-256. [Linux](https://github.com/TebaldiMaster/CoinCalc/releases/tag/linux-v0.5.2.1-r1) · [Android](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.5.2.1-r1) · [Windows](https://github.com/TebaldiMaster/CoinCalc/releases/tag/windows-v0.5.2.1-r1).
 
 ## [0.5.2] - 2026-12-16
 

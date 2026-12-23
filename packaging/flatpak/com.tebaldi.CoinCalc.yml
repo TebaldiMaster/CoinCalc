@@ -1,6 +1,6 @@
 id: com.tebaldi.CoinCalc
 runtime: org.gnome.Platform
-runtime-version: '47'
+runtime-version: '50'
 sdk: org.gnome.Sdk
 command: coincalc
 
@@ -10,13 +10,14 @@ finish-args:
   - --socket=wayland
   - --device=dri
   - --share=network
+  - --filesystem=xdg-desktop  # the desktop shortcut
 
 modules:
   - name: coincalc
     buildsystem: simple
     build-commands:
       - mkdir -p /app/share/coincalc /app/bin
-      - cp -r main.py coincalc assets docs LICENSE CHANGELOG.md /app/share/coincalc/
+      - cp -r core/target/release/libcoincalc_core.so platforms/linux/main.py platforms/linux/coincalc assets docs LICENSE CHANGELOG.md /app/share/coincalc/
       - |
         cat << 'EOF' > /app/bin/coincalc
         #!/bin/sh

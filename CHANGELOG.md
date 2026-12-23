@@ -10,7 +10,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 > Non-implementable operating-system restrictions tracked in [`WARNINGS.md`](WARNINGS.md):
 - **Android (`.apk`):** Silent background APK replacement without system package-installer confirmation is restricted by Android outside Google Play; on first update, CoinCalc guides unknown-sources permission and opens the `.apk` installer directly.
 - **iOS (`.ipa` Sideload):** Apple's sandbox prohibits programmatic `.ipa` installation outside the App Store; CoinCalc displays a guided sideload tutorial (`AltStore` / `SideStore` / `Sideloadly`, with 7-day re-signing for free accounts) pointing to GitHub Releases.
-- **macOS (`.dmg`) & Portable Windows (`.zip`):** Opens GitHub Releases for manual download rather than silent background package replacement (`flatpak update` on Linux Flatpak). Bypass Gatekeeper on first macOS launch via Right-click → **Open** (`xattr -cr /Applications/coincalc.app`).
+- **macOS (`.dmg`) & Portable Windows (`.zip`):** Opens GitHub Releases for manual download rather than silent background package replacement (`flatpak update` on Linux Flatpak). On first macOS launch, allow the app in **System Settings → Privacy & Security → Open Anyway**.
+
+## [0.5.3] - 2026-12-23
+
+### Features
+
+- **Exchange and Pay modes:** Pay estimates a purchase abroad for the card chosen in each currency. The total has a **?** that lists the quote, the issuer's markup, taxes, benefits, sources, dates, and anything that is missing.
+- **Purchase date:** in Pay, enter when the purchase was made. The app uses the rate, the tariff, and the taxes recorded for that day, shows the date of the rate, and asks for your own rate when there is no history. The date goes back to today when you close the app.
+- **Card tariff catalog:** covers 62 markets and 38 currencies, comes inside the app, and works offline. Where a tariff is unknown, the app shows a subtotal and accepts your own values.
+- **Update preferences:** choose when to update quotes and card tariffs, for every card, a currency, or one card. You can review, cancel, and restore an earlier copy of the catalog.
+- **Catalog download:** choose between getting only what changed (default), only the currencies in use, or the full catalog.
+- **Wise privacy:** the amount you type is sent to Wise only in Exchange with **With tax** on. You can ask to be prompted first or never send it.
+- **Privacy policy** in the app, below the license, in six languages.
+
+### Improvements and fixes
+
+- Wise is no longer used as an automatic fallback source.
+- Wise fees now show only taxes that Wise says it charges, and include the tax that its quote leaves out for AED, INR, MXN, and PHP.
+- When a source fails, the app says which one and why, and offers to retry, use the last valid data, or continue offline.
+- **Help** has three blocks: navigation, updates and diagnostics (moved from General), and information about the app. The **?** of the main screen also opens **About**.
+- When a column goes from crypto back to fiat and USD is already in use, the app picks another free currency at random instead of repeating USD.
+- **Linux, Windows, iOS and macOS:** a second column switched to crypto gets another cryptocurrency instead of repeating BTC.
+- The **fx** button copies the formula with its result and the currency code, such as `10+5 USD = 15 USD`. In General, under App behavior, you can choose the code on both sides, in each term, or the formula only.
+- **Android, iOS and macOS:** **Update automatically** is dimmed until the app is in the official stores. Checking for updates still works, manually and on start.
+- **Payment and Wise help:** each cost now shows the amount it applies to, and the help adds up the parts to the total. Taxes show their source, the date they took effect and when they were checked. Where CoinCalc adds a tax to the Wise fee, the fee and the tax appear separately.
+- **Pay:** the line below the amount now shows only the parts of the total, each with an abbreviation, such as **FX**, **FEE** and **IOF**. Their meaning, the rate, its source, its date and the notices are in the **?** of the currency.
+- **Small crypto amounts:** when the amount is below the decimal places you chose, the unit changes to the smallest one, such as **sat** for Bitcoin. It goes back to your unit when the amount fits. You can turn this off in the app behavior settings.
+- **Android, Windows, iOS and macOS:** the ten fiat currencies that only Linux had are now available: CZK, HUF, ILS, AED, SAR, TWD, THB, IDR, MYR, and PHP. All apps have the same 38.
+- **Currency names** now appear in Spanish, German, French, and Japanese, and the search finds them.
+- **Windows and macOS:** the calculator keys keep their height in wide windows, so the whole keypad fits on the screen.
+- **Windows, macOS and iOS:** the currencies have their flags on Windows, and the currency cards look like the ones on Linux and Android.
+- **Windows:** the wallet area (quote source and transaction type) now looks like the one on Linux and Android.
+- **Linux (Flatpak):** the desktop shortcut is now really created. The package can access the desktop folder for this.
+- **Android:** the amounts no longer go blank when you add or remove a currency.
+- **Android and iOS:** opening the chart now scrolls down to it, upright and sideways.
+- **Windows:** the app now brings the Visual C++ libraries and the root certificates it needs. On a newly installed Windows it did not open, or opened without updating the card tariffs.
+- **Windows:** the source bar and the currency boxes are no longer cut off in medium-width windows.
+- **Linux:** the app recognizes a CoinCalc shortcut on the desktop under any spelling, such as **COIN calc** or **coin_calc**, and hides the button that creates one.
+- The calculation for all platforms runs in the shared Rust core (C ABI 1.2).
+
+## [0.5.2.1] - 2026-12-18
+
+### Technical migration
+
+- The shared Rust core exposes versioned C ABI 1.1. Linux uses GTK and Python, Android uses Jetpack Compose and Kotlin, and Windows, macOS and iOS use Flutter and Dart. The exchange and payment controls are planned for v0.5.3.
+- The release checker filters by operating system, channel and compatible package. Stable releases are checked by default. Release notes open a feedback form with the platform, version, revision and build commit already filled in.
+- Official distribution of v0.5.2.1 for macOS and iOS is pending. For v0.5.2.1, use the installation instructions and SHA-256 checksums on the linked release pages. [Linux](https://github.com/TebaldiMaster/CoinCalc/releases/tag/linux-v0.5.2.1-r1) · [Android](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.5.2.1-r1) · [Windows](https://github.com/TebaldiMaster/CoinCalc/releases/tag/windows-v0.5.2.1-r1).
 
 ## [0.5.2] - 2026-12-16
 

@@ -10,24 +10,25 @@ venv/
 # CoinCalc runtime data, private guides & test captures
 data/settings.json
 data/rates_cache.json
+data/catalog/
 data/*.log
 private_docs/
 /tests/screenshots/
 /screenshots/
 
 # Flutter
-flutter_app/.dart_tool/
-flutter_app/build/
-flutter_app/.packages
-flutter_app/.flutter-plugins
-flutter_app/.flutter-plugins-dependencies
-flutter_app/.metadata
+flutter/.dart_tool/
+flutter/build/
+flutter/.packages
+flutter/.flutter-plugins
+flutter/.flutter-plugins-dependencies
+flutter/.metadata
 
 # Android / Gradle & signing keys
-android_kotlin/.gradle/
-android_kotlin/build/
-android_kotlin/app/build/
-android_kotlin/local.properties
+platforms/android/.gradle/
+platforms/android/build/
+platforms/android/app/build/
+platforms/android/local.properties
 *.jks
 *.keystore
 

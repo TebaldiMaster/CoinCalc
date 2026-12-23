@@ -1,44 +1,47 @@
-name: Build Linux Packages (.deb, .tar.gz, .flatpak)
+name: Build and verify Linux packages
 
 on:
   push:
-    tags:
-      - "v*"
-      - "linux-v*"
-  workflow_dispatch:
+    branches: ["platforms/linux/v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-linux-packages:
-    runs-on: ubuntu-latest
+  packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-
-      - name: Install GTK 4 & PyGObject test dependencies
+      - name: Install GTK and Flatpak tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 python3-cairo
-
-      - name: Run unit tests
+          sudo apt-get install -y python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1 xvfb xauth flatpak flatpak-builder
+      - name: Build and test Rust and GTK
         run: |
-          PYTHONPATH=. python3 -m unittest discover -s tests -v
+          cargo test --locked --manifest-path core/Cargo.toml
+          cargo build --locked --release --manifest-path core/Cargo.toml
+          PYTHONPATH=platforms/linux /usr/bin/python3 -m unittest discover -s tests -v
+          PYTHONPATH=platforms/linux GDK_BACKEND=x11 GSETTINGS_BACKEND=memory xvfb-run -a /usr/bin/python3 tests/capture_screenshots.py
 
       - name: Package portable tarball (.tar.gz)
         run: |
-          mkdir -p dist/CoinCalc-linux
-          cp -r main.py coincalc assets docs LICENSE CHANGELOG.md README.md packaging dist/CoinCalc-linux/
-          tar -czf CoinCalc-linux-x86_64.tar.gz -C dist CoinCalc-linux
+          mkdir -p dist/CoinCalc-linux review
+          cp -r core/target/release/libcoincalc_core.so platforms/linux/main.py platforms/linux/coincalc assets docs LICENSE CHANGELOG.md README.md packaging dist/CoinCalc-linux/
+          tar -czf "review/CoinCalc-linux-${GITHUB_REF_NAME##*/v}-x86_64.tar.gz" -C dist CoinCalc-linux
 
       - name: Build Debian/Ubuntu/Zorin package (.deb)
         run: |
           VER="${GITHUB_REF_NAME#linux-v}"
           VER="${VER#v}"
-          if [ -z "$VER" ] || [ "$VER" = "main" ]; then VER="0.4.4"; fi
-          PKG="dist/deb/coincalc_${VER}_all"
+          case "$GITHUB_REF_NAME" in
+            platforms/linux/v*) VER="${GITHUB_REF_NAME##*/v}" ;;
+            main) VER="0.4.4" ;;
+          esac
+          ARCH="$(dpkg --print-architecture)"
+          PKG="dist/deb/coincalc_${VER}_${ARCH}"
           mkdir -p "$PKG/DEBIAN" "$PKG/usr/share/coincalc" "$PKG/usr/bin"
-          cp -r main.py coincalc assets docs LICENSE CHANGELOG.md "$PKG/usr/share/coincalc/"
+          cp -r core/target/release/libcoincalc_core.so platforms/linux/main.py platforms/linux/coincalc assets docs LICENSE CHANGELOG.md "$PKG/usr/share/coincalc/"
           cat << 'EOF' > "$PKG/usr/bin/coincalc"
           #!/bin/sh
           exec python3 /usr/share/coincalc/main.py "$@"
@@ -52,68 +55,46 @@ jobs:
           Version: ${VER}
           Section: utils
           Priority: optional
-          Architecture: all
-          Depends: python3, python3-gi, python3-cairo, gir1.2-gtk-4.0, gir1.2-adw-1
+          Architecture: ${ARCH}
+          Depends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-4.0, gir1.2-adw-1
           Maintainer: Tebaldi <36236888+TebaldiMaster@users.noreply.github.com>
           Homepage: https://github.com/TebaldiMaster/CoinCalc
           Description: Multi-currency and crypto calculator with charts
           EOF
-          dpkg-deb --build "$PKG" "CoinCalc-linux-all.deb"
+          dpkg-deb --root-owner-group --build "$PKG" "review/CoinCalc-linux-${VER}-${ARCH}.deb"
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CoinCalc-linux-packages
-          path: |
-            CoinCalc-linux-x86_64.tar.gz
-            CoinCalc-linux-all.deb
-
-      - name: Attach Linux deb/tar.gz to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/linux-v')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Validate the DEB and TAR.GZ payloads
         run: |
-          TAG="${{ github.ref_name }}"
-          PRERELEASE_FLAG=""
-          if [[ "$TAG" == linux-v* ]]; then PRERELEASE_FLAG="--prerelease"; fi
-          for i in 1 2 3 4 5 6; do
-            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" $PRERELEASE_FLAG --title "CoinCalc $TAG" --generate-notes || true
-            if gh release upload "$TAG" CoinCalc-linux-x86_64.tar.gz CoinCalc-linux-all.deb --clobber; then exit 0; fi
-            sleep $((i * 4))
+          deb="$(find review -name '*.deb')"
+          test "$(dpkg-deb -f "$deb" Version)" = "${GITHUB_REF_NAME##*/v}"
+          test -z "$(dpkg-deb -c "$deb" | grep -v ' root/root ')"  # nobody else may own the installed files
+          dpkg-deb -x "$deb" "$RUNNER_TEMP/coincalc-deb"
+          tar -xzf "$(find review -name '*.tar.gz')" -C "$RUNNER_TEMP"
+          for folder in "$RUNNER_TEMP/coincalc-deb/usr/share/coincalc" "$RUNNER_TEMP/CoinCalc-linux"; do
+            (cd "$folder" && python3 -c "from coincalc.native_core import run; assert run(11, '20 + 0.01', 5, 1, 1, 2) == '100.05'")
           done
-          exit 1
-
-  build-flatpak:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Flatpak & Flatpak Builder
+      - name: Install the DEB and check its desktop launcher
         run: |
-          sudo apt-get update
-          sudo apt-get install -y flatpak flatpak-builder
+          deb="$(realpath "$(find review -name '*.deb')")"
+          sudo apt-get install -y "$deb"
+          test "$(dpkg-query -W -f='${Version}' coincalc)" = "${GITHUB_REF_NAME##*/v}"
+          code=0
+          GDK_BACKEND=x11 GSETTINGS_BACKEND=memory timeout 8s xvfb-run -a coincalc > installed-deb.log 2>&1 || code=$?
+          cat installed-deb.log
+          test "$code" -eq 124
+          if grep -q 'Traceback (most recent call last)' installed-deb.log; then exit 1; fi
+      - name: Build, install and test Flatpak
+        run: |
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-
-      - name: Build Flatpak bundle
-        run: |
-          flatpak-builder --user --force-clean --install-deps-from=flathub --repo=flatpak-repo build-flatpak packaging/flatpak/com.tebaldi.CoinCalc.yml
-          flatpak build-bundle flatpak-repo CoinCalc-linux-x86_64.flatpak com.tebaldi.CoinCalc
-
+          flatpak-builder --user --force-clean --install-deps-from=flathub --repo=flatpak-repo "$RUNNER_TEMP/flatpak-build" packaging/flatpak/com.tebaldi.CoinCalc.yml
+          flatpak build-bundle flatpak-repo "review/CoinCalc-linux-${GITHUB_REF_NAME##*/v}-x86_64.flatpak" com.tebaldi.CoinCalc
+          flatpak install --user -y "$(find review -name '*.flatpak')"
+          flatpak run --command=python3 com.tebaldi.CoinCalc -c "import sys; sys.path.insert(0, '/app/share/coincalc'); import coincalc.app; from coincalc.native_core import run; assert run(11, '20 + 0.01', 5, 1, 1, 2) == '100.05'"
+      - name: Record provenance and checksums
+        run: python3 scripts/build-receipt.py linux review --signing local-packages
       - uses: actions/upload-artifact@v4
         with:
-          name: CoinCalc-linux-flatpak
-          path: CoinCalc-linux-x86_64.flatpak
-
-      - name: Attach Flatpak bundle to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/linux-v')
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="${{ github.ref_name }}"
-          PRERELEASE_FLAG=""
-          if [[ "$TAG" == linux-v* ]]; then PRERELEASE_FLAG="--prerelease"; fi
-          for i in 1 2 3 4 5 6; do
-            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" $PRERELEASE_FLAG --title "CoinCalc $TAG" --generate-notes || true
-            if gh release upload "$TAG" CoinCalc-linux-x86_64.flatpak --clobber; then exit 0; fi
-            sleep $((i * 4))
-          done
-          exit 1
+          name: CoinCalc-Linux
+          path: review/
+          if-no-files-found: error
+          retention-days: 14
