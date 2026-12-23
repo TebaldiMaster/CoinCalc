@@ -83,17 +83,19 @@ class CatalogCheck : Instrumentation() {
             val black = mapOf("bank" to "Nubank", "product" to "br.nubank.ultravioleta_black")
             val manual = mapOf(cardId("BRL", black) to mapOf("rate" to "5.5", "pair" to "USD"))
             val costs = cardQuote("USD", "BRL", "1000", 1.0, 1.0, 2, 5.6, "erapi", "2026-12-22", black, null, manual)!!
-            eq("help", costs.breakdown("pt_BR", { it }, "total").split("\n\n").take(9), listOf(
+            eq("help", costs.breakdown("pt_BR", { it }, "total").split("\n\n").take(10), listOf(
                 "Mastercard · BR · Nubank · Ultravioleta Black",
                 "Preço · 1,000.00 USD",
                 "Cotação informada · 1 USD = 5.5 BRL",
                 "Valor convertido · 5,500.00 BRL",
-                "Acréscimo · 3.5% · 192.50 BRL · taxa armazenada",
-                "IOF (Imposto sobre Operações Financeiras) · 3.5% sobre o valor convertido com acréscimo · 199.24 BRL · taxa armazenada",
+                "Acréscimo · 3.5% sobre o valor convertido (5,500.00 BRL) · 192.50 BRL · taxa armazenada",
+                "IOF (Imposto sobre Operações Financeiras) · 3.5% sobre o valor convertido com acréscimo (5,692.50 BRL) · 199.24 BRL · taxa armazenada",
+                "Cálculo · 5,500.00 + 192.50 + 199.24 = 5,891.74 BRL",
                 "Benefício: imposto devolvido depois pelo emissor · 199.24 BRL",
                 "Valor líquido após a devolução · 5,692.50 BRL",
                 "total",
             ))
+            eq("tax source", costs.breakdown("pt_BR", { it }, "").split("\n\n").first { it.startsWith("Fonte do imposto") }, "Fonte do imposto · IOF · legis.senado.gov.br · vigente desde 2025-05-23 · conferida em 2026-12-21")
             // An earlier purchase uses the quote and the tax of its date, never the ones of today.
             val common = mapOf("country" to "BR", "brand" to "Mastercard", "bank" to "Nubank", "product" to "br.nubank.gold")
             fun past(day: String, closing: String?) = cardQuote("USD", "BRL", "100", 1.0, 1.0, 2, null, "", "", common,
@@ -116,6 +118,8 @@ class CatalogCheck : Instrumentation() {
             // Wise publishes 22.14 + 2.66 of VAT for 2,000 PHP; its quote has only 22.14.
             eq("tax on the fee", addFeeTax("PHP", 22.14, 1977.86, 1.0).toList().map { "%.2f".format(java.util.Locale.US, it) }, listOf("24.80", "1975.20"))
             eq("tax in the quote", addFeeTax("BRL", 45.11, 168.86, 0.17), 45.11 to 168.86)
+            val php = wiseCosts("PHP", "USD", 2000.0, 0.0162, WiseFeeInfo(24.7968, 1.24, 2000.0, 0.01599914592), "pt_BR", "")!!.second
+            eq("Wise parts", listOf("Tarifa da Wise · 22.14 PHP", "VAT · 12% sobre a tarifa da Wise (22.14 PHP) · 2.66 PHP · taxa armazenada", "Cálculo · (2,000.00 - 24.80) PHP × 0.0162 ≈ 32.00 USD", "Fonte do imposto · VAT · wise.com · conferida em 2026-12-22").filter { it !in php }, emptyList<String>())
             eq("Wise help", wiseCosts("BRL", "USD", 250.0, 0.176958, WiseFeeInfo(0.0, 4.511, 1000.0, 0.16897559), "pt_BR", "")!!.first,
                 "Taxas da Wise + IOF: -11.28 BRL / -2.00 USD (-4.51%)")
             eq("bundled copy only", copies(), emptyList<String>())

@@ -1086,7 +1086,7 @@ fun CoinCalcScreen() {
                             val activeAmt = (MathEvaluator.evaluate(values.getOrNull(settings.activeColumn) ?: "0") ?: 0.0) *
                                 getScaleFactor(activeCode, settings.columnScales[settings.activeColumn])
                             val costs = getPairRate(activeCode, code)?.takeIf { activeAmt > 0 }
-                                ?.let { wiseCosts(activeCode, code, activeAmt, it, wf, lang, dateText(updatedAt)) }
+                                ?.let { wiseCosts(activeCode, code, activeAmt, it, wf, lang, dateText(updatedAt), ::dateText) }
                             costs?.let { (line, details) -> CostSummary(line, "${tr(lang, "wise_fees")} · $code", details) }
                         }
 

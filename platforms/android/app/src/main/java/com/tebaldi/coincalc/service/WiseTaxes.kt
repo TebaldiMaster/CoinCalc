@@ -155,7 +155,8 @@ fun getWiseTaxMeta(base: String, target: String, lang: String): WiseTaxMeta {
 }
 
 /** What Wise deducts in this direction: one line, and the explanation in Markdown. */
-fun wiseCosts(base: String, code: String, amount: Double, rate: Double, info: WiseFeeInfo, lang: String, date: String): Pair<String, String>? {
+fun wiseCosts(base: String, code: String, amount: Double, rate: Double, info: WiseFeeInfo, lang: String, date: String,
+    dateText: (String) -> String = { it }): Pair<String, String>? {
     fun t(key: String) = tr(lang, key)
     fun money(value: Double) = String.format(Locale.US, "%,.2f", value)
     val sent = info.send // the quote was for this amount
@@ -164,17 +165,23 @@ fun wiseCosts(base: String, code: String, amount: Double, rate: Double, info: Wi
     val result = NativeCore.run(3, *fields.map { String.format(Locale.US, "%.12f", it) }.toTypedArray()) ?: return null
     val (received, fee, effective) = result.split("\n")
     val meta = getWiseTaxMeta(base, code, lang)
-    val added = Catalog.wiseFeeTax(base)
+    val tax = Catalog.wiseTax(base)
+    // CoinCalc added this tax to the fee, so only here the two parts are known.
+    val own = fee.toDouble() / (1 + (tax?.percent?.toDouble() ?: 0.0) / 100)
     val deduction = "-${money(fee.toDouble())} $base / -${money(fee.toDouble() * rate)} $code (-${money(info.feePct)}%)"
     return "${meta.shortTag}: $deduction" to listOf(
         "## $base → $code",
         "${t("wise_sent")} · ${money(amount)} $base",
         "${t("wise_quote")} · 1 $base = ${shortRate(rate.toString())} $code", date,
+        if (tax == null) "" else "${t("wise_fee")} · ${money(own)} $base",
+        if (tax == null) "" else "${tax.code} · ${shortRate(tax.percent)}% ${t("cost_on_fee")} (${money(own)} $base) · ${money(fee.toDouble() - own)} $base · ${t("cost_catalog")}",
         "${meta.shortTag} · $deduction",
         "${t("wise_effective")} · 1 $base = ${shortRate(effective)} $code",
+        "${t("cost_calculation")} · (${money(amount)} - ${money(fee.toDouble())}) $base × ${shortRate(rate.toString())} ≈ ${money(received.toDouble())} $code",
         "${t("wise_received")} · ${money(received.toDouble())} $code",
         if (sent == amount) t("wise_exact") else "${t("wise_scaled")} ${money(sent)} $base.",
-        if (added.isEmpty()) t("wise_one_sum") else "${t("wise_tax_added")} ${shortRate(added)}%",
+        if (tax == null) t("wise_one_sum") else "${t("wise_tax_added")} ${shortRate(tax.percent)}%",
+        tax?.let { taxSource(lang, it, dateText) }.orEmpty(),
         if (" + " in meta.shortTag) "**${meta.acronym}** · ${meta.localName}" else "",
         meta.translatedName, meta.summary,
     ).filter { it.isNotEmpty() }.joinToString("\n\n")

@@ -336,27 +336,50 @@ object Catalog {
         return found?.value
     }
 
-    /** Name of each tax, in the language of its country. */
-    fun taxNames() = current.json("taxes").optJSONArray("rules").objects()
-        .associate { it.getString("tax_rule_id") to "${it.getString("tax_code")} (${it.getString("name")})" }
-
-    /** Percent that Wise adds to its fee when this currency is sent, or "" without a tax in force. */
-    fun wiseFeeTax(currency: String): String {
+    /** The tax with what is in force today or on an earlier [day], or null with nothing in force. */
+    private fun taxTerms(rule: JSONObject, day: String = ""): JSONObject? {
         // shortcut: the day of the device, use the day of the country if a change matters by hours
+        val on = day.ifEmpty { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+        fun date(term: JSONObject, key: String, none: String) = if (term.isNull(key)) none else term.getString(key)
+        val tax = onDay(rule, on)
+        val term = (listOf(tax) + tax.optJSONArray("scheduled_revisions").objects())
+            .filter { date(it, "valid_from", "") <= on && on <= date(it, "valid_until", "9999") }
+            .maxByOrNull { date(it, "valid_from", "") } ?: return null
+        return JSONObject().also { result -> listOf(tax, term).forEach { from -> from.keys().forEach { result.put(it, from.get(it)) } } }
+    }
+
+    /** A tax with its name in the language of its country, the sites that publish it, its first day in force and when the sites were checked. */
+    class Tax(val code: String, val name: String, val percent: String, val sites: String, val since: String, val checked: String)
+
+    private fun tax(terms: JSONObject): Tax {
+        val ids = terms.getJSONArray("source_ids").let { a -> List(a.length()) { a.getString(it) } }
+        val checked = current.json("metadata").optJSONArray("sources").objects().filter { it.getString("source_id") in ids }
+            .minOfOrNull { it.getString("last_verified_at") }
+        return Tax(terms.getString("tax_code"), "${terms.getString("tax_code")} (${terms.getString("name")})", terms.getString("rate_pct"),
+            source(terms), if (terms.isNull("valid_from")) "" else terms.getString("valid_from"), checked.orEmpty())
+    }
+
+    /** Every tax, as it was today or on an earlier [day]. */
+    fun taxes(day: String = "") = current.json("taxes").optJSONArray("rules").objects()
+        .associate { it.getString("tax_rule_id") to tax(taxTerms(it, day) ?: it) }
+
+    private fun wiseTerms(currency: String): JSONObject? {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        fun day(term: JSONObject, key: String, none: String) = if (term.isNull(key)) none else term.getString(key)
         // A currency code starts with the code of its country.
-        val tax = current.json("taxes").optJSONArray("rules").objects().firstOrNull { t ->
+        return current.json("taxes").optJSONArray("rules").objects().firstOrNull { t ->
             val id = t.getString("tax_rule_id")
             id.endsWith(".wise_fee") && t.getString("market_iso") == currency.take(2).uppercase() && t.getString("status") == "active" &&
                 revocations.none { it.getString("target_id") == id && it.getString("revoked_from") <= today }
-        } ?: return ""
-        return (listOf(tax) + tax.optJSONArray("scheduled_revisions").objects())
-            .filter { day(it, "valid_from", "") <= today && today <= day(it, "valid_until", "9999") }
-            .maxByOrNull { day(it, "valid_from", "") }?.getString("rate_pct").orEmpty()
+        }?.let { taxTerms(it) }
     }
 
-    /** Sites where the terms of this card are published. */
+    /** The tax that Wise adds to its fee when this currency is sent, or null without one in force. */
+    fun wiseTax(currency: String) = wiseTerms(currency)?.let(::tax)
+
+    /** Percent of that tax, or "". */
+    fun wiseFeeTax(currency: String) = wiseTerms(currency)?.getString("rate_pct").orEmpty()
+
+    /** Sites where the terms of this card or tax are published. */
     fun source(rule: JSONObject): String {
         val ids = rule.getJSONArray("source_ids").let { a -> List(a.length()) { a.getString(it) } }
         return current.json("metadata").optJSONArray("sources").objects().filter { it.getString("source_id") in ids }
