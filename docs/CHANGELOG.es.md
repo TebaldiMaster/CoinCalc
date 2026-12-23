@@ -30,6 +30,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - Wise ya no se usa como fuente alternativa automática.
 - Las tarifas de Wise muestran solo los impuestos que Wise dice cobrar e incluyen el impuesto que su cotización omite en AED, INR, MXN y PHP.
 - Cuando falla una fuente, la app indica cuál y por qué, y ofrece reintentar, usar el último dato válido o seguir sin conexión.
+- **Ayuda** en tres bloques: navegación, actualizaciones y diagnóstico (antes en General) e información de la app. El **?** de la pantalla principal también abre **Acerca de**.
 - **Linux:** la app reconoce un acceso directo de CoinCalc en el escritorio con cualquier grafía, como **COIN calc** o **coin_calc**, y oculta el botón para crearlo.
 - El cálculo de todas las plataformas se hace en el núcleo compartido en Rust (ABI C 1.2).
 
