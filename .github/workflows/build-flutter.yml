@@ -138,8 +138,8 @@ jobs:
 
   ios:
     if: startsWith(github.ref, 'refs/heads/platforms/ios/')
-    runs-on: macos-15
-    timeout-minutes: 25
+    runs-on: macos-15-intel
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
