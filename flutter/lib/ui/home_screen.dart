@@ -1390,7 +1390,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ? '${tr(lang, quote.partial ? 'card_partial' : 'card_total')} · ${groupThousands(quote.display!)} $code'
         : quote.notice(lang, preference(s.cardPrefs, 'fallback', scopes).$1 == 'wait', _dateText);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _costSummary(known ? quote.legend(total) : total, '${tr(lang, 'card_costs')} · $code',
+      _costSummary(known ? quote.legend(lang, total) : total, '${tr(lang, 'card_costs')} · $code',
           quote.explanation(lang, _dateText, total)),
       if (quote.unofficial) menu,
     ]);
