@@ -1,3 +1,5 @@
+import 'dart:math';
+
 class CurrencyScale {
   final String name;
   final double factor;
@@ -106,6 +108,20 @@ double getScaleFactor(String code, String? scaleName) {
     if (s.name == scaleName) return s.factor;
   }
   return 1.0;
+}
+
+/// The chosen unit, or the smallest one when the amount is below its last decimal place.
+String? fittingUnit(String code, String? unit, double amount, int decimals) {
+  final scales = getCurrency(code).scales;
+  if (scales.isEmpty) return null;
+  final chosen = scales.any((s) => s.name == unit) ? unit! : scales.first.name;
+  final shown = amount.abs() / getScaleFactor(code, chosen);
+  return shown > 0 && shown < pow(10, -decimals) ? scales.last.name : chosen;
+}
+
+String rateText(double rate, String code, int decimals) {
+  final unit = fittingUnit(code, code, rate, decimals) ?? code;
+  return '${(rate / getScaleFactor(code, unit)).toStringAsFixed(decimals)} $unit';
 }
 
 List<CurrencyInfo> searchCurrencies(String query, {String? category}) {

@@ -40,6 +40,7 @@ class AppSettings {
   String chartCustomEnd = '';
   List<String> currencies = ['USD', 'BRL'];
   Map<String, String> columnScales = {};
+  Map<String, String> chosenUnits = {}; // by currency, while a smaller unit is shown
   String lastAmount = '100';
   int activeColumn = 0;
   bool autoCheckUpdates = true;
@@ -128,6 +129,9 @@ class AppSettings {
         columnScales = Map<String, String>.from(jsonDecode(rawScales) as Map);
       } catch (_) {}
     }
+    try {
+      chosenUnits = Map<String, String>.from(jsonDecode(prefs.getString('chosenUnits') ?? '{}') as Map);
+    } catch (_) {}
     lastAmount = prefs.getString('lastAmount') ?? '100';
     activeColumn = (prefs.getInt('activeColumn') ?? 0).clamp(0, currencies.length - 1);
     autoCheckUpdates = prefs.getBool('autoCheckUpdates') ?? true;
@@ -191,6 +195,7 @@ class AppSettings {
     await prefs.setString('chartCustomEnd', chartCustomEnd);
     await prefs.setStringList('currencies', currencies);
     await prefs.setString('columnScales', jsonEncode(columnScales));
+    await prefs.setString('chosenUnits', jsonEncode(chosenUnits));
     await prefs.setString('lastAmount', lastAmount);
     await prefs.setInt('activeColumn', activeColumn);
     await prefs.setBool('autoCheckUpdates', autoCheckUpdates);

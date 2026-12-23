@@ -387,7 +387,6 @@ class _HomeScreenState extends State<HomeScreen> {
         continue;
       }
       final rate = _getPairRate(activeCode, s.currencies[i]);
-      final colScale = getScaleFactor(s.currencies[i], s.columnScales['$i']);
       // A manual rate must work even without an online one.
       final quote = _paying ? _cardQuote(i) : null;
       if (quote != null) {
@@ -402,11 +401,28 @@ class _HomeScreenState extends State<HomeScreen> {
       if (s.wiseTaxApplies(_paying) && _wiseFees.containsKey(s.currencies[i]) && activeCode == _baseCurrency) {
         effectiveRate = _wiseFees[s.currencies[i]]!.effectiveRate;
       }
+      _fitUnit(i, rawAmount * activeScale * effectiveRate);
+      final colScale = getScaleFactor(s.currencies[i], s.columnScales['$i']);
       _controllers[i].text = NativeCore.convert(
           _controllers[active].text, effectiveRate, activeScale, colScale, s.decimals) ?? '—';
     }
     if (mounted) setState(() {});
     _queueWiseQuery();
+  }
+
+  /// Shows a small crypto amount in the smallest unit, and goes back to the chosen one when it fits.
+  void _fitUnit(int i, double value) {
+    final s = widget.settings, code = s.currencies[i];
+    final chosen = s.chosenUnits[code] ?? s.columnScales['$i'] ?? code;
+    final unit = fittingUnit(code, chosen, value, s.decimals);
+    if (unit == null || unit == (s.columnScales['$i'] ?? code)) return;
+    if (unit == chosen) {
+      s.chosenUnits.remove(code);
+    } else {
+      s.chosenUnits[code] = chosen;
+    }
+    s.columnScales['$i'] = unit;
+    s.save();
   }
 
   Timer? _wiseTimer;
@@ -1974,6 +1990,11 @@ class _HomeScreenState extends State<HomeScreen> {
     s.currencies[left] = s.currencies[left + 1];
     s.currencies[left + 1] = tmp;
 
+    // The amount on the left stays, so it keeps the unit the user chose.
+    for (final i in [left, left + 1]) {
+      final chosen = s.chosenUnits.remove(s.currencies[2 * left + 1 - i]);
+      if (chosen != null) s.columnScales['$i'] = chosen;
+    }
     final scaleA = s.columnScales['$left'];
     final scaleB = s.columnScales['${left + 1}'];
     if (scaleB != null) {
@@ -2067,6 +2088,10 @@ class _HomeScreenState extends State<HomeScreen> {
                     icon: const Icon(Icons.close, size: 18),
                     onPressed: () {
                       s.currencies.removeAt(idx);
+                      s.columnScales = {
+                        for (final MapEntry(:key, :value) in s.columnScales.entries)
+                          if (key != '$idx') '${int.parse(key) > idx ? int.parse(key) - 1 : key}': value,
+                      };
                       if (s.activeColumn >= s.currencies.length) s.activeColumn = 0;
                       _syncControllers();
                       s.save();
@@ -2112,6 +2137,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   selected: {s.columnScales['$idx'] ?? cur.scales.first.name},
                   onSelectionChanged: (sel) {
                     s.columnScales['$idx'] = sel.first;
+                    s.chosenUnits.remove(cur.code);
                     s.save();
                     _recalculateAll();
                   },
@@ -2239,7 +2265,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     final unitRate = _getPairRate(cur.code, otherCode);
                     if (unitRate == null || _paying) return const SizedBox.shrink();
                     return Text(
-                      '1 ${cur.code} = ${MathEvaluator.formatAmount(unitRate, s.decimals)} $otherCode',
+                      '1 ${cur.code} = ${rateText(unitRate, otherCode, s.decimals)}',
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall,
                     );
