@@ -840,6 +840,15 @@ body:has(#demo-viewer[open]) {
   text-decoration-color: var(--border);
 }
 
+.footer-assist {
+  margin-top: 8px;
+}
+
+.footer-assist ol {
+  margin: 2px 0 0;
+  padding-left: 1.4em;
+}
+
 .footer-links {
   display: flex;
   gap: 16px;
