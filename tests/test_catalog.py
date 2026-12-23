@@ -314,6 +314,7 @@ class SelectionTest(CatalogCase):
         self.assertEqual(payments.issuers("EUR", "", "Mastercard"), [])
         cost = payments.card_cost("USD", "EUR", "100", 1, 1, 2, 0.9, "ecb", "2026-12-22", {})
         self.assertEqual((cost.status, cost.display), ("subtotal", "90.00"))
+        self.assertEqual(cost.legend("subtotal"), "subtotal")
 
     def test_help_shows_the_result_of_the_core(self):
         # The same text is expected in the tests of the other apps.
@@ -332,6 +333,7 @@ class SelectionTest(CatalogCase):
             "Valor líquido após a devolução · 5,692.50 BRL",
             "total",
         ])
+        self.assertEqual(cost.legend("total"), "5,500.00 + 192.50 + 199.24 = 5,891.74 BRL")
         self.assertIn("Fonte do imposto · IOF · legis.senado.gov.br · vigente desde 2025-05-23 · conferida em 2026-12-21", cost.explain("pt_BR", str, str, ""))
         zero = payments.card_cost("USD", "BRL", "1000", 1, 1, 2, 5.6, "erapi", "2026-12-22", card, saved={payments.card_id("BRL", card): {"rate": "5.5", "pair": "USD", "tax": "1"}})
         self.assertNotIn("Fonte do imposto", zero.explain("pt_BR", str, str, ""))  # a typed tax has no stored source
@@ -359,8 +361,8 @@ class SelectionTest(CatalogCase):
         ptax = lambda rate, date: {"rates": {"BRL": rate}, "updated_at": f"{date} 13:00:00"}
         past = cost("2026-02-17", ptax(5, "2026-02-13"))  # Carnival: the last closing before it
         self.assertEqual((past.status, past.official_date[:10]), ("total", "2026-02-13"))
-        self.assertNotIn(tr("en", "card_day_costs"), past.rate_text("en", str, str))  # an archived copy confirms it since 2024-12-10
-        self.assertIn(tr("en", "card_day_costs"), cost("2024-12-09", ptax(5, "2024-12-09")).rate_text("en", str, str))
+        self.assertNotIn(tr("en", "card_day_costs"), past.explain("en", str, str, ""))  # an archived copy confirms it since 2024-12-10
+        self.assertIn(tr("en", "card_day_costs"), cost("2024-12-09", ptax(5, "2024-12-09")).explain("en", str, str, ""))
         for quote in (None, ptax(5, "2026-12-21"), ptax(5, "2026-01-05")):  # none, later, and too old
             missing = cost("2026-02-17", quote)
             self.assertIsNone(missing.display)
@@ -372,7 +374,7 @@ class SelectionTest(CatalogCase):
                              ("2025-05-22", "3.38"), ("2025-05-23", "3.50"), ("2026-02-13", "3.50")):
             quote = cost(day, ptax(5, day))
             self.assertEqual((quote.status, float(quote.rows("tax")[0][1] or 0)), ("total" if percent else "subtotal", float(percent or 0)), day)
-        self.assertNotIn(tr("en", "card_day_costs"), cost("", ptax(5, "2026-12-21")).rate_text("en", str, str))
+        self.assertNotIn(tr("en", "card_day_costs"), cost("", ptax(5, "2026-12-21")).explain("en", str, str, ""))
         euro = next(r for r in module.catalog().current.json("currencies/EUR")["rules"]
                     if r["fx_model"]["base_rate_kind"] == "central_bank_ecb")
         name = next(n for n, b, r in module.catalog().cards("EUR", euro["market_iso"]) if r["rule_id"] == euro["rule_id"])
@@ -395,7 +397,7 @@ class SelectionTest(CatalogCase):
         for day, percent, unsure, near in (("2025-12-30", 4, True, False), ("2026-02-13", 4, False, False), ("2026-05-20", 4, False, False), ("2026-06-09", 4, False, True),
                                            ("2026-06-10", 9, True, True), ("2026-06-20", 9, False, True), ("2026-12-01", 9, False, False), ("", 9, False, False)):
             quote = cost(day)
-            text = quote.rate_text("en", str, str)
+            text = quote.explain("en", str, str, "")
             self.assertEqual((float(quote.rows("markup")[0][1]), costs in text, change in text), (percent, unsure, near), day)
 
     def test_rate_of_a_day(self):

@@ -35,6 +35,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The **fx** button copies the formula with its result and the currency code, such as `10+5 USD = 15 USD`. In General, under App behavior, you can choose the code on both sides, in each term, or the formula only.
 - **Android, iOS and macOS:** **Update automatically** is dimmed until the app is in the official stores. Checking for updates still works, manually and on start.
 - **Payment and Wise help:** each cost now shows the amount it applies to, and the help adds up the parts to the total. Taxes show their source, the date they took effect and when they were checked. Where CoinCalc adds a tax to the Wise fee, the fee and the tax appear separately.
+- **Pay:** the line below the amount now shows only the sum. The rate, its source, its date and the notices are in the **?** of the currency.
+- **Windows, macOS and iOS:** the currencies have their flags on Windows, and the currency cards look like the ones on Linux and Android.
 - **Windows:** the wallet area (quote source and transaction type) now looks like the one on Linux and Android.
 - **Linux (Flatpak):** the desktop shortcut is now really created. The package can access the desktop folder for this.
 - **Android:** the amounts no longer go blank when you add or remove a currency.
