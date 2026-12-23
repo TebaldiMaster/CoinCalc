@@ -35,6 +35,7 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - **Linux, Windows, iOS und macOS:** Eine zweite auf Krypto umgestellte Spalte erhält eine andere Kryptowährung, statt BTC zu wiederholen.
 - Die Schaltfläche **fx** kopiert die Formel mit Ergebnis und Währungskürzel, etwa `10+5 USD = 15 USD`. Unter Allgemein, beim App-Verhalten, lässt sich das Kürzel auf beiden Seiten, in jedem Term oder nur die Formel wählen.
 - **Android, iOS und macOS:** **Automatisch aktualisieren** ist ausgegraut, bis die App in den offiziellen Stores ist. Die Suche nach Updates funktioniert weiterhin, manuell und beim Start.
+- **Hilfe unter „Zahlen“ und zu Wise:** Jede Kostenposition zeigt jetzt den Betrag, auf den sie sich bezieht, und die Hilfe addiert die Teile bis zur Summe. Steuern zeigen Quelle, Gültigkeitsbeginn und Prüfdatum. Wenn CoinCalc eine Steuer auf die Wise-Gebühr addiert, erscheinen Gebühr und Steuer getrennt.
 - **Linux:** Die App erkennt eine CoinCalc-Verknüpfung auf dem Desktop in jeder Schreibweise, etwa **COIN calc** oder **coin_calc**, und blendet die Schaltfläche zum Erstellen aus.
 - Die Berechnung läuft auf allen Plattformen im gemeinsamen Rust-Kern (C-ABI 1.2).
 

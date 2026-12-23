@@ -303,24 +303,39 @@ class Catalog:
             self._save_state()
         return listed.get(found)
 
-    def tax_names(self) -> dict:
-        """Name of each tax, in the language of its country."""
-        return {r["tax_rule_id"]: f"{r['tax_code']} ({r['name']})" for r in self.current.json("taxes").get("rules", [])}
+    def tax_terms(self, tax, day="") -> dict:
+        """The tax with what is in force today or on an earlier `day`, or {} with nothing in force."""
+        day = day or date.today().isoformat()  # shortcut: the day of the device, use the day of the country if a change matters by hours
+        tax = on_day(tax, day)
+        valid = [t for t in (tax, *(tax.get("scheduled_revisions") or [])) if (t["valid_from"] or "") <= day <= (t.get("valid_until") or "9999")]
+        return tax | max(valid, key=lambda t: t["valid_from"] or "") if valid else {}
 
-    def wise_fee_tax(self, currency) -> str:
-        """Percent that Wise adds to its fee when this currency is sent, or "" without a tax in force."""
-        today = date.today().isoformat()  # shortcut: the day of the device, use the day of the country if a change matters by hours
+    def tax_origin(self, terms) -> tuple:
+        """Sites that publish this tax, its first day in force and when the sites were checked."""
+        checked = [s["last_verified_at"] for s in self.current.json("metadata").get("sources", []) if s["source_id"] in terms["source_ids"]]
+        return self.source(terms), terms["valid_from"] or "", min(checked, default="")
+
+    def taxes(self, day="") -> dict:
+        """Name of each tax, in the language of its country, its code and its origin on that day."""
+        return {r["tax_rule_id"]: (f"{r['tax_code']} ({r['name']})", r["tax_code"], self.tax_origin(self.tax_terms(r, day) or r))
+                for r in self.current.json("taxes").get("rules", [])}
+
+    def wise_tax(self, currency) -> dict:
+        """The tax that Wise adds to its fee when this currency is sent, or {} without one in force."""
+        today = date.today().isoformat()
         for tax in self.current.json("taxes").get("rules", []):
             # A currency code starts with the code of its country.
             if (tax["tax_rule_id"].endswith(".wise_fee") and tax["market_iso"] == currency[:2].upper() and tax["status"] == "active"
                     and not any(r["target_id"] == tax["tax_rule_id"] and r["revoked_from"] <= today for r in self.revocations)):
-                valid = [t for t in (tax, *tax.get("scheduled_revisions", []))
-                         if (t["valid_from"] or "") <= today <= (t.get("valid_until") or "9999")]
-                return max(valid, key=lambda t: t["valid_from"] or "", default={}).get("rate_pct", "")
-        return ""
+                return self.tax_terms(tax)
+        return {}
+
+    def wise_fee_tax(self, currency) -> str:
+        """Percent of that tax, or ""."""
+        return self.wise_tax(currency).get("rate_pct", "")
 
     def source(self, rule) -> str:
-        """Sites where the terms of this card are published."""
+        """Sites where the terms of this card or tax are published."""
         sites = [s["domain"] for s in self.current.json("metadata").get("sources", [])
                  if s["source_id"] in rule["source_ids"]]
         return ", ".join(dict.fromkeys(site.removeprefix("www.") for site in sites))

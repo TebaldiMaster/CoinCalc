@@ -1311,7 +1311,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                     effective_rate = wf.get("effective_rate", rate)
                     if wf.get("fee_pct") and amount > 0:
                         tax_note, col.payment_details = wise_costs(
-                            active_code, col.code, amount, rate, wf, self.settings.language, self._date_text(self._updated_at))
+                            active_code, col.code, amount, rate, wf, self.settings.language, self._date_text(self._updated_at),
+                            self._date_text)
                         tax_tip = tr(self.settings.language, "wise_fees")
 
             if self.pay_mode:

@@ -127,6 +127,14 @@ def short_rate(text):
     return f"{Decimal(f'{Decimal(text):.8g}').normalize():f}"
 
 
+def tax_source(lang, code, origin, date_text):
+    """Where the percentage of a tax comes from, since when it applies and when it was checked."""
+    sites, since, checked = origin
+    return " · ".join(filter(None, (
+        tr(lang, "cost_tax_source"), code, sites or tr(lang, "card_missing"),
+        since and f"{tr(lang, 'cost_since')} {date_text(since)}", checked and f"{tr(lang, 'cost_checked')} {date_text(checked)}")))
+
+
 @dataclass(frozen=True)
 class Cost:
     bank: str
@@ -134,7 +142,7 @@ class Cost:
     # The contract requires an official rate and none is in use.
     unofficial: bool = False
     issuer: str = ""
-    taxes: dict = field(default_factory=dict)  # names
+    taxes: dict = field(default_factory=dict)  # name, code and origin
     source: str = ""  # sites with the terms of the card, and when they were checked
     checked: str = ""
     day: str = ""  # date of the purchase, empty for today
@@ -214,14 +222,16 @@ class Cost:
         return "\n".join(self._rates(lang, provider_name, date_text) + self._validity(lang, date_text))
 
     def _costs(self, lang):
-        """Each known cost and benefit. The unknown ones are in the notices."""
+        """Each known cost and benefit, and how they add up. The unknown ones are in the notices."""
         t = lambda key: tr(lang, key)
         code = self.rows("total")[0][1]
         missing = [row[0] for row in self.rows("missing")]
 
-        def line(label, percent, amount, origin, base=""):
-            value = f"{percent}%" + (f" {t(base)}" if base else "")
-            if origin == "catalog" and base and float(percent) == 0:
+        converted, total = self.rows("converted")[0][0], self.rows("total")[0][0]
+
+        def line(label, percent, amount, origin, base, base_amount, exempt=False):
+            value = f"{percent}% {t(f'cost_on_{base}')}" + (f" ({money(base_amount)} {code})" if base_amount else "")
+            if exempt:
                 value += f" ({t('cost_exempt')})"
             return " · ".join(filter(None, (label, value, amount and f"{money(amount)} {code}", t(f"cost_{origin}"))))
 
@@ -232,10 +242,16 @@ class Cost:
             elif kind == "embedded" and "markup" not in missing:
                 lines.append(f"{t('cost_markup')} · {t('cost_embedded')}")
             elif percent:
-                lines.append(line(t("cost_markup"), percent, amount, origin))
-        for tax, percent, base, amount, origin, *_ in self.rows("tax"):
+                lines.append(line(t("cost_markup"), percent, amount, origin, "principal_only", converted))
+        for tax, percent, base, amount, origin, _, base_amount in self.rows("tax"):
             if percent:
-                lines.append(line(self.taxes.get(tax, t("cost_tax_local")), percent, amount, origin, f"cost_on_{base}"))
+                name = self.taxes[tax][0] if tax in self.taxes else t("cost_tax_local")
+                lines.append(line(name, percent, amount, origin, base, base_amount, origin == "catalog" and float(percent) == 0))
+        parts = [p for p in (converted, *(row[2] for row in self.rows("markup")), *(row[3] for row in self.rows("tax"))) if p]
+        if total and len(parts) > 1 and self.rows("markup")[0][0] != "none":
+            # Each part is rounded on its own, so the sum can differ from the total in the last place.
+            sign = "=" if sum(map(Decimal, parts)) == Decimal(total) else "≈"
+            lines.append(f"{t('cost_calculation')} · {' + '.join(map(money, parts))} {sign} {money(total)} {code}")
         lines += [f"{t(f'cost_{kind}')} · {money(amount)} {code}" for kind, _, amount in self.rows("benefit") if amount]
         return lines + [f"{t('cost_net')} · {money(net)} {code}" for (net,) in self.rows("net") if net]
 
@@ -258,6 +274,8 @@ class Cost:
             self.status == "subtotal" and t("cost_partial_help"),
             any(self._estimated(r[0], r[3]) for r in self.rows("rate")) and t("card_estimate_help"),
             self.source and f"{t('cost_source')} · {self.source} · {t('cost_checked')} {date_text(self.checked)}",
+            *(tax_source(lang, *self.taxes[tax][1:], date_text) for tax, percent, _, _, origin, *_ in self.rows("tax")
+              if percent and origin == "catalog" and tax in self.taxes),
             t("card_updated"), t("card_privacy"))))
 
 
@@ -326,7 +344,7 @@ def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, so
     lines = tuple(line.split("\t") for line in result.split("\n")) if result else ()
     unofficial = any(r.startswith("official\t") for r in records) and bool(lines) and not any(
         line[0] == "age" or line[:2] == ["rate", "manual"] for line in lines)
-    return Cost(" · ".join(filter(None, details)), lines, unofficial, bank, catalog().tax_names(),
+    return Cost(" · ".join(filter(None, details)), lines, unofficial, bank, catalog().taxes(day),
                 *((catalog().source(rules[0]), rules[0]["verified_at"]) if rules else ("", "")), day,
                 bool(rules) and rules[0]["fx_model"]["quote_timing"] == "settlement_date",
                 bool(day and not rate) and base != code, (rules[0].get("confirmed_since") or rules[0]["verified_at"]) if rules else "",

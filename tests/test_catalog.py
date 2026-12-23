@@ -320,22 +320,32 @@ class SelectionTest(CatalogCase):
         card = {"bank": "Nubank", "product": "br.nubank.ultravioleta_black"}
         saved = {payments.card_id("BRL", card): {"rate": "5.5", "pair": "USD"}}
         cost = payments.card_cost("USD", "BRL", "1000", 1, 1, 2, 5.6, "erapi", "2026-12-22", card, saved=saved)
-        self.assertEqual(cost.explain("pt_BR", str, str, "total").split("\n\n")[:9], [
+        self.assertEqual(cost.explain("pt_BR", str, str, "total").split("\n\n")[:10], [
             "Mastercard · BR · Nubank · Ultravioleta Black",
             "Preço · 1,000.00 USD",
             "Cotação informada · 1 USD = 5.5 BRL",
             "Valor convertido · 5,500.00 BRL",
-            "Acréscimo · 3.5% · 192.50 BRL · taxa armazenada",
-            "IOF (Imposto sobre Operações Financeiras) · 3.5% sobre o valor convertido com acréscimo · 199.24 BRL · taxa armazenada",
+            "Acréscimo · 3.5% sobre o valor convertido (5,500.00 BRL) · 192.50 BRL · taxa armazenada",
+            "IOF (Imposto sobre Operações Financeiras) · 3.5% sobre o valor convertido com acréscimo (5,692.50 BRL) · 199.24 BRL · taxa armazenada",
+            "Cálculo · 5,500.00 + 192.50 + 199.24 = 5,891.74 BRL",
             "Benefício: imposto devolvido depois pelo emissor · 199.24 BRL",
             "Valor líquido após a devolução · 5,692.50 BRL",
             "total",
         ])
+        self.assertIn("Fonte do imposto · IOF · legis.senado.gov.br · vigente desde 2025-05-23 · conferida em 2026-12-21", cost.explain("pt_BR", str, str, ""))
+        zero = payments.card_cost("USD", "BRL", "1000", 1, 1, 2, 5.6, "erapi", "2026-12-22", card, saved={payments.card_id("BRL", card): {"rate": "5.5", "pair": "USD", "tax": "1"}})
+        self.assertNotIn("Fonte do imposto", zero.explain("pt_BR", str, str, ""))  # a typed tax has no stored source
+        # The two parts are known only where CoinCalc added the tax to the fee. The rest of the time Wise gives one sum.
+        php = wise_costs("PHP", "USD", 2000, 0.0162, {"send": 2000, "fee": 24.7968, "fee_pct": 1.24, "effective_rate": 0.0162 * (1 - 24.7968 / 2000)}, "pt_BR", "")[1]
+        for text in ["Tarifa da Wise · 22.14 PHP", "VAT · 12% sobre a tarifa da Wise (22.14 PHP) · 2.66 PHP · taxa armazenada", "Cálculo · (2,000.00 - 24.80) PHP × 0.0162 ≈ 32.00 USD", "Fonte do imposto · VAT · wise.com · conferida em 2026-12-22"]:
+            self.assertIn(text, php)
         info = {"send": 1000, "fee_pct": 4.511, "effective_rate": 0.16897559}
         line, details = wise_costs("BRL", "USD", 250, 0.176958, info, "pt_BR", "")
         reported = wise_costs("BRL", "USD", 1000, 0.176958, info | {"fee": 45.14}, "pt_BR", "")[0]
         self.assertIn("-45.14 BRL", reported)
         self.assertEqual(line, "Taxas da Wise + IOF: -11.28 BRL / -2.00 USD (-4.51%)")
+        self.assertNotIn("Tarifa da Wise", details)
+        self.assertIn("Cálculo · (250.00 - 11.28) BRL × 0.176958 ≈ 42.24 USD", details)
         self.assertIn("Estimativa proporcional à dedução que a Wise informou para 1,000.00 BRL.", details)
         for lang in payments.LANGS:  # a missing translation returns the key
             for text in (cost.explain(lang, str, str, ""), wise_costs("BRL", "USD", 1000, 0.176958, info, lang, "")[1]):

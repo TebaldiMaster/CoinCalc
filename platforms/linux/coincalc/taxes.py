@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from .catalog import catalog
 from .i18n import tr
 from .native_core import run
-from .payments import short_rate
+from .payments import short_rate, tax_source
 
 
 @dataclass(frozen=True)
@@ -190,7 +190,7 @@ def get_wise_tax_info(base: str, target: str, lang: str) -> TaxInfo:
     )
 
 
-def wise_costs(base, code, amount, rate, info, lang, date) -> tuple[str, str]:
+def wise_costs(base, code, amount, rate, info, lang, date, date_text=str) -> tuple[str, str]:
     """What Wise deducts in this direction: one line, and the explanation in Markdown."""
     t = lambda key: tr(lang, key)
     sent, percent = float(info["send"]), float(info["fee_pct"])
@@ -201,15 +201,24 @@ def wise_costs(base, code, amount, rate, info, lang, date) -> tuple[str, str]:
         return "", ""
     received, fee, effective = map(float, result.split("\n"))
     meta = get_wise_tax_info(base, code, lang)
-    added = catalog().wise_fee_tax(base)
+    tax = catalog().wise_tax(base)
+    split = ()
+    if tax:  # CoinCalc added this tax to the fee, so only here the two parts are known
+        percent_text = short_rate(tax["rate_pct"])
+        own = fee / (1 + float(tax["rate_pct"]) / 100)
+        split = (f"{t('wise_fee')} · {own:,.2f} {base}",
+                 f"{tax['tax_code']} · {percent_text}% {t('cost_on_fee')} ({own:,.2f} {base}) · {fee - own:,.2f} {base} · {t('cost_catalog')}")
     deduction = f"-{fee:,.2f} {base} / -{fee * rate:,.2f} {code} (-{percent:.2f}%)"
     named = [f"**{meta.short_tag.split(' + ')[1]}** · {meta.local_name}", meta.translated_name] if " + " in meta.short_tag else []
     return f"{meta.short_tag}: {deduction}", "\n\n".join(filter(None, (
         f"# {base} → {code}",
         f"{t('wise_sent')} · {amount:,.2f} {base}",
         f"{t('wise_quote')} · 1 {base} = {short_rate(rate)} {code}", date,
+        *split,
         f"{meta.short_tag} · {deduction}",
         f"{t('wise_effective')} · 1 {base} = {short_rate(effective)} {code}",
+        f"{t('cost_calculation')} · ({amount:,.2f} - {fee:,.2f}) {base} × {short_rate(rate)} ≈ {received:,.2f} {code}",
         f"{t('wise_received')} · {received:,.2f} {code}",
         t("wise_exact") if sent == amount else f"{t('wise_scaled')} {sent:,.2f} {base}.",
-        f"{t('wise_tax_added')} {short_rate(added)}%" if added else t("wise_one_sum"), *named, meta.summary)))
+        f"{t('wise_tax_added')} {percent_text}%" if tax else t("wise_one_sum"),
+        tax and tax_source(lang, tax["tax_code"], catalog().tax_origin(tax), date_text), *named, meta.summary)))
