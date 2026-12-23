@@ -37,6 +37,7 @@ untouched. The caller owns both buffers. Calls have no shared state.
 | CATALOG_MANIFEST (1.2) | See [Card catalog](#card-catalog) | See [Card catalog](#card-catalog) |
 | CATALOG_FILE (1.2) | SHA-256, size in bytes, file content as a JSON string | Match flag |
 | CARD_RECORDS (1.2) | See [Card catalog](#card-catalog) | Request lines for CARD_PURCHASE |
+| FORMULA (1.2) | Expression, style (`pure`, `sides` or `terms`), unit, decimal places | The expression alone, or with its result and the unit on both sides or in each term |
 
 Scaled conversion also accepts scientific notation for machine-provided rates
 and scales. A signed expression keeps its sign, and a zero effective rate

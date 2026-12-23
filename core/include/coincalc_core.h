@@ -26,7 +26,8 @@ enum cc_v1_operation {
     CC_V1_CARD_PURCHASE = 12,
     CC_V1_CATALOG_MANIFEST = 13,
     CC_V1_CATALOG_FILE = 14,
-    CC_V1_CARD_RECORDS = 15
+    CC_V1_CARD_RECORDS = 15,
+    CC_V1_FORMULA = 16
 };
 
 enum cc_v1_error {
