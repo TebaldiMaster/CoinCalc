@@ -38,8 +38,8 @@ As versões estáveis são recomendadas para o uso diário. As experimentais lev
 | Linux | [linux-v0.5.3-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/linux-v0.5.3-r1) | — |
 | Android | [android-v0.5.3-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.5.3-r1) | — |
 | Windows | [windows-v0.5.3-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/windows-v0.5.3-r1) | — |
-| macOS | [v0.4.3.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.4.3.2) | [macos-v0.5.3-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/macos-v0.5.3-r1) |
-| iOS | [ios-v0.4.4](https://github.com/TebaldiMaster/CoinCalc/releases/tag/ios-v0.4.4) | [ios-v0.5.3-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/ios-v0.5.3-r1) |
+| macOS | — | [macos-v0.5.3-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/macos-v0.5.3-r1) |
+| iOS | — | [ios-v0.5.3-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/ios-v0.5.3-r1) |
 
 A tabela inclui pacotes históricos. Os pacotes para macOS e iOS são distribuídos como `.dmg` e `.ipa`, sem a assinatura paga de desenvolvedor da Apple. Consulte as instruções de instalação e os checksums SHA-256 nas páginas das releases.
 
