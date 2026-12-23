@@ -24,6 +24,11 @@
   </provides>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.5.3" date="2026-12-23">
+      <description>
+        <p>Estimates of what a card purchase costs, with the issuer's rate, fees and taxes, a card catalog that updates by itself, and Exchange and Pay modes.</p>
+      </description>
+    </release>
     <release version="0.5.1" date="2026-12-16">
       <description>
         <p>Genuine 30-year chart history fix (10-year sliced BCB PTAX requests with $select under 2 MB for 1996-2026; unsupported 30y dimmed on Yahoo/Wise), new 15-day/Quarter/Semester chart periods with Year as first-run default, unified Charts header icon (Ctrl+G) and retractable Help '?' Shortcuts drawer (Ctrl+H), unified Calculator behavior in Settings with in-field calculator icon and Collapse button on desktop, reorganized General and Appearance sections fixing duplicate custom-color labels, and English-aligned Changelog structure across all 6 languages.</p>

@@ -4,8 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from xml.etree import ElementTree
 
-from coincalc import desktop_shortcut
+from coincalc import __version__, desktop_shortcut
 from coincalc.calculator import copied_formula, evaluate_expression, format_amount, is_math_expression
 from coincalc.currencies import CURRENCIES, fiat_after_crypto, first_free_crypto, get_scale_factor, search_currencies
 from coincalc.errors import (
@@ -20,6 +21,12 @@ from coincalc.logger import log_event
 from coincalc.providers import PROVIDER_MAP, HistoryPoint, resolve_chart_cascade, supported_periods_for_category
 from coincalc.taxes import get_wise_tax_info
 from coincalc.updater import check_for_updates, select_linux_update
+
+
+class TestPackaging(unittest.TestCase):
+    def test_app_stores_show_this_version(self):
+        metainfo = Path(__file__).parents[1] / "packaging/linux/com.tebaldi.CoinCalc.metainfo.xml"
+        self.assertEqual(ElementTree.parse(metainfo).find("releases/release").get("version"), __version__)
 
 
 class TestDesktopShortcut(unittest.TestCase):
