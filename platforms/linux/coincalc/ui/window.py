@@ -1580,7 +1580,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         self._updates = [old for old in self._updates if not update.replaces(old)] + [update]
         source = self.settings.source
         currencies = list(self.settings.currencies)
-        backups = self.settings.catalog_backups
+        backups, method = self.settings.catalog_backups, self.settings.catalog_method
         jobs = {}
         day = self._day()
         if update.rates and day:
@@ -1593,7 +1593,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             jobs["official"] = lambda: fetch_official_ptax(currencies[0], day)
 
         def worker():
-            results = update.run(jobs, lambda checked, ready: catalog().update(checked(http_get), backups, ready))
+            results = update.run(jobs, lambda checked, ready: catalog().update(
+                checked(http_get), backups, ready, method, currencies[1:]))
             if results is not None:
                 GLib.idle_add(self._on_update_done, update, results, source, currencies, day)
 

@@ -42,6 +42,7 @@ class _Package:
         self.version, self.digest = version, digest
         self.content = content or {}  # the manifest and its signatures, as published
         self.files = files or {}  # key -> (sha256, bytes, version of the last change)
+        self.older: dict[str, dict] = {}  # key -> publication of a file that a selective download did not replace
         self.texts: dict[str, str] = {}
         self._parsed: dict = {}
 
@@ -58,6 +59,16 @@ class _Package:
         """These rules, as they are stored for the cards that use them."""
         return {i: {"version": self.files[f"currencies/{rule['billing_currency']}"][2], "rule": rule}
                 for i, rule in self.rules(rule_ids).items()}
+
+    def saved(self) -> dict:
+        """The publication, and the earlier ones that signed the files it did not replace."""
+        groups = []
+        for key, content in self.older.items():
+            group = next((g for g in groups if g["content"] == content), None)
+            if not group:
+                groups.append(group := {"content": content, "keys": []})
+            group["keys"].append(key)
+        return self.content | ({"older": groups} if groups else {})
 
     @property
     def date(self) -> str:
@@ -133,7 +144,7 @@ class Catalog:
         active = self._dir / "active.json"
         saved = _read_json(active)
         # Newest first. A package without a trusted signature is dropped.
-        self._packages = [p for content in saved.get("packages", []) if (p := _accept("signed", _Package(), content))]
+        self._packages = [p for content in saved.get("packages", []) if (p := self._open(content))]
         after_app = lambda package: _accept("signed", self._bundled, package.content)
         # A download must be newer than this one, even while an older copy is in use.
         self._highest = self._packages[0] if self._packages and after_app(self._packages[0]) else self._bundled
@@ -151,14 +162,27 @@ class Catalog:
                 self.damaged = True
         self._keep_revocations()
 
-    def _fill(self, package, fetch=lambda key: ""):
-        """Reads every file from the current package, the store or `fetch`. False if one is not valid."""
+    def _open(self, saved):
+        """A saved download. Every file comes from a publication with a trusted signature, or from the app."""
+        package = _accept("signed", _Package(), {k: v for k, v in saved.items() if k != "older"})
+        for group in saved.get("older", []) if package else ():
+            content = group["content"]
+            source = _accept("signed", _Package(), content) if "signatures" in content else self._bundled
+            for key in group["keys"] if source else ():
+                if key.startswith("currencies/") and key in source.files:
+                    package.files[key], package.older[key] = source.files[key], content
+        return package
+
+    def _fill(self, package, fetch=lambda key: "", reuse=True):
+        """Reads every file from a package in memory, the store or `fetch`. False if one is not valid.
+        Without `reuse`, everything comes from `fetch`."""
         for key, (sha, size, _) in package.files.items():
-            if self.current.files.get(key, ("",))[0] == sha:
-                package.texts[key] = self.current.texts[key]
+            known = next((p for p in (self.current, self._bundled) if key in p.texts and p.files[key][0] == sha), None)
+            if known and reuse:
+                package.texts[key] = known.texts[key]
                 continue
             stored = self._dir / "files" / f"{sha}.json"
-            for read in (lambda: _read(stored), lambda: fetch(key)):
+            for read in (lambda: _read(stored) if reuse else "", lambda: fetch(key)):
                 text = read()
                 if text and run(14, sha, size, json.dumps(text)) == "1":
                     package.texts[key] = text
@@ -179,7 +203,7 @@ class Catalog:
             if _read(stored) != package.texts[key]:
                 _write(stored, package.texts[key])
         _write(self._dir / "active.json", json.dumps({
-            "use": package.digest, "app": self._bundled.digest, "packages": [p.content for p in packages]}))
+            "use": package.digest, "app": self._bundled.digest, "packages": [p.saved() for p in packages]}))
         self._packages, self._choice, self.current = packages, package.digest, package
         self.damaged = False
 
@@ -198,8 +222,10 @@ class Catalog:
             self.revocations = self.revocations + new
             self._save_state()
 
-    def update(self, http_get, backups=3, ready=lambda: True) -> bool:
-        """Compares the published index and downloads only the changed files. True if the catalog changed.
+    def update(self, http_get, backups=3, ready=lambda: True, method="incremental", codes=()) -> bool:
+        """Compares the published index and downloads what changed. True if the catalog changed.
+        `method`: incremental gets the changed files, selective skips the currencies that are not in
+        `codes` nor billed by a card already used, and full gets every file again.
         `backups` is how many previous downloads stay, besides the one in use and the copy inside the app.
         `ready` is called before the first change. If it returns False, nothing changes.
         Raises an exception if the answer cannot be used."""
@@ -210,10 +236,20 @@ class Catalog:
             package = _accept("signed", self._highest, content, download=True)
             # The newest one stays unused after a restore, but is downloaded again if it was in use and got damaged.
             damaged = package and package.digest == self._choice != self.current.digest
-            if not package or package.digest == self._highest.digest and not damaged:
+            if not package:
                 return False
+            used = {f"currencies/{code}" for code in (*codes, *(e["rule"]["billing_currency"] for e in self.applied.values()))}
+            old = {key for key, file in package.files.items() if self.current.files.get(key, file)[0] != file[0]}
+            skipped = {key for key in old if method == "selective" and key.startswith("currencies/") and key not in used}
+            # The version in use can still have files that an earlier selective download skipped.
+            incomplete = package.digest == self.current.digest and old - skipped
+            if package.digest == self._highest.digest and not damaged and not incomplete:
+                return False
+            for key in skipped:
+                package.files[key] = self.current.files[key]
+                package.older[key] = self.current.older.get(key, self.current.content)
             folder = f"{RELEASES}/download/data-v{package.version}"
-            if not self._fill(package, lambda key: http_get(f"{folder}/{key.replace('/', '-')}.json")):
+            if not self._fill(package, lambda key: http_get(f"{folder}/{key.replace('/', '-')}.json"), method != "full"):
                 raise ValueError("Catalog rejected: file")
             previous = [p for p in self._packages if p.digest != package.digest and self._fill(p)][:backups]
             if not ready():

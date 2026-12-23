@@ -57,6 +57,7 @@ class AppSettings:
     rate_update: str = "always"          # always | click | ask
     quote_days: int = 3                  # business days that a stored official quote is valid
     catalog_backups: int = 3             # previous catalogs, besides the one in use and the copy inside the app
+    catalog_method: str = "incremental"  # incremental | selective | full
     keypad_visible: bool = False
     chart_period: str = "year"     # hour | day | week | 15d | month | 3m | 6m | year | decade | 15y | 20y | 30y | custom
     chart_custom_start: str = ""   # YYYY-MM-DD
@@ -103,6 +104,8 @@ class AppSettings:
             obj.tariff_tolerance_days = max(0, min(30, int(obj.tariff_tolerance_days)))
             obj.quote_days = max(0, min(30, int(obj.quote_days)))
             obj.catalog_backups = max(0, min(10, int(obj.catalog_backups)))
+            if obj.catalog_method not in ("incremental", "selective", "full"):
+                obj.catalog_method = "incremental"
             if obj.wise_share not in ("tax", "ask", "never"):
                 obj.wise_share = "ask"
             if obj.rate_update not in ("always", "click", "ask"):

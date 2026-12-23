@@ -767,7 +767,7 @@ class SettingsDialog(Adw.PreferencesWindow):
             self._reset_row(("rate_update", "quote_days", "wise_share"), ("fallback",), self._fill_quotes)])
 
     def _fill_tariffs(self) -> None:
-        lang = self.settings.language
+        s, lang = self.settings, self.settings.language
         self._catalog_row = Adw.ActionRow(title=tr(lang, "catalog_title"))
         restore_btn = Gtk.Button(label=tr(lang, "catalog_restore"), valign=Gtk.Align.CENTER)
         restore_btn.connect("clicked", self._on_restore_catalog)
@@ -776,9 +776,12 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._fill(self._tariffs_section, [
             self._global_preference("update"),
             self._count("tariff_days", "business_days_sub", "tariff_tolerance_days", 30),
+            self._menu("catalog_method", "catalog_method", ("incremental", "selective", "full"), s.catalog_method,
+                       lambda value: setattr(s, "catalog_method", value)),
+            Adw.ActionRow(subtitle=tr(lang, "catalog_method_sub")),  # a long text in the menu row would cut its options
             self._count("catalog_backups", "catalog_backups_sub", "catalog_backups", 10),
             self._catalog_row,
-            self._reset_row(("tariff_tolerance_days", "catalog_backups"), ("update",), self._fill_tariffs)])
+            self._reset_row(("tariff_tolerance_days", "catalog_method", "catalog_backups"), ("update",), self._fill_tariffs)])
 
     def _emit(self) -> None:
         self.settings.save()

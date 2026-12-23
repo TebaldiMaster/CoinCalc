@@ -501,6 +501,69 @@ class PreferenceTest(CatalogCase):
         module.catalog().update(self.server(next_release({}, "2099.01.01-r4"))[0], 0)
         self.assertEqual(len(module.catalog().backups()), 1)  # the copy inside the app always stays
 
+    def test_download_methods(self):
+        def release(n):
+            files = {}
+            for code in ("BRL", "USD"):
+                files[f"currencies/{code}"] = cards = json.loads((module.BUNDLED / f"currencies/{code}.json").read_text())
+                for rule in cards["rules"]:
+                    rule["revision"] = 100 + n
+            return next_release(files, f"2099.01.01-r{n}")
+
+        def update(n, method, *codes):
+            get, requests = self.server(release(n))
+            changed = module.catalog().update(get, method=method, codes=codes)
+            return changed, sorted(url.rsplit("/", 1)[1] for url in requests[2:])
+
+        def seen():
+            catalog = module.catalog()
+            return [catalog.current.json(f"currencies/{c}")["rules"][0]["revision"] for c in ("BRL", "USD")]
+
+        bundled = seen()
+        self.assertEqual(update(1, "selective", "BRL"), (True, ["currencies-BRL.json"]))
+        self.restart()
+        self.assertEqual((seen(), module.catalog().damaged), ([101, bundled[1]], False))
+        self.assertEqual(update(1, "selective", "BRL"), (False, []))
+        self.assertEqual(update(1, "selective", "USD"), (True, ["currencies-USD.json"]))  # another currency came into use
+        self.assertEqual(seen(), [101, 101])
+        self.assertEqual(update(2, "selective", "USD"), (True, ["currencies-USD.json"]))
+        self.markup(NUBANK)  # its currency is in use from now on, with the older terms
+        applied = module.catalog().applied
+        self.assertEqual({e["version"] for e in applied.values()}, {"2099.01.01-r1"})
+        self.restart()
+        self.assertEqual((seen(), module.catalog().applied), ([101, 102], applied))
+        self.assertEqual(update(2, "incremental"), (True, ["currencies-BRL.json"]))  # completes the same version
+        self.assertEqual((seen(), module.catalog().applied), ([102, 102], applied))
+        self.assertTrue(module.catalog().pending(applied))
+        self.assertEqual(update(3, "selective"), (True, ["currencies-BRL.json"]))
+        copies = module.catalog().backups()
+        self.assertEqual([p.version for p in copies], ["2099.01.01-r2", "2099.01.01-r1", module.catalog()._bundled.version])
+        self.assertTrue(module.catalog().restore(copies[1].digest))
+        self.restart()
+        self.assertEqual((seen(), module.catalog().damaged), ([101, 101], False))
+        self.assertEqual(update(3, "incremental"), (False, []))  # the restored copy stays
+
+    def test_full_download_gets_every_file(self):
+        files = next_release({})
+        for key in module.catalog().current.files:
+            files[f"{key.replace('/', '-')}.json"] = module.catalog().current.texts[key]
+        get, requests = self.server(files)
+        self.assertTrue(module.catalog().update(get, method="full"))
+        self.assertEqual(len(requests), 2 + len(module.catalog().current.files))
+        self.assertFalse(module.catalog().update(get, method="full"))
+
+    def test_older_file_needs_a_trusted_publication(self):
+        module.catalog().update(self.server(next_release(self.changed()))[0], method="selective", codes=["USD"])
+        path = settings.DATA_DIR / "catalog" / "active.json"
+        saved = json.loads(path.read_text())
+        group = saved["packages"][0]["older"][0]
+        self.assertEqual(group["keys"], ["currencies/BRL"])
+        forged = json.loads(group["content"]["manifest"]) | {"catalog_version": "bad"}
+        group["content"] = {"manifest": json.dumps(forged), "signatures": "{}"}
+        path.write_text(json.dumps(saved))
+        self.trust = False
+        self.assertTrue(self.restart().current.bundled)
+
     def test_the_amount_goes_to_wise_only_with_permission(self):
         s = settings.AppSettings(wise_with_tax=True)
         self.assertEqual([s.shares_amount(False), s.shares_amount(True)], [True, False])
