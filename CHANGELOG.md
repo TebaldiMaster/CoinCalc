@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Wise is no longer used as an automatic fallback source.
 - Wise fees now show only taxes that Wise says it charges, and include the tax that its quote leaves out for AED, INR, MXN, and PHP.
 - When a source fails, the app says which one and why, and offers to retry, use the last valid data, or continue offline.
+- **Help** has three blocks: navigation, updates and diagnostics (moved from General), and information about the app. The **?** of the main screen also opens **About**.
 - **Linux:** the app recognizes a CoinCalc shortcut on the desktop under any spelling, such as **COIN calc** or **coin_calc**, and hides the button that creates one.
 - The calculation for all platforms runs in the shared Rust core (C ABI 1.2).
 

@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
@@ -28,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -69,6 +71,167 @@ private val FONT_PRESETS = listOf(
     0xFF111827L,
 )
 
+/** Text color of the theme, or a fixed one if it cannot be read on the background. */
+@Composable
+private fun readableOnBackground(settings: AndroidAppSettings): Color {
+    val background = MaterialTheme.colorScheme.background.copy(alpha = 1f)
+    val text = MaterialTheme.colorScheme.onBackground
+    val lights = listOf(background.luminance(), text.luminance())
+    val readable = (lights.max() + 0.05f) / (lights.min() + 0.05f) >= 4.2f
+    if (!settings.autoContrast || readable) return text
+    return if (background.luminance() < 0.45f) Color(0xFFF5F5F7) else Color(0xFF181A20)
+}
+
+/** Disabled until the tutorial is released. */
+@Composable
+internal fun TutorialsItem(lang: String) = ListItem(
+    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    headlineContent = { Text(tr(lang, "tutorials")) },
+    supportingContent = { Text(tr(lang, "coming_soon")) },
+    modifier = Modifier.alpha(0.5f).semantics(mergeDescendants = true) { disabled() },
+)
+
+/** The commands that work here, all of which need a keyboard. Opens at once, without animation. */
+@Composable
+internal fun ShortcutsItem(lang: String) {
+    var expanded by remember { mutableStateOf(false) }
+    ListItem(
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        headlineContent = { Text(tr(lang, "shortcuts")) },
+        trailingContent = { Icon(Icons.Default.ArrowDropDown, null, Modifier.rotate(if (expanded) 180f else 0f)) },
+        modifier = Modifier.clickable(role = Role.Button) { expanded = !expanded },
+    )
+    if (expanded) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(tr(lang, "shortcuts_keyboard"), style = MaterialTheme.typography.bodySmall)
+        listOf("refresh" to "Ctrl+R", "mode" to "Ctrl+G", "help" to "Ctrl+H", "zoom" to "Ctrl++ / Ctrl+- / Ctrl+0",
+            "settings" to "Ctrl+, / Ctrl+S").forEach { (key, keys) ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(tr(lang, "shortcut_$key"), Modifier.weight(1f))
+                Text(keys, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun AboutDialog(settings: AndroidAppSettings, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val lang = settings.language
+    val isDarkBg = MaterialTheme.colorScheme.background.luminance() < 0.45f
+    val safeOnBg = readableOnBackground(settings)
+    var otherExpanded by remember { mutableStateOf(false) }
+    val dialogBg = if (isDarkBg) Color(0xFF161922) else Color(0xFFF6F7FB)
+    val rowBg = if (isDarkBg) Color(0xFF242A38) else Color(0xFFE7ECF5)
+    val rowBorder = if (isDarkBg) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)
+    val openLink = { url: String ->
+        ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    }
+    AlertDialog(
+        onDismissRequest = onClose,
+        containerColor = dialogBg,
+        title = { Text(tr(lang, "about")) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_launcher_fg),
+                    contentDescription = "CoinCalc",
+                    modifier = Modifier.size(64.dp),
+                )
+                Text("CoinCalc · ${tr(lang, "about_version")}", fontWeight = FontWeight.Bold)
+                Row {
+                    Text("${tr(lang, "about_dev")} ")
+                    Text(
+                        "Tebaldi",
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { openLink("https://github.com/TebaldiMaster") },
+                    )
+                }
+                Text(
+                    tr(lang, "about_assist"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = safeOnBg.copy(alpha = 0.72f),
+                )
+                Spacer(Modifier.height(4.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    AboutGroupRow(
+                        title = tr(lang, "link_website"),
+                        subtitle = "tebaldimaster.github.io/CoinCalc",
+                        trailing = "↗",
+                        isFirst = true,
+                        isLast = false,
+                        containerColor = rowBg,
+                        borderColor = rowBorder,
+                        titleColor = safeOnBg,
+                        subtitleColor = MaterialTheme.colorScheme.primary,
+                        onClick = { openLink("https://tebaldimaster.github.io/CoinCalc/") },
+                    )
+                    AboutGroupRow(
+                        title = "GitHub",
+                        subtitle = "TebaldiMaster/CoinCalc",
+                        trailing = "↗",
+                        isFirst = false,
+                        isLast = false,
+                        containerColor = rowBg,
+                        borderColor = rowBorder,
+                        titleColor = safeOnBg,
+                        subtitleColor = MaterialTheme.colorScheme.primary,
+                        onClick = { openLink("https://github.com/TebaldiMaster/CoinCalc") },
+                    )
+                    AboutGroupRow(
+                        title = tr(lang, "link_flathub"),
+                        subtitle = tr(lang, "coming_soon"),
+                        trailing = null,
+                        isFirst = false,
+                        isLast = false,
+                        containerColor = rowBg,
+                        borderColor = rowBorder,
+                        titleColor = safeOnBg,
+                        subtitleColor = safeOnBg.copy(alpha = 0.68f),
+                        onClick = null,
+                    )
+                    AboutGroupRow(
+                        title = tr(lang, "other_platforms"),
+                        subtitle = null,
+                        trailing = if (otherExpanded) "▲" else "▼",
+                        isFirst = false,
+                        isLast = !otherExpanded,
+                        containerColor = rowBg,
+                        borderColor = rowBorder,
+                        titleColor = safeOnBg,
+                        subtitleColor = safeOnBg.copy(alpha = 0.68f),
+                        onClick = { otherExpanded = !otherExpanded },
+                    )
+                    if (otherExpanded) {
+                        val others = listOf("Linux", "iOS", "macOS", "Windows")
+                        others.forEachIndexed { idx, platName ->
+                            AboutGroupRow(
+                                title = "• $platName",
+                                subtitle = null,
+                                trailing = tr(lang, "link_website"),
+                                isFirst = false,
+                                isLast = idx == others.lastIndex,
+                                containerColor = rowBg,
+                                borderColor = rowBorder,
+                                titleColor = safeOnBg,
+                                subtitleColor = MaterialTheme.colorScheme.primary,
+                                onClick = { openLink("https://tebaldimaster.github.io/CoinCalc/#downloads") },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("OK") } },
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreenDialog(
@@ -107,13 +270,7 @@ fun SettingsScreenDialog(
     val opaqueBg = baseBg.copy(alpha = 1f)
     val opaqueCard = if (isDarkBg) Color(0xFF1B1F27) else Color(0xFFFFFFFF)
     val opaqueBar = if (isDarkBg) Color(0xFF13161E) else Color(0xFFF1F4F9)
-    val rawOnBg = MaterialTheme.colorScheme.onBackground
-    val bgLum = opaqueBg.luminance()
-    val onBgLum = rawOnBg.luminance()
-    val contrastOk = (maxOf(onBgLum, bgLum) + 0.05f) / (minOf(onBgLum, bgLum) + 0.05f) >= 4.2f
-    val safeOnBg = if (settings.autoContrast && !contrastOk) {
-        if (isDarkBg) Color(0xFFF5F5F7) else Color(0xFF181A20)
-    } else rawOnBg
+    val safeOnBg = readableOnBackground(settings)
     val opaqueScheme = MaterialTheme.colorScheme.copy(
         background = opaqueBg,
         surface = opaqueBg,
@@ -340,42 +497,6 @@ fun SettingsScreenDialog(
                                 }
                             }
 
-                            Text(tr(lang, "group_updates_diag"), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = opaqueCard),
-                            ) {
-                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    SwitchRow(
-                                        label = tr(lang, "auto_check_updates"),
-                                        checked = settings.autoCheckUpdates,
-                                        onCheckedChange = { onUpdateSettings(settings.copy(autoCheckUpdates = it)) },
-                                    )
-                                    SwitchRow(
-                                        label = tr(lang, "auto_update"),
-                                        checked = settings.autoUpdate,
-                                        enabled = settings.autoCheckUpdates,
-                                        onCheckedChange = { onUpdateSettings(settings.copy(autoUpdate = it)) },
-                                    )
-                                    SwitchRow(
-                                        label = tr(lang, "persist_logs"),
-                                        checked = settings.persistLogs,
-                                        onCheckedChange = {
-                                            SessionLogger.setPersist(it, settings.deleteLogsAfter7Days)
-                                            onUpdateSettings(settings.copy(persistLogs = it))
-                                        },
-                                    )
-                                    SwitchRow(
-                                        label = tr(lang, "delete_logs_7d"),
-                                        checked = settings.deleteLogsAfter7Days,
-                                        enabled = settings.persistLogs,
-                                        onCheckedChange = {
-                                            SessionLogger.setPersist(settings.persistLogs, it)
-                                            onUpdateSettings(settings.copy(deleteLogsAfter7Days = it))
-                                        },
-                                    )
-                                }
-                            }
                         }
 
                         1 -> {
@@ -718,18 +839,117 @@ fun SettingsScreenDialog(
                         }
 
                         else -> {
+                            Text(tr(lang, "group_navigation"), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = opaqueCard),
+                            ) {
+                                Column {
+                                    TutorialsItem(lang)
+                                    HorizontalDivider()
+                                    ShortcutsItem(lang)
+                                }
+                            }
+
+                            Text(tr(lang, "group_updates_diag"), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 colors = CardDefaults.cardColors(containerColor = opaqueCard),
                             ) {
                                 Column {
                                     ListItem(
-                                        headlineContent = { Text(tr(lang, "about")) },
-                                        supportingContent = { Text("CoinCalc · ${tr(lang, "about_version")}") },
-                                        modifier = Modifier.clickable { showAbout = true },
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                        headlineContent = { Text(tr(lang, "check_updates")) },
+                                        supportingContent = checkStatus.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
+                                        trailingContent = {
+                                            FilledTonalButton(
+                                                onClick = {
+                                                    scope.launch {
+                                                        checkStatus = "..."
+                                                        val res = checkLatestGitHubRelease(ANDROID_APP_VERSION)
+                                                        if (res.status == "update_available") {
+                                                            localPending = res
+                                                            checkStatus = "${tr(lang, "updates_available")} ${res.latestVersion}"
+                                                        } else if (res.status == "up_to_date") {
+                                                            localPending = null
+                                                            val upMsg = "${tr(lang, "updates_up_to_date")} (v$ANDROID_APP_VERSION)"
+                                                            checkStatus = upMsg
+                                                            snackbarHostState.showSnackbar(upMsg)
+                                                        } else {
+                                                            checkStatus = "${tr(lang, "updates_error")} (${res.errorDetail})"
+                                                        }
+                                                    }
+                                                },
+                                            ) { Text(tr(lang, "check_updates")) }
+                                        },
                                     )
+                                    localPending?.takeIf { it.status == "update_available" }?.let { upd ->
+                                        HorizontalDivider()
+                                        ListItem(
+                                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                            headlineContent = { Text(tr(lang, "update_invite_title")) },
+                                            supportingContent = {
+                                                Text(
+                                                    "v$ANDROID_APP_VERSION → ${upd.latestVersion}" +
+                                                        if (autoUpdateError.isNotEmpty()) " · ${tr(lang, "update_auto_failed_title")}" else "",
+                                                )
+                                            },
+                                            trailingContent = {
+                                                Button(onClick = { onTriggerUpdate(upd) }) {
+                                                    Text(tr(lang, "update_now"))
+                                                }
+                                            },
+                                        )
+                                        ListItem(
+                                            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                            headlineContent = {
+                                                val bullets = extractShortUpdateBullets(upd.changelogBody.ifEmpty { upd.summary }, 4)
+                                                Text(
+                                                    if (bullets.isNotEmpty()) bullets.joinToString("\n") { "• $it" }
+                                                    else upd.summary.ifEmpty { tr(lang, "update_summary_fallback") },
+                                                )
+                                            },
+                                            trailingContent = {
+                                                OutlinedButton(onClick = { showReleaseChanges = upd }) {
+                                                    Text(tr(lang, "update_view_changes"))
+                                                }
+                                            },
+                                        )
+                                    }
+                                    HorizontalDivider()
+                                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        SwitchRow(
+                                            label = tr(lang, "auto_check_updates"),
+                                            checked = settings.autoCheckUpdates,
+                                            onCheckedChange = { onUpdateSettings(settings.copy(autoCheckUpdates = it)) },
+                                        )
+                                        SwitchRow(
+                                            label = tr(lang, "auto_update"),
+                                            checked = settings.autoUpdate,
+                                            enabled = settings.autoCheckUpdates,
+                                            onCheckedChange = { onUpdateSettings(settings.copy(autoUpdate = it)) },
+                                        )
+                                        SwitchRow(
+                                            label = tr(lang, "persist_logs"),
+                                            checked = settings.persistLogs,
+                                            onCheckedChange = {
+                                                SessionLogger.setPersist(it, settings.deleteLogsAfter7Days)
+                                                onUpdateSettings(settings.copy(persistLogs = it))
+                                            },
+                                        )
+                                        SwitchRow(
+                                            label = tr(lang, "delete_logs_7d"),
+                                            checked = settings.deleteLogsAfter7Days,
+                                            enabled = settings.persistLogs,
+                                            onCheckedChange = {
+                                                SessionLogger.setPersist(settings.persistLogs, it)
+                                                onUpdateSettings(settings.copy(deleteLogsAfter7Days = it))
+                                            },
+                                        )
+                                    }
                                     HorizontalDivider()
                                     ListItem(
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                         headlineContent = { Text(tr(lang, "send_feedback")) },
                                         supportingContent = { Text(tr(lang, "help_feedback_sub")) },
                                         leadingContent = { Icon(Icons.AutoMirrored.Filled.Send, null) },
@@ -797,78 +1017,38 @@ fun SettingsScreenDialog(
                                             }
                                         }
                                     }
-                                    HorizontalDivider()
+                                }
+                            }
+
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = CardDefaults.cardColors(containerColor = opaqueCard),
+                            ) {
+                                Column {
                                     ListItem(
-                                        headlineContent = { Text(tr(lang, "check_updates")) },
-                                        supportingContent = checkStatus.takeIf { it.isNotEmpty() }?.let { { Text(it) } },
-                                        trailingContent = {
-                                            FilledTonalButton(
-                                                onClick = {
-                                                    scope.launch {
-                                                        checkStatus = "..."
-                                                        val res = checkLatestGitHubRelease(ANDROID_APP_VERSION)
-                                                        if (res.status == "update_available") {
-                                                            localPending = res
-                                                            checkStatus = "${tr(lang, "updates_available")} ${res.latestVersion}"
-                                                        } else if (res.status == "up_to_date") {
-                                                            localPending = null
-                                                            val upMsg = "${tr(lang, "updates_up_to_date")} (v$ANDROID_APP_VERSION)"
-                                                            checkStatus = upMsg
-                                                            snackbarHostState.showSnackbar(upMsg)
-                                                        } else {
-                                                            checkStatus = "${tr(lang, "updates_error")} (${res.errorDetail})"
-                                                        }
-                                                    }
-                                                },
-                                            ) { Text(tr(lang, "check_updates")) }
-                                        },
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                        headlineContent = { Text(tr(lang, "changelog")) },
+                                        modifier = Modifier.clickable { showChangelog = true },
                                     )
-                                    localPending?.takeIf { it.status == "update_available" }?.let { upd ->
-                                        HorizontalDivider()
-                                        ListItem(
-                                            headlineContent = { Text(tr(lang, "update_invite_title")) },
-                                            supportingContent = {
-                                                Text(
-                                                    "v$ANDROID_APP_VERSION → ${upd.latestVersion}" +
-                                                        if (autoUpdateError.isNotEmpty()) " · ${tr(lang, "update_auto_failed_title")}" else "",
-                                                )
-                                            },
-                                            trailingContent = {
-                                                Button(onClick = { onTriggerUpdate(upd) }) {
-                                                    Text(tr(lang, "update_now"))
-                                                }
-                                            },
-                                        )
-                                        ListItem(
-                                            headlineContent = {
-                                                val bullets = extractShortUpdateBullets(upd.changelogBody.ifEmpty { upd.summary }, 4)
-                                                Text(
-                                                    if (bullets.isNotEmpty()) bullets.joinToString("\n") { "• $it" }
-                                                    else upd.summary.ifEmpty { tr(lang, "update_summary_fallback") },
-                                                )
-                                            },
-                                            trailingContent = {
-                                                OutlinedButton(onClick = { showReleaseChanges = upd }) {
-                                                    Text(tr(lang, "update_view_changes"))
-                                                }
-                                            },
-                                        )
-                                    }
                                     HorizontalDivider()
                                     ListItem(
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                         headlineContent = { Text(tr(lang, "license")) },
                                         supportingContent = { Text("MIT License") },
                                         modifier = Modifier.clickable { showLicense = true },
                                     )
                                     HorizontalDivider()
                                     ListItem(
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                         headlineContent = { Text(tr(lang, "privacy")) },
                                         modifier = Modifier.clickable { showPrivacy = true },
                                     )
                                     HorizontalDivider()
                                     ListItem(
-                                        headlineContent = { Text(tr(lang, "changelog")) },
-                                        modifier = Modifier.clickable { showChangelog = true },
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                        headlineContent = { Text(tr(lang, "about")) },
+                                        supportingContent = { Text("CoinCalc · ${tr(lang, "about_version")}") },
+                                        modifier = Modifier.clickable { showAbout = true },
                                     )
                                 }
                             }
@@ -879,119 +1059,7 @@ fun SettingsScreenDialog(
         }
     }
 
-    if (showAbout) {
-        var otherExpanded by remember { mutableStateOf(false) }
-        val dialogBg = if (isDarkBg) Color(0xFF161922) else Color(0xFFF6F7FB)
-        val rowBg = if (isDarkBg) Color(0xFF242A38) else Color(0xFFE7ECF5)
-        val rowBorder = if (isDarkBg) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.07f)
-        val openLink = { url: String ->
-            ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        }
-        AlertDialog(
-            onDismissRequest = { showAbout = false },
-            containerColor = dialogBg,
-            title = { Text(tr(lang, "about")) },
-            text = {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_launcher_fg),
-                        contentDescription = "CoinCalc",
-                        modifier = Modifier.size(64.dp),
-                    )
-                    Text("CoinCalc · ${tr(lang, "about_version")}", fontWeight = FontWeight.Bold)
-                    Row {
-                        Text("${tr(lang, "about_dev")} ")
-                        Text(
-                            "Tebaldi",
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.clickable { openLink("https://github.com/TebaldiMaster") },
-                        )
-                    }
-                    Text(
-                        tr(lang, "about_assist"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = safeOnBg.copy(alpha = 0.72f),
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
-                        AboutGroupRow(
-                            title = tr(lang, "link_website"),
-                            subtitle = "tebaldimaster.github.io/CoinCalc",
-                            trailing = "↗",
-                            isFirst = true,
-                            isLast = false,
-                            containerColor = rowBg,
-                            borderColor = rowBorder,
-                            titleColor = safeOnBg,
-                            subtitleColor = MaterialTheme.colorScheme.primary,
-                            onClick = { openLink("https://tebaldimaster.github.io/CoinCalc/") },
-                        )
-                        AboutGroupRow(
-                            title = "GitHub",
-                            subtitle = "TebaldiMaster/CoinCalc",
-                            trailing = "↗",
-                            isFirst = false,
-                            isLast = false,
-                            containerColor = rowBg,
-                            borderColor = rowBorder,
-                            titleColor = safeOnBg,
-                            subtitleColor = MaterialTheme.colorScheme.primary,
-                            onClick = { openLink("https://github.com/TebaldiMaster/CoinCalc") },
-                        )
-                        AboutGroupRow(
-                            title = tr(lang, "link_flathub"),
-                            subtitle = tr(lang, "coming_soon"),
-                            trailing = null,
-                            isFirst = false,
-                            isLast = false,
-                            containerColor = rowBg,
-                            borderColor = rowBorder,
-                            titleColor = safeOnBg,
-                            subtitleColor = safeOnBg.copy(alpha = 0.68f),
-                            onClick = null,
-                        )
-                        AboutGroupRow(
-                            title = tr(lang, "other_platforms"),
-                            subtitle = null,
-                            trailing = if (otherExpanded) "▲" else "▼",
-                            isFirst = false,
-                            isLast = !otherExpanded,
-                            containerColor = rowBg,
-                            borderColor = rowBorder,
-                            titleColor = safeOnBg,
-                            subtitleColor = safeOnBg.copy(alpha = 0.68f),
-                            onClick = { otherExpanded = !otherExpanded },
-                        )
-                        if (otherExpanded) {
-                            val others = listOf("Linux", "iOS", "macOS", "Windows")
-                            others.forEachIndexed { idx, platName ->
-                                AboutGroupRow(
-                                    title = "• $platName",
-                                    subtitle = null,
-                                    trailing = tr(lang, "link_website"),
-                                    isFirst = false,
-                                    isLast = idx == others.lastIndex,
-                                    containerColor = rowBg,
-                                    borderColor = rowBorder,
-                                    titleColor = safeOnBg,
-                                    subtitleColor = MaterialTheme.colorScheme.primary,
-                                    onClick = { openLink("https://tebaldimaster.github.io/CoinCalc/#downloads") },
-                                )
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { showAbout = false }) { Text("OK") } },
-        )
-    }
+    if (showAbout) AboutDialog(settings) { showAbout = false }
 
     catalogCopies?.let { copies ->
         RestoreDialog(settings, copies, onClose = { catalogCopies = null }) { digest ->
@@ -1174,7 +1242,7 @@ private fun SwitchRow(
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Text(
             label,
             modifier = Modifier.weight(1f),

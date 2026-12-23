@@ -16,6 +16,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -211,6 +214,10 @@ fun CoinCalcScreen() {
             var showKeypad by remember { mutableStateOf(false) }
             var showHelpPopup by remember { mutableStateOf(false) }
             var showSettings by remember { mutableStateOf(false) }
+            var showAbout by remember { mutableStateOf(false) }
+            // A keyboard shortcut only arrives if something on the screen has focus.
+            val keyboardFocus = remember { FocusRequester() }
+            LaunchedEffect(showHelpPopup, showSettings) { if (!showHelpPopup && !showSettings) keyboardFocus.requestFocus() }
             var pickerColumnIdx by remember { mutableStateOf<Int?>(null) }
             // The last answer of rates, official or tariffs, if it failed.
             var failures by remember { mutableStateOf<Map<String, Throwable>>(emptyMap()) }
@@ -1278,6 +1285,8 @@ fun CoinCalcScreen() {
                             }
                         } else false
                     }
+                    .focusRequester(keyboardFocus)
+                    .focusable()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -1802,51 +1811,25 @@ fun CoinCalcScreen() {
                     )
                 }
 
-                // Help modal pop-up with collapsible Shortcuts
                 if (showHelpPopup) {
-                    var shortcutsOpen by remember { mutableStateOf(false) }
                     AlertDialog(
                         onDismissRequest = { showHelpPopup = false },
                         containerColor = opaqueSurface,
                         title = { Text(tr(lang, "help_tooltip")) },
                         text = {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                OutlinedButton(
-                                    onClick = { shortcutsOpen = !shortcutsOpen },
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(tr(lang, "shortcuts"), modifier = Modifier.weight(1f))
-                                    Icon(
-                                        if (shortcutsOpen) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                                        contentDescription = null,
+                            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Card(colors = CardDefaults.cardColors(containerColor = cardBg), border = BorderStroke(1.dp, cardBorder)) {
+                                    TutorialsItem(lang)
+                                    HorizontalDivider()
+                                    ShortcutsItem(lang)
+                                    HorizontalDivider()
+                                    ListItem(
+                                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                                        headlineContent = { Text(tr(lang, "about")) },
+                                        modifier = Modifier.clickable { showAbout = true },
                                     )
                                 }
-                                AnimatedVisibility(visible = shortcutsOpen) {
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = cardBg,
-                                        border = BorderStroke(1.dp, cardBorder),
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(12.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            Text(
-                                                "Ctrl+R • Ctrl+G • Ctrl+H • Ctrl+0 • Ctrl+S / Ctrl+, • Ctrl++ / Ctrl+-",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = accent,
-                                            )
-                                            Text(
-                                                tr(lang, "shortcuts_mobile_note"),
-                                                fontSize = 12.sp,
-                                                color = fgColor.copy(alpha = 0.85f),
-                                            )
-                                        }
-                                    }
-                                }
+                                Text(tr(lang, "shortcuts_mobile_note"), fontSize = 12.sp, color = fgColor.copy(alpha = 0.85f))
                             }
                         },
                         confirmButton = {
@@ -1854,6 +1837,7 @@ fun CoinCalcScreen() {
                         },
                     )
                 }
+                if (showAbout) AboutDialog(settings) { showAbout = false }
 
                 // Error & Crash Recovery Dialog (Formspree + External GitHub Issue + Nested Failure Prompt)
                 errorMsg?.let { msg ->

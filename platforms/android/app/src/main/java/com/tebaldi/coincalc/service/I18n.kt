@@ -19,6 +19,14 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "show_charts" to "Exibir gráficos",
         "help_tooltip" to "Ajuda",
         "shortcuts" to "Atalhos",
+        "group_navigation" to "Navegação",
+        "tutorials" to "Tutoriais",
+        "shortcuts_keyboard" to "Para usar estes atalhos, conecte um teclado físico.",
+        "shortcut_refresh" to "Atualizar cotações",
+        "shortcut_mode" to "Alternar Simples / Gráficos",
+        "shortcut_help" to "Exibir / ocultar atalhos",
+        "shortcut_zoom" to "Aumentar / diminuir / resetar zoom",
+        "shortcut_settings" to "Abrir configurações",
         "shortcuts_mobile_note" to "Toque no ícone de gráfico para alternar Simples / Gráficos, ou toque no campo de valor para abrir a calculadora.",
         "add_currency" to "Adicionar moeda (até 4)",
         "search_currency" to "Buscar moeda ou país...",
@@ -329,6 +337,14 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "show_charts" to "Show charts",
         "help_tooltip" to "Help",
         "shortcuts" to "Shortcuts",
+        "group_navigation" to "Navigation",
+        "tutorials" to "Tutorials",
+        "shortcuts_keyboard" to "To use these shortcuts, connect a physical keyboard.",
+        "shortcut_refresh" to "Refresh rates",
+        "shortcut_mode" to "Toggle Simple / Charts",
+        "shortcut_help" to "Toggle shortcuts help",
+        "shortcut_zoom" to "Zoom in / out / reset",
+        "shortcut_settings" to "Open settings",
         "shortcuts_mobile_note" to "Tap the chart icon to switch Simple / Charts, or tap any currency field to open the calculator.",
         "add_currency" to "Add currency (up to 4)",
         "search_currency" to "Search currency or country...",
@@ -639,6 +655,14 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "show_charts" to "Mostrar gráficos",
         "help_tooltip" to "Ayuda",
         "shortcuts" to "Atajos",
+        "group_navigation" to "Navegación",
+        "tutorials" to "Tutoriales",
+        "shortcuts_keyboard" to "Para usar estos atajos, conecta un teclado físico.",
+        "shortcut_refresh" to "Actualizar tasas",
+        "shortcut_mode" to "Alternar Simple / Gráficos",
+        "shortcut_help" to "Mostrar / ocultar atajos",
+        "shortcut_zoom" to "Aumentar / reducir / restablecer zoom",
+        "shortcut_settings" to "Abrir configuración",
         "shortcuts_mobile_note" to "Toca el icono de gráfico para alternar Simple / Gráficos, o toca el campo de divisa para abrir la calculadora.",
         "add_currency" to "Agregar moneda (hasta 4)",
         "search_currency" to "Buscar moneda o país...",
@@ -949,6 +973,14 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "show_charts" to "Diagramme anzeigen",
         "help_tooltip" to "Hilfe",
         "shortcuts" to "Tastenkürzel",
+        "group_navigation" to "Navigation",
+        "tutorials" to "Anleitungen",
+        "shortcuts_keyboard" to "Für diese Tastenkürzel ist eine physische Tastatur nötig.",
+        "shortcut_refresh" to "Kurse aktualisieren",
+        "shortcut_mode" to "Einfach / Diagramme wechseln",
+        "shortcut_help" to "Tastenkürzel ein-/ausblenden",
+        "shortcut_zoom" to "Zoom vergrößern / verkleinern / zurücksetzen",
+        "shortcut_settings" to "Einstellungen öffnen",
         "shortcuts_mobile_note" to "Tippen Sie auf das Diagrammsymbol für Einfach / Diagramme oder auf ein Währungsfeld für den Rechner.",
         "add_currency" to "Währung hinzufügen (bis zu 4)",
         "search_currency" to "Währung oder Land suchen...",
@@ -1259,6 +1291,14 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "show_charts" to "Afficher les graphiques",
         "help_tooltip" to "Aide",
         "shortcuts" to "Raccourcis",
+        "group_navigation" to "Navigation",
+        "tutorials" to "Tutoriels",
+        "shortcuts_keyboard" to "Pour utiliser ces raccourcis, connectez un clavier physique.",
+        "shortcut_refresh" to "Actualiser les taux",
+        "shortcut_mode" to "Basculer Simple / Graphiques",
+        "shortcut_help" to "Afficher / masquer les raccourcis",
+        "shortcut_zoom" to "Zoom avant / arrière / réinitialiser",
+        "shortcut_settings" to "Ouvrir les paramètres",
         "shortcuts_mobile_note" to "Touchez l'icône graphique pour basculer Simple / Graphiques, ou un champ devise pour ouvrir la calculatrice.",
         "add_currency" to "Ajouter une devise (jusqu'à 4)",
         "search_currency" to "Rechercher une devise ou un pays...",
@@ -1569,6 +1609,14 @@ private val kTranslations: Map<String, Map<String, String>> = mapOf(
         "show_charts" to "チャートを表示",
         "help_tooltip" to "ヘルプ",
         "shortcuts" to "ショートカット",
+        "group_navigation" to "ナビゲーション",
+        "tutorials" to "チュートリアル",
+        "shortcuts_keyboard" to "これらのショートカットを使うには、物理キーボードを接続してください。",
+        "shortcut_refresh" to "レートを更新",
+        "shortcut_mode" to "シンプル / チャートを切り替え",
+        "shortcut_help" to "ショートカットの表示 / 非表示",
+        "shortcut_zoom" to "ズーム拡大 / 縮小 / リセット",
+        "shortcut_settings" to "設定を開く",
         "shortcuts_mobile_note" to "グラフアイコンでシンプル/チャート切替、金額欄をタップで電卓を開きます。",
         "add_currency" to "通貨を追加（最大4つ）",
         "search_currency" to "通貨名・国名で検索...",
@@ -1895,6 +1943,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - A Wise não é mais usada como fonte alternativa automática.
 - As taxas da Wise mostram só os impostos que a Wise diz cobrar, e incluem o imposto que a cotação dela omite em AED, INR, MXN e PHP.
 - Quando uma fonte falha, o app diz qual foi e por quê, e oferece tentar de novo, usar o último dado válido ou continuar offline.
+- **Ajuda** em três blocos: navegação, atualizações e diagnóstico (antes em Geral) e informações do app. O **?** da tela principal também abre **Sobre**.
 - **Linux:** o app reconhece um atalho do CoinCalc na área de trabalho com qualquer grafia, como **COIN calc** ou **coin_calc**, e oculta o botão de criar atalho.
 - O cálculo de todas as plataformas é feito no núcleo Rust compartilhado (ABI C 1.2).
 
@@ -1936,6 +1985,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Wise ya no se usa como fuente alternativa automática.
 - Las tarifas de Wise muestran solo los impuestos que Wise dice cobrar e incluyen el impuesto que su cotización omite en AED, INR, MXN y PHP.
 - Cuando falla una fuente, la app indica cuál y por qué, y ofrece reintentar, usar el último dato válido o seguir sin conexión.
+- **Ayuda** en tres bloques: navegación, actualizaciones y diagnóstico (antes en General) e información de la app. El **?** de la pantalla principal también abre **Acerca de**.
 - **Linux:** la app reconoce un acceso directo de CoinCalc en el escritorio con cualquier grafía, como **COIN calc** o **coin_calc**, y oculta el botón para crearlo.
 - El cálculo de todas las plataformas se hace en el núcleo compartido en Rust (ABI C 1.2).
 
@@ -1971,6 +2021,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Wise wird nicht mehr automatisch als Ersatzquelle verwendet.
 - Die Wise-Gebühren zeigen nur Steuern, die Wise nach eigenen Angaben erhebt, und enthalten die Steuer, die im Wise-Kurs für AED, INR, MXN und PHP fehlt.
 - Fällt eine Quelle aus, nennt die App Quelle und Grund und bietet an, es erneut zu versuchen, die letzten gültigen Daten zu verwenden oder offline fortzufahren.
+- **Hilfe** in drei Blöcken: Navigation, Updates und Diagnose (bisher unter Allgemein) und Informationen zur App. Das **?** im Hauptbildschirm öffnet auch **Über**.
 - **Linux:** Die App erkennt eine CoinCalc-Verknüpfung auf dem Desktop in jeder Schreibweise, etwa **COIN calc** oder **coin_calc**, und blendet die Schaltfläche zum Erstellen aus.
 - Die Berechnung läuft auf allen Plattformen im gemeinsamen Rust-Kern (C-ABI 1.2).
 
@@ -2006,6 +2057,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Wise n’est plus utilisé comme source de secours automatique.
 - Les frais Wise n’affichent que les taxes que Wise déclare prélever et incluent la taxe absente de son cours pour AED, INR, MXN et PHP.
 - Lorsqu’une source échoue, l’application indique laquelle et pourquoi, et propose de réessayer, d’utiliser les dernières données valides ou de continuer hors ligne.
+- **Aide** en trois blocs : navigation, mises à jour et diagnostic (auparavant dans Général) et informations sur l'application. Le **?** de l'écran principal ouvre aussi **À propos**.
 - **Linux :** l'application reconnaît un raccourci CoinCalc sur le bureau quelle que soit sa graphie, comme **COIN calc** ou **coin_calc**, et masque le bouton de création.
 - Le calcul de toutes les plateformes est effectué par le noyau Rust partagé (ABI C 1.2).
 
@@ -2041,6 +2093,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Wiseを自動の代替取得元として使わなくなりました。
 - Wiseの手数料には、Wiseが徴収すると説明している税金だけを表示します。AED、INR、MXN、PHPでは、見積もりに含まれない税金も加算します。
 - 取得に失敗した場合は、取得元と理由を表示し、再試行、最後の有効なデータの使用、オフラインでの継続を選べます。
+- **ヘルプ**を、ナビゲーション、アップデートと診断（「一般」から移動）、アプリ情報の3つに整理しました。メイン画面の**？**から**アプリについて**も開けます。
 - **Linux:** **COIN calc** や **coin_calc** など、表記が異なるデスクトップ上のCoinCalcショートカットも認識し、作成ボタンを非表示にします。
 - すべてのプラットフォームの計算を、共有Rustコア（C ABI 1.2）で行います。
 
@@ -2076,6 +2129,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Wise is no longer used as an automatic fallback source.
 - Wise fees now show only taxes that Wise says it charges, and include the tax that its quote leaves out for AED, INR, MXN, and PHP.
 - When a source fails, the app says which one and why, and offers to retry, use the last valid data, or continue offline.
+- **Help** has three blocks: navigation, updates and diagnostics (moved from General), and information about the app. The **?** of the main screen also opens **About**.
 - **Linux:** the app recognizes a CoinCalc shortcut on the desktop under any spelling, such as **COIN calc** or **coin_calc**, and hides the button that creates one.
 - The calculation for all platforms runs in the shared Rust core (C ABI 1.2).
 
