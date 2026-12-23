@@ -62,12 +62,12 @@ int main(void) {
            "status\ttotal\ndisplay\t107.64\ntotal\t107.64\tBRL\npurchase\t20.00\tUSD\n"
            "rate\treference\terapi\tUSD\tBRL\t5\t2026-12-22\nconverted\t100.00\n"
            "markup\tadded\t4\t4.00\tissuer\t2026-12-18\n"
-           "tax\tiof\t3.5\tconverted_plus_markup\t3.64\tdecree\t2025-05-23");
+           "tax\tiof\t3.5\tconverted_plus_markup\t3.64\tdecree\t2025-05-23\t104.00");
     expect(CC_V1_CARD_PURCHASE,
            USD_BRL "rate\tissuer\tbank\tUSD\tBRL\t5.2\t\nmarkup\tembedded\t\tissuer\t" IOF,
            "status\ttotal\ndisplay\t107.64\ntotal\t107.64\tBRL\npurchase\t20.00\tUSD\n"
            "rate\tissuer\tbank\tUSD\tBRL\t5.2\t\nconverted\t104.00\nmarkup\tembedded\t\t\tissuer\t\n"
-           "tax\tiof\t3.5\tconverted_plus_markup\t3.64\tdecree\t2025-05-23");
+           "tax\tiof\t3.5\tconverted_plus_markup\t3.64\tdecree\t2025-05-23\t104.00");
     uint8_t in_place[] = "0.1\n0.2";
     assert(cc_v1_run(CC_V1_CONVERT, in_place, 7, in_place, sizeof in_place) == 4);
     assert(strcmp((char *)in_place, "0.02") == 0);

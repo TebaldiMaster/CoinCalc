@@ -77,7 +77,7 @@ Send an applicable tax with an unknown percentage as an empty field.
 | `age` | Business days since the oldest official quote used |
 | `converted` | Amount in the billing currency |
 | `markup` | `added`, `embedded` or `none`, %, amount, origin, date |
-| `tax` | ID, % charged, base, amount, origin, date |
+| `tax` | ID, % charged, base, amount, origin, date, amount of the base (empty if unknown) |
 | `benefit` | Kind, tax ID, amount |
 | `net` | Total after the refunds, which the issuer credits later |
 | `notice` | `markup` or a tax ID, then `changed` or `scheduled` with the first day and %, or `unconfirmed` with the last day of the tolerance |
