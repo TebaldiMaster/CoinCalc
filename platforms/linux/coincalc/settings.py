@@ -64,6 +64,7 @@ class AppSettings:
     chart_custom_end: str = ""     # YYYY-MM-DD
     desktop_calc_behavior: str = "manual"  # manual | auto
     copy_style: str = "sides"              # pure | sides | terms
+    crypto_unit: str = "auto"              # auto | manual
     currencies: list[str] = field(default_factory=lambda: ["USD", "BRL"])
     column_scales: dict[str, str] = field(default_factory=dict)
     chosen_units: dict[str, str] = field(default_factory=dict)  # by currency, while a smaller unit is shown
@@ -118,6 +119,8 @@ class AppSettings:
                 obj.bg_color_mode = "auto"
             if obj.desktop_calc_behavior not in ("manual", "auto"):
                 obj.desktop_calc_behavior = "manual"
+            if obj.crypto_unit not in ("auto", "manual"):
+                obj.crypto_unit = "auto"
             if obj.copy_style not in COPY_STYLES:
                 obj.copy_style = "sides"
             if obj.font_color_mode not in ("auto", "custom"):

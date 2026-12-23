@@ -866,7 +866,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         """Shows a small crypto amount in the smallest unit, and goes back to the chosen one when it fits."""
         col, chosen_units = self._columns[idx], self.settings.chosen_units
         chosen = chosen_units.get(col.code, col.scale_name)
-        unit = fitting_unit(col.code, chosen, value, self.settings.decimals)
+        unit = fitting_unit(col.code, chosen, value, self.settings.decimals, self.settings.crypto_unit == "auto")
         if unit is None or unit == col.scale_name:
             return
         if unit == chosen:
@@ -1259,6 +1259,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         raw_amount = evaluate_expression(expression)
         amount = (raw_amount * active_scale) if raw_amount is not None else None
         decimals = self.settings.decimals
+        auto_unit = self.settings.crypto_unit == "auto"
 
         for idx, col in enumerate(self._columns):
             col.payment_details = ""
@@ -1276,7 +1277,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                     other_code = self._columns[other_idx].code
                     r = self._get_pair_rate(active_code, other_code)
                     if r and not self.pay_mode:
-                        col.set_rate_info(f"1 {active_code} = {rate_text(r, other_code, decimals)}")
+                        col.set_rate_info(f"1 {active_code} = {rate_text(r, other_code, decimals, auto_unit)}")
                     else:
                         col.set_rate_info("")
                 continue
@@ -1360,7 +1361,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 tax_note = quote.legend(lang, tax_note)
                 col.tax_help_btn.set_visible(True)
             inv = (1.0 / rate) if rate and rate > 0 else 0.0
-            col.set_rate_info(f"1 {col.code} = {rate_text(inv, active_code, decimals)}" if rate and not self.pay_mode else "")
+            col.set_rate_info(f"1 {col.code} = {rate_text(inv, active_code, decimals, auto_unit)}" if rate and not self.pay_mode else "")
             col.set_tax_info(tax_note, tooltip=tax_tip)
 
     @staticmethod

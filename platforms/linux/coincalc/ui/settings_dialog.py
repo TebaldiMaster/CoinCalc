@@ -300,6 +300,11 @@ class SettingsDialog(Adw.PreferencesWindow):
         copy_row.set_selected(COPY_STYLES.index(self.settings.copy_style))
         copy_row.connect("notify::selected", self._on_copy_style_changed)
         app_behavior_group.add(copy_row)
+        unit_row = Adw.ComboRow(title=tr(lang, "crypto_unit"), subtitle=tr(lang, "crypto_unit_sub"))
+        unit_row.set_model(Gtk.StringList.new([tr(lang, "crypto_unit_auto"), tr(lang, "crypto_unit_manual")]))
+        unit_row.set_selected(0 if self.settings.crypto_unit == "auto" else 1)
+        unit_row.connect("notify::selected", self._on_crypto_unit_changed)
+        app_behavior_group.add(unit_row)
         self._quotes_section = Adw.ExpanderRow(title=tr(lang, "prefs_quotes"))
         self._tariffs_section = Adw.ExpanderRow(title=tr(lang, "prefs_tariffs"))
         for section, fill in ((self._quotes_section, self._fill_quotes), (self._tariffs_section, self._fill_tariffs)):
@@ -902,6 +907,10 @@ class SettingsDialog(Adw.PreferencesWindow):
     def _on_copy_style_changed(self, row: Adw.ComboRow, _pspec) -> None:
         self.settings.copy_style = COPY_STYLES[row.get_selected()]
         row.set_subtitle(self._copy_example())
+        self._emit()
+
+    def _on_crypto_unit_changed(self, row: Adw.ComboRow, _pspec) -> None:
+        self.settings.crypto_unit = "auto" if row.get_selected() == 0 else "manual"
         self._emit()
 
     def _on_date_format_changed(self, row: Adw.ComboRow, _pspec) -> None:

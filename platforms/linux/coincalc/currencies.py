@@ -123,18 +123,18 @@ def get_scale_factor(code: str, scale_name: str | None) -> float:
     return 1.0
 
 
-def fitting_unit(code: str, unit: str | None, amount: float, decimals: int) -> str | None:
-    """The chosen unit, or the smallest one when the amount is below its last decimal place."""
+def fitting_unit(code: str, unit: str | None, amount: float, decimals: int, auto: bool = True) -> str | None:
+    """The chosen unit, or with `auto` the smallest one when the amount is below its last decimal place."""
     scales = get_currency(code).scales
     if not scales:
         return None
     if unit not in (name for name, _ in scales):
         unit = scales[0][0]
-    return scales[-1][0] if 0 < abs(amount) / get_scale_factor(code, unit) < 10 ** -decimals else unit
+    return scales[-1][0] if auto and 0 < abs(amount) / get_scale_factor(code, unit) < 10 ** -decimals else unit
 
 
-def rate_text(rate: float, code: str, decimals: int) -> str:
-    unit = fitting_unit(code, code, rate, decimals) or code
+def rate_text(rate: float, code: str, decimals: int, auto: bool = True) -> str:
+    unit = fitting_unit(code, code, rate, decimals, auto) or code
     return f"{rate / get_scale_factor(code, unit):.{decimals}f} {unit}"
 
 

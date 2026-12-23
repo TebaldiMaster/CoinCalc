@@ -38,7 +38,7 @@ e este projeto adere ao [Versionamento Semântico (SemVer)](https://semver.org/s
 - **Android, iOS e macOS:** **Atualizar automaticamente** fica esmaecido até o app estar nas lojas oficiais. A verificação de atualizações continua funcionando, manual e ao abrir.
 - **Ajuda de Pagar e da Wise:** cada custo agora mostra o valor sobre o qual incide, e a ajuda soma as parcelas até o total. Os impostos mostram a fonte, o início da vigência e a data da conferência. Quando o CoinCalc soma um imposto à tarifa da Wise, a tarifa e o imposto aparecem separados.
 - **Pagar:** a linha abaixo do valor agora mostra só as partes do total, cada uma com uma sigla, como **COT**, **ACR** e **IOF**. O significado delas, a cotação, a fonte, a data e os avisos ficam no **?** da moeda.
-- **Valores pequenos em cripto:** quando o valor fica abaixo das casas decimais escolhidas, a unidade muda para a menor, como **sat** no Bitcoin. Ela volta para a sua unidade quando o valor couber.
+- **Valores pequenos em cripto:** quando o valor fica abaixo das casas decimais escolhidas, a unidade muda para a menor, como **sat** no Bitcoin. Ela volta para a sua unidade quando o valor couber. É possível desligar isso no comportamento do app, nas configurações.
 - **Windows, macOS e iOS:** as moedas têm bandeiras no Windows, e os cartões de moeda seguem o visual do Linux e do Android.
 - **Windows:** a área da carteira (fonte de cotação e tipo de transação) agora segue o visual do Linux e do Android.
 - **Linux (Flatpak):** o atalho na área de trabalho agora é criado de verdade. Para isso, o pacote pode acessar a pasta da área de trabalho.

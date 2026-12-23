@@ -155,7 +155,9 @@ class TestCurrenciesAndI18n(unittest.TestCase):
             ("BTC", "BTC", 0, 2, "BTC"), ("ETH", "sat", 0.0001, 2, "Gwei"), ("XRP", None, 0.0001, 2, None),
         ]:
             self.assertEqual(fitting_unit(code, unit, amount, decimals), want, (code, unit, amount, decimals))
+        self.assertEqual(fitting_unit("BTC", "BTC", 0.00211, 2, auto=False), "BTC")
         self.assertEqual(rate_text(0.0000211, "BTC", 2), "2110.00 sat")
+        self.assertEqual(rate_text(0.0000211, "BTC", 2, auto=False), "0.00 BTC")
         self.assertEqual(rate_text(0.18, "USD", 2), "0.18 USD")
 
     def test_first_free_crypto_never_repeats(self) -> None:
