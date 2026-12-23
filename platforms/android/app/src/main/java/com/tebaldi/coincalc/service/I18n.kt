@@ -2059,7 +2059,7 @@ fun trChangelogText(lang: String): String = when (lang) {
     "pt_BR" -> """
 > **Avisos (Limites Inevitáveis do Sistema):** No Android (APK fora da Google Play), as atualizações exigem permissão de fontes desconhecidas e confirmação no instalador do sistema; no iOS/macOS e Windows portátil abrem o [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-## [v0.5.3] - Não lançada
+## [v0.5.3] - 2026-12-23
 
 ### Novidades
 
@@ -2091,6 +2091,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Windows:** a área da carteira (fonte de cotação e tipo de transação) agora segue o visual do Linux e do Android.
 - **Linux (Flatpak):** o atalho na área de trabalho agora é criado de verdade. Para isso, o pacote pode acessar a pasta da área de trabalho.
 - **Android:** os valores não ficam mais em branco ao adicionar ou remover uma moeda.
+- **Android e iOS:** ao abrir o gráfico, a tela agora desce até ele, com o celular em pé ou deitado.
 - **Windows:** o app agora traz as bibliotecas do Visual C++ e os certificados raiz de que precisa. Em um Windows recém-instalado, ele não abria ou abria sem atualizar as tarifas dos cartões.
 - **Windows:** a barra de fontes e as caixinhas de moeda não ficam mais cortadas em janelas de largura média.
 - **Linux:** o app reconhece um atalho do CoinCalc na área de trabalho com qualquer grafia, como **COIN calc** ou **coin_calc**, e oculta o botão de criar atalho.
@@ -2118,7 +2119,7 @@ fun trChangelogText(lang: String): String = when (lang) {
     "es" -> """
 > **Avisos (Límites del Sistema):** En Android (APK), las actualizaciones requieren permiso de orígenes desconocidos e instalador del sistema; en iOS/macOS y Windows portátil abren [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-## [v0.5.3] - Sin publicar
+## [v0.5.3] - 2026-12-23
 
 ### Novedades
 
@@ -2150,6 +2151,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Windows:** el área de la cartera (fuente de cotización y tipo de transacción) ahora se ve como en Linux y Android.
 - **Linux (Flatpak):** el acceso directo del escritorio ahora se crea de verdad. Para ello, el paquete puede acceder a la carpeta del escritorio.
 - **Android:** los importes ya no quedan en blanco al añadir o quitar una moneda.
+- **Android e iOS:** al abrir el gráfico, la pantalla ahora baja hasta él, en vertical y en horizontal.
 - **Windows:** la app ahora incluye las bibliotecas de Visual C++ y los certificados raíz que necesita. En un Windows recién instalado, no se abría o se abría sin actualizar las tarifas de las tarjetas.
 - **Windows:** la barra de fuentes y las casillas de moneda ya no se cortan en ventanas de ancho medio.
 - **Linux:** la app reconoce un acceso directo de CoinCalc en el escritorio con cualquier grafía, como **COIN calc** o **coin_calc**, y oculta el botón para crearlo.
@@ -2171,7 +2173,7 @@ fun trChangelogText(lang: String): String = when (lang) {
     "de" -> """
 > **Warnhinweise (Systemgrenzen):** Unter Android (APK) erfordern Updates die Berechtigung für unbekannte Quellen und das System-Installationsprogramm; auf iOS/macOS & Windows Portable öffnen sich [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-## [v0.5.3] - Unveröffentlicht
+## [v0.5.3] - 2026-12-23
 
 ### Neue Funktionen
 
@@ -2203,6 +2205,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Windows:** Der Wallet-Bereich (Kursquelle und Transaktionsart) sieht jetzt wie unter Linux und Android aus.
 - **Linux (Flatpak):** Die Desktop-Verknüpfung wird jetzt wirklich erstellt. Dafür kann das Paket auf den Desktop-Ordner zugreifen.
 - **Android:** Die Beträge bleiben beim Hinzufügen oder Entfernen einer Währung nicht mehr leer.
+- **Android und iOS:** Beim Öffnen des Diagramms scrollt der Bildschirm jetzt bis dorthin, im Hoch- und im Querformat.
 - **Windows:** Die App bringt jetzt die benötigten Visual-C++-Bibliotheken und Stammzertifikate mit. Auf einem neu installierten Windows startete sie nicht oder aktualisierte die Kartentarife nicht.
 - **Windows:** Die Quellenleiste und die Währungsfelder werden in mittelbreiten Fenstern nicht mehr abgeschnitten.
 - **Linux:** Die App erkennt eine CoinCalc-Verknüpfung auf dem Desktop in jeder Schreibweise, etwa **COIN calc** oder **coin_calc**, und blendet die Schaltfläche zum Erstellen aus.
@@ -2224,7 +2227,7 @@ fun trChangelogText(lang: String): String = when (lang) {
     "fr" -> """
 > **Avertissements (Limites OS) :** Sur Android (APK), les mises à jour exigent l'autorisation de sources inconnues et l'installeur système ; sur iOS/macOS et Windows portable, elles ouvrent [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-## [v0.5.3] - Non publiée
+## [v0.5.3] - 2026-12-23
 
 ### Nouveautés
 
@@ -2256,6 +2259,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Windows :** la zone du portefeuille (source du taux et type d'opération) a maintenant la même apparence que sous Linux et Android.
 - **Linux (Flatpak) :** le raccourci sur le bureau est maintenant réellement créé. Pour cela, le paquet peut accéder au dossier du bureau.
 - **Android :** les montants ne deviennent plus vides lorsque vous ajoutez ou retirez une devise.
+- **Android et iOS :** à l’ouverture du graphique, l’écran défile maintenant jusqu’à lui, en portrait comme en paysage.
 - **Windows :** l'application inclut désormais les bibliothèques Visual C++ et les certificats racine dont elle a besoin. Sur un Windows fraîchement installé, elle ne s'ouvrait pas ou s'ouvrait sans mettre à jour les tarifs des cartes.
 - **Windows :** la barre des sources et les cases de devise ne sont plus coupées dans les fenêtres de largeur moyenne.
 - **Linux :** l'application reconnaît un raccourci CoinCalc sur le bureau quelle que soit sa graphie, comme **COIN calc** ou **coin_calc**, et masque le bouton de création.
@@ -2277,7 +2281,7 @@ fun trChangelogText(lang: String): String = when (lang) {
     "ja" -> """
 > **注意事項（OS上の制約）:** Android (APK) の更新には提供元不明アプリの許可とシステムインストーラーの確認が必要です。iOS / macOS / ポータブル版 Windows では [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases) を開きます。
 
-## [v0.5.3] - 未リリース
+## [v0.5.3] - 2026-12-23
 
 ### 新機能
 
@@ -2309,6 +2313,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Windows：** ウォレット部分（レートの取得元と取引の種類）の見た目を Linux 版と Android 版にそろえました。
 - **Linux (Flatpak)：** デスクトップのショートカットが実際に作成されるようになりました。そのため、パッケージはデスクトップフォルダーにアクセスできます。
 - **Android：** 通貨を追加または削除したときに、金額が空欄にならなくなりました。
+- **Android、iOS：** グラフを開くと、縦向きでも横向きでもグラフまで画面がスクロールするようになりました。
 - **Windows：** 必要な Visual C++ ライブラリとルート証明書をアプリに同梱しました。新しくインストールした Windows では、アプリが起動しない、または起動してもカードの手数料が更新されないことがありました。
 - **Windows：** 中くらいの幅のウィンドウで、情報源バーと通貨の欄が切れなくなりました。
 - **Linux:** **COIN calc** や **coin_calc** など、表記が異なるデスクトップ上のCoinCalcショートカットも認識し、作成ボタンを非表示にします。
@@ -2330,7 +2335,7 @@ fun trChangelogText(lang: String): String = when (lang) {
     else -> """
 > **Warnings (OS Constraints):** On Android (APK), updates require unknown-sources permission and system installer confirmation; on iOS/macOS and portable Windows they open [GitHub Releases](https://github.com/TebaldiMaster/CoinCalc/releases).
 
-## [v0.5.3] - Unreleased
+## [v0.5.3] - 2026-12-23
 
 ### Features
 
@@ -2362,6 +2367,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **Windows:** the wallet area (quote source and transaction type) now looks like the one on Linux and Android.
 - **Linux (Flatpak):** the desktop shortcut is now really created. The package can access the desktop folder for this.
 - **Android:** the amounts no longer go blank when you add or remove a currency.
+- **Android and iOS:** opening the chart now scrolls down to it, upright and sideways.
 - **Windows:** the app now brings the Visual C++ libraries and the root certificates it needs. On a newly installed Windows it did not open, or opened without updating the card tariffs.
 - **Windows:** the source bar and the currency boxes are no longer cut off in medium-width windows.
 - **Linux:** the app recognizes a CoinCalc shortcut on the desktop under any spelling, such as **COIN calc** or **coin_calc**, and hides the button that creates one.

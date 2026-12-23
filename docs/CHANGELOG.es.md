@@ -14,7 +14,7 @@ y este proyecto sigue [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **iOS (`.ipa` Sideload):** El sandbox de Apple prohíbe instalar `.ipa` programáticamente fuera de App Store; CoinCalc muestra un tutorial paso a paso (`AltStore` / `SideStore` / `Sideloadly`, con renovación cada 7 días para cuentas gratuitas) enlazando a GitHub Releases.
 - **macOS (`.dmg`) y Windows Portátil (`.zip`):** Abre GitHub Releases para descargar en lugar de reemplazo silencioso (`flatpak update` en Linux Flatpak). En la primera apertura en macOS, permite la app en **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente**.
 
-## [0.5.3] - Sin publicar
+## [0.5.3] - 2026-12-23
 
 ### Novedades
 
