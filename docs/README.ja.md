@@ -35,9 +35,9 @@
 
 | プラットフォーム | 安定版 | 実験版 |
 | --- | --- | --- |
-| Linux | [linux-v0.4.4](https://github.com/TebaldiMaster/CoinCalc/releases/tag/linux-v0.4.4) | [linux-v0.5.2.1-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/linux-v0.5.2.1-r1) |
-| Android | [android-v0.4.4.1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.4.4.1) | [android-v0.5.2.1-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.5.2.1-r1) |
-| Windows | [v0.4.3.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.4.3.2) | [windows-v0.5.2.1-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/windows-v0.5.2.1-r1) |
+| Linux | [linux-v0.5.3-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/linux-v0.5.3-r1) | — |
+| Android | [android-v0.5.3-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/android-v0.5.3-r1) | — |
+| Windows | [windows-v0.5.3-r1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/windows-v0.5.3-r1) | — |
 | macOS | [v0.4.3.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.4.3.2) | [macos-v0.5.2.1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/macos-v0.5.2.1) |
 | iOS | [ios-v0.4.4](https://github.com/TebaldiMaster/CoinCalc/releases/tag/ios-v0.4.4) | [v0.5.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.5.2) |
 
