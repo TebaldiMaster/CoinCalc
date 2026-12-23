@@ -61,12 +61,13 @@ jobs:
           Homepage: https://github.com/TebaldiMaster/CoinCalc
           Description: Multi-currency and crypto calculator with charts
           EOF
-          dpkg-deb --build "$PKG" "review/CoinCalc-linux-${VER}-${ARCH}.deb"
+          dpkg-deb --root-owner-group --build "$PKG" "review/CoinCalc-linux-${VER}-${ARCH}.deb"
 
       - name: Validate the DEB and TAR.GZ payloads
         run: |
           deb="$(find review -name '*.deb')"
           test "$(dpkg-deb -f "$deb" Version)" = "${GITHUB_REF_NAME##*/v}"
+          test -z "$(dpkg-deb -c "$deb" | grep -v ' root/root ')"  # nobody else may own the installed files
           dpkg-deb -x "$deb" "$RUNNER_TEMP/coincalc-deb"
           tar -xzf "$(find review -name '*.tar.gz')" -C "$RUNNER_TEMP"
           for folder in "$RUNNER_TEMP/coincalc-deb/usr/share/coincalc" "$RUNNER_TEMP/CoinCalc-linux"; do
