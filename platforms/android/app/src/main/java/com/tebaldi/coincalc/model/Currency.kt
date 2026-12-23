@@ -69,6 +69,13 @@ fun getCurrency(code: String): CurrencyInfo =
 
 fun isCrypto(code: String): Boolean = getCurrency(code).category == "crypto"
 
+/** USD when no other column uses it, otherwise a random free currency, among the quoted ones when possible. */
+fun fiatAfterCrypto(others: Collection<String>, rates: Set<String>): String {
+    if ("USD" !in others) return "USD"
+    val free = kCurrencies.filter { it.category == "fiat" && it.code !in others }.map { it.code }
+    return free.filter { it in rates }.ifEmpty { free }.random()
+}
+
 fun searchCurrencies(query: String, category: String? = null): List<CurrencyInfo> {
     val q = query.trim().lowercase()
     return kCurrencies.filter { cur ->

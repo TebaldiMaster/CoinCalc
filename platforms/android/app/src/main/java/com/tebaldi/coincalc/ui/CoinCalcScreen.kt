@@ -858,13 +858,14 @@ fun CoinCalcScreen() {
                                 selected = !isCrypto(code),
                                 onClick = {
                                     if (isCrypto(code)) {
-                                        val replacement = pickCalculableFiat(settings.currencies.toSet(), rates)
+                                        val replacement = fiatAfterCrypto(settings.currencies.filterIndexed { i, _ -> i != idx }, rates.keys)
+                                        // Replaced after the next quote if the source does not have it.
+                                        lastAddedFiat = replacement
                                         val newList = settings.currencies.toMutableList().apply { set(idx, replacement) }
                                         val next = settings.copy(
                                             currencies = newList,
                                             columnScales = settings.columnScales - idx,
                                             sourceView = "fiat",
-                                            mode = if (settings.mode == "advanced" && newList.size == 2 && newList[0] == newList[1]) "simple" else settings.mode,
                                         )
                                         persist(next)
                                         recalculate(next)
