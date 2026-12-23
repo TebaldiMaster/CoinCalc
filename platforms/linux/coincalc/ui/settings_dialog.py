@@ -53,6 +53,200 @@ def _hex_to_rgba(hex_color: str) -> Gdk.RGBA:
     return rgba
 
 
+def tutorials_row(lang: str) -> Adw.ActionRow:
+    """Disabled until the tutorial is released."""
+    return Adw.ActionRow(title=tr(lang, "help_tutorials"), subtitle=tr(lang, "coming_soon"),
+                         icon_name="help-browser-symbolic", sensitive=False)
+
+
+def shortcuts_row(lang: str) -> Adw.ExpanderRow:
+    expander = Adw.ExpanderRow(
+        title=tr(lang, "help_shortcuts"),
+        subtitle=tr(lang, "settings_shortcuts"),
+        icon_name="preferences-desktop-keyboard-shortcuts-symbolic",
+    )
+    for key, accel in [
+        ("shortcut_refresh", "Ctrl+R"),
+        ("shortcut_mode", "Ctrl+G"),
+        ("shortcut_help", "Ctrl+H"),
+        ("shortcut_keypad", "Ctrl+T"),
+        ("shortcut_zoom", "Ctrl + Scroll / Ctrl+0"),
+        ("shortcut_settings", "Ctrl+, / Ctrl+S"),
+    ]:
+        row = Adw.ActionRow(title=tr(lang, key))
+        label = Gtk.Label(label=accel)
+        label.add_css_class("dim-label")
+        row.add_suffix(label)
+        expander.add_row(row)
+    return expander
+
+
+def about_row(lang: str, parent: Gtk.Window) -> Adw.ActionRow:
+    row = Adw.ActionRow(
+        title=tr(lang, "help_about"),
+        subtitle=f"{APP_NAME} · {tr(lang, 'about_version')}",
+        icon_name="help-about-symbolic",
+        activatable=True,
+    )
+    row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+    row.connect("activated", lambda _row: show_about(parent, lang))
+    return row
+
+
+def show_about(parent: Gtk.Window, lang: str) -> None:
+    base_w, base_h = 450, 515
+    win = Adw.Window(
+        transient_for=parent,
+        modal=True,
+        title=tr(lang, "help_about"),
+        default_width=base_w,
+        default_height=base_h,
+    )
+    tv = Adw.ToolbarView()
+    tv.add_top_bar(Adw.HeaderBar())
+
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+    box.set_margin_top(20)
+    box.set_margin_bottom(28)
+    box.set_margin_start(24)
+    box.set_margin_end(24)
+    box.set_halign(Gtk.Align.CENTER)
+
+    if ICON_PATH.exists():
+        icon_img = Gtk.Image.new_from_file(str(ICON_PATH))
+        icon_img.set_pixel_size(64)
+        box.append(icon_img)
+
+    name_lbl = Gtk.Label(label=APP_NAME)
+    name_lbl.add_css_class("title-2")
+    box.append(name_lbl)
+
+    ver_lbl = Gtk.Label(label=tr(lang, "about_version"))
+    ver_lbl.add_css_class("dim-label")
+    box.append(ver_lbl)
+
+    dev_lbl = Gtk.Label()
+    dev_lbl.set_markup(
+        f"{tr(lang, 'about_developer_prefix')} "
+        f'<a href="https://github.com/TebaldiMaster">Tebaldi</a>'
+    )
+    dev_lbl.set_margin_top(6)
+    dev_css = Gtk.CssProvider()
+    dev_css.load_from_data(b"label link { color: inherit; text-decoration: none; }")
+    dev_lbl.get_style_context().add_provider(dev_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    box.append(dev_lbl)
+
+    assist_lbl = Gtk.Label(label=tr(lang, "about_assistant"))
+    assist_lbl.add_css_class("dim-label")
+    assist_lbl.set_wrap(True)
+    assist_lbl.set_justify(Gtk.Justification.CENTER)
+    box.append(assist_lbl)
+
+    links_list = Gtk.ListBox()
+    links_list.add_css_class("boxed-list")
+    links_list.add_css_class("coincalc-about-links")
+    links_list.set_selection_mode(Gtk.SelectionMode.NONE)
+    links_list.set_margin_top(14)
+    links_list.set_margin_bottom(8)
+    links_list.set_size_request(360, -1)
+    about_css = Gtk.CssProvider()
+    about_css.load_from_data(
+        b"""
+        .coincalc-about-links row:selected,
+        .coincalc-about-links row:checked,
+        .coincalc-about-links row.expander:checked,
+        .coincalc-about-links row.expander:checked > box.header {
+            background-color: transparent;
+            color: inherit;
+        }
+        .coincalc-about-links row:hover,
+        .coincalc-about-links row.expander:hover > box.header {
+            background-color: alpha(@window_fg_color, 0.06);
+            color: inherit;
+        }
+        """
+    )
+    Gtk.StyleContext.add_provider_for_display(
+        Gdk.Display.get_default(),
+        about_css,
+        Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+    )
+
+    # 1. Website link (above GitHub)
+    site_row = Adw.ActionRow(title=f"{tr(lang, 'link_website')}:", activatable=True)
+    site_lbl = Gtk.Label(label="tebaldimaster.github.io/CoinCalc")
+    site_lbl.add_css_class("accent")
+    site_row.add_suffix(site_lbl)
+    site_row.add_suffix(Gtk.Image.new_from_icon_name("adw-external-link-symbolic"))
+    site_row.connect(
+        "activated",
+        lambda _r: Gio.AppInfo.launch_default_for_uri("https://tebaldimaster.github.io/CoinCalc/", None),
+    )
+    links_list.append(site_row)
+
+    # 2. GitHub link
+    gh_row = Adw.ActionRow(title=f"{tr(lang, 'link_github')}:", activatable=True)
+    gh_lbl = Gtk.Label(label="TebaldiMaster/CoinCalc")
+    gh_lbl.add_css_class("accent")
+    gh_row.add_suffix(gh_lbl)
+    gh_row.add_suffix(Gtk.Image.new_from_icon_name("adw-external-link-symbolic"))
+    gh_row.connect(
+        "activated",
+        lambda _r: Gio.AppInfo.launch_default_for_uri("https://github.com/TebaldiMaster/CoinCalc", None),
+    )
+    links_list.append(gh_row)
+
+    # 3. Flathub
+    flat_row = Adw.ActionRow(title=f"{tr(lang, 'link_flathub')}:")
+    flat_lbl = Gtk.Label(label=tr(lang, "coming_soon"))
+    flat_lbl.add_css_class("dim-label")
+    flat_row.add_suffix(flat_lbl)
+    links_list.append(flat_row)
+
+    # 4. Collapsible "Other platforms" excluding the current OS
+    sys_name = platform.system().lower()
+    current_os = "windows" if "windows" in sys_name else ("macos" if "darwin" in sys_name else "linux")
+    other_platforms = [
+        (pid, pname)
+        for pid, pname in (
+            ("linux", "Linux"),
+            ("android", "Android"),
+            ("ios", "iOS"),
+            ("macos", "macOS"),
+            ("windows", "Windows"),
+        )
+        if pid != current_os
+    ]
+    other_expander = Adw.ExpanderRow(title=f"{tr(lang, 'other_platforms')}:")
+    for _pid, pname in other_platforms:
+        prow = Adw.ActionRow(title=pname, activatable=True)
+        plbl = Gtk.Label(label=tr(lang, "link_website"))
+        plbl.add_css_class("accent")
+        prow.add_suffix(plbl)
+        prow.add_suffix(Gtk.Image.new_from_icon_name("adw-external-link-symbolic"))
+        prow.connect(
+            "activated",
+            lambda _r: Gio.AppInfo.launch_default_for_uri("https://tebaldimaster.github.io/CoinCalc/#downloads", None),
+        )
+        other_expander.add_row(prow)
+
+    def _on_other_toggled(exp: Adw.ExpanderRow, _pspec) -> None:
+        expanded = exp.get_expanded()
+        target_h = base_h + (len(other_platforms) * 52 + 12 if expanded else 0)
+        win.set_default_size(base_w, target_h)
+
+    other_expander.connect("notify::expanded", _on_other_toggled)
+    links_list.append(other_expander)
+    box.append(links_list)
+
+    scroll = Gtk.ScrolledWindow()
+    scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+    scroll.set_child(box)
+    tv.set_content(scroll)
+    win.set_content(tv)
+    win.present()
+
+
 class SettingsDialog(Adw.PreferencesWindow):
     """Settings window for decimals, mode, language, theme, accent & font colors."""
 
@@ -146,48 +340,6 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._chart_sync_row.set_selected(0 if self.settings.chart_source_sync == "auto" else 1)
         self._chart_sync_row.connect("notify::selected", self._on_chart_sync_changed)
         sources_group.add(self._chart_sync_row)
-
-        # Group 3: Updates and diagnostics
-        updates_group = Adw.PreferencesGroup(title=tr(lang, "settings_group_updates_diag"))
-        self._general_page.add(updates_group)
-
-        # Auto-check updates switch
-        self._auto_check_row = Adw.SwitchRow(
-            title=tr(lang, "settings_auto_check"),
-            subtitle=tr(lang, "settings_auto_check_sub"),
-        )
-        self._auto_check_row.set_active(self.settings.auto_check_updates)
-        self._auto_check_row.connect("notify::active", self._on_auto_check_changed)
-        updates_group.add(self._auto_check_row)
-
-        # Auto-update switch (only enabled when auto_check_updates is active)
-        self._auto_update_row = Adw.SwitchRow(
-            title=tr(lang, "settings_auto_update"),
-            subtitle=tr(lang, "settings_auto_update_sub"),
-        )
-        self._auto_update_row.set_active(self.settings.auto_update)
-        self._auto_update_row.set_sensitive(self.settings.auto_check_updates)
-        self._auto_update_row.connect("notify::active", self._on_auto_update_changed)
-        updates_group.add(self._auto_update_row)
-
-        # Persist logs switch
-        self._persist_logs_row = Adw.SwitchRow(
-            title=tr(lang, "settings_persist_logs"),
-            subtitle=tr(lang, "settings_persist_logs_sub"),
-        )
-        self._persist_logs_row.set_active(self.settings.persist_logs)
-        self._persist_logs_row.connect("notify::active", self._on_persist_logs_changed)
-        updates_group.add(self._persist_logs_row)
-
-        # Delete logs after 7 days (ON by default; dimmed when persist_logs is OFF)
-        self._delete_logs_7d_row = Adw.SwitchRow(
-            title=tr(lang, "settings_delete_logs_7d"),
-            subtitle=tr(lang, "settings_delete_logs_7d_sub"),
-        )
-        self._delete_logs_7d_row.set_active(self.settings.delete_logs_after_7_days)
-        self._delete_logs_7d_row.set_sensitive(self.settings.persist_logs)
-        self._delete_logs_7d_row.connect("notify::active", self._on_delete_logs_7d_changed)
-        updates_group.add(self._delete_logs_7d_row)
 
         # Page 2: Appearance
         self._app_page = Adw.PreferencesPage(
@@ -366,49 +518,96 @@ class SettingsDialog(Adw.PreferencesWindow):
         self._auto_contrast_row.connect("notify::active", self._on_auto_contrast_changed)
         colors_group.add(self._auto_contrast_row)
 
-        # Page 3: Help (all options grouped together; About is clickable)
+        # Page 3: Help
         self._help_page = Adw.PreferencesPage(
             title=tr(lang, "settings_help"),
             icon_name="help-about-symbolic",
         )
         self.add(self._help_page)
 
-        help_group = Adw.PreferencesGroup()
-        self._help_page.add(help_group)
+        # Group 1: Navigation
+        navigation_group = Adw.PreferencesGroup(title=tr(lang, "settings_group_navigation"))
+        self._help_page.add(navigation_group)
+        navigation_group.add(tutorials_row(lang))
+        navigation_group.add(shortcuts_row(lang))
 
-        # 1. About (clickable)
-        about_row = Adw.ActionRow(
-            title=tr(lang, "help_about"),
-            subtitle=f"{APP_NAME} · {tr(lang, 'about_version')}",
-            icon_name="help-about-symbolic",
-            activatable=True,
+        # Group 2: Updates and diagnostics
+        updates_group = Adw.PreferencesGroup(title=tr(lang, "settings_group_updates_diag"))
+        self._help_page.add(updates_group)
+
+        self._updates_row = Adw.ActionRow(
+            title=tr(lang, "check_updates"),
+            icon_name="software-update-available-symbolic",
         )
-        about_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
-        about_row.connect("activated", self._on_open_about)
-        help_group.add(about_row)
+        self._check_updates_btn = Gtk.Button(label=tr(lang, "check_updates"))
+        self._check_updates_btn.set_valign(Gtk.Align.CENTER)
+        self._check_updates_btn.connect("clicked", self._on_check_updates)
+        self._updates_row.add_suffix(self._check_updates_btn)
+        updates_group.add(self._updates_row)
 
-        # 2. Shortcuts (expandable)
-        shortcuts_expander = Adw.ExpanderRow(
-            title=tr(lang, "help_shortcuts"),
-            subtitle=tr(lang, "settings_shortcuts"),
-            icon_name="preferences-desktop-keyboard-shortcuts-symbolic",
+        # Update invite & summary rows shown directly below Check Updates when an update exists
+        self._update_invite_row = Adw.ActionRow(
+            title=tr(lang, "update_invite_title"),
+            icon_name="software-update-urgent-symbolic",
         )
-        for key, accel in [
-            ("shortcut_refresh", "Ctrl+R"),
-            ("shortcut_mode", "Ctrl+G"),
-            ("shortcut_help", "Ctrl+H"),
-            ("shortcut_keypad", "Ctrl+T"),
-            ("shortcut_zoom", "Ctrl + Scroll / Ctrl+0"),
-            ("shortcut_settings", "Ctrl+, / Ctrl+S"),
-        ]:
-            row = Adw.ActionRow(title=tr(lang, key))
-            lbl = Gtk.Label(label=accel)
-            lbl.add_css_class("dim-label")
-            row.add_suffix(lbl)
-            shortcuts_expander.add_row(row)
-        help_group.add(shortcuts_expander)
+        self._update_invite_btn = Gtk.Button(label=tr(lang, "update_now"))
+        self._update_invite_btn.add_css_class("suggested-action")
+        self._update_invite_btn.set_valign(Gtk.Align.CENTER)
+        self._update_invite_btn.connect("clicked", self._on_invite_update_clicked)
+        self._update_invite_row.add_suffix(self._update_invite_btn)
+        updates_group.add(self._update_invite_row)
 
-        # 3. Send feedback (expandable, no separate group title)
+        self._update_changes_row = Adw.ActionRow(
+            title=tr(lang, "update_summary_fallback"),
+            icon_name="document-properties-symbolic",
+        )
+        self._update_changes_btn = Gtk.Button(label=tr(lang, "update_view_changes"))
+        self._update_changes_btn.set_valign(Gtk.Align.CENTER)
+        self._update_changes_btn.connect("clicked", self._on_view_update_changes_clicked)
+        self._update_changes_row.add_suffix(self._update_changes_btn)
+        updates_group.add(self._update_changes_row)
+
+        self._sync_update_banner()
+
+        # Auto-check updates switch
+        self._auto_check_row = Adw.SwitchRow(
+            title=tr(lang, "settings_auto_check"),
+            subtitle=tr(lang, "settings_auto_check_sub"),
+        )
+        self._auto_check_row.set_active(self.settings.auto_check_updates)
+        self._auto_check_row.connect("notify::active", self._on_auto_check_changed)
+        updates_group.add(self._auto_check_row)
+
+        # Auto-update switch (only enabled when auto_check_updates is active)
+        self._auto_update_row = Adw.SwitchRow(
+            title=tr(lang, "settings_auto_update"),
+            subtitle=tr(lang, "settings_auto_update_sub"),
+        )
+        self._auto_update_row.set_active(self.settings.auto_update)
+        self._auto_update_row.set_sensitive(self.settings.auto_check_updates)
+        self._auto_update_row.connect("notify::active", self._on_auto_update_changed)
+        updates_group.add(self._auto_update_row)
+
+        # Persist logs switch
+        self._persist_logs_row = Adw.SwitchRow(
+            title=tr(lang, "settings_persist_logs"),
+            subtitle=tr(lang, "settings_persist_logs_sub"),
+        )
+        self._persist_logs_row.set_active(self.settings.persist_logs)
+        self._persist_logs_row.connect("notify::active", self._on_persist_logs_changed)
+        updates_group.add(self._persist_logs_row)
+
+        # Delete logs after 7 days (ON by default; dimmed when persist_logs is OFF)
+        self._delete_logs_7d_row = Adw.SwitchRow(
+            title=tr(lang, "settings_delete_logs_7d"),
+            subtitle=tr(lang, "settings_delete_logs_7d_sub"),
+        )
+        self._delete_logs_7d_row.set_active(self.settings.delete_logs_after_7_days)
+        self._delete_logs_7d_row.set_sensitive(self.settings.persist_logs)
+        self._delete_logs_7d_row.connect("notify::active", self._on_delete_logs_7d_changed)
+        updates_group.add(self._delete_logs_7d_row)
+
+        # Send feedback (expandable)
         feedback_expander = Adw.ExpanderRow(
             title=tr(lang, "help_feedback"),
             subtitle=tr(lang, "help_feedback_sub"),
@@ -456,44 +655,22 @@ class SettingsDialog(Adw.PreferencesWindow):
         fb_row = Gtk.ListBoxRow(activatable=False, selectable=False)
         fb_row.set_child(fb_box)
         feedback_expander.add_row(fb_row)
-        help_group.add(feedback_expander)
+        updates_group.add(feedback_expander)
 
-        # 4. Check for updates (no separate group title)
-        self._updates_row = Adw.ActionRow(
-            title=tr(lang, "check_updates"),
-            icon_name="software-update-available-symbolic",
+        # Group 3: About the app
+        help_group = Adw.PreferencesGroup()
+        self._help_page.add(help_group)
+
+        changelog_row = Adw.ActionRow(
+            title=tr(lang, "help_changelog"),
+            subtitle=tr(lang, "help_changelog_sub"),
+            icon_name="view-list-symbolic",
+            activatable=True,
         )
-        self._check_updates_btn = Gtk.Button(label=tr(lang, "check_updates"))
-        self._check_updates_btn.set_valign(Gtk.Align.CENTER)
-        self._check_updates_btn.connect("clicked", self._on_check_updates)
-        self._updates_row.add_suffix(self._check_updates_btn)
-        help_group.add(self._updates_row)
+        changelog_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        changelog_row.connect("activated", self._on_open_changelog)
+        help_group.add(changelog_row)
 
-        # Update invite & summary rows shown directly below Check Updates when an update exists
-        self._update_invite_row = Adw.ActionRow(
-            title=tr(lang, "update_invite_title"),
-            icon_name="software-update-urgent-symbolic",
-        )
-        self._update_invite_btn = Gtk.Button(label=tr(lang, "update_now"))
-        self._update_invite_btn.add_css_class("suggested-action")
-        self._update_invite_btn.set_valign(Gtk.Align.CENTER)
-        self._update_invite_btn.connect("clicked", self._on_invite_update_clicked)
-        self._update_invite_row.add_suffix(self._update_invite_btn)
-        help_group.add(self._update_invite_row)
-
-        self._update_changes_row = Adw.ActionRow(
-            title=tr(lang, "update_summary_fallback"),
-            icon_name="document-properties-symbolic",
-        )
-        self._update_changes_btn = Gtk.Button(label=tr(lang, "update_view_changes"))
-        self._update_changes_btn.set_valign(Gtk.Align.CENTER)
-        self._update_changes_btn.connect("clicked", self._on_view_update_changes_clicked)
-        self._update_changes_row.add_suffix(self._update_changes_btn)
-        help_group.add(self._update_changes_row)
-
-        self._sync_update_banner()
-
-        # 5. License
         license_row = Adw.ActionRow(
             title=tr(lang, "help_license"),
             subtitle=tr(lang, "help_license_sub"),
@@ -513,16 +690,7 @@ class SettingsDialog(Adw.PreferencesWindow):
         privacy_row.connect("activated", self._on_open_privacy)
         help_group.add(privacy_row)
 
-        # 6. Changelog
-        changelog_row = Adw.ActionRow(
-            title=tr(lang, "help_changelog"),
-            subtitle=tr(lang, "help_changelog_sub"),
-            icon_name="view-list-symbolic",
-            activatable=True,
-        )
-        changelog_row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
-        changelog_row.connect("activated", self._on_open_changelog)
-        help_group.add(changelog_row)
+        help_group.add(about_row(lang, self))
 
     def _menu(self, title, prefix, values, current, choose, subtitle="") -> Adw.ComboRow:
         lang = self.settings.language
@@ -865,160 +1033,6 @@ class SettingsDialog(Adw.PreferencesWindow):
             self._updates_row.set_subtitle(f"{tr(lang, 'updates_error')} ({res.error_detail})")
         self._sync_update_banner()
         return False
-
-    def _on_open_about(self, _row: Adw.ActionRow) -> None:
-        lang = self.settings.language
-        base_w, base_h = 450, 515
-        win = Adw.Window(
-            transient_for=self,
-            modal=True,
-            title=tr(lang, "help_about"),
-            default_width=base_w,
-            default_height=base_h,
-        )
-        tv = Adw.ToolbarView()
-        tv.add_top_bar(Adw.HeaderBar())
-
-        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        box.set_margin_top(20)
-        box.set_margin_bottom(28)
-        box.set_margin_start(24)
-        box.set_margin_end(24)
-        box.set_halign(Gtk.Align.CENTER)
-
-        if ICON_PATH.exists():
-            icon_img = Gtk.Image.new_from_file(str(ICON_PATH))
-            icon_img.set_pixel_size(64)
-            box.append(icon_img)
-
-        name_lbl = Gtk.Label(label=APP_NAME)
-        name_lbl.add_css_class("title-2")
-        box.append(name_lbl)
-
-        ver_lbl = Gtk.Label(label=tr(lang, "about_version"))
-        ver_lbl.add_css_class("dim-label")
-        box.append(ver_lbl)
-
-        dev_lbl = Gtk.Label()
-        dev_lbl.set_markup(
-            f"{tr(lang, 'about_developer_prefix')} "
-            f'<a href="https://github.com/TebaldiMaster">Tebaldi</a>'
-        )
-        dev_lbl.set_margin_top(6)
-        dev_css = Gtk.CssProvider()
-        dev_css.load_from_data(b"label link { color: inherit; text-decoration: none; }")
-        dev_lbl.get_style_context().add_provider(dev_css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        box.append(dev_lbl)
-
-        assist_lbl = Gtk.Label(label=tr(lang, "about_assistant"))
-        assist_lbl.add_css_class("dim-label")
-        assist_lbl.set_wrap(True)
-        assist_lbl.set_justify(Gtk.Justification.CENTER)
-        box.append(assist_lbl)
-
-        links_list = Gtk.ListBox()
-        links_list.add_css_class("boxed-list")
-        links_list.add_css_class("coincalc-about-links")
-        links_list.set_selection_mode(Gtk.SelectionMode.NONE)
-        links_list.set_margin_top(14)
-        links_list.set_margin_bottom(8)
-        links_list.set_size_request(360, -1)
-        about_css = Gtk.CssProvider()
-        about_css.load_from_data(
-            b"""
-            .coincalc-about-links row:selected,
-            .coincalc-about-links row:checked,
-            .coincalc-about-links row.expander:checked,
-            .coincalc-about-links row.expander:checked > box.header {
-                background-color: transparent;
-                color: inherit;
-            }
-            .coincalc-about-links row:hover,
-            .coincalc-about-links row.expander:hover > box.header {
-                background-color: alpha(@window_fg_color, 0.06);
-                color: inherit;
-            }
-            """
-        )
-        Gtk.StyleContext.add_provider_for_display(
-            Gdk.Display.get_default(),
-            about_css,
-            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
-        )
-
-        # 1. Website link (above GitHub)
-        site_row = Adw.ActionRow(title=f"{tr(lang, 'link_website')}:", activatable=True)
-        site_lbl = Gtk.Label(label="tebaldimaster.github.io/CoinCalc")
-        site_lbl.add_css_class("accent")
-        site_row.add_suffix(site_lbl)
-        site_row.add_suffix(Gtk.Image.new_from_icon_name("adw-external-link-symbolic"))
-        site_row.connect(
-            "activated",
-            lambda _r: Gio.AppInfo.launch_default_for_uri("https://tebaldimaster.github.io/CoinCalc/", None),
-        )
-        links_list.append(site_row)
-
-        # 2. GitHub link
-        gh_row = Adw.ActionRow(title=f"{tr(lang, 'link_github')}:", activatable=True)
-        gh_lbl = Gtk.Label(label="TebaldiMaster/CoinCalc")
-        gh_lbl.add_css_class("accent")
-        gh_row.add_suffix(gh_lbl)
-        gh_row.add_suffix(Gtk.Image.new_from_icon_name("adw-external-link-symbolic"))
-        gh_row.connect(
-            "activated",
-            lambda _r: Gio.AppInfo.launch_default_for_uri("https://github.com/TebaldiMaster/CoinCalc", None),
-        )
-        links_list.append(gh_row)
-
-        # 3. Flathub
-        flat_row = Adw.ActionRow(title=f"{tr(lang, 'link_flathub')}:")
-        flat_lbl = Gtk.Label(label=tr(lang, "coming_soon"))
-        flat_lbl.add_css_class("dim-label")
-        flat_row.add_suffix(flat_lbl)
-        links_list.append(flat_row)
-
-        # 4. Collapsible "Other platforms" excluding the current OS
-        sys_name = platform.system().lower()
-        current_os = "windows" if "windows" in sys_name else ("macos" if "darwin" in sys_name else "linux")
-        other_platforms = [
-            (pid, pname)
-            for pid, pname in (
-                ("linux", "Linux"),
-                ("android", "Android"),
-                ("ios", "iOS"),
-                ("macos", "macOS"),
-                ("windows", "Windows"),
-            )
-            if pid != current_os
-        ]
-        other_expander = Adw.ExpanderRow(title=f"{tr(lang, 'other_platforms')}:")
-        for _pid, pname in other_platforms:
-            prow = Adw.ActionRow(title=pname, activatable=True)
-            plbl = Gtk.Label(label=tr(lang, "link_website"))
-            plbl.add_css_class("accent")
-            prow.add_suffix(plbl)
-            prow.add_suffix(Gtk.Image.new_from_icon_name("adw-external-link-symbolic"))
-            prow.connect(
-                "activated",
-                lambda _r: Gio.AppInfo.launch_default_for_uri("https://tebaldimaster.github.io/CoinCalc/#downloads", None),
-            )
-            other_expander.add_row(prow)
-
-        def _on_other_toggled(exp: Adw.ExpanderRow, _pspec) -> None:
-            expanded = exp.get_expanded()
-            target_h = base_h + (len(other_platforms) * 52 + 12 if expanded else 0)
-            win.set_default_size(base_w, target_h)
-
-        other_expander.connect("notify::expanded", _on_other_toggled)
-        links_list.append(other_expander)
-        box.append(links_list)
-
-        scroll = Gtk.ScrolledWindow()
-        scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroll.set_child(box)
-        tv.set_content(scroll)
-        win.set_content(tv)
-        win.present()
 
     def _show_text_window(self, title: str, text: str) -> None:
         win = Adw.Window(

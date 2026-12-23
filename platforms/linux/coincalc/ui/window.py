@@ -48,7 +48,7 @@ from .chart import HistoryChartWidget
 from .currency_column import CurrencyColumn
 from .keypad import CalculatorKeypad
 from .markdown_view import populate_markdown_box, show_markdown_modal
-from .settings_dialog import SettingsDialog
+from .settings_dialog import SettingsDialog, about_row, shortcuts_row, tutorials_row
 from .theme import CHART_COLOR_PRESETS, ZOOM_STEPS, apply_theme, set_tip
 
 DEFAULT_EXTRA_CURRENCIES = ["EUR", "GBP", "JPY", "CHF", "CAD", "AUD", "USD", "BRL"]
@@ -960,27 +960,8 @@ class CoinCalcWindow(Adw.ApplicationWindow):
         lb = Gtk.ListBox()
         lb.add_css_class("boxed-list")
         lb.set_selection_mode(Gtk.SelectionMode.NONE)
-        shortcuts_exp = Adw.ExpanderRow(
-            title=tr(lang, "help_shortcuts"),
-            subtitle=tr(lang, "settings_shortcuts"),
-            icon_name="preferences-desktop-keyboard-shortcuts-symbolic",
-            expanded=False,
-        )
-        for s_key, accel in [
-            ("shortcut_refresh", "Ctrl+R"),
-            ("shortcut_mode", "Ctrl+G"),
-            ("shortcut_help", "Ctrl+H"),
-            ("shortcut_keypad", "Ctrl+T"),
-            ("shortcut_zoom", "Ctrl + Scroll / Ctrl+0"),
-            ("shortcut_settings", "Ctrl+, / Ctrl+S"),
-        ]:
-            row = Adw.ActionRow(title=tr(lang, s_key))
-            klbl = Gtk.Label(label=accel)
-            klbl.add_css_class("dim-label")
-            klbl.add_css_class("monospace")
-            row.add_suffix(klbl)
-            shortcuts_exp.add_row(row)
-        lb.append(shortcuts_exp)
+        for row in (tutorials_row(lang), shortcuts_row(lang), about_row(lang, win)):
+            lb.append(row)
         box.append(lb)
 
         scroll.set_child(box)
