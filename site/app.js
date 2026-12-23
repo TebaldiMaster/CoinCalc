@@ -996,12 +996,19 @@
     let slides;
     let index;
     function showSlide(number) {
-      index = (number + slides.length) % slides.length;
+      if (!slides[number]) return;
+      index = number;
       const slide = slides[index];
       image.src = slide.href;
       image.alt = slide.querySelector('img').alt;
       title.textContent = image.alt;
       previous.hidden = next.hidden = slides.length < 2;
+      previous.disabled = next.disabled = false;
+      // A disabled button loses the focus, and the arrow keys would stop working.
+      if (index === 0 && document.activeElement === previous) next.focus();
+      if (index === slides.length - 1 && document.activeElement === next) previous.focus();
+      previous.disabled = index === 0;
+      next.disabled = index === slides.length - 1;
     }
     document.querySelectorAll('.demo-link').forEach((link) => {
       link.addEventListener('click', (event) => {
