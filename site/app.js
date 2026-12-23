@@ -95,9 +95,9 @@
       f4_desc: 'Períodos de 1h, 24h, Semana, Mês, Ano e Década com mínima, máxima, variação % e tooltip interativo. Cache local funciona mesmo sem internet.',
       dl_title: 'Downloads & Releases',
       dl_sub: 'Para o dia a dia, escolha a versão estável. A experimental traz novidades em teste e pode apresentar falhas.',
-      dl_release_btn: 'Release mais recente',
+      dl_release_btn: 'Todas as releases',
       dl_linux_desc: 'Interface nativa Zorin OS / GNOME com atalhos de teclado e alto desempenho.',
-      dl_win_desc: 'Escolha entre instalador (.exe) ou portátil (.zip) com visual inspirado no Layout Zorin OS (GTK 4) ou Layout Material You (Flutter).',
+      dl_win_desc: 'Instalador (.exe) ou versão portátil (.zip), sem senha de administrador.',
       dl_android_desc: 'Aplicativo nativo em Jetpack Compose com tema Glassmorphism padrão, gráficos Canvas e APK assinado.',
       dl_apple_desc: 'Pacotes gratuitos compilados para iPhone/iPad (sideload) e Mac.',
       dl_macos_btn: 'Baixar macOS (.dmg)',
@@ -232,9 +232,9 @@
       f4_desc: '1h, 24h, Week, Month, Year, and Decade timeframes with min/max/variation % stats and hover tooltips. Local JSON cache works offline.',
       dl_title: 'Downloads & Releases',
       dl_sub: 'Choose the stable version for everyday use. The experimental version includes new features under testing and may have bugs.',
-      dl_release_btn: 'Latest Release',
+      dl_release_btn: 'All releases',
       dl_linux_desc: 'Native Zorin OS / GNOME GTK 4 + Libadwaita app with keyboard shortcuts.',
-      dl_win_desc: 'Choose between the installer (.exe) or portable package (.zip) styled with Zorin OS Layout (GTK 4) or Material You Layout (Flutter).',
+      dl_win_desc: 'Installer (.exe) or portable package (.zip), with no administrator password.',
       dl_android_desc: 'Native Jetpack Compose app featuring a default Glassmorphism theme, Canvas charts, and signed APK.',
       dl_apple_desc: 'Free packages built for iPhone/iPad (sideload) and Mac.',
       dl_macos_btn: 'Download macOS (.dmg)',
@@ -369,9 +369,9 @@
       f4_desc: 'Períodos de 1h, 24h, Semana, Mes, Año y Década con mínima, máxima, variación % y tooltip interactivo. La caché JSON funciona sin conexión.',
       dl_title: 'Descargas y Releases',
       dl_sub: 'Elige la versión estable para el uso diario. La experimental incluye novedades en pruebas y puede tener errores.',
-      dl_release_btn: 'Última Release',
+      dl_release_btn: 'Todas las versiones',
       dl_linux_desc: 'Interfaz nativa Zorin OS / GNOME GTK 4 + Libadwaita con atajos de teclado.',
-      dl_win_desc: 'Elige entre instalador (.exe) o portátil (.zip) con Layout Zorin OS (GTK 4) o Layout Material You (Flutter).',
+      dl_win_desc: 'Instalador (.exe) o versión portátil (.zip), sin contraseña de administrador.',
       dl_android_desc: 'App nativa en Jetpack Compose con tema predeterminado Glassmorphism, gráficos Canvas y APK firmado.',
       dl_apple_desc: 'Paquetes gratuitos compilados para iPhone/iPad (sideload) y Mac.',
       dl_macos_btn: 'Descargar macOS (.dmg)',
@@ -506,9 +506,9 @@
       f4_desc: 'Zeiträume 1h, 24h, Woche, Monat, Jahr und Jahrzehnt mit Min/Max/Änderung % und Tooltip. Lokaler JSON-Cache funktioniert auch offline.',
       dl_title: 'Downloads & Releases',
       dl_sub: 'Die stabile Version ist für den Alltag empfohlen. Die experimentelle Version enthält neue Funktionen im Test und kann Fehler aufweisen.',
-      dl_release_btn: 'Neuestes Release',
+      dl_release_btn: 'Alle Releases',
       dl_linux_desc: 'Natives Zorin OS / GNOME GTK 4 + Libadwaita Design mit Tastenkürzeln.',
-      dl_win_desc: 'Wählen Sie Installer (.exe) oder portables Paket (.zip) mit Zorin OS Layout (GTK 4) oder Material You Layout (Flutter).',
+      dl_win_desc: 'Installer (.exe) oder portable Version (.zip), ohne Administratorpasswort.',
       dl_android_desc: 'Native Jetpack Compose App mit Standard-Glassmorphism-Design, Canvas-Diagrammen und signierter APK.',
       dl_apple_desc: 'Kostenlose Pakete für iPhone/iPad (Sideload) und Apple Silicon / Intel Mac.',
       dl_macos_btn: 'macOS laden (.dmg)',
@@ -643,9 +643,9 @@
       f4_desc: 'Périodes 1h, 24h, Semaine, Mois, Année et Décennie avec min/max/variation % et infobulles. Cache JSON local utilisable hors ligne.',
       dl_title: 'Téléchargements & Releases',
       dl_sub: 'Choisissez la version stable pour un usage quotidien. La version expérimentale propose des nouveautés en cours de test et peut contenir des erreurs.',
-      dl_release_btn: 'Dernière Release',
+      dl_release_btn: 'Toutes les releases',
       dl_linux_desc: 'Interface native Zorin OS / GNOME GTK 4 + Libadwaita avec raccourcis clavier.',
-      dl_win_desc: 'Choisissez l’installateur (.exe) ou la version portable (.zip) en Layout Zorin OS (GTK 4) ou Layout Material You (Flutter).',
+      dl_win_desc: 'Installateur (.exe) ou version portable (.zip), sans mot de passe administrateur.',
       dl_android_desc: 'App native Jetpack Compose avec thème par défaut Glassmorphism, graphiques Canvas et APK signé.',
       dl_apple_desc: 'Paquets gratuits compilés pour iPhone/iPad (sideload) et Apple Silicon / Intel Mac.',
       dl_macos_btn: 'Télécharger macOS (.dmg)',
@@ -780,9 +780,9 @@
       f4_desc: '1時間・24時間・週間・月間・年間・10年グラフ（最小/最大/変動率・ツールチップ付き）。オフライン時もローカルキャッシュで動作。',
       dl_title: 'ダウンロード＆リリース',
       dl_sub: '普段使いには安定版がおすすめです。実験版ではテスト中の新機能を試せますが、不具合が生じることがあります。',
-      dl_release_btn: '最新リリース',
+      dl_release_btn: 'すべてのリリース',
       dl_linux_desc: 'Zorin OS / GNOME ネイティブの GTK 4 + Libadwaita UI とショートカット対応。',
-      dl_win_desc: 'Zorin OS 風レイアウト（GTK 4）または Material You 風レイアウト（Flutter）のインストーラ（.exe）/ ポータブル版（.zip）。',
+      dl_win_desc: 'インストーラー（.exe）またはポータブル版（.zip）。管理者パスワードは不要です。',
       dl_android_desc: '標準 Glassmorphism テーマ、Canvas グラフ搭載の Kotlin + Jetpack Compose ネイティブ版（署名済み APK）。',
       dl_apple_desc: 'iPhone/iPad（Sideload）および Apple Silicon / Intel Mac 向けの無料パッケージ。',
       dl_macos_btn: 'macOS をダウンロード (.dmg)',
@@ -1153,7 +1153,10 @@
         const card = link.closest('[data-os]').dataset.os;
         const platform = card === 'apple' ? (name.endsWith('.ipa') ? 'ios' : 'macos') : card;
         let matched = false;
+        // Packages older than the stable release of the platform are only on GitHub.
+        const newestStable = releases.findIndex((r) => r.channel === 'stable' && r.platform === platform);
         for (const [order, release] of releases.entries()) {
+          if (newestStable !== -1 && order > newestStable) break;
           if (release.channel !== channel || (release.platform && release.platform !== platform)) continue;
           const { entry } = release;
           const asset = (Array.isArray(entry.assets) ? entry.assets : []).find((asset) =>
@@ -1188,14 +1191,9 @@
         const badge = document.querySelector('[data-ver-tag="' + key + '"]');
         if (badge) badge.textContent = [...versions].join(' · ');
       }
-      const topStable = releases.find((r) => r.channel === 'stable' && !r.platform);
-      if (topStable) {
-        const navVer = document.getElementById('nav-version');
-        if (navVer) navVer.textContent = topStable.version + ' Stable';
-        const tagLink = document.getElementById('release-tag-link');
-        const url = 'https://github.com/' + REPO + '/releases/tag/' + topStable.entry.tag_name;
-        if (tagLink) tagLink.href = url;
-      }
+      const topStable = releases.find((r) => r.channel === 'stable');
+      const navVer = document.getElementById('nav-version');
+      if (topStable && navVer) navVer.textContent = topStable.version.split('-')[0] + ' Stable';
       updateDetectedOsHint();
     } catch (_) {
       // Keep static fallback URLs to /releases/download/
