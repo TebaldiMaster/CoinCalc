@@ -95,9 +95,9 @@
       f4_desc: 'Períodos de 1h, 24h, Semana, Mês, Ano e Década com mínima, máxima, variação % e tooltip interativo. Cache local funciona mesmo sem internet.',
       dl_title: 'Downloads & Releases',
       dl_sub: 'Para o dia a dia, escolha a versão estável. A experimental traz novidades em teste e pode apresentar falhas.',
-      dl_release_btn: 'Release mais recente',
+      dl_release_btn: 'Todas as releases',
       dl_linux_desc: 'Interface nativa Zorin OS / GNOME com atalhos de teclado e alto desempenho.',
-      dl_win_desc: 'Escolha entre instalador (.exe) ou portátil (.zip) com visual inspirado no Layout Zorin OS (GTK 4) ou Layout Material You (Flutter).',
+      dl_win_desc: 'Instalador (.exe) ou versão portátil (.zip), sem senha de administrador.',
       dl_android_desc: 'Aplicativo nativo em Jetpack Compose com tema Glassmorphism padrão, gráficos Canvas e APK assinado.',
       dl_apple_desc: 'Pacotes gratuitos compilados para iPhone/iPad (sideload) e Mac.',
       dl_macos_btn: 'Baixar macOS (.dmg)',
@@ -123,9 +123,9 @@
       compat_android_4: 'Zero telemetria e sem exigência de Google Play Services',
       compat_android_5: 'Espaço requerido: ~10 MB de armazenamento livre',
       compat_apple_short: 'iPhone/iPad (Sideload) · Mac arm64/x64',
-      compat_apple_1: 'iOS (iPhone/iPad): Arquitetura 64 bits (iOS 12+) · Requer AltStore, SideStore ou Sideloadly',
+      compat_apple_1: 'iOS (iPhone/iPad): iOS 15 ou mais novo, 64 bits · Instalação pelo Sideloadly, AltStore Classic ou SideStore',
       compat_apple_2: 'Criptografia iOS: Nenhuma proprietária (ITSAppUsesNonExemptEncryption = false)',
-      compat_apple_3: 'macOS: Apple Silicon (M1–M4) e Intel Mac via .dmg (assinado ad-hoc)',
+      compat_apple_3: 'macOS: macOS 12 ou mais novo, Apple Silicon ou Intel, via .dmg (sem certificado pago da Apple)',
       compat_apple_4: 'Dependências externas: Nenhuma (motor Flutter e bibliotecas incluídos no pacote)',
       compat_apple_5: 'Espaço requerido: ~20 MB (iOS) / ~45 MB (macOS) livres',
       install_toggle_title: 'Instruções completas de instalação (Linux, Windows, Android, iOS e macOS)',
@@ -136,13 +136,21 @@
       inst_win_smartscreen: '2. Caso o Windows Defender SmartScreen exiba uma trava de segurança ("O Windows protegeu o computador"), clique em "Mais informações" → "Executar assim mesmo". Na versão portátil (.zip), basta extrair e abrir CoinCalc.exe.',
       inst_android_p: '1. Baixe CoinCalc-android-kotlin.apk no celular e toque no arquivo para abrir.',
       inst_android_perm: '2. Se o Android exibir o bloqueio de segurança na 1ª vez, toque em Configurações → Permitir fontes desconhecidas para o navegador/gerenciador e confirme em Instalar. Nas próximas versões, o próprio CoinCalc guia a atualização.',
-      inst_ios_p: '1. Baixe o pacote CoinCalc-iOS-unsigned.ipa e abra com AltStore, SideStore ou Sideloadly (usando seu Apple ID gratuito).',
-      inst_ios_trust: '2. Se o iOS exibir aviso de desenvolvedor não confiável ao abrir, acesse Ajustes → Geral → VPN e Gerenciamento de Dispositivos → Confiar. Contas gratuitas exigem renovação a cada 7 dias.',
-      inst_macos_p: '1. Baixe e abra CoinCalc-macOS.dmg, depois arraste o CoinCalc para a pasta Aplicativos.',
-      inst_macos_gate: '2. Se o Gatekeeper bloquear a 1ª abertura, clique com o Botão Direito → Abrir (ou execute no Terminal):',
+      inst_ios_p: '1. Você precisa de um computador, um cabo, uma conta Apple (a gratuita serve) e iOS 15 ou mais novo. Baixe CoinCalc-iOS-unsigned.ipa no computador.',
+      inst_ios_load: '2. Instale o Sideloadly no Windows ou no Mac. No Windows, instale também o iTunes e o iCloud do site da Apple, não os da Microsoft Store. Conecte o iPhone ou iPad, arraste CoinCalc-iOS-unsigned.ipa para o Sideloadly, informe sua conta Apple e inicie.',
+      inst_ios_dev: '3. No iOS 16 ou mais novo, vá em Ajustes → Privacidade e Segurança → Modo de Desenvolvedor, no fim da lista, ative e reinicie o aparelho.',
+      inst_ios_trust: '4. Vá em Ajustes → Geral → VPN e Gerenciamento de Dispositivos, toque na sua conta Apple e em Confiar. Depois, abra o CoinCalc.',
+      inst_ios_renew: '5. Com a conta gratuita, o app para de abrir após 7 dias, e o limite é de 3 apps instalados assim. Para renovar, repita o passo 2 com a mesma conta, sem apagar o app. O AltStore Classic e o SideStore são alternativas que renovam os apps em segundo plano.',
+      inst_macos_p: '1. Requer macOS 12 ou mais novo. Baixe e abra CoinCalc-macOS.dmg, depois arraste o CoinCalc para a pasta Aplicativos.',
+      inst_macos_warn: '2. Abra o CoinCalc. O macOS mostra um aviso, porque o app não tem o certificado pago da Apple. Feche o aviso sem mover o app para o Lixo.',
+      inst_macos_gate: '3. Vá em Ajustes do Sistema → Privacidade e Segurança, role até Segurança e clique em Abrir Mesmo Assim. O botão fica disponível por cerca de uma hora. Confirme com a sua senha. Isso só é preciso na primeira abertura de cada versão.',
+      inst_macos_term: '4. Se o macOS disser que o app está danificado ou o botão não aparecer, baixe o arquivo de novo por esta página. Se continuar, execute no Terminal:',
+      inst_apple_help: 'Ajuda oficial:',
       shots_title: 'Demonstrações',
-      shots_sub: 'Escolha a plataforma e toque em uma imagem para ampliar. Capturas reais do CoinCalc v0.5.2.',
+      shots_sub: 'Escolha a plataforma e toque em uma imagem para ampliar. Capturas reais do CoinCalc v0.5.3.',
       shot_hero: 'CoinCalc no Linux com dólar, real e gráfico anual',
+      shot_exchange: 'Converta moedas no modo Câmbio',
+      shot_pay: 'Veja o custo no cartão no modo Pagar',
       shot_quotes: 'Escolha a fonte da cotação',
       shot_history: 'Troque a fonte do gráfico',
       shot_three: 'Compare três moedas',
@@ -179,7 +187,7 @@
       fb_fail_cancel: 'Cancelar',
       detected_prefix: 'Sistema detectado:',
       footer_license: 'Licença MIT · Desenvolvido por',
-      footer_assist: 'com auxílio de Antigravity (Gemini 4 Hydrogen)',
+      footer_assist: 'Auxiliado por:',
       nav_theme_title: 'Alternar tema',
       dl_linux_tar_btn: '.tar.gz (Portátil)',
       dl_win_gtk_exe: 'Instalador (.exe) · Layout Zorin OS (GTK 4)',
@@ -224,9 +232,9 @@
       f4_desc: '1h, 24h, Week, Month, Year, and Decade timeframes with min/max/variation % stats and hover tooltips. Local JSON cache works offline.',
       dl_title: 'Downloads & Releases',
       dl_sub: 'Choose the stable version for everyday use. The experimental version includes new features under testing and may have bugs.',
-      dl_release_btn: 'Latest Release',
+      dl_release_btn: 'All releases',
       dl_linux_desc: 'Native Zorin OS / GNOME GTK 4 + Libadwaita app with keyboard shortcuts.',
-      dl_win_desc: 'Choose between the installer (.exe) or portable package (.zip) styled with Zorin OS Layout (GTK 4) or Material You Layout (Flutter).',
+      dl_win_desc: 'Installer (.exe) or portable package (.zip), with no administrator password.',
       dl_android_desc: 'Native Jetpack Compose app featuring a default Glassmorphism theme, Canvas charts, and signed APK.',
       dl_apple_desc: 'Free packages built for iPhone/iPad (sideload) and Mac.',
       dl_macos_btn: 'Download macOS (.dmg)',
@@ -252,9 +260,9 @@
       compat_android_4: 'Zero telemetry and no Google Play Services required',
       compat_android_5: 'Storage space: ~10 MB free space',
       compat_apple_short: 'iPhone/iPad (Sideload) · Mac arm64/x64',
-      compat_apple_1: 'iOS (iPhone/iPad): 64-bit iOS 12+ · Requires AltStore, SideStore, or Sideloadly',
+      compat_apple_1: 'iOS (iPhone/iPad): iOS 15 or later, 64-bit · Installed with Sideloadly, AltStore Classic, or SideStore',
       compat_apple_2: 'iOS Cryptography: Non-exempt encryption disabled (ITSAppUsesNonExemptEncryption = false)',
-      compat_apple_3: 'macOS: Apple Silicon (M1–M4) & Intel Mac via ad-hoc signed .dmg',
+      compat_apple_3: 'macOS: macOS 12 or later, Apple Silicon or Intel, via .dmg (no paid Apple certificate)',
       compat_apple_4: 'External dependencies: None (Flutter engine and libraries bundled inside)',
       compat_apple_5: 'Storage space: ~20 MB (iOS) / ~45 MB (macOS) free space',
       install_toggle_title: 'Complete installation instructions (Linux, Windows, Android, iOS & macOS)',
@@ -265,13 +273,21 @@
       inst_win_smartscreen: '2. If Windows Defender SmartScreen displays a security warning ("Windows protected your PC"), click "More info" → "Run anyway". For the portable .zip, extract and launch CoinCalc.exe.',
       inst_android_p: '1. Download CoinCalc-android-kotlin.apk on your phone and tap the file to open.',
       inst_android_perm: '2. On first install, if Android shows a security block, tap Settings → Allow from this source (for your browser/file manager) and confirm Install. Future updates can be guided inside CoinCalc.',
-      inst_ios_p: '1. Download CoinCalc-iOS-unsigned.ipa and open it with AltStore, SideStore, or Sideloadly using your free Apple ID.',
-      inst_ios_trust: '2. If iOS shows an Untrusted Developer prompt, open Settings → General → VPN & Device Management → Trust. Free Apple accounts require re-signing every 7 days.',
-      inst_macos_p: '1. Download and open CoinCalc-macOS.dmg, then drag CoinCalc into Applications.',
-      inst_macos_gate: '2. If Gatekeeper blocks first launch, Right-click → Open (or run in Terminal):',
+      inst_ios_p: '1. You need a computer, a cable, an Apple Account (a free one works), and iOS 15 or later. Download CoinCalc-iOS-unsigned.ipa on the computer.',
+      inst_ios_load: '2. Install Sideloadly on Windows or Mac. On Windows, also install iTunes and iCloud from Apple’s website, not from the Microsoft Store. Connect the iPhone or iPad, drag CoinCalc-iOS-unsigned.ipa into Sideloadly, enter your Apple Account, and start.',
+      inst_ios_dev: '3. On iOS 16 or later, go to Settings → Privacy & Security → Developer Mode, at the bottom of the list, turn it on, and restart the device.',
+      inst_ios_trust: '4. Go to Settings → General → VPN & Device Management, tap your Apple Account, then Trust. Now open CoinCalc.',
+      inst_ios_renew: '5. With a free account, the app stops opening after 7 days, and you can have up to 3 apps installed this way. To renew, repeat step 2 with the same account, without deleting the app. AltStore Classic and SideStore are alternatives that renew apps in the background.',
+      inst_macos_p: '1. Requires macOS 12 or later. Download and open CoinCalc-macOS.dmg, then drag CoinCalc into Applications.',
+      inst_macos_warn: '2. Open CoinCalc. macOS shows a warning because the app does not have the paid Apple certificate. Close the warning without moving the app to the Trash.',
+      inst_macos_gate: '3. Go to System Settings → Privacy & Security, scroll to Security, and click Open Anyway. The button is available for about an hour. Confirm with your password. This is only needed the first time you open each version.',
+      inst_macos_term: '4. If macOS says the app is damaged or the button does not appear, download the file again from this page. If it still happens, run in Terminal:',
+      inst_apple_help: 'Official help:',
       shots_title: 'Demos',
-      shots_sub: 'Choose a platform and select an image to enlarge it. Actual screenshots from CoinCalc v0.5.2.',
+      shots_sub: 'Choose a platform and select an image to enlarge it. Actual screenshots from CoinCalc v0.5.3.',
       shot_hero: 'CoinCalc on Linux with USD, BRL and a one-year chart',
+      shot_exchange: 'Convert currencies in Exchange mode',
+      shot_pay: 'See the cost on your card in Pay mode',
       shot_quotes: 'Choose an exchange rate provider',
       shot_history: 'Switch chart data providers',
       shot_three: 'Compare three currencies',
@@ -308,7 +324,7 @@
       fb_fail_cancel: 'Cancel',
       detected_prefix: 'Detected OS:',
       footer_license: 'MIT License · Developed by',
-      footer_assist: 'with Antigravity (Gemini 4 Hydrogen)',
+      footer_assist: 'Assisted by:',
       nav_theme_title: 'Toggle theme',
       dl_linux_tar_btn: '.tar.gz (Portable)',
       dl_win_gtk_exe: 'Installer (.exe) · Zorin OS Layout (GTK 4)',
@@ -353,9 +369,9 @@
       f4_desc: 'Períodos de 1h, 24h, Semana, Mes, Año y Década con mínima, máxima, variación % y tooltip interactivo. La caché JSON funciona sin conexión.',
       dl_title: 'Descargas y Releases',
       dl_sub: 'Elige la versión estable para el uso diario. La experimental incluye novedades en pruebas y puede tener errores.',
-      dl_release_btn: 'Última Release',
+      dl_release_btn: 'Todas las versiones',
       dl_linux_desc: 'Interfaz nativa Zorin OS / GNOME GTK 4 + Libadwaita con atajos de teclado.',
-      dl_win_desc: 'Elige entre instalador (.exe) o portátil (.zip) con Layout Zorin OS (GTK 4) o Layout Material You (Flutter).',
+      dl_win_desc: 'Instalador (.exe) o versión portátil (.zip), sin contraseña de administrador.',
       dl_android_desc: 'App nativa en Jetpack Compose con tema predeterminado Glassmorphism, gráficos Canvas y APK firmado.',
       dl_apple_desc: 'Paquetes gratuitos compilados para iPhone/iPad (sideload) y Mac.',
       dl_macos_btn: 'Descargar macOS (.dmg)',
@@ -381,9 +397,9 @@
       compat_android_4: 'Cero telemetría y sin necesidad de Google Play Services',
       compat_android_5: 'Espacio requerido: ~10 MB de almacenamiento libre',
       compat_apple_short: 'iPhone/iPad (Sideload) · Mac arm64/x64',
-      compat_apple_1: 'iOS (iPhone/iPad): Arquitectura 64 bits (iOS 12+) · Requiere AltStore, SideStore o Sideloadly',
+      compat_apple_1: 'iOS (iPhone/iPad): iOS 15 o posterior, 64 bits · Instalación con Sideloadly, AltStore Classic o SideStore',
       compat_apple_2: 'Cifrado iOS: Sin cifrado propietario (ITSAppUsesNonExemptEncryption = false)',
-      compat_apple_3: 'macOS: Apple Silicon (M1–M4) e Intel Mac mediante .dmg firmado ad-hoc',
+      compat_apple_3: 'macOS: macOS 12 o posterior, Apple Silicon o Intel, mediante .dmg (sin certificado de pago de Apple)',
       compat_apple_4: 'Dependencias externas: Ninguna (motor Flutter y bibliotecas incluidos)',
       compat_apple_5: 'Espacio requerido: ~20 MB (iOS) / ~45 MB (macOS) libres',
       install_toggle_title: 'Instrucciones completas de instalación (Linux, Windows, Android, iOS y macOS)',
@@ -394,13 +410,21 @@
       inst_win_smartscreen: '2. Si Windows Defender SmartScreen muestra una alerta ("Windows protegió su PC"), haz clic en "Más información" → "Ejecutar de todas formas". Para el .zip portátil, extrae y abre CoinCalc.exe.',
       inst_android_p: '1. Descarga CoinCalc-android-kotlin.apk en tu teléfono y toca el archivo para abrirlo.',
       inst_android_perm: '2. La primera vez, si Android bloquea la instalación, toca Ajustes → Permitir desde esta fuente y confirma Instalar. Las próximas versiones se guiarán desde CoinCalc.',
-      inst_ios_p: '1. Descarga CoinCalc-iOS-unsigned.ipa y ábrelo con AltStore, SideStore o Sideloadly usando tu Apple ID gratuito.',
-      inst_ios_trust: '2. Si iOS muestra "Desarrollador no confiable", ve a Ajustes → General → VPN y gestión de dispositivos → Confiar. Las cuentas gratuitas requieren renovar cada 7 días.',
-      inst_macos_p: '1. Descarga y abre CoinCalc-macOS.dmg, y arrastra CoinCalc a la carpeta Aplicaciones.',
-      inst_macos_gate: '2. Si Gatekeeper bloquea la apertura inicial, haz Clic derecho → Abrir (o ejecuta en Terminal):',
+      inst_ios_p: '1. Necesitas un ordenador, un cable, una cuenta de Apple (la gratuita sirve) y iOS 15 o posterior. Descarga CoinCalc-iOS-unsigned.ipa en el ordenador.',
+      inst_ios_load: '2. Instala Sideloadly en Windows o Mac. En Windows, instala también iTunes e iCloud desde el sitio de Apple, no desde Microsoft Store. Conecta el iPhone o iPad, arrastra CoinCalc-iOS-unsigned.ipa a Sideloadly, introduce tu cuenta de Apple e inicia.',
+      inst_ios_dev: '3. En iOS 16 o posterior, ve a Ajustes → Privacidad y seguridad → Modo de desarrollador, al final de la lista, actívalo y reinicia el dispositivo.',
+      inst_ios_trust: '4. Ve a Ajustes → General → VPN y gestión de dispositivos, toca tu cuenta de Apple y luego Confiar. Después, abre CoinCalc.',
+      inst_ios_renew: '5. Con una cuenta gratuita, la app deja de abrirse a los 7 días y el límite es de 3 apps instaladas así. Para renovarla, repite el paso 2 con la misma cuenta, sin borrar la app. AltStore Classic y SideStore son alternativas que renuevan las apps en segundo plano.',
+      inst_macos_p: '1. Requiere macOS 12 o posterior. Descarga y abre CoinCalc-macOS.dmg, y arrastra CoinCalc a la carpeta Aplicaciones.',
+      inst_macos_warn: '2. Abre CoinCalc. macOS muestra un aviso porque la app no tiene el certificado de pago de Apple. Cierra el aviso sin mover la app a la papelera.',
+      inst_macos_gate: '3. Ve a Ajustes del Sistema → Privacidad y seguridad, baja hasta Seguridad y haz clic en Abrir igualmente. El botón está disponible durante aproximadamente una hora. Confirma con tu contraseña. Solo hace falta la primera vez que abres cada versión.',
+      inst_macos_term: '4. Si macOS dice que la app está dañada o el botón no aparece, vuelve a descargar el archivo desde esta página. Si continúa, ejecuta en Terminal:',
+      inst_apple_help: 'Ayuda oficial:',
       shots_title: 'Demostraciones',
-      shots_sub: 'Elige una plataforma y toca una imagen para ampliarla. Capturas reales de CoinCalc v0.5.2.',
+      shots_sub: 'Elige una plataforma y toca una imagen para ampliarla. Capturas reales de CoinCalc v0.5.3.',
       shot_hero: 'CoinCalc en Linux con dólares, reales y un gráfico anual',
+      shot_exchange: 'Convierte monedas en el modo Cambio',
+      shot_pay: 'Consulta el coste con tarjeta en el modo Pagar',
       shot_quotes: 'Elige la fuente del tipo de cambio',
       shot_history: 'Cambia la fuente del gráfico',
       shot_three: 'Compara tres monedas',
@@ -437,7 +461,7 @@
       fb_fail_cancel: 'Cancelar',
       detected_prefix: 'Sistema detectado:',
       footer_license: 'Licencia MIT · Desarrollado por',
-      footer_assist: 'con ayuda de Antigravity (Gemini 4 Hydrogen)',
+      footer_assist: 'Con la ayuda de:',
       nav_theme_title: 'Cambiar tema',
       dl_linux_tar_btn: '.tar.gz (Portátil)',
       dl_win_gtk_exe: 'Instalador (.exe) · Layout Zorin OS (GTK 4)',
@@ -482,9 +506,9 @@
       f4_desc: 'Zeiträume 1h, 24h, Woche, Monat, Jahr und Jahrzehnt mit Min/Max/Änderung % und Tooltip. Lokaler JSON-Cache funktioniert auch offline.',
       dl_title: 'Downloads & Releases',
       dl_sub: 'Die stabile Version ist für den Alltag empfohlen. Die experimentelle Version enthält neue Funktionen im Test und kann Fehler aufweisen.',
-      dl_release_btn: 'Neuestes Release',
+      dl_release_btn: 'Alle Releases',
       dl_linux_desc: 'Natives Zorin OS / GNOME GTK 4 + Libadwaita Design mit Tastenkürzeln.',
-      dl_win_desc: 'Wählen Sie Installer (.exe) oder portables Paket (.zip) mit Zorin OS Layout (GTK 4) oder Material You Layout (Flutter).',
+      dl_win_desc: 'Installer (.exe) oder portable Version (.zip), ohne Administratorpasswort.',
       dl_android_desc: 'Native Jetpack Compose App mit Standard-Glassmorphism-Design, Canvas-Diagrammen und signierter APK.',
       dl_apple_desc: 'Kostenlose Pakete für iPhone/iPad (Sideload) und Apple Silicon / Intel Mac.',
       dl_macos_btn: 'macOS laden (.dmg)',
@@ -510,9 +534,9 @@
       compat_android_4: 'Keine Telemetrie und keine Google Play Services erforderlich',
       compat_android_5: 'Speicherbedarf: ~10 MB freier Speicherplatz',
       compat_apple_short: 'iPhone/iPad (Sideload) · Mac arm64/x64',
-      compat_apple_1: 'iOS (iPhone/iPad): 64-Bit iOS 12+ · Benötigt AltStore, SideStore oder Sideloadly',
+      compat_apple_1: 'iOS (iPhone/iPad): iOS 15 oder neuer, 64-Bit · Installation mit Sideloadly, AltStore Classic oder SideStore',
       compat_apple_2: 'iOS-Verschlüsselung: Keine proprietäre Verschlüsselung (ITSAppUsesNonExemptEncryption = false)',
-      compat_apple_3: 'macOS: Apple Silicon (M1–M4) & Intel Mac per Ad-hoc-signiertem .dmg',
+      compat_apple_3: 'macOS: macOS 12 oder neuer, Apple Silicon oder Intel, per .dmg (ohne kostenpflichtiges Apple-Zertifikat)',
       compat_apple_4: 'Externe Abhängigkeiten: Keine (Flutter-Engine bereits enthalten)',
       compat_apple_5: 'Speicherbedarf: ~20 MB (iOS) / ~45 MB (macOS) frei',
       install_toggle_title: 'Vollständige Installationsanleitung (Linux, Windows, Android, iOS & macOS)',
@@ -523,13 +547,21 @@
       inst_win_smartscreen: '2. Falls Windows Defender SmartScreen warnt („Der Computer wurde durch Windows geschützt“), klicken Sie auf „Weitere Informationen“ → „Trotzdem ausführen“. Für .zip einfach entpacken und CoinCalc.exe öffnen.',
       inst_android_p: '1. Laden Sie CoinCalc-android-kotlin.apk auf das Smartphone und tippen Sie auf die Datei.',
       inst_android_perm: '2. Erlauben Sie beim ersten Mal unter Einstellungen → Aus dieser Quelle zulassen die Installation und tippen Sie auf Installieren. Künftige Updates führt CoinCalc direkt durch.',
-      inst_ios_p: '1. Laden Sie CoinCalc-iOS-unsigned.ipa herunter und öffnen Sie es über AltStore, SideStore oder Sideloadly mit Ihrer Apple-ID.',
-      inst_ios_trust: '2. Bei „Nicht vertrauenswürdiger Entwickler“ öffnen Sie Einstellungen → Allgemein → VPN & Geräteverwaltung → Vertrauen. Kostenlose Konten erfordern eine Erneuerung alle 7 Tage.',
-      inst_macos_p: '1. Laden und öffnen Sie CoinCalc-macOS.dmg und ziehen Sie CoinCalc in „Programme“.',
-      inst_macos_gate: '2. Falls Gatekeeper beim ersten Start blockiert: Rechtsklick → Öffnen (oder im Terminal ausführen):',
+      inst_ios_p: '1. Sie benötigen einen Computer, ein Kabel, einen Apple Account (ein kostenloser genügt) und iOS 15 oder neuer. Laden Sie CoinCalc-iOS-unsigned.ipa auf den Computer.',
+      inst_ios_load: '2. Installieren Sie Sideloadly unter Windows oder auf dem Mac. Unter Windows installieren Sie auch iTunes und iCloud von der Apple-Website, nicht aus dem Microsoft Store. Schließen Sie das iPhone oder iPad an, ziehen Sie CoinCalc-iOS-unsigned.ipa in Sideloadly, geben Sie Ihren Apple Account ein und starten Sie.',
+      inst_ios_dev: '3. Unter iOS 16 oder neuer öffnen Sie Einstellungen → Datenschutz & Sicherheit → Entwicklermodus am Ende der Liste, aktivieren ihn und starten das Gerät neu.',
+      inst_ios_trust: '4. Öffnen Sie Einstellungen → Allgemein → VPN und Geräteverwaltung, tippen Sie auf Ihren Apple Account und dann auf Vertrauen. Öffnen Sie danach CoinCalc.',
+      inst_ios_renew: '5. Mit einem kostenlosen Account lässt sich die App nach 7 Tagen nicht mehr öffnen, und höchstens 3 Apps können so installiert sein. Zum Erneuern wiederholen Sie Schritt 2 mit demselben Account, ohne die App zu löschen. AltStore Classic und SideStore sind Alternativen, die Apps im Hintergrund erneuern.',
+      inst_macos_p: '1. Erfordert macOS 12 oder neuer. Laden und öffnen Sie CoinCalc-macOS.dmg und ziehen Sie CoinCalc in „Programme“.',
+      inst_macos_warn: '2. Öffnen Sie CoinCalc. macOS zeigt eine Warnung, weil die App kein kostenpflichtiges Apple-Zertifikat hat. Schließen Sie die Warnung, ohne die App in den Papierkorb zu legen.',
+      inst_macos_gate: '3. Öffnen Sie Systemeinstellungen → Datenschutz & Sicherheit, scrollen Sie zu „Sicherheit“ und klicken Sie auf „Dennoch öffnen“. Die Taste ist etwa eine Stunde lang verfügbar. Bestätigen Sie mit Ihrem Passwort. Das ist nur beim ersten Öffnen jeder Version nötig.',
+      inst_macos_term: '4. Meldet macOS, dass die App beschädigt ist, oder erscheint die Taste nicht, laden Sie die Datei erneut von dieser Seite. Hilft das nicht, führen Sie im Terminal aus:',
+      inst_apple_help: 'Offizielle Hilfe:',
       shots_title: 'Demos',
-      shots_sub: 'Plattform auswählen und zum Vergrößern auf ein Bild klicken. Originalaufnahmen von CoinCalc v0.5.2.',
+      shots_sub: 'Plattform auswählen und zum Vergrößern auf ein Bild klicken. Originalaufnahmen von CoinCalc v0.5.3.',
       shot_hero: 'CoinCalc unter Linux mit US-Dollar, Real und Jahreschart',
+      shot_exchange: 'Währungen im Modus „Wechseln“ umrechnen',
+      shot_pay: 'Kartenkosten im Modus „Zahlen“ ansehen',
       shot_quotes: 'Kursquelle auswählen',
       shot_history: 'Datenquelle des Diagramms wechseln',
       shot_three: 'Drei Währungen vergleichen',
@@ -566,7 +598,7 @@
       fb_fail_cancel: 'Abbrechen',
       detected_prefix: 'Erkanntes System:',
       footer_license: 'MIT-Lizenz · Entwickelt von',
-      footer_assist: 'mit Antigravity (Gemini 4 Hydrogen)',
+      footer_assist: 'Unterstützt von:',
       nav_theme_title: 'Design wechseln',
       dl_linux_tar_btn: '.tar.gz (Portabel)',
       dl_win_gtk_exe: 'Installer (.exe) · Zorin OS Layout (GTK 4)',
@@ -611,9 +643,9 @@
       f4_desc: 'Périodes 1h, 24h, Semaine, Mois, Année et Décennie avec min/max/variation % et infobulles. Cache JSON local utilisable hors ligne.',
       dl_title: 'Téléchargements & Releases',
       dl_sub: 'Choisissez la version stable pour un usage quotidien. La version expérimentale propose des nouveautés en cours de test et peut contenir des erreurs.',
-      dl_release_btn: 'Dernière Release',
+      dl_release_btn: 'Toutes les releases',
       dl_linux_desc: 'Interface native Zorin OS / GNOME GTK 4 + Libadwaita avec raccourcis clavier.',
-      dl_win_desc: 'Choisissez l’installateur (.exe) ou la version portable (.zip) en Layout Zorin OS (GTK 4) ou Layout Material You (Flutter).',
+      dl_win_desc: 'Installateur (.exe) ou version portable (.zip), sans mot de passe administrateur.',
       dl_android_desc: 'App native Jetpack Compose avec thème par défaut Glassmorphism, graphiques Canvas et APK signé.',
       dl_apple_desc: 'Paquets gratuits compilés pour iPhone/iPad (sideload) et Apple Silicon / Intel Mac.',
       dl_macos_btn: 'Télécharger macOS (.dmg)',
@@ -639,9 +671,9 @@
       compat_android_4: 'Zéro télémétrie et sans Google Play Services requis',
       compat_android_5: 'Espace requis : ~10 Mo d’espace libre',
       compat_apple_short: 'iPhone/iPad (Sideload) · Mac arm64/x64',
-      compat_apple_1: 'iOS (iPhone/iPad) : 64 bits iOS 12+ · Requiert AltStore, SideStore ou Sideloadly',
+      compat_apple_1: 'iOS (iPhone/iPad) : iOS 15 ou version ultérieure, 64 bits · Installation avec Sideloadly, AltStore Classic ou SideStore',
       compat_apple_2: 'Chiffrement iOS : Aucun chiffrement propriétaire (ITSAppUsesNonExemptEncryption = false)',
-      compat_apple_3: 'macOS : Apple Silicon (M1–M4) & Intel Mac via .dmg signé ad-hoc',
+      compat_apple_3: 'macOS : macOS 12 ou version ultérieure, Apple Silicon ou Intel, via .dmg (sans certificat Apple payant)',
       compat_apple_4: 'Dépendances externes : Aucune (moteur Flutter et bibliothèques inclus)',
       compat_apple_5: 'Espace requis : ~20 Mo (iOS) / ~45 Mo (macOS) libres',
       install_toggle_title: 'Instructions complètes d’installation (Linux, Windows, Android, iOS et macOS)',
@@ -652,13 +684,21 @@
       inst_win_smartscreen: '2. Si Windows Defender SmartScreen affiche un avertissement, cliquez sur « Informations complémentaires » → « Exécuter quand même ». Pour le .zip portable, extrayez puis ouvrez CoinCalc.exe.',
       inst_android_p: '1. Téléchargez CoinCalc-android-kotlin.apk sur votre téléphone puis touchez le fichier.',
       inst_android_perm: '2. La première fois, autorisez l’installation depuis cette source dans Paramètres puis validez Installer. CoinCalc guidera les futures mises à jour.',
-      inst_ios_p: '1. Téléchargez CoinCalc-iOS-unsigned.ipa et ouvrez-le avec AltStore, SideStore ou Sideloadly avec votre Apple ID gratuit.',
-      inst_ios_trust: '2. Si iOS indique « Développeur non approuvé », ouvrez Réglages → Général → VPN et gestion de l’appareil → Faire confiance (renouvellement tous les 7 jours avec un compte gratuit).',
-      inst_macos_p: '1. Téléchargez et ouvrez CoinCalc-macOS.dmg, puis glissez CoinCalc dans Applications.',
-      inst_macos_gate: '2. Si Gatekeeper bloque au premier lancement, faites Clic droit → Ouvrir (ou lancez dans le Terminal) :',
+      inst_ios_p: '1. Il vous faut un ordinateur, un câble, un compte Apple (un compte gratuit suffit) et iOS 15 ou version ultérieure. Téléchargez CoinCalc-iOS-unsigned.ipa sur l’ordinateur.',
+      inst_ios_load: '2. Installez Sideloadly sur Windows ou Mac. Sous Windows, installez aussi iTunes et iCloud depuis le site d’Apple, et non depuis le Microsoft Store. Connectez l’iPhone ou l’iPad, faites glisser CoinCalc-iOS-unsigned.ipa dans Sideloadly, saisissez votre compte Apple et lancez l’installation.',
+      inst_ios_dev: '3. Sous iOS 16 ou version ultérieure, ouvrez Réglages → Confidentialité et sécurité → Mode développeur, en bas de la liste, activez-le et redémarrez l’appareil.',
+      inst_ios_trust: '4. Ouvrez Réglages → Général → VPN et gestion de l’appareil, touchez votre compte Apple, puis Faire confiance. Ouvrez ensuite CoinCalc.',
+      inst_ios_renew: '5. Avec un compte gratuit, l’app ne s’ouvre plus après 7 jours et la limite est de 3 apps installées ainsi. Pour renouveler, répétez l’étape 2 avec le même compte, sans supprimer l’app. AltStore Classic et SideStore sont des alternatives qui renouvellent les apps en arrière-plan.',
+      inst_macos_p: '1. Nécessite macOS 12 ou version ultérieure. Téléchargez et ouvrez CoinCalc-macOS.dmg, puis glissez CoinCalc dans Applications.',
+      inst_macos_warn: '2. Ouvrez CoinCalc. macOS affiche un avertissement, car l’app n’a pas le certificat Apple payant. Fermez l’avertissement sans placer l’app dans la corbeille.',
+      inst_macos_gate: '3. Ouvrez Réglages Système → Confidentialité et sécurité, faites défiler jusqu’à Sécurité et cliquez sur Ouvrir quand même. Le bouton reste disponible environ une heure. Confirmez avec votre mot de passe. Cela n’est nécessaire qu’à la première ouverture de chaque version.',
+      inst_macos_term: '4. Si macOS indique que l’app est endommagée ou si le bouton n’apparaît pas, téléchargez de nouveau le fichier depuis cette page. Si le problème persiste, exécutez dans le Terminal :',
+      inst_apple_help: 'Aide officielle :',
       shots_title: 'Démonstrations',
-      shots_sub: 'Choisissez une plateforme et touchez une image pour l’agrandir. Captures réelles de CoinCalc v0.5.2.',
+      shots_sub: 'Choisissez une plateforme et touchez une image pour l’agrandir. Captures réelles de CoinCalc v0.5.3.',
       shot_hero: 'CoinCalc sous Linux avec dollar, réal et graphique annuel',
+      shot_exchange: 'Convertir des devises en mode Change',
+      shot_pay: 'Voir le coût par carte en mode Payer',
       shot_quotes: 'Choisir la source du taux de change',
       shot_history: 'Changer la source du graphique',
       shot_three: 'Comparer trois devises',
@@ -695,7 +735,7 @@
       fb_fail_cancel: 'Annuler',
       detected_prefix: 'Système détecté :',
       footer_license: 'Licence MIT · Développé par',
-      footer_assist: 'avec Antigravity (Gemini 4 Hydrogen)',
+      footer_assist: 'Avec l’aide de :',
       nav_theme_title: 'Changer de thème',
       dl_linux_tar_btn: '.tar.gz (Portable)',
       dl_win_gtk_exe: 'Installateur (.exe) · Layout Zorin OS (GTK 4)',
@@ -740,9 +780,9 @@
       f4_desc: '1時間・24時間・週間・月間・年間・10年グラフ（最小/最大/変動率・ツールチップ付き）。オフライン時もローカルキャッシュで動作。',
       dl_title: 'ダウンロード＆リリース',
       dl_sub: '普段使いには安定版がおすすめです。実験版ではテスト中の新機能を試せますが、不具合が生じることがあります。',
-      dl_release_btn: '最新リリース',
+      dl_release_btn: 'すべてのリリース',
       dl_linux_desc: 'Zorin OS / GNOME ネイティブの GTK 4 + Libadwaita UI とショートカット対応。',
-      dl_win_desc: 'Zorin OS 風レイアウト（GTK 4）または Material You 風レイアウト（Flutter）のインストーラ（.exe）/ ポータブル版（.zip）。',
+      dl_win_desc: 'インストーラー（.exe）またはポータブル版（.zip）。管理者パスワードは不要です。',
       dl_android_desc: '標準 Glassmorphism テーマ、Canvas グラフ搭載の Kotlin + Jetpack Compose ネイティブ版（署名済み APK）。',
       dl_apple_desc: 'iPhone/iPad（Sideload）および Apple Silicon / Intel Mac 向けの無料パッケージ。',
       dl_macos_btn: 'macOS をダウンロード (.dmg)',
@@ -768,9 +808,9 @@
       compat_android_4: 'テレメトリーなし・Google Play 開発者サービス不要',
       compat_android_5: '必要容量: 約 10 MB の空きストレージ',
       compat_apple_short: 'iPhone/iPad (Sideload) · Mac arm64/x64',
-      compat_apple_1: 'iOS (iPhone/iPad): 64ビット iOS 12+ · AltStore / SideStore / Sideloadly が必要',
+      compat_apple_1: 'iOS (iPhone/iPad): iOS 15 以降、64 ビット · Sideloadly、AltStore Classic、SideStore のいずれかでインストール',
       compat_apple_2: 'iOS 暗号化申告: 独自の非免除暗号を使用しない（ITSAppUsesNonExemptEncryption = false）',
-      compat_apple_3: 'macOS: Apple Silicon (M1〜M4) & Intel Mac 対応（アドホック署名 .dmg）',
+      compat_apple_3: 'macOS: macOS 12 以降、Apple シリコンまたは Intel、.dmg 形式（有料の Apple 証明書なし）',
       compat_apple_4: '外部依存なし: Flutter エンジンおよび必要ライブラリを同梱',
       compat_apple_5: '必要容量: 約 20 MB (iOS) / 約 45 MB (macOS) の空き容量',
       install_toggle_title: 'インストール手順（Linux・Windows・Android・iOS・macOS）',
@@ -781,13 +821,21 @@
       inst_win_smartscreen: '2. Windows Defender SmartScreen の警告が出た場合は「詳細情報」→「実行」をクリックします。.zip 版は展開して CoinCalc.exe を開くだけです。',
       inst_android_p: '1. 端末で CoinCalc-android-kotlin.apk をダウンロードしてタップします。',
       inst_android_perm: '2. 初回のみ「この提供元を許可」を有効にして「インストール」を押してください。次回以降はアプリ内から更新できます。',
-      inst_ios_p: '1. CoinCalc-iOS-unsigned.ipa をダウンロードし、無料の Apple ID で AltStore / SideStore / Sideloadly から開きます。',
-      inst_ios_trust: '2. 起動時に信頼確認が出た場合は「設定 → 一般 → VPNとデバイス管理 → 信頼」を許可します（無料アカウントは7日ごとの再署名が必要です）。',
-      inst_macos_p: '1. CoinCalc-macOS.dmg を開いて CoinCalc を「アプリケーション」フォルダへドラッグします。',
-      inst_macos_gate: '2. 初回起動が Gatekeeper に止められた場合は右クリック →「開く」（または端末で以下を実行）:',
+      inst_ios_p: '1. パソコン、ケーブル、Apple アカウント（無料で可）、iOS 15 以降が必要です。パソコンに CoinCalc-iOS-unsigned.ipa をダウンロードします。',
+      inst_ios_load: '2. Windows または Mac に Sideloadly をインストールします。Windows では、Microsoft Store 版ではなく Apple のサイトから iTunes と iCloud もインストールします。iPhone または iPad を接続し、CoinCalc-iOS-unsigned.ipa を Sideloadly にドラッグして Apple アカウントを入力し、開始します。',
+      inst_ios_dev: '3. iOS 16 以降では、「設定 → プライバシーとセキュリティ」の一番下にある「デベロッパモード」をオンにし、デバイスを再起動します。',
+      inst_ios_trust: '4. 「設定 → 一般 → VPNとデバイス管理」で自分の Apple アカウントをタップし、「信頼」を選びます。その後、CoinCalc を開きます。',
+      inst_ios_renew: '5. 無料アカウントでは、7 日後にアプリが開けなくなります。この方法で入れられるアプリは 3 個までです。更新するには、アプリを削除せずに同じアカウントで手順 2 を繰り返します。AltStore Classic と SideStore は、バックグラウンドでアプリを更新できる代替手段です。',
+      inst_macos_p: '1. macOS 12 以降が必要です。CoinCalc-macOS.dmg をダウンロードして開き、CoinCalc を「アプリケーション」フォルダへドラッグします。',
+      inst_macos_warn: '2. CoinCalc を開きます。有料の Apple 証明書がないため、macOS が警告を表示します。アプリをゴミ箱に入れずに警告を閉じます。',
+      inst_macos_gate: '3. 「システム設定 → プライバシーとセキュリティ」の「セキュリティ」までスクロールし、「このまま開く」をクリックします。ボタンは約 1 時間表示されます。パスワードを入力して確認します。この操作は、各バージョンを初めて開くときだけ必要です。',
+      inst_macos_term: '4. アプリが壊れていると表示される場合やボタンが表示されない場合は、このページからファイルをもう一度ダウンロードします。それでも解決しない場合は、ターミナルで次を実行します。',
+      inst_apple_help: '公式ヘルプ：',
       shots_title: 'デモ',
-      shots_sub: 'プラットフォームを選び、画像をタップすると拡大できます。CoinCalc v0.5.2 の実際の画面です。',
+      shots_sub: 'プラットフォームを選び、画像をタップすると拡大できます。CoinCalc v0.5.3 の実際の画面です。',
       shot_hero: 'Linux 版 CoinCalc の米ドル・ブラジルレアル換算と年間チャート',
+      shot_exchange: '「両替」モードで通貨を換算',
+      shot_pay: '「支払い」モードでカード利用時の費用を確認',
       shot_quotes: '為替レートの取得元を選択',
       shot_history: 'チャートのデータ提供元を変更',
       shot_three: '3 通貨を比較',
@@ -824,7 +872,7 @@
       fb_fail_cancel: 'キャンセル',
       detected_prefix: '検出された OS:',
       footer_license: 'MIT ライセンス · 開発:',
-      footer_assist: 'Antigravity (Gemini 4 Hydrogen) の支援で構築',
+      footer_assist: '協力:',
       nav_theme_title: 'テーマ切替',
       dl_linux_tar_btn: '.tar.gz (ポータブル)',
       dl_win_gtk_exe: 'インストーラ (.exe) · Zorin OS Layout (GTK 4)',
@@ -858,6 +906,12 @@
     });
     document.querySelectorAll('[data-i18n-alt]').forEach((el) => {
       el.alt = t(el.dataset.i18nAlt);
+    });
+    // Each language has its own screenshots, in a folder with the same file names.
+    const folder = `assets/screenshots/${currentLang.slice(0, 2)}/`;
+    document.querySelectorAll('.demo-link').forEach((link) => {
+      const image = link.querySelector('img');
+      link.href = image.src = link.getAttribute('href').replace(/^assets\/screenshots\/\w+\//, folder);
     });
     document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
       const key = el.getAttribute('data-i18n-placeholder');
@@ -996,12 +1050,19 @@
     let slides;
     let index;
     function showSlide(number) {
-      index = (number + slides.length) % slides.length;
+      if (!slides[number]) return;
+      index = number;
       const slide = slides[index];
       image.src = slide.href;
       image.alt = slide.querySelector('img').alt;
       title.textContent = image.alt;
       previous.hidden = next.hidden = slides.length < 2;
+      previous.disabled = next.disabled = false;
+      // A disabled button loses the focus, and the arrow keys would stop working.
+      if (index === 0 && document.activeElement === previous) next.focus();
+      if (index === slides.length - 1 && document.activeElement === next) previous.focus();
+      previous.disabled = index === 0;
+      next.disabled = index === slides.length - 1;
     }
     document.querySelectorAll('.demo-link').forEach((link) => {
       link.addEventListener('click', (event) => {
@@ -1092,7 +1153,10 @@
         const card = link.closest('[data-os]').dataset.os;
         const platform = card === 'apple' ? (name.endsWith('.ipa') ? 'ios' : 'macos') : card;
         let matched = false;
+        // Packages older than the stable release of the platform are only on GitHub.
+        const newestStable = releases.findIndex((r) => r.channel === 'stable' && r.platform === platform);
         for (const [order, release] of releases.entries()) {
+          if (newestStable !== -1 && order > newestStable) break;
           if (release.channel !== channel || (release.platform && release.platform !== platform)) continue;
           const { entry } = release;
           const asset = (Array.isArray(entry.assets) ? entry.assets : []).find((asset) =>
@@ -1103,6 +1167,7 @@
           if (!asset) continue;
           matched = true;
           link.href = asset.browser_download_url;
+          link.hidden = false;
           downloadReleaseOrder.set(link, order);
           link.title = release.version;
           const size = link.querySelector('[data-size-asset]');
@@ -1127,14 +1192,9 @@
         const badge = document.querySelector('[data-ver-tag="' + key + '"]');
         if (badge) badge.textContent = [...versions].join(' · ');
       }
-      const topStable = releases.find((r) => r.channel === 'stable' && !r.platform);
-      if (topStable) {
-        const navVer = document.getElementById('nav-version');
-        if (navVer) navVer.textContent = topStable.version + ' Stable';
-        const tagLink = document.getElementById('release-tag-link');
-        const url = 'https://github.com/' + REPO + '/releases/tag/' + topStable.entry.tag_name;
-        if (tagLink) tagLink.href = url;
-      }
+      const topStable = releases.find((r) => r.channel === 'stable');
+      const navVer = document.getElementById('nav-version');
+      if (topStable && navVer) navVer.textContent = topStable.version.split('-')[0] + ' Stable';
       updateDetectedOsHint();
     } catch (_) {
       // Keep static fallback URLs to /releases/download/

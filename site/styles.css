@@ -527,6 +527,10 @@ a {
   font-size: 0.92rem;
 }
 
+.install-item a {
+  text-decoration: underline;
+}
+
 pre {
   margin: 6px 0 10px;
   padding: 10px 12px;
@@ -696,6 +700,12 @@ body:has(#demo-viewer[open]) {
   font-size: 1.15rem;
 }
 
+.demo-controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+  pointer-events: none;
+}
+
 @media (max-width: 860px) {
   #demo-android .shots-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -830,6 +840,15 @@ body:has(#demo-viewer[open]) {
   text-decoration-color: var(--border);
 }
 
+.footer-assist {
+  margin-top: 8px;
+}
+
+.footer-assist ol {
+  margin: 2px 0 0;
+  padding-left: 1.4em;
+}
+
 .footer-links {
   display: flex;
   gap: 16px;
@@ -844,7 +863,7 @@ body:has(#demo-viewer[open]) {
   .install-grid,
   .feedback-options,
   .fb-row {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .nav-links {
