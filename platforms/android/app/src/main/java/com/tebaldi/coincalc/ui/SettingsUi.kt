@@ -3,6 +3,7 @@ package com.tebaldi.coincalc.ui
 import android.content.Intent
 import android.graphics.Color as AndroidColor
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -263,6 +264,7 @@ fun SettingsScreenDialog(
     var showFeedbackFailPrompt by remember { mutableStateOf<String?>(null) }
     var colorPickerRequest by remember { mutableStateOf<Pair<Long, (Long) -> Unit>?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
+    BackHandler(onBack = onClose)
     var catalogCopies by remember { mutableStateOf<List<Catalog.Copy>?>(null) }
 
     val baseBg = MaterialTheme.colorScheme.background
