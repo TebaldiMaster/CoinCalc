@@ -1540,7 +1540,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = widget.settings;
     final lang = s.language;
     final screenW = MediaQuery.sizeOf(context).width;
-    final isNarrowHeader = screenW < 900 || screenW < MediaQuery.sizeOf(context).height;
+    final isNarrowHeader = screenW < 1100 || screenW < MediaQuery.sizeOf(context).height;
 
     return CallbackShortcuts(
       bindings: {
@@ -1735,7 +1735,8 @@ class _HomeScreenState extends State<HomeScreen> {
             },
             child: LayoutBuilder(
               builder: (ctx, constraints) {
-                final isWide = constraints.maxWidth >= 720;
+                // Four columns need 225 pixels each for the buttons of a column.
+                final isWide = constraints.maxWidth >= (s.currencies.length > 3 ? 900 : 720);
                 final isLandscapePairs = !isWide &&
                     MediaQuery.orientationOf(ctx) == Orientation.landscape &&
                     constraints.maxWidth >= 460;
@@ -2003,33 +2004,41 @@ class _HomeScreenState extends State<HomeScreen> {
                 (idx == 0 ? '' : ' $idx')),
             Row(
               children: [
-                SegmentedButton<String>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(value: 'fiat', label: Text(tr(s.language, 'cat_fiat'))),
-                    ButtonSegment(value: 'crypto', enabled: !_paying, label: Text(tr(s.language, 'cat_crypto'))),
-                  ],
-                  selected: {isCrypto(s.currencies[idx]) ? 'crypto' : 'fiat'},
-                  onSelectionChanged: (sel) {
-                    final cat = sel.first;
-                    final curIsCrypto = isCrypto(s.currencies[idx]);
-                    if ((cat == 'crypto') != curIsCrypto) {
-                      final others = [...s.currencies]..removeAt(idx);
-                      if (cat == 'crypto') {
-                        s.currencies[idx] = firstFreeCrypto(others);
-                      } else {
-                        // Replaced after the next quote if the source does not have it.
-                        s.currencies[idx] = _lastAddedFiat = fiatAfterCrypto(others, _rates.keys);
-                      }
-                      s.columnScales.remove('$idx');
-                      s.sourceView = cat;
-                      s.save();
-                      _recalculateAll();
-                      _refreshRates('select', idx > 0 ? [s.currencies[idx]] : const []);
-                    }
-                  },
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    // Three or four columns can be narrower than the two buttons.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: SegmentedButton<String>(
+                        showSelectedIcon: false,
+                        segments: [
+                          ButtonSegment(value: 'fiat', label: Text(tr(s.language, 'cat_fiat'))),
+                          ButtonSegment(value: 'crypto', enabled: !_paying, label: Text(tr(s.language, 'cat_crypto'))),
+                        ],
+                        selected: {isCrypto(s.currencies[idx]) ? 'crypto' : 'fiat'},
+                        onSelectionChanged: (sel) {
+                          final cat = sel.first;
+                          final curIsCrypto = isCrypto(s.currencies[idx]);
+                          if ((cat == 'crypto') != curIsCrypto) {
+                            final others = [...s.currencies]..removeAt(idx);
+                            if (cat == 'crypto') {
+                              s.currencies[idx] = firstFreeCrypto(others);
+                            } else {
+                              // Replaced after the next quote if the source does not have it.
+                              s.currencies[idx] = _lastAddedFiat = fiatAfterCrypto(others, _rates.keys);
+                            }
+                            s.columnScales.remove('$idx');
+                            s.sourceView = cat;
+                            s.save();
+                            _recalculateAll();
+                            _refreshRates('select', idx > 0 ? [s.currencies[idx]] : const []);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
                 ),
-                const Spacer(),
                 if (s.currencies.length > 2)
                   IconButton(
                     tooltip: tr(s.language, 'remove_currency'),
