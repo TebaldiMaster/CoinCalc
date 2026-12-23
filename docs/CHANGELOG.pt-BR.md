@@ -22,6 +22,7 @@ e este projeto adere ao [Versionamento Semântico (SemVer)](https://semver.org/s
 - **Data da compra:** em Pagar, informe quando a compra foi feita. O app usa a cotação, a tarifa e os impostos registrados para aquele dia, mostra a data da cotação e, sem histórico, pede a sua cotação. A data volta para hoje quando você fecha o app.
 - **Catálogo de tarifas de cartões:** cobre 62 mercados e 38 moedas, vem dentro do app e funciona sem internet. Quando a tarifa é desconhecida, o app mostra um subtotal e aceita os seus valores.
 - **Preferências de atualização:** escolha quando atualizar as cotações e as tarifas, para todos os cartões, para uma moeda ou para um cartão. É possível revisar, cancelar e restaurar uma cópia anterior do catálogo.
+- **Download do catálogo:** escolha entre baixar só o que mudou (padrão), só as moedas em uso ou o catálogo completo.
 - **Privacidade da Wise:** o valor digitado só é enviado à Wise em Câmbio com **Com imposto** marcado. Você pode pedir uma pergunta antes do envio ou nunca enviar.
 - **Política de privacidade** no app, abaixo da licença, em seis idiomas.
 

@@ -93,7 +93,8 @@ class Update {
   }
 
   /// Answers by key, or null if cancelled. Nothing is applied before every answer arrived.
-  Future<Map<String, Answer>?> run(Map<String, Future<Object?> Function()> jobs, GetText get, int backups) async {
+  Future<Map<String, Answer>?> run(Map<String, Future<Object?> Function()> jobs, GetText get, int backups,
+      [String method = 'incremental', Iterable<String> codes = const []]) async {
     final answers = <String, Answer>{};
     Future<void> attempt(String key, Future<Object?> Function() job) async {
       try {
@@ -114,7 +115,7 @@ class Update {
       return get(url);
     }
 
-    if (tariffs) await attempt('tariffs', () => catalog.update(checked, backups, ready));
+    if (tariffs) await attempt('tariffs', () => catalog.update(checked, backups, ready, method, codes));
     return await ready() ? answers : null;
   }
 }

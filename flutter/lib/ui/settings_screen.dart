@@ -196,7 +196,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
         initialValue: current,
         isExpanded: true,
         decoration: InputDecoration(
-            labelText: tr(lang, title), helperText: help == null ? null : tr(lang, help), helperMaxLines: 4),
+            labelText: tr(lang, title), helperText: help == null ? null : tr(lang, help), helperMaxLines: 12),
         items: [
           for (final v in values) DropdownMenuItem(value: v, child: Text(tr(lang, '${prefix}_$v'), softWrap: true)),
         ],
@@ -341,6 +341,8 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     ExpansionTile(title: Text(tr(lang, 'prefs_tariffs')), children: [
                       _globalPreference('update'),
                       _count('tariff_days', 'business_days_sub', s.tariffToleranceDays, 30, (v) => s.tariffToleranceDays = v),
+                      _menu('catalog_method', 'catalog_method', const ['incremental', 'selective', 'full'], s.catalogMethod,
+                          (v) => s.catalogMethod = v, 'catalog_method_sub'),
                       _count('catalog_backups', 'catalog_backups_sub', s.catalogBackups, 10, (v) => s.catalogBackups = v),
                       ListTile(
                         title: Text(tr(lang, 'catalog_title')),
@@ -350,6 +352,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                       _reset(() {
                         final initial = AppSettings();
                         s.tariffToleranceDays = initial.tariffToleranceDays;
+                        s.catalogMethod = initial.catalogMethod;
                         s.catalogBackups = initial.catalogBackups;
                         setPreference(s.cardPrefs, '', 'update', '');
                       }),

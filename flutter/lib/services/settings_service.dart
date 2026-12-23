@@ -32,6 +32,7 @@ class AppSettings {
   bool? wiseConsent; // answer to 'ask', not saved: valid until the app closes
   String rateUpdate = 'always'; // always | click | ask
   int quoteDays = 3; // business days that a stored official quote is valid
+  String catalogMethod = 'incremental'; // incremental, selective or full
   int catalogBackups = 3; // previous catalogs, besides the one in use and the copy inside the app
   bool keypadVisible = false;
   String chartPeriod = 'year';
@@ -111,6 +112,8 @@ class AppSettings {
     final update = prefs.getString('rateUpdate') ?? 'always';
     rateUpdate = const ['always', 'click', 'ask'].contains(update) ? update : 'always';
     quoteDays = (prefs.getInt('quoteDays') ?? 3).clamp(0, 30);
+    catalogMethod = prefs.getString('catalogMethod') ?? 'incremental';
+    if (!const ['incremental', 'selective', 'full'].contains(catalogMethod)) catalogMethod = 'incremental';
     catalogBackups = (prefs.getInt('catalogBackups') ?? 3).clamp(0, 10);
     keypadVisible = prefs.getBool('keypadVisible') ?? false;
     chartPeriod = prefs.getString('chartPeriod') ?? 'year';
@@ -180,6 +183,7 @@ class AppSettings {
     await prefs.setString('wiseShare', wiseShare);
     await prefs.setString('rateUpdate', rateUpdate);
     await prefs.setInt('quoteDays', quoteDays);
+    await prefs.setString('catalogMethod', catalogMethod);
     await prefs.setInt('catalogBackups', catalogBackups);
     await prefs.setBool('keypadVisible', keypadVisible);
     await prefs.setString('chartPeriod', chartPeriod);

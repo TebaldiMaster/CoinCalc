@@ -610,7 +610,7 @@ class _HomeScreenState extends State<HomeScreen> {
             autoFallback: fallback,
           );
     }
-    final answers = await update.run(jobs, getText, s.catalogBackups);
+    final answers = await update.run(jobs, getText, s.catalogBackups, s.catalogMethod, currencies.sublist(1));
     if (!mounted) return;
     _updates = [..._updates.where((other) => other != update)];
     _syncProgress();

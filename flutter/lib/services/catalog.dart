@@ -42,8 +42,22 @@ class _Package {
   final Map<String, _File> files;
   final texts = <String, String>{};
   final Map<String, String> content; // the manifest and its signatures, as published
+  final older = <String, Map<String, String>>{}; // key -> publication of a file that a selective download did not replace
   final _parsed = <String, Rule>{};
   _Package([this.version = '', this.digest = '', this.files = const {}, this.content = const {}]);
+
+  /// The publication, and the earlier ones that signed the files it did not replace.
+  Rule saved() {
+    final groups = <String, List<String>>{};
+    older.forEach((key, content) => (groups[jsonEncode(content)] ??= []).add(key));
+    return {
+      ...content,
+      if (groups.isNotEmpty)
+        'older': [
+          for (final MapEntry(:key, :value) in groups.entries) {'content': jsonDecode(key), 'keys': value},
+        ],
+    };
+  }
 
   Rule json(String key) => _parsed[key] ??= jsonDecode(texts[key] ?? '{}') as Rule;
   List<Rule> list(String key, String field) => ((json(key)[field] as List?) ?? const []).cast<Rule>();
@@ -105,14 +119,36 @@ class Catalog {
         {for (final f in lines.skip(1)) f[1]: (sha: f[2], bytes: f[3], version: f[4])}, content);
   }
 
-  /// Reads every file from the current package, the store or [fetch]. False if one is not valid.
-  Future<bool> _fill(_Package next, SharedPreferences prefs, [Future<String> Function(String key)? fetch]) async {
+  /// A saved download. Every file comes from a publication with a trusted signature, or from the app.
+  Future<_Package?> _open(Rule saved) async {
+    final package = await _accept('signed', _Package(), ({...saved}..remove('older')).cast<String, String>());
+    if (package == null) return null;
+    for (final group in ((saved['older'] as List?) ?? const []).cast<Rule>()) {
+      final content = (group['content'] as Map).cast<String, String>();
+      final source = content.containsKey('signatures') ? await _accept('signed', _Package(), content) : _bundled;
+      for (final key in (group['keys'] as List).cast<String>()) {
+        final file = source?.files[key];
+        if (file == null || !key.startsWith('currencies/')) continue;
+        package.files[key] = file;
+        package.older[key] = content;
+      }
+    }
+    return package;
+  }
+
+  /// Reads every file from a package in memory, the store or [fetch]. False if one is not valid.
+  /// Without [reuse], everything comes from [fetch].
+  Future<bool> _fill(_Package next, SharedPreferences prefs,
+      [Future<String> Function(String key)? fetch, bool reuse = true]) async {
     for (final MapEntry(:key, value: file) in next.files.entries) {
       bool valid(String text) =>
           text.isNotEmpty && NativeCore.run(14, [file.sha, file.bytes, jsonEncode(text)]) == '1';
-      var text = _current.files[key]?.sha == file.sha ? _current.texts[key]! : '';
+      var text = '';
+      for (final known in reuse ? [_bundled, _current] : const <_Package>[]) {
+        if (known.files[key]?.sha == file.sha) text = known.texts[key] ?? text;
+      }
       if (text.isEmpty) {
-        text = prefs.getString(_fileKey(file.sha)) ?? '';
+        if (reuse) text = prefs.getString(_fileKey(file.sha)) ?? '';
         if (!valid(text) && fetch != null) text = await fetch(key);
         if (!valid(text)) {
           await SessionLogger.log('CATALOG_REJECTED', 'file $key');
@@ -151,7 +187,7 @@ class Catalog {
     // A package without a trusted signature is dropped.
     _packages = [
       for (final content in (saved?['packages'] as List?) ?? const [])
-        if (await _accept('signed', _Package(), (content as Map).cast<String, String>()) case final package?) package,
+        if (await _open(content as Rule) case final package?) package,
     ];
     Future<bool> afterApp(_Package package) async => await _accept('signed', _bundled, package.content) != null;
     _highest = _packages.isNotEmpty && await afterApp(_packages.first) ? _packages.first : _bundled;
@@ -194,7 +230,7 @@ class Catalog {
     await _write(prefs, 'catalog.active', jsonEncode({
       'use': next.digest,
       'app': _bundled.digest,
-      'packages': [for (final p in downloads) p.content],
+      'packages': [for (final p in downloads) p.saved()],
     }));
     _packages = downloads;
     _choice = next.digest;
@@ -212,13 +248,15 @@ class Catalog {
     await _saveState();
   }
 
-  /// Compares the published index and downloads only the changed files. True if the catalog changed.
+  /// Compares the published index and downloads what changed. True if the catalog changed.
+  /// [method]: incremental gets the changed files, selective skips the currencies that are not in [codes]
+  /// nor billed by a card already used, and full gets every file again.
   /// The requests have no data about the purchase or the cards.
   /// [backups] is how many previous downloads stay, besides the one in use and the copy inside the app.
   /// [ready] is called before the first change. If it returns false, nothing changes.
   /// Throws if the answer cannot be used.
   Future<bool> update(Future<String> Function(String url) get,
-      [int backups = 3, Future<bool> Function()? ready]) async {
+      [int backups = 3, Future<bool> Function()? ready, String method = 'incremental', Iterable<String> codes = const []]) async {
     while (_updating) {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
@@ -233,10 +271,25 @@ class Catalog {
       if (next == null) return false;
       // The newest one stays unused after a restore, but is downloaded again if it was in use and got damaged.
       final repair = next.digest == _choice && next.digest != _current.digest;
-      if (next.digest == _highest.digest && !repair) return false;
+      final used = {...codes, for (final e in applied.values) (e['rule'] as Rule)['billing_currency'] as String};
+      final old = {
+        for (final MapEntry(:key, value: file) in next.files.entries)
+          if (_current.files[key] case final now? when now.sha != file.sha) key,
+      };
+      final skipped = {
+        for (final key in old)
+          if (method == 'selective' && key.startsWith('currencies/') && !used.contains(key.split('/').last)) key,
+      };
+      // The version in use can still have files that an earlier selective download skipped.
+      final incomplete = next.digest == _current.digest && old.length > skipped.length;
+      if (next.digest == _highest.digest && !repair && !incomplete) return false;
+      for (final key in skipped) {
+        next.files[key] = _current.files[key]!;
+        next.older[key] = _current.older[key] ?? _current.content;
+      }
       final prefs = await SharedPreferences.getInstance();
       final folder = '$_releases/download/data-v${next.version}';
-      if (!await _fill(next, prefs, (key) => get('$folder/${key.replaceAll('/', '-')}.json'))) {
+      if (!await _fill(next, prefs, (key) => get('$folder/${key.replaceAll('/', '-')}.json'), method != 'full')) {
         throw const FormatException('Catalog rejected: file');
       }
       final previous = [
@@ -247,9 +300,9 @@ class Catalog {
       await _activate(next, [next, ...previous.take(backups)], prefs);
       _highest = next;
       await _keepRevocations();
-      final used = {for (final p in _packages) for (final file in p.files.values) _fileKey(file.sha)};
+      final kept = {for (final p in _packages) for (final file in p.files.values) _fileKey(file.sha)};
       for (final key in prefs.getKeys().toList()) {
-        if (key.startsWith(_fileKey('')) && !used.contains(key)) await prefs.remove(key);
+        if (key.startsWith(_fileKey('')) && !kept.contains(key)) await prefs.remove(key);
       }
       await SessionLogger.log('CATALOG_OK', next.version);
       return true;
