@@ -83,6 +83,7 @@ data class AndroidAppSettings(
     val chartCustomEnd: String = "",
     val currencies: List<String> = listOf("USD", "BRL"),
     val columnScales: Map<Int, String> = emptyMap(),
+    val chosenUnits: Map<String, String> = emptyMap(), // by currency, while a smaller unit is shown
     val lastAmount: String = "100",
     val activeColumn: Int = 0,
     val autoCheckUpdates: Boolean = true,
@@ -428,6 +429,10 @@ class SettingsStore(context: Context) {
             chartCustomEnd = prefs.getString("chartCustomEnd", "") ?: "",
             currencies = curs,
             columnScales = scales,
+            chosenUnits = runCatching {
+                val obj = JSONObject(prefs.getString("chosenUnits", "{}") ?: "{}")
+                obj.keys().asSequence().associateWith { obj.getString(it) }
+            }.getOrDefault(emptyMap()),
             lastAmount = prefs.getString("lastAmount", "100") ?: "100",
             activeColumn = active,
             autoCheckUpdates = prefs.getBoolean("autoCheckUpdates", true),
@@ -494,6 +499,7 @@ class SettingsStore(context: Context) {
             .putString("chartCustomEnd", s.chartCustomEnd)
             .putString("currencies", cursJson)
             .putString("columnScales", scalesObj.toString())
+            .putString("chosenUnits", JSONObject(s.chosenUnits).toString())
             .putString("lastAmount", s.lastAmount)
             .putInt("activeColumn", s.activeColumn)
             .putBoolean("autoCheckUpdates", s.autoCheckUpdates)

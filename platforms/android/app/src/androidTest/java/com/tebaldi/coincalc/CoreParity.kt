@@ -3,6 +3,8 @@ package com.tebaldi.coincalc
 import android.app.Activity
 import android.app.Instrumentation
 import android.os.Bundle
+import com.tebaldi.coincalc.model.fittingUnit
+import com.tebaldi.coincalc.model.rateText
 import com.tebaldi.coincalc.service.MathEvaluator
 import com.tebaldi.coincalc.service.NativeCore
 import com.tebaldi.coincalc.service.selectAndroidUpdate
@@ -24,6 +26,10 @@ class CoreParity : Instrumentation() {
             check(NativeCore.convert("-2,5", 0.003, 1000.0, 1.0, 2) == "-7.50")
             check(NativeCore.run(2, "20", "5", "4", "3.5") == "107.64\n100\n4\n3.64\n0")
             check(NativeCore.run(7, "awesome", "30y", 0, 1)?.lineSequence()?.first() == "bcb\t30y")
+            check(fittingUnit("BTC", "BTC", 0.00211, 2) == "sat" && fittingUnit("BTC", "BTC", 0.00211, 3) == "BTC")
+            check(fittingUnit("BTC", "mBTC", 0.00211, 2) == "mBTC" && fittingUnit("BTC", null, 0.0, 2) == "BTC")
+            check(fittingUnit("ETH", "sat", 0.0001, 2) == "Gwei" && fittingUnit("XRP", null, 0.0001, 2) == null)
+            check(rateText(0.0000211, "BTC", 2) == "2110.00 sat" && rateText(0.18, "USD", 2) == "0.18 USD")
             val releases = JSONArray()
             fun release(tag: String, name: String, preview: Boolean = false, draft: Boolean = false) {
                 val asset = JSONObject().put("name", name).put(

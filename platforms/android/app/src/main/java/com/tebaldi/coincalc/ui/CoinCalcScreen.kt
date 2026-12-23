@@ -339,6 +339,8 @@ fun CoinCalcScreen() {
                 val activeCode = curSettings.currencies[active]
                 val activeScale = getScaleFactor(activeCode, curSettings.columnScales[active])
                 val rawAmt = MathEvaluator.evaluate(values[active])
+                val units = curSettings.columnScales.toMutableMap()
+                val chosenUnits = curSettings.chosenUnits.toMutableMap()
                 for (i in curSettings.currencies.indices) {
                     if (i == active) continue
                     if (rawAmt == null) {
@@ -346,7 +348,6 @@ fun CoinCalcScreen() {
                         continue
                     }
                     val r = getPairRate(activeCode, curSettings.currencies[i], rMap)
-                    val colScale = getScaleFactor(curSettings.currencies[i], curSettings.columnScales[i])
                     if (paying) {
                         val quote = quoteAt(curSettings, i, rMap)
                         if (quote != null) {
@@ -361,8 +362,17 @@ fun CoinCalcScreen() {
                     val usedRate = if (curSettings.wiseTaxApplies(paying) && activeCode == quoteBase) {
                         effectiveRates[curSettings.currencies[i]] ?: r
                     } else r
-                    values[i] = NativeCore.convert(values[active], usedRate, activeScale, colScale, curSettings.decimals) ?: "—"
+                    // A small crypto amount is shown in the smallest unit, and in the chosen one when it fits.
+                    val code = curSettings.currencies[i]
+                    val chosen = chosenUnits[code] ?: units[i] ?: code
+                    val unit = fittingUnit(code, chosen, rawAmt * activeScale * usedRate, curSettings.decimals)
+                    if (unit != null && unit != (units[i] ?: code)) {
+                        if (unit == chosen) chosenUnits.remove(code) else chosenUnits[code] = chosen
+                        units[i] = unit
+                    }
+                    values[i] = NativeCore.convert(values[active], usedRate, activeScale, getScaleFactor(code, units[i]), curSettings.decimals) ?: "—"
                 }
+                if (units != curSettings.columnScales) persist(curSettings.copy(columnScales = units, chosenUnits = chosenUnits))
             }
 
             fun refreshHistory(curSettings: AndroidAppSettings = settings) {
@@ -907,6 +917,9 @@ fun CoinCalcScreen() {
                                             .mapKeys { (k, _) -> if (k > idx) k - 1 else k }
                                         val next = settings.copy(
                                             currencies = newList,
+                                            columnScales = settings.columnScales
+                                                .filterKeys { it != idx }
+                                                .mapKeys { (k, _) -> if (k > idx) k - 1 else k },
                                             activeColumn = newActive,
                                             chartLineColors = nextColors,
                                         )
@@ -949,7 +962,10 @@ fun CoinCalcScreen() {
                                     FilterChip(
                                         selected = sel,
                                         onClick = {
-                                            val next = settings.copy(columnScales = settings.columnScales + (idx to sc.name))
+                                            val next = settings.copy(
+                                                columnScales = settings.columnScales + (idx to sc.name),
+                                                chosenUnits = settings.chosenUnits - code,
+                                            )
                                             persist(next)
                                             recalculate(next)
                                         },
@@ -1097,7 +1113,7 @@ fun CoinCalcScreen() {
                             val unitRate = neighborCode?.takeIf { !paying }?.let { getPairRate(code, it) }
                             Text(
                                 text = if (unitRate != null && neighborCode != null && code != neighborCode) {
-                                    "1 $code = ${MathEvaluator.formatAmount(unitRate, settings.decimals)} $neighborCode"
+                                    "1 $code = ${rateText(unitRate, neighborCode, settings.decimals)}"
                                 } else "",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1235,6 +1251,8 @@ fun CoinCalcScreen() {
                 list[i] = list[j]
                 list[j] = tmp
                 val newScales = settings.columnScales.toMutableMap()
+                // The first amount stays, so it keeps the unit the user chose.
+                for (k in listOf(i, j)) settings.chosenUnits[settings.currencies[k]]?.let { newScales[k] = it }
                 val sa = newScales[i]
                 val sb = newScales[j]
                 if (sb != null) newScales[i] = sb else newScales.remove(i)
@@ -1243,6 +1261,7 @@ fun CoinCalcScreen() {
                 val next = settings.copy(
                     currencies = list,
                     columnScales = newScales,
+                    chosenUnits = settings.chosenUnits - list[i] - list[j],
                     activeColumn = i,
                     lastAmount = keptAmount,
                 )
