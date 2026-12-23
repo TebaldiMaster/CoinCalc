@@ -27,6 +27,7 @@ flutter:
   assets:
     - assets/LICENSE
     - assets/roots.pem
+    - assets/flags/
     - assets/catalog/
     - assets/catalog/currencies/
     - assets/catalog/rates/

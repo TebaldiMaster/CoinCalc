@@ -37,6 +37,8 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Die Schaltfläche **fx** kopiert die Formel mit Ergebnis und Währungskürzel, etwa `10+5 USD = 15 USD`. Unter Allgemein, beim App-Verhalten, lässt sich das Kürzel auf beiden Seiten, in jedem Term oder nur die Formel wählen.
 - **Android, iOS und macOS:** **Automatisch aktualisieren** ist ausgegraut, bis die App in den offiziellen Stores ist. Die Suche nach Updates funktioniert weiterhin, manuell und beim Start.
 - **Hilfe unter „Zahlen“ und zu Wise:** Jede Kostenposition zeigt jetzt den Betrag, auf den sie sich bezieht, und die Hilfe addiert die Teile bis zur Summe. Steuern zeigen Quelle, Gültigkeitsbeginn und Prüfdatum. Wenn CoinCalc eine Steuer auf die Wise-Gebühr addiert, erscheinen Gebühr und Steuer getrennt.
+- **Zahlen:** Die Zeile unter dem Betrag zeigt jetzt nur die Summe. Kurs, Quelle, Datum und Hinweise stehen im **?** der Währung.
+- **Windows, macOS und iOS:** Die Währungen haben unter Windows Flaggen, und die Währungskarten sehen wie unter Linux und Android aus.
 - **Windows:** Der Wallet-Bereich (Kursquelle und Transaktionsart) sieht jetzt wie unter Linux und Android aus.
 - **Linux (Flatpak):** Die Desktop-Verknüpfung wird jetzt wirklich erstellt. Dafür kann das Paket auf den Desktop-Ordner zugreifen.
 - **Android:** Die Beträge bleiben beim Hinzufügen oder Entfernen einer Währung nicht mehr leer.

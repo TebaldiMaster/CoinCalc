@@ -19,6 +19,7 @@ import '../services/providers.dart';
 import '../services/updates.dart';
 import '../services/settings_service.dart';
 import '../services/taxes.dart';
+import 'currency_icon.dart';
 import 'payment_editor.dart';
 import 'update_dialogs.dart';
 import '../services/payments.dart';
@@ -954,7 +955,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         opacity: isTaken ? 0.40 : 1.0,
                         child: ListTile(
                           enabled: !isTaken,
-                          leading: Text(cur.flag, style: const TextStyle(fontSize: 22)),
+                          leading: CurrencyIcon(cur, size: 26),
                           title: Text('${cur.code} — ${lang == 'pt_BR' ? cur.namePt : cur.nameEn}'),
                           onTap: isTaken ? null : () => Navigator.pop(ctx, cur.code),
                         ),
@@ -1389,7 +1390,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ? '${tr(lang, quote.partial ? 'card_partial' : 'card_total')} · ${groupThousands(quote.display!)} $code'
         : quote.notice(lang, preference(s.cardPrefs, 'fallback', scopes).$1 == 'wait', _dateText);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _costSummary(known ? '$total\n${quote.rateText(lang, _dateText)}'.trim() : total, '${tr(lang, 'card_costs')} · $code',
+      _costSummary(known ? quote.legend(total) : total, '${tr(lang, 'card_costs')} · $code',
           quote.explanation(lang, _dateText, total)),
       if (quote.unofficial) menu,
     ]);
@@ -1809,27 +1810,49 @@ class _HomeScreenState extends State<HomeScreen> {
     final s = widget.settings;
     final children = <Widget>[];
     for (var i = 0; i < s.currencies.length; i++) {
-      children.add(Expanded(child: _buildCurrencyCard(i)));
+      children.add(_buildCurrencyCard(i));
       if (i < s.currencies.length - 1) {
         children.add(
-          IconButton(
-            tooltip: tr(s.language, 'swap_tooltip'),
-            icon: const Icon(Icons.swap_horiz),
-            onPressed: () => _swapAdjacent(i),
+          TableCell(
+            verticalAlignment: TableCellVerticalAlignment.middle,
+            child: IconButton(
+              tooltip: tr(s.language, 'swap_tooltip'),
+              icon: const Icon(Icons.swap_horiz),
+              onPressed: () => _swapAdjacent(i),
+            ),
           ),
         );
       }
     }
     if (s.currencies.length < 4) {
       children.add(
-        IconButton.filledTonal(
-          tooltip: tr(s.language, 'add_currency'),
-          icon: const Icon(Icons.add),
-          onPressed: _addColumn,
+        TableCell(
+          verticalAlignment: TableCellVerticalAlignment.fill,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 0, 4),
+            child: Tooltip(
+              message: tr(s.language, 'add_currency'),
+              child: FilledButton(
+                onPressed: _addColumn,
+                style: FilledButton.styleFrom(
+                  fixedSize: const Size.fromWidth(44),
+                  minimumSize: Size.zero,
+                  padding: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                child: const Icon(Icons.add),
+              ),
+            ),
+          ),
         ),
       );
     }
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: children);
+    // A table, so that the add button is as tall as the tallest card.
+    return Table(
+      defaultVerticalAlignment: TableCellVerticalAlignment.top,
+      columnWidths: {for (var i = 1; i < children.length; i += 2) i: const FixedColumnWidth(48)},
+      children: [TableRow(children: children)],
+    );
   }
 
   Widget _buildMobilePairedColumns({bool inlineKeypad = false}) {
@@ -1866,6 +1889,7 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.only(top: 6),
           child: OutlinedButton.icon(
             icon: const Icon(Icons.add),
+            style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
             label: Text(tr(s.language, 'add_currency')),
             onPressed: _addColumn,
           ),
@@ -1901,6 +1925,7 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.only(top: 6),
           child: OutlinedButton.icon(
             icon: const Icon(Icons.add),
+            style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
             label: Text(tr(s.language, 'add_currency')),
             onPressed: _addColumn,
           ),
@@ -1989,15 +2014,16 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius: BorderRadius.circular(14),
         side: isActive
             ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.5)
-            : BorderSide.none,
+            : BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(tr(s.language, (idx == 0) != _paying ? 'currency_origin' : 'currency_destination') +
                 (idx == 0 ? '' : ' $idx')),
+            const SizedBox(height: 6),
             Row(
               children: [
                 Expanded(
@@ -2049,34 +2075,32 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
               ],
             ),
-            Row(
-              children: [
+            const SizedBox(height: 6),
+            OutlinedButton(
+              onPressed: () => _pickCurrency(idx),
+              style: OutlinedButton.styleFrom(
+                side: BorderSide(
+                  color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.78),
+                  width: 1.3,
+                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              ),
+              child: Row(children: [
+                CurrencyIcon(cur),
+                const SizedBox(width: 8),
                 Expanded(
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton.icon(
-                      onPressed: () => _pickCurrency(idx),
-                      style: OutlinedButton.styleFrom(
-                        side: BorderSide(
-                          color: Theme.of(context).colorScheme.outline.withValues(alpha: 0.78),
-                          width: 1.3,
-                        ),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      ),
-                      icon: Text(cur.flag, style: const TextStyle(fontSize: 19)),
-                      label: Text(
-                        _formatCurrencyButtonText(cur, s.language, s.currencyDisplayMode),
-                        overflow: TextOverflow.ellipsis,
-                        maxLines: 1,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                    ),
+                  child: Text(
+                    _formatCurrencyButtonText(cur, s.language, s.currencyDisplayMode),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                 ),
-              ],
+                const Icon(Icons.arrow_drop_down, size: 20),
+              ]),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             if (cur.scales.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
@@ -2103,7 +2127,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   : const TextInputType.numberWithOptions(decimal: true),
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
               decoration: InputDecoration(
-                border: const OutlineInputBorder(),
+                border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
                 isDense: true,
                 suffixIcon: (_isDesktopPlatform && idx < _focusNodes.length && _focusNodes[idx].hasFocus)
                     ? IconButton(
@@ -2140,7 +2164,8 @@ class _HomeScreenState extends State<HomeScreen> {
             if (_paying && idx == 0)
               Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
                 TextButton.icon(
-                  icon: const Icon(Icons.event, size: 18),
+                  icon: const Icon(Icons.arrow_drop_down, size: 20),
+                  iconAlignment: IconAlignment.end,
                   label: Text('${tr(s.language, 'purchase_date')} · '
                       '${_purchaseDay.isEmpty ? tr(s.language, 'purchase_today') : _dateText(_purchaseDay)}'),
                   onPressed: _pickPurchaseDay,
@@ -2151,8 +2176,12 @@ class _HomeScreenState extends State<HomeScreen> {
             if (_paying && idx > 0)
               if (markets.containsKey(cur.code) && markets.containsKey(s.currencies.first))
                 Column(children: [
-                  Card(child: ExpansionTile(
+                  const SizedBox(height: 8),
+                  Card.outlined(margin: EdgeInsets.zero, clipBehavior: Clip.antiAlias, child: ExpansionTile(
                     key: ValueKey(cur.code),
+                    dense: true,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    shape: const Border(),
                     title: Text(selectedCard(cur.code, s.cards[cur.code] ?? const {})['brand']!),
                     childrenPadding: const EdgeInsets.all(8),
                     children: [PaymentEditor(s, cur.code, _onCardChanged)],
@@ -2232,7 +2261,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 IconButton(
                   icon: const Text(
                     'fx',
-                    style: TextStyle(fontStyle: FontStyle.italic, fontWeight: FontWeight.w700, fontFamily: 'serif', fontSize: 15),
+                    style: TextStyle(fontStyle: FontStyle.italic, fontWeight: FontWeight.w700, fontFamily: 'Georgia', fontFamilyFallback: ['Times New Roman', 'serif'], fontSize: 16),
                   ),
                   tooltip: tr(s.language, 'copy_formula'),
                   onPressed: () {
@@ -2265,8 +2294,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 padding: const EdgeInsets.only(top: 6),
                 child: Row(
                   children: [
-                    Text(tr(s.language, 'chart_custom_color'), style: Theme.of(context).textTheme.bodySmall),
-                    const Spacer(),
+                    Expanded(
+                      child: Text(tr(s.language, 'chart_custom_color'),
+                          overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+                    ),
                     Builder(builder: (_) {
                       final curColor = _getChartColorForCol(idx);
                       final usedOthers = s.chartLineColors.entries
@@ -2559,7 +2590,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             const SizedBox(height: 10),
-            Row(
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(tr(lang, 'chart_source_label'), style: Theme.of(context).textTheme.bodySmall),
                 const SizedBox(width: 10),

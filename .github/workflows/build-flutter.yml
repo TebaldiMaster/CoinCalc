@@ -29,6 +29,8 @@ jobs:
         run: |
           ./scripts/windows-core.ps1
           Copy-Item ../assets/coincalc.ico windows/runner/resources/app_icon.ico -Force
+          (Get-Content windows/runner/main.cpp -Raw).Replace('L"coincalc"', 'L"CoinCalc"') | Set-Content windows/runner/main.cpp
+          if (-not (Select-String -Path windows/runner/main.cpp -SimpleMatch 'L"CoinCalc"' -Quiet)) { throw 'The window title was not set' }
       - run: flutter test test/release_version_test.dart
         if: "!contains(github.event.head_commit.message, '[build-only]')"
       - run: flutter test integration_test/core_parity_test.dart -d windows

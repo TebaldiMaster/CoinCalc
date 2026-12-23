@@ -246,20 +246,26 @@ class CardQuote {
     ];
   }
 
-  /// The quote in use and the notices about the costs.
-  String rateText(String lang, String Function(String) date) =>
-      [..._rates(lang, date), ..._validity(lang, date)].join('\n');
+  /// How the known parts add up. Empty when there is only one.
+  String get _sum {
+    final [total, code] = _rows('total').first;
+    final parts = [_rows('converted').first[0], for (final r in _rows('markup')) r[2], for (final r in _rows('tax')) r[3]].where((p) => p.isNotEmpty);
+    if (total.isEmpty || parts.length < 2 || _rows('markup').first[0] == 'none') return '';
+    final places = total.split('.').elementAtOrNull(1)?.length ?? 0;
+    // Each part is rounded on its own, so the sum can differ from the total in the last place.
+    final exact = parts.fold(0.0, (sum, p) => sum + double.parse(p)).toStringAsFixed(places) == total;
+    return '${parts.map(groupThousands).join(' + ')} ${exact ? '=' : '≈'} ${groupThousands(total)} $code';
+  }
+
+  /// The line below the amount: the sum, or [total] when there is no sum or a part is unknown.
+  String legend(String total) => partial || _sum.isEmpty ? total : _sum;
 
   /// Each known cost and benefit, and how they add up. The unknown ones are in the notices.
   List<String> _costs(String lang) {
     String t(String k) => tr(lang, k);
     final code = _rows('total').first[1];
     final unknownMarkup = _rows('missing').any((r) => r[0] == 'markup');
-    final converted = _rows('converted').first[0], total = _rows('total').first[0];
-    final parts = [converted, for (final r in _rows('markup')) r[2], for (final r in _rows('tax')) r[3]].where((p) => p.isNotEmpty);
-    final places = total.split('.').elementAtOrNull(1)?.length ?? 0;
-    // Each part is rounded on its own, so the sum can differ from the total in the last place.
-    final exact = parts.fold(0.0, (sum, p) => sum + double.parse(p)).toStringAsFixed(places) == total;
+    final converted = _rows('converted').first[0];
     String line(String label, String percent, String amount, String origin, String base, String baseAmount, [bool exempt = false]) {
       return [
         label,
@@ -280,8 +286,7 @@ class CardQuote {
       for (final r in _rows('tax'))
         if (r[1].isNotEmpty)
           line(_taxes[r[0]]?.$1 ?? t('cost_tax_local'), r[1], r[3], r[4], r[2], r[6], r[4] == 'catalog' && double.parse(r[1]) == 0),
-      if (total.isNotEmpty && parts.length > 1 && _rows('markup').first[0] != 'none')
-        '${t('cost_calculation')} · ${parts.map(groupThousands).join(' + ')} ${exact ? '=' : '≈'} ${groupThousands(total)} $code',
+      if (_sum.isNotEmpty) '${t('cost_calculation')} · $_sum',
       for (final r in _rows('benefit'))
         if (r[2].isNotEmpty) '${t('cost_${r[0]}')} · ${groupThousands(r[2])} $code',
       for (final r in _rows('net'))

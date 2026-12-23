@@ -28,14 +28,16 @@ void main() => test('The help shows the result of the Rust core', () async {
         'total',
       ]);
       expect(quote.explanation('pt_BR', (d) => d, ''), contains('Fonte do imposto · IOF · legis.senado.gov.br · vigente desde 2025-05-23 · conferida em 2026-12-21'));
+      expect(quote.legend('total'), '5,500.00 + 192.50 + 199.24 = 5,891.74 BRL');
       // An earlier purchase uses the quote and the tax of its date, never the ones of today.
       const gold = {'country': 'BR', 'brand': 'Mastercard', 'bank': 'Nubank', 'product': 'br.nubank.gold'};
       CardQuote past(String day, String? closing) => cardQuote('USD', 'BRL', '100', 1, 1, 2, null, '', '', gold,
           closing == null ? null : {'rates': {'BRL': 5.0}, 'updatedAt': '$closing 13:00:00'}, const {}, 3, 3, day)!;
       expect(past('2026-02-17', '2026-02-13').status, 'total');
       // An archived copy confirms this tariff since 2024-12-10.
-      expect([for (final d in ['2024-12-09', '2026-02-13']) past(d, d).rateText('en', (d) => d).contains('may have been different on that date')],
+      expect([for (final d in ['2024-12-09', '2026-02-13']) past(d, d).explanation('en', (d) => d, '').contains('may have been different on that date')],
           [true, false]);
+      expect(past('2022-07-28', '2022-07-28').legend('subtotal'), 'subtotal');
       expect(past('2022-07-28', '2022-07-28').status, 'subtotal'); // the catalog has no tax before 2022-07-29
       String iof(String day) => past(day, day).explanation('en', (d) => d, '').split('\n').firstWhere((l) => l.startsWith('IOF'));
       expect([for (final d in ['2022-12-30', '2024-06-03', '2025-05-22', '2025-05-23']) iof(d).split(' · ')[1].split('%').first],
