@@ -31,15 +31,17 @@ void main() => test('The help shows the result of the Rust core', () async {
       CardQuote past(String day, String? closing) => cardQuote('USD', 'BRL', '100', 1, 1, 2, null, '', '', gold,
           closing == null ? null : {'rates': {'BRL': 5.0}, 'updatedAt': '$closing 13:00:00'}, const {}, 3, 3, day)!;
       expect(past('2026-02-17', '2026-02-13').status, 'total');
-      expect(past('2026-02-17', '2026-02-13').rateText('en', (d) => d), contains('may have been different on that date'));
+      // An archived copy confirms this tariff since 2024-12-10.
+      expect([for (final d in ['2024-12-09', '2026-02-13']) past(d, d).rateText('en', (d) => d).contains('may have been different on that date')],
+          [true, false]);
       expect(past('2022-07-28', '2022-07-28').status, 'subtotal'); // the catalog has no tax before 2022-07-29
       String iof(String day) => past(day, day).explanation('en', (d) => d, '').split('\n').firstWhere((l) => l.startsWith('IOF'));
       expect([for (final d in ['2022-12-30', '2024-06-03', '2025-05-22', '2025-05-23']) iof(d).split(' · ')[1].split('%').first],
           ['6.38', '4.38', '3.38', '3.5']);
-      const entry = {'fx_model': 'old', 'replaced_on': '2026-06-10', 'end_detected': true};
-      Rule at(String day) => onDay({'fx_model': 'new', 'history': [entry]}, day);
-      expect([for (final d in ['2026-05-01', '2026-06-09', '2026-06-10', '2026-08-01', '']) (at(d)['fx_model'], at(d)['change_seen'])],
-          [('old', ''), ('old', '2026-06-10'), ('new', '2026-06-10'), ('new', ''), ('new', null)]);
+      const entry = {'fx_model': 'old', 'replaced_on': '2026-06-10', 'end_detected': true, 'last_seen': '2026-05-20'};
+      Rule at(String day) => onDay({'fx_model': 'new', 'confirmed_since': 'c', 'history': [entry]}, day);
+      expect([for (final d in ['2026-05-20', '2026-06-09', '2026-06-10', '2026-08-01', '']) (at(d)['fx_model'], at(d)['change_seen'], at(d)['confirmed_since'])],
+          [('old', '', null), ('old', '2026-06-10', null), ('new', '2026-06-10', 'c'), ('new', '', 'c'), ('new', null, 'c')]);
       for (final closing in [null, '2026-12-21', '2026-01-05']) {
         expect(past('2026-02-17', closing).notice('en', false, (d) => d), startsWith('No rate for the purchase date.'));
       }

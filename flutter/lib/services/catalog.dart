@@ -19,11 +19,17 @@ typedef Rule = Map<String, dynamic>;
 Rule onDay(Rule rule, String day) {
   final history = ((rule['history'] as List?) ?? const []).cast<Rule>();
   if (day.isEmpty || history.isEmpty) return rule;
-  bool near(String end) => DateTime.parse('${end}T00Z').difference(DateTime.parse('${day}T00Z')).inDays.abs() <= 31;
+  bool near(Rule change) {
+    final days = DateTime.parse('${day}T00Z').difference(DateTime.parse('${change['replaced_on']}T00Z')).inDays;
+    final lastSeen = change['last_seen'] as String?;
+    return days <= 31 && (lastSeen == null ? days >= -31 : day.compareTo(lastSeen) > 0);
+  }
+
+  final entry = history.where((e) => day.compareTo(e['replaced_on'] as String) < 0).firstOrNull;
   return {
     ...rule,
-    ...?history.where((e) => day.compareTo(e['replaced_on'] as String) < 0).firstOrNull,
-    'change_seen': history.where((e) => e['end_detected'] == true && near(e['replaced_on'] as String)).firstOrNull?['replaced_on'] ?? '',
+    if (entry != null) ...{'confirmed_since': null, ...entry},
+    'change_seen': history.where((e) => e['end_detected'] == true && near(e)).firstOrNull?['replaced_on'] ?? '',
   };
 }
 

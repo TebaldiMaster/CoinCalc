@@ -168,10 +168,11 @@ class CardQuote {
   final String _day; // date of the purchase, empty for today
   final bool _settlement; // the contract uses the rate of a later day
   final bool _noDay; // no quote was found for that date
+  final String _since; // first date on which the source showed this tariff
   final String _changeSeen; // the tariff changed near that date, on a day that the issuer did not state
   CardQuote(this.provider, String? result,
       [this._hasContract = false, this._issuer = '', this._taxes = const {}, this._source = '', this._checked = '',
-      this._day = '', this._settlement = false, this._noDay = false, this._changeSeen = ''])
+      this._day = '', this._settlement = false, this._noDay = false, this._since = '', this._changeSeen = ''])
       : _lines = [
           for (final line in result?.split('\n') ?? const <String>[]) line.split('\t')
         ];
@@ -214,7 +215,7 @@ class CardQuote {
       for (final r in _rows('notice')) line(r[0], r[1], r[2], r[3]),
       for (final r in _rows('missing').where((r) => r[0] != 'rate').map((r) => r[0] == 'tax' ? r.sublist(1) : r))
         '${r.length > 1 ? line(r[0], r[1], r[2]) : line(r[0], 'missing', '')}. ${tr(lang, 'card_enter_manual')}',
-      if (_day.isNotEmpty && stored && (_checked.isEmpty || _day.compareTo(_checked) < 0)) tr(lang, 'card_day_costs'),
+      if (_day.isNotEmpty && stored && (_since.isEmpty || _day.compareTo(_since) < 0)) tr(lang, 'card_day_costs'),
       if (_changeSeen.isNotEmpty) tr(lang, 'card_day_change').replaceFirst('{d}', date(_changeSeen)),
       if (_day.isNotEmpty && _settlement) tr(lang, 'card_day_settlement'),
     ];
@@ -380,5 +381,5 @@ CardQuote? cardQuote(
       records.any((r) => r.startsWith('official\t')), bank, catalog.taxNames,
       rule == null ? '' : catalog.source(rule), rule?['verified_at'] ?? '',
       day, rule?['fx_model']['quote_timing'] == 'settlement_date', day.isNotEmpty && rate == null && base != code,
-      rule?['change_seen'] ?? '');
+      rule?['confirmed_since'] ?? rule?['verified_at'] ?? '', rule?['change_seen'] ?? '');
 }
