@@ -141,8 +141,10 @@
       inst_macos_p: '1. Baixe e abra CoinCalc-macOS.dmg, depois arraste o CoinCalc para a pasta Aplicativos.',
       inst_macos_gate: '2. Se o Gatekeeper bloquear a 1ª abertura, clique com o Botão Direito → Abrir (ou execute no Terminal):',
       shots_title: 'Demonstrações',
-      shots_sub: 'Escolha a plataforma e toque em uma imagem para ampliar. Capturas reais do CoinCalc v0.5.2.',
+      shots_sub: 'Escolha a plataforma e toque em uma imagem para ampliar. Capturas reais do CoinCalc v0.5.3.',
       shot_hero: 'CoinCalc no Linux com dólar, real e gráfico anual',
+      shot_exchange: 'Converta moedas no modo Câmbio',
+      shot_pay: 'Veja o custo no cartão no modo Pagar',
       shot_quotes: 'Escolha a fonte da cotação',
       shot_history: 'Troque a fonte do gráfico',
       shot_three: 'Compare três moedas',
@@ -270,8 +272,10 @@
       inst_macos_p: '1. Download and open CoinCalc-macOS.dmg, then drag CoinCalc into Applications.',
       inst_macos_gate: '2. If Gatekeeper blocks first launch, Right-click → Open (or run in Terminal):',
       shots_title: 'Demos',
-      shots_sub: 'Choose a platform and select an image to enlarge it. Actual screenshots from CoinCalc v0.5.2.',
+      shots_sub: 'Choose a platform and select an image to enlarge it. Actual screenshots from CoinCalc v0.5.3.',
       shot_hero: 'CoinCalc on Linux with USD, BRL and a one-year chart',
+      shot_exchange: 'Convert currencies in Exchange mode',
+      shot_pay: 'See the cost on your card in Pay mode',
       shot_quotes: 'Choose an exchange rate provider',
       shot_history: 'Switch chart data providers',
       shot_three: 'Compare three currencies',
@@ -399,8 +403,10 @@
       inst_macos_p: '1. Descarga y abre CoinCalc-macOS.dmg, y arrastra CoinCalc a la carpeta Aplicaciones.',
       inst_macos_gate: '2. Si Gatekeeper bloquea la apertura inicial, haz Clic derecho → Abrir (o ejecuta en Terminal):',
       shots_title: 'Demostraciones',
-      shots_sub: 'Elige una plataforma y toca una imagen para ampliarla. Capturas reales de CoinCalc v0.5.2.',
+      shots_sub: 'Elige una plataforma y toca una imagen para ampliarla. Capturas reales de CoinCalc v0.5.3.',
       shot_hero: 'CoinCalc en Linux con dólares, reales y un gráfico anual',
+      shot_exchange: 'Convierte monedas en el modo Cambio',
+      shot_pay: 'Consulta el coste con tarjeta en el modo Pagar',
       shot_quotes: 'Elige la fuente del tipo de cambio',
       shot_history: 'Cambia la fuente del gráfico',
       shot_three: 'Compara tres monedas',
@@ -528,8 +534,10 @@
       inst_macos_p: '1. Laden und öffnen Sie CoinCalc-macOS.dmg und ziehen Sie CoinCalc in „Programme“.',
       inst_macos_gate: '2. Falls Gatekeeper beim ersten Start blockiert: Rechtsklick → Öffnen (oder im Terminal ausführen):',
       shots_title: 'Demos',
-      shots_sub: 'Plattform auswählen und zum Vergrößern auf ein Bild klicken. Originalaufnahmen von CoinCalc v0.5.2.',
+      shots_sub: 'Plattform auswählen und zum Vergrößern auf ein Bild klicken. Originalaufnahmen von CoinCalc v0.5.3.',
       shot_hero: 'CoinCalc unter Linux mit US-Dollar, Real und Jahreschart',
+      shot_exchange: 'Währungen im Modus „Wechseln“ umrechnen',
+      shot_pay: 'Kartenkosten im Modus „Zahlen“ ansehen',
       shot_quotes: 'Kursquelle auswählen',
       shot_history: 'Datenquelle des Diagramms wechseln',
       shot_three: 'Drei Währungen vergleichen',
@@ -657,8 +665,10 @@
       inst_macos_p: '1. Téléchargez et ouvrez CoinCalc-macOS.dmg, puis glissez CoinCalc dans Applications.',
       inst_macos_gate: '2. Si Gatekeeper bloque au premier lancement, faites Clic droit → Ouvrir (ou lancez dans le Terminal) :',
       shots_title: 'Démonstrations',
-      shots_sub: 'Choisissez une plateforme et touchez une image pour l’agrandir. Captures réelles de CoinCalc v0.5.2.',
+      shots_sub: 'Choisissez une plateforme et touchez une image pour l’agrandir. Captures réelles de CoinCalc v0.5.3.',
       shot_hero: 'CoinCalc sous Linux avec dollar, réal et graphique annuel',
+      shot_exchange: 'Convertir des devises en mode Change',
+      shot_pay: 'Voir le coût par carte en mode Payer',
       shot_quotes: 'Choisir la source du taux de change',
       shot_history: 'Changer la source du graphique',
       shot_three: 'Comparer trois devises',
@@ -786,8 +796,10 @@
       inst_macos_p: '1. CoinCalc-macOS.dmg を開いて CoinCalc を「アプリケーション」フォルダへドラッグします。',
       inst_macos_gate: '2. 初回起動が Gatekeeper に止められた場合は右クリック →「開く」（または端末で以下を実行）:',
       shots_title: 'デモ',
-      shots_sub: 'プラットフォームを選び、画像をタップすると拡大できます。CoinCalc v0.5.2 の実際の画面です。',
+      shots_sub: 'プラットフォームを選び、画像をタップすると拡大できます。CoinCalc v0.5.3 の実際の画面です。',
       shot_hero: 'Linux 版 CoinCalc の米ドル・ブラジルレアル換算と年間チャート',
+      shot_exchange: '「両替」モードで通貨を換算',
+      shot_pay: '「支払い」モードでカード利用時の費用を確認',
       shot_quotes: '為替レートの取得元を選択',
       shot_history: 'チャートのデータ提供元を変更',
       shot_three: '3 通貨を比較',
@@ -858,6 +870,12 @@
     });
     document.querySelectorAll('[data-i18n-alt]').forEach((el) => {
       el.alt = t(el.dataset.i18nAlt);
+    });
+    // Each language has its own screenshots, in a folder with the same file names.
+    const folder = `assets/screenshots/${currentLang.slice(0, 2)}/`;
+    document.querySelectorAll('.demo-link').forEach((link) => {
+      const image = link.querySelector('img');
+      link.href = image.src = link.getAttribute('href').replace(/^assets\/screenshots\/\w+\//, folder);
     });
     document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
       const key = el.getAttribute('data-i18n-placeholder');
