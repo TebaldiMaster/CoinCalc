@@ -14,7 +14,7 @@
 - **iOS (`.ipa` Sideload):** iOS サンドボックス制限によりアプリ内から直接 `.ipa` をインストールできないため、`AltStore` / `SideStore` / `Sideloadly` を使う手順（無料アカウントは7日ごとに再署名）と GitHub Releases を案内します。
 - **macOS (`.dmg`)・Windows ポータブル (`.zip`):** サイレント置換（Linux Flatpak の `flatpak update`）の代わりに GitHub Releases を開きます。macOS での初回起動時は、**システム設定 → プライバシーとセキュリティ → このまま開く** でアプリを許可します。
 
-## [0.5.3] - 未リリース
+## [0.5.3] - 2026-12-23
 
 ### 新機能
 

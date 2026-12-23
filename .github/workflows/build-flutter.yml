@@ -113,7 +113,7 @@ jobs:
           codesign --force --deep --sign - "$app"
           ditto "$app" "$stage/CoinCalc.app"
           ln -s /Applications "$stage/Applications"
-          dmg="../review/CoinCalc-macOS-$version-adhoc.dmg"
+          dmg="../review/CoinCalc-macOS-$version.dmg"
           hdiutil create -volname CoinCalc -srcfolder "$stage" -ov -format UDZO "$dmg"
           hdiutil verify "$dmg"
           hdiutil attach "$dmg" -readonly -nobrowse -mountpoint "$mount"
@@ -160,8 +160,12 @@ jobs:
           xcrun vtool -show-build "$app/$exe" | grep -E 'platform[[:space:]]+IOS[[:space:]]*$'
           nm -gU "$app/$exe" | grep -F _cc_v1_run
           mkdir -p ../review
-          ditto -c -k --sequesterRsrc --keepParent "$archive" "../review/CoinCalc-iOS-$version-device-unsigned.xcarchive.zip"
-          python3 ../scripts/build-receipt.py ios ../review --signing unsigned-device-archive
+          # Sideloadly, AltStore and SideStore sign the .ipa with the user's own Apple Account.
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          ditto "$app" "$RUNNER_TEMP/ipa/Payload/$(basename "$app")"
+          ditto -c -k --norsrc --keepParent "$RUNNER_TEMP/ipa/Payload" "../review/CoinCalc-iOS-$version.ipa"
+          unzip -l "../review/CoinCalc-iOS-$version.ipa" | grep -E ' Payload/[^/]+\.app/Info\.plist$'
+          python3 ../scripts/build-receipt.py ios ../review --signing unsigned
       - name: Build the Flutter simulator probe
         timeout-minutes: 12
         run: flutter build ios --simulator --debug --target integration_test/ios_core_probe.dart
@@ -192,7 +196,7 @@ jobs:
           exit 1
       - uses: actions/upload-artifact@v4
         with:
-          name: CoinCalc-iOS-device-archive
+          name: CoinCalc-iOS
           path: review/
           if-no-files-found: error
           retention-days: 14

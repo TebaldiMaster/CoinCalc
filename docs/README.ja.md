@@ -8,7 +8,7 @@
 
 **Linux、Android、Windows、macOS、iOS向けの通貨計算・為替チャートアプリ。**
 
-[![バージョン](https://img.shields.io/badge/version-0.5.2.1-blue.svg)](CHANGELOG.ja.md)
+[![バージョン](https://img.shields.io/badge/version-0.5.3-blue.svg)](CHANGELOG.ja.md)
 [![ライセンス: MIT](https://img.shields.io/badge/License-MIT-green.svg)](../LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
 [![GTK4](https://img.shields.io/badge/GTK-4-4A86CF.svg)](https://gtk.org/)
@@ -41,9 +41,9 @@
 | macOS | [v0.4.3.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.4.3.2) | [macos-v0.5.2.1](https://github.com/TebaldiMaster/CoinCalc/releases/tag/macos-v0.5.2.1) |
 | iOS | [ios-v0.4.4](https://github.com/TebaldiMaster/CoinCalc/releases/tag/ios-v0.4.4) | [v0.5.2](https://github.com/TebaldiMaster/CoinCalc/releases/tag/v0.5.2) |
 
-表には過去のパッケージも含まれています。macOSとiOS向けのパッケージは、有料のApple開発者署名なしの `.dmg` と `.ipa` で配布しています。v0.5.2.1のインストール手順とSHA-256チェックサムは、各リリースページをご覧ください。
+表には過去のパッケージも含まれています。macOSとiOS向けのパッケージは、有料のApple開発者署名なしの `.dmg` と `.ipa` で配布しています。インストール手順とSHA-256チェックサムは、各リリースページをご覧ください。
 
-共有Rustコアはバージョン管理されたC ABI 1.2を提供します。LinuxはGTKとPython、AndroidはJetpack ComposeとKotlin、Windows、macOS、iOSはFlutterとDartを使用します。v0.5.3は開発中で、両替モードと支払いモード、カード手数料カタログを追加します。[プライバシーポリシー](privacy.ja.md)。 [開発ブランチとリポジトリ構成](../docs/repository-layout.md).
+共有Rustコアはバージョン管理されたC ABI 1.2を提供します。LinuxはGTKとPython、AndroidはJetpack ComposeとKotlin、Windows、macOS、iOSはFlutterとDartを使用します。v0.5.3では、両替モードと支払いモード、カード手数料カタログが加わりました。[プライバシーポリシー](privacy.ja.md)。 [開発ブランチとリポジトリ構成](../docs/repository-layout.md).
 
 ## 主な機能
 
@@ -67,8 +67,8 @@
 
 | プラットフォーム | 対応 OS・バージョン | アーキテクチャ | 配布形式・実装・UI | 依存関係・セキュリティ | 必要容量・オフライン対応 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Linux** | Zorin OS 18+ / Ubuntu / Debian / Fedora / Arch (X11 / Wayland) | `x86_64` / `arm64` | `.deb`・`.flatpak`・`.tar.gz`・ソース (`platforms/linux/coincalc/` — **GTK 4 + Libadwaita**・Cairo・統一アイコン) | `.flatpak`: GNOME Platform 47 同梱；`.deb`/ソース: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo`・OWASP (`0o600`, AST/`#RRGGBB`) | 約25 MB・完全オフラインキャッシュ (`rates_cache.json`) |
-| **Windows** | Windows 10 / 11 (64ビット) | `x86_64` | インストーラー (`-setup.exe`)・ポータブル (`.zip`)（**Zorin GTK 4** / **Material You Flutter `flutter/`**・統一アイコン） | 不要（GTK 4/Cairo または Flutter 同梱・管理者権限不要・OWASP HTTPS 保護） | 約30 MB (Flutter) 〜 約65 MB (GTK 4)・オフライン対応 |
+| **Linux** | Zorin OS 18+ / Ubuntu / Debian / Fedora / Arch (X11 / Wayland) | `x86_64` | `.deb`・`.flatpak`・`.tar.gz`・ソース (`platforms/linux/coincalc/` — **GTK 4 + Libadwaita**・Cairo・統一アイコン) | `.flatpak`: GNOME Platform 50 同梱；`.deb`/ソース: Python 3.10+, GTK 4, Libadwaita 1.5+, PyGObject, `pycairo`・OWASP (`0o600`, AST/`#RRGGBB`) | 約25 MB・完全オフラインキャッシュ (`rates_cache.json`) |
+| **Windows** | Windows 10 / 11 (64ビット) | `x86_64` | インストーラー (`-setup.exe`)・ポータブル (`.zip`)（`flutter/`・統一アイコン） | 不要（Flutter 同梱・管理者権限不要・OWASP HTTPS 保護） | 約30 MB・オフライン対応 |
 | **Android** | Android 7.0 Nougat – Android 15 (API 24–35) | ARM64 / ARMv7 / x86_64 | 署名済み `.apk`（`platforms/android/` — **Kotlin + Jetpack Compose Glassmorphism**・`Canvas` チャート・統一アイコン） | 不要（テレメトリー・Google Play サービス不要；最小権限；R8、`allowBackup=false`） | 約10 MB・ローカルオフラインキャッシュ |
 | **iOS** | iOS 15+ (iPhone & iPad) | 64ビット (`arm64`) | 未署名 `.ipa` **サイドロード**（`flutter/` — **Flutter Material 3**・統一アイコン） | **AltStore**・**SideStore**・**Sideloadly**（無料 Apple ID は7日ごと再署名；`ITSAppUsesNonExemptEncryption = false`） | 約20 MB・ローカルオフラインキャッシュ |
 | **macOS** | macOS 12+ (Apple Silicon & Intel) | `arm64` (M1–M4) & `x86_64` | アドホック署名 `.dmg`（`flutter/` — **Flutter Material 3**・統一アイコン） | 不要（Flutter 同梱・初回起動時は「プライバシーとセキュリティ」での許可が必要） | 約45 MB・ローカルオフラインキャッシュ |
@@ -78,31 +78,34 @@
 > バイナリ・インストーラーは [**公式サイト**](https://tebaldimaster.github.io/CoinCalc/#downloads) または [**GitHub Releases**](https://github.com/TebaldiMaster/CoinCalc/releases) からダウンロードできます。
 
 ### 1. Linux (`.deb` / `.flatpak` / `.tar.gz` / ソースコード)
-- **Ubuntu / Zorin OS / Debian (`.deb`):** `sudo apt install ./CoinCalc-linux-all.deb`
-- **Flatpak:** `CoinCalc-linux-x86_64.flatpak` を入手して `flatpak install ./CoinCalc-linux-x86_64.flatpak` を実行（**Flathub** 公式公開は `v0.6` で申請予定）。
-- **ポータブル (`.tar.gz`):** `tar -xzf CoinCalc-linux-x86_64.tar.gz && python3 CoinCalc-linux/main.py`
+- **Ubuntu / Zorin OS / Debian (`.deb`):** `sudo apt install ./CoinCalc-linux-0.5.3-amd64.deb`
+- **Flatpak:** `CoinCalc-linux-0.5.3-x86_64.flatpak` を入手して `flatpak install ./CoinCalc-linux-0.5.3-x86_64.flatpak` を実行（**Flathub** 公式公開は `v0.6` で申請予定）。
+- **ポータブル (`.tar.gz`):** `tar -xzf CoinCalc-linux-0.5.3-x86_64.tar.gz && python3 CoinCalc-linux/main.py`
 - **ソースコードから実行:**
   1. **依存パッケージのインストール:**
      - Ubuntu/Debian/Zorin: `sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1`
      - Fedora: `sudo dnf install -y git python3 python3-gobject python3-cairo gtk4 libadwaita`
      - Arch: `sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita`
-  2. **クローンして起動:**
+  2. **Rust**（[rustup.rs](https://rustup.rs)）と C コンパイラー（`gcc`）をインストールします。共有コアのビルドに使います。
+  3. **クローンし、コアをビルドして起動:**
      ```bash
      git clone https://github.com/TebaldiMaster/CoinCalc.git ~/.CoinCalc
-     cd ~/.CoinCalc && python3 main.py
+     cd ~/.CoinCalc
+     cargo build --release --locked --manifest-path core/Cargo.toml
+     python3 main.py
      ```
 
 ### 2. Windows (`-setup.exe` / ポータブル `.zip`)
-1. **`CoinCalc-windows-x86_64-setup.exe`**（Zorin GTK 4）または **`CoinCalc-flutter-windows-setup.exe`**（Material You Flutter）、あるいは対応する `.zip` をダウンロードします。
+1. **`CoinCalc-Windows-0.5.3-x64-setup.exe`** またはポータブル版の **`CoinCalc-Windows-0.5.3-x64.zip`** をダウンロードします。
 2. インストーラーは管理者権限不要で実行でき、`.zip` 版は展開して `CoinCalc.exe` を起動します。SmartScreen が表示された場合は **詳細情報 → 実行** を選択してください。
 
 ### 3. Android (`.apk`)
-1. **`CoinCalc-android-kotlin.apk`** を端末にダウンロードし、タップしてインストールします。
+1. **`CoinCalc-android-0.5.3.apk`** を端末にダウンロードし、タップしてインストールします。
 2. 初回のみ **設定** から「不明なアプリのインストール」を許可してください。
 
-### 4. iOS (`CoinCalc-iOS-unsigned.ipa` サイドロード)
-1. パソコン、ケーブル、Apple アカウント（無料で可）、iOS 15 以降が必要です。パソコンに **`CoinCalc-iOS-unsigned.ipa`** をダウンロードします。
-2. Windows または Mac に Sideloadly をインストールします。Windows では、Microsoft Store 版ではなく Apple のサイトから iTunes と iCloud もインストールします。iPhone または iPad を接続し、**`CoinCalc-iOS-unsigned.ipa`** を Sideloadly にドラッグして Apple アカウントを入力し、開始します。
+### 4. iOS (`CoinCalc-iOS-0.5.3.ipa` サイドロード)
+1. パソコン、ケーブル、Apple アカウント（無料で可）、iOS 15 以降が必要です。パソコンに **`CoinCalc-iOS-0.5.3.ipa`** をダウンロードします。
+2. Windows または Mac に Sideloadly をインストールします。Windows では、Microsoft Store 版ではなく Apple のサイトから iTunes と iCloud もインストールします。iPhone または iPad を接続し、**`CoinCalc-iOS-0.5.3.ipa`** を Sideloadly にドラッグして Apple アカウントを入力し、開始します。
 3. iOS 16 以降では、「設定 → プライバシーとセキュリティ」の一番下にある「デベロッパモード」をオンにし、デバイスを再起動します。
 4. 「設定 → 一般 → VPNとデバイス管理」で自分の Apple アカウントをタップし、「信頼」を選びます。その後、CoinCalc を開きます。
 5. 無料アカウントでは、7 日後にアプリが開けなくなります。この方法で入れられるアプリは 3 個までです。更新するには、アプリを削除せずに同じアカウントで手順 2 を繰り返します。AltStore Classic と SideStore は、バックグラウンドでアプリを更新できる代替手段です。
@@ -110,7 +113,7 @@
 公式ヘルプ：[Sideloadly](https://sideloadly.io/) · [AltStore Classic](https://faq.altstore.io/) · [SideStore](https://docs.sidestore.io/)
 
 ### 5. macOS (`.dmg`)
-1. macOS 12 以降が必要です。**`CoinCalc-macOS.dmg`** をダウンロードして開き、CoinCalc を「アプリケーション」フォルダへドラッグします。
+1. macOS 12 以降が必要です。**`CoinCalc-macOS-0.5.3.dmg`** をダウンロードして開き、CoinCalc を「アプリケーション」フォルダへドラッグします。
 2. CoinCalc を開きます。有料の Apple 証明書がないため、macOS が警告を表示します。アプリをゴミ箱に入れずに警告を閉じます。
 3. 「システム設定 → プライバシーとセキュリティ」の「セキュリティ」までスクロールし、「このまま開く」をクリックします。ボタンは約 1 時間表示されます。パスワードを入力して確認します。この操作は、各バージョンを初めて開くときだけ必要です。
 4. アプリが壊れていると表示される場合やボタンが表示されない場合は、リリースページからファイルをもう一度ダウンロードします。それでも解決しない場合は、ターミナルで次を実行します。
