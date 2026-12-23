@@ -16,6 +16,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.focusable
@@ -73,8 +74,11 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -246,6 +250,18 @@ fun CoinCalcScreen() {
             val sourceCategory = if (paying) "fiat" else settings.sourceView
             var showCompactSourcesDialog by remember { mutableStateOf(false) }
             val scrollState = rememberScrollState()
+            var chartScroll by remember { mutableIntStateOf(0) }
+            // The chart is measured after the tap and grows when its data arrives, so follow the end of the page until the user drags.
+            LaunchedEffect(chartScroll) {
+                if (chartScroll == 0) return@LaunchedEffect
+                withTimeoutOrNull(15_000) {
+                    val follow = launch {
+                        snapshotFlow { scrollState.maxValue }.collectLatest { scrollState.animateScrollTo(it) }
+                    }
+                    scrollState.interactionSource.interactions.first { it is DragInteraction.Start }
+                    follow.cancel()
+                }
+            }
             val snackbarHostState = remember { SnackbarHostState() }
 
             LaunchedEffect(Unit) {
@@ -1288,9 +1304,7 @@ fun CoinCalcScreen() {
                                     val next = settings.copy(mode = nextMode)
                                     persist(next)
                                     refreshHistory(next)
-                                    if (nextMode == "advanced") {
-                                        scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
-                                    }
+                                    if (nextMode == "advanced") chartScroll++ else chartScroll = 0
                                     true
                                 }
                                 Key.H -> { showHelpPopup = !showHelpPopup; true }
@@ -1459,9 +1473,7 @@ fun CoinCalcScreen() {
                                         val next = settings.copy(mode = nextMode)
                                         persist(next)
                                         refreshHistory(next)
-                                        if (nextMode == "advanced") {
-                                            scope.launch { scrollState.animateScrollTo(scrollState.maxValue) }
-                                        }
+                                        if (nextMode == "advanced") chartScroll++ else chartScroll = 0
                                     },
                                 ) {
                                     Icon(
