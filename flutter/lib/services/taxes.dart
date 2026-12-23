@@ -170,7 +170,8 @@ WiseTaxMeta getWiseTaxMeta(String base, String target, String lang) {
 
 /// What Wise deducts in this direction: one line, and the explanation in Markdown.
 (String, String)? wiseCosts(
-    String base, String code, double amount, double rate, WiseFeeInfo info, String lang, String date) {
+    String base, String code, double amount, double rate, WiseFeeInfo info, String lang, String date,
+    [String Function(String)? dateText]) {
   String t(String k) => tr(lang, k);
   String money(double value) => groupThousands(value.toStringAsFixed(2));
   final sent = info.send; // the quote was for this amount
@@ -181,7 +182,10 @@ WiseTaxMeta getWiseTaxMeta(String base, String target, String lang) {
   if (result == null) return null;
   final [received, fee, effective, ...] = result.split('\n');
   final meta = getWiseTaxMeta(base, code, lang);
-  final added = catalog.wiseFeeTax(base);
+  final tax = catalog.wiseTax(base);
+  // CoinCalc added this tax to the fee, so only here the two parts are known.
+  final percent = tax['rate_pct'] as String? ?? '';
+  final own = double.parse(fee) / (1 + (double.tryParse(percent) ?? 0) / 100);
   final deduction =
       '-${money(double.parse(fee))} $base / -${money(double.parse(fee) * rate)} $code (-${info.feePct.toStringAsFixed(2)}%)';
   return (
@@ -191,11 +195,17 @@ WiseTaxMeta getWiseTaxMeta(String base, String target, String lang) {
       '${t('wise_sent')} · ${money(amount)} $base',
       '${t('wise_quote')} · 1 $base = ${shortRate('$rate')} $code',
       date,
+      if (tax.isNotEmpty) ...[
+        '${t('wise_fee')} · ${money(own)} $base',
+        '${tax['tax_code']} · ${shortRate(percent)}% ${t('cost_on_fee')} (${money(own)} $base) · ${money(double.parse(fee) - own)} $base · ${t('cost_catalog')}',
+      ],
       '${meta.shortTag} · $deduction',
       '${t('wise_effective')} · 1 $base = ${shortRate(effective)} $code',
+      '${t('cost_calculation')} · (${money(amount)} - ${money(double.parse(fee))}) $base × ${shortRate('$rate')} ≈ ${money(double.parse(received))} $code',
       '${t('wise_received')} · ${money(double.parse(received))} $code',
       sent == amount ? t('wise_exact') : '${t('wise_scaled')} ${money(sent)} $base.',
-      added.isEmpty ? t('wise_one_sum') : '${t('wise_tax_added')} ${shortRate(added)}%',
+      tax.isEmpty ? t('wise_one_sum') : '${t('wise_tax_added')} ${shortRate(percent)}%',
+      if (tax.isNotEmpty) taxSource(lang, tax['tax_code'], catalog.taxOrigin(tax), dateText ?? (d) => d),
       if (meta.shortTag.contains(' + ')) '**${meta.acronym}** · ${meta.localName}',
       meta.translatedName,
       meta.summary,

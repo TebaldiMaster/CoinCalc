@@ -472,13 +472,14 @@ pub fn purchase(input: &str, header: &str, records: &[&str]) -> Result<String> {
         }
         total = total.map(|sum| add(sum, value)).transpose()?;
         lines.push(format!(
-            "tax\t{}\t{}\t{}\t{}\t{}\t{}",
+            "tax\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
             tax.id,
             text(charged),
             tax.base,
             money(value)?,
             tax.origin,
-            tax.date
+            tax.date,
+            money(base)?
         ));
         if cap.is_some() {
             let saved = match (share(base, percent)?, value) {
@@ -943,8 +944,8 @@ mod tests {
                 "tax\trg\t30\tprincipal_only\t\t",
             ],
             &[
-                "tax\tvat\t15\tmarkup_only\t0.60\t\t",
-                "tax\trg\t30\tprincipal_only\t30.00\t\t",
+                "tax\tvat\t15\tmarkup_only\t0.60\t\t\t4.00",
+                "tax\trg\t30\tprincipal_only\t30.00\t\t\t100.00",
                 "total\t134.60\tBRL",
             ],
         );

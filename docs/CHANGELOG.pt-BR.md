@@ -35,6 +35,7 @@ e este projeto adere ao [Versionamento Semântico (SemVer)](https://semver.org/s
 - **Linux, Windows, iOS e macOS:** uma segunda caixinha passada para cripto recebe outra criptomoeda em vez de repetir BTC.
 - O botão **fx** copia a fórmula com o resultado e a sigla da moeda, como `10+5 USD = 15 USD`. Em Geral, em Comportamento do App, dá para escolher a sigla nos dois lados, em cada termo ou só a fórmula.
 - **Android, iOS e macOS:** **Atualizar automaticamente** fica esmaecido até o app estar nas lojas oficiais. A verificação de atualizações continua funcionando, manual e ao abrir.
+- **Ajuda de Pagar e da Wise:** cada custo agora mostra o valor sobre o qual incide, e a ajuda soma as parcelas até o total. Os impostos mostram a fonte, o início da vigência e a data da conferência. Quando o CoinCalc soma um imposto à tarifa da Wise, a tarifa e o imposto aparecem separados.
 - **Linux:** o app reconhece um atalho do CoinCalc na área de trabalho com qualquer grafia, como **COIN calc** ou **coin_calc**, e oculta o botão de criar atalho.
 - O cálculo de todas as plataformas é feito no núcleo Rust compartilhado (ABI C 1.2).
 

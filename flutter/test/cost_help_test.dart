@@ -15,17 +15,19 @@ void main() => test('The help shows the result of the Rust core', () async {
         cardId('BRL', card): {'rate': '5.5', 'pair': 'USD'},
       };
       final quote = cardQuote('USD', 'BRL', '1000', 1, 1, 2, 5.6, 'erapi', '2026-12-22', card, null, saved)!;
-      expect(quote.explanation('pt_BR', (d) => d, 'total').split('\n\n').take(9), [
+      expect(quote.explanation('pt_BR', (d) => d, 'total').split('\n\n').take(10), [
         'Mastercard · BR · Nubank · Ultravioleta Black',
         'Preço · 1,000.00 USD',
         'Cotação informada · 1 USD = 5.5 BRL',
         'Valor convertido · 5,500.00 BRL',
-        'Acréscimo · 3.5% · 192.50 BRL · taxa armazenada',
-        'IOF (Imposto sobre Operações Financeiras) · 3.5% sobre o valor convertido com acréscimo · 199.24 BRL · taxa armazenada',
+        'Acréscimo · 3.5% sobre o valor convertido (5,500.00 BRL) · 192.50 BRL · taxa armazenada',
+        'IOF (Imposto sobre Operações Financeiras) · 3.5% sobre o valor convertido com acréscimo (5,692.50 BRL) · 199.24 BRL · taxa armazenada',
+        'Cálculo · 5,500.00 + 192.50 + 199.24 = 5,891.74 BRL',
         'Benefício: imposto devolvido depois pelo emissor · 199.24 BRL',
         'Valor líquido após a devolução · 5,692.50 BRL',
         'total',
       ]);
+      expect(quote.explanation('pt_BR', (d) => d, ''), contains('Fonte do imposto · IOF · legis.senado.gov.br · vigente desde 2025-05-23 · conferida em 2026-12-21'));
       // An earlier purchase uses the quote and the tax of its date, never the ones of today.
       const gold = {'country': 'BR', 'brand': 'Mastercard', 'bank': 'Nubank', 'product': 'br.nubank.gold'};
       CardQuote past(String day, String? closing) => cardQuote('USD', 'BRL', '100', 1, 1, 2, null, '', '', gold,
@@ -46,6 +48,13 @@ void main() => test('The help shows the result of the Rust core', () async {
         expect(past('2026-02-17', closing).notice('en', false, (d) => d), startsWith('No rate for the purchase date.'));
       }
       const info = WiseFeeInfo(fee: 0, feePct: 4.511, send: 1000, received: 168.98, effectiveRate: 0.16897559);
+      const php = WiseFeeInfo(fee: 24.7968, feePct: 1.24, send: 2000, received: 31.998, effectiveRate: 0.01599914592);
+      final help = wiseCosts('PHP', 'USD', 2000, 0.0162, php, 'pt_BR', '')!.$2;
+      for (final text in ['Tarifa da Wise · 22.14 PHP', 'VAT · 12% sobre a tarifa da Wise (22.14 PHP) · 2.66 PHP · taxa armazenada', 'Cálculo · (2,000.00 - 24.80) PHP × 0.0162 ≈ 32.00 USD', 'Fonte do imposto · VAT · wise.com · conferida em 2026-12-22']) {
+        expect(help, contains(text));
+      }
+      final sum = wiseCosts('BRL', 'USD', 250, 0.176958, info, 'pt_BR', '')!.$2;
+      expect(sum, allOf(contains('Cálculo · (250.00 - 11.28) BRL × 0.176958 ≈ 42.24 USD'), isNot(contains('Tarifa da Wise'))));
       expect(wiseCosts('BRL', 'USD', 250, 0.176958, info, 'pt_BR', '')!.$1, 'Taxas da Wise + IOF: -11.28 BRL / -2.00 USD (-4.51%)');
       expect([
         for (final (base, target) in [('BRL', 'USD'), ('USD', 'BRL'), ('AED', 'USD'), ('USD', 'AED'), ('MXN', 'USD'), ('USD', 'MXN'), ('INR', 'USD'), ('USD', 'INR'), ('MXN', 'BRL'), ('PHP', 'USD'), ('USD', 'PHP'), ('TRY', 'USD'), ('USD', 'EUR')])

@@ -2188,7 +2188,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 final amount = (MathEvaluator.evaluate(_controllers[s.activeColumn].text) ?? 0.0) *
                     getScaleFactor(_baseCurrency, s.columnScales['${s.activeColumn}']);
                 if (wf == null || wf.feePct <= 0 || rate == null || amount <= 0) return const SizedBox.shrink();
-                final costs = wiseCosts(_baseCurrency, cur.code, amount, rate, wf, s.language, _dateText(_updatedAt));
+                final costs = wiseCosts(_baseCurrency, cur.code, amount, rate, wf, s.language, _dateText(_updatedAt), _dateText);
                 return costs == null
                     ? const SizedBox.shrink()
                     : _costSummary(costs.$1, '${tr(s.language, 'wise_fees')} · ${cur.code}', costs.$2);

@@ -158,12 +158,24 @@ String shortRate(String rate) {
   return text.contains('.') ? text.replaceFirst(RegExp(r'\.?0+$'), '') : text;
 }
 
+/// Where the percentage of a tax comes from, since when it applies and when it was checked.
+String taxSource(String lang, String code, TaxOrigin origin, String Function(String) date) {
+  final (sites, since, checked) = origin;
+  return [
+    tr(lang, 'cost_tax_source'),
+    code,
+    sites.isEmpty ? tr(lang, 'card_missing') : sites,
+    if (since.isNotEmpty) '${tr(lang, 'cost_since')} ${date(since)}',
+    if (checked.isNotEmpty) '${tr(lang, 'cost_checked')} ${date(checked)}',
+  ].join(' · ');
+}
+
 class CardQuote {
   final String provider;
   final List<List<String>> _lines;
   final bool _hasContract;
   final String _issuer;
-  final Map<String, String> _taxes; // names
+  final Map<String, (String, String, TaxOrigin)> _taxes; // name, code and origin
   final String _source, _checked; // sites with the terms of the card, and when they were checked
   final String _day; // date of the purchase, empty for today
   final bool _settlement; // the contract uses the rate of a later day
@@ -238,16 +250,20 @@ class CardQuote {
   String rateText(String lang, String Function(String) date) =>
       [..._rates(lang, date), ..._validity(lang, date)].join('\n');
 
-  /// Each known cost and benefit. The unknown ones are in the notices.
+  /// Each known cost and benefit, and how they add up. The unknown ones are in the notices.
   List<String> _costs(String lang) {
     String t(String k) => tr(lang, k);
     final code = _rows('total').first[1];
     final unknownMarkup = _rows('missing').any((r) => r[0] == 'markup');
-    String line(String label, String percent, String amount, String origin, [String base = '']) {
-      final exempt = origin == 'catalog' && base.isNotEmpty && double.parse(percent) == 0;
+    final converted = _rows('converted').first[0], total = _rows('total').first[0];
+    final parts = [converted, for (final r in _rows('markup')) r[2], for (final r in _rows('tax')) r[3]].where((p) => p.isNotEmpty);
+    final places = total.split('.').elementAtOrNull(1)?.length ?? 0;
+    // Each part is rounded on its own, so the sum can differ from the total in the last place.
+    final exact = parts.fold(0.0, (sum, p) => sum + double.parse(p)).toStringAsFixed(places) == total;
+    String line(String label, String percent, String amount, String origin, String base, String baseAmount, [bool exempt = false]) {
       return [
         label,
-        '$percent%${base.isEmpty ? '' : ' ${t(base)}'}${exempt ? ' (${t('cost_exempt')})' : ''}',
+        '$percent% ${t('cost_on_$base')}${baseAmount.isEmpty ? '' : ' (${groupThousands(baseAmount)} $code)'}${exempt ? ' (${t('cost_exempt')})' : ''}',
         if (amount.isNotEmpty) '${groupThousands(amount)} $code',
         t('cost_$origin'),
       ].join(' · ');
@@ -260,9 +276,12 @@ class CardQuote {
         else if (r[0] == 'embedded' && !unknownMarkup)
           '${t('cost_markup')} · ${t('cost_embedded')}'
         else if (r[1].isNotEmpty)
-          line(t('cost_markup'), r[1], r[2], r[3]),
+          line(t('cost_markup'), r[1], r[2], r[3], 'principal_only', converted),
       for (final r in _rows('tax'))
-        if (r[1].isNotEmpty) line(_taxes[r[0]] ?? t('cost_tax_local'), r[1], r[3], r[4], 'cost_on_${r[2]}'),
+        if (r[1].isNotEmpty)
+          line(_taxes[r[0]]?.$1 ?? t('cost_tax_local'), r[1], r[3], r[4], r[2], r[6], r[4] == 'catalog' && double.parse(r[1]) == 0),
+      if (total.isNotEmpty && parts.length > 1 && _rows('markup').first[0] != 'none')
+        '${t('cost_calculation')} · ${parts.map(groupThousands).join(' + ')} ${exact ? '=' : '≈'} ${groupThousands(total)} $code',
       for (final r in _rows('benefit'))
         if (r[2].isNotEmpty) '${t('cost_${r[0]}')} · ${groupThousands(r[2])} $code',
       for (final r in _rows('net'))
@@ -288,6 +307,9 @@ class CardQuote {
       if (status == 'subtotal') t('cost_partial_help'),
       if (_rows('rate').any(_estimated)) t('card_estimate_help'),
       if (_source.isNotEmpty) '${t('cost_source')} · $_source · ${t('cost_checked')} ${date(_checked)}',
+      for (final r in _rows('tax'))
+        if (r[1].isNotEmpty && r[4] == 'catalog')
+          if (_taxes[r[0]] case (_, final code, final origin)) taxSource(lang, code, origin, date),
       t('card_updated'),
       t('card_privacy'),
     ].join('\n\n');
@@ -378,7 +400,7 @@ CardQuote? cardQuote(
     ].join(' · ');
   }
   return CardQuote(provider, NativeCore.run(12, [expression, ...records]),
-      records.any((r) => r.startsWith('official\t')), bank, catalog.taxNames,
+      records.any((r) => r.startsWith('official\t')), bank, catalog.taxes(day),
       rule == null ? '' : catalog.source(rule), rule?['verified_at'] ?? '',
       day, rule?['fx_model']['quote_timing'] == 'settlement_date', day.isNotEmpty && rate == null && base != code,
       rule?['confirmed_since'] ?? rule?['verified_at'] ?? '', rule?['change_seen'] ?? '');
