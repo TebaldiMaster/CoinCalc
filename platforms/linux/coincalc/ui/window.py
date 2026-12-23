@@ -13,7 +13,7 @@ from .. import APP_NAME, __version__
 from ..calculator import evaluate_expression, format_amount
 from ..native_core import run as run_core
 from ..changelog_utils import extract_version_diff_markdown, split_update_preview_and_full
-from ..currencies import CURRENCIES, get_currency, get_scale_factor, is_crypto
+from ..currencies import CURRENCIES, fiat_after_crypto, get_currency, get_scale_factor, is_crypto
 from ..desktop_shortcut import create_desktop_shortcut, desktop_shortcut_exists
 from ..errors import (
     ERROR_CODES,
@@ -643,6 +643,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 on_remove=self._on_col_remove,
                 on_copy_formatted=self._format_column_summary,
                 on_scale_changed=self._on_col_scale_changed,
+                pick_fiat=self._pick_fiat_after_crypto,
                 display_mode=self.settings.currency_display_mode,
                 on_toggle_keypad=self.toggle_keypad,
                 on_costs_help=self._show_costs,
@@ -1036,7 +1037,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             crypto = is_crypto(code)
             self.settings.source_view = "crypto" if crypto else "fiat"
             (self.src_crypto_btn if crypto else self.src_fiat_btn).set_active(True)
-        # If Crypto -> Fiat created identical pair (e.g. USD & USD) in Advanced mode,
+        # If the change created an identical pair (e.g. BTC & BTC) in Advanced mode,
         # collapse automatically back to Simple mode instead of failing chart history.
         if (
             self.settings.mode == "advanced"
@@ -1088,6 +1089,12 @@ class CoinCalcWindow(Adw.ApplicationWindow):
             if calculable:
                 return calculable
         return next((c for c in pool if c not in used), "EUR")
+
+    def _pick_fiat_after_crypto(self, idx: int) -> str:
+        others = {code for i, code in enumerate(self.settings.currencies) if i != idx}
+        # Replaced after the next quote if the source does not have it.
+        self._last_added_currency = fiat_after_crypto(others, self._rates)
+        return self._last_added_currency
 
     def _add_currency_column(self) -> None:
         if len(self.settings.currencies) >= 4:

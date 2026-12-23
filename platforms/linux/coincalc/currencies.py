@@ -1,5 +1,7 @@
 """Currency definitions (fiat + crypto), sub-unit scales, flags, and search helpers."""
 
+import random
+from collections.abc import Collection
 from dataclasses import dataclass
 
 
@@ -96,6 +98,14 @@ def get_currency(code: str) -> CurrencyInfo:
 
 def is_crypto(code: str) -> bool:
     return get_currency(code).category == "crypto"
+
+
+def fiat_after_crypto(others: Collection[str], rates: Collection[str]) -> str:
+    """USD when no other column uses it, otherwise a random free currency, among the quoted ones when possible."""
+    if "USD" not in others:
+        return "USD"
+    free = [c.code for c in CURRENCIES if c.category == "fiat" and c.code not in others]
+    return random.choice([code for code in free if code in rates] or free)
 
 
 def get_scale_factor(code: str, scale_name: str | None) -> float:

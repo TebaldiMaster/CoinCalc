@@ -143,12 +143,14 @@ class ScreenshotApp(Adw.Application):
         if _snapshot_widget(win, p4):
             self.results.append(p4)
 
-        # 5. Switching Crypto -> Fiat when USD is already selected auto-collapses Advanced -> Simple
+        # 5. Switching Crypto -> Fiat when USD is already selected picks another free currency
         win._columns[1].fiat_btn.set_active(True)
         _pump(400)
-        assert win.settings.mode == "simple", "Duplicate USD/USD in Advanced must regress to Simple"
-        assert win.chart.get_visible() is False, "Chart must hide on duplicate USD/USD collapse"
-        # Also restore USD -> BTC and collapse check
+        assert win.settings.currencies[0] == "USD" != win.settings.currencies[1], "USD must not repeat"
+        assert win.settings.mode == "advanced", "The chart must stay open with a different pair"
+        # Back to USD -> BTC in Simple mode
+        win.settings.mode = "simple"
+        win._sync_mode_ui()
         win.settings.currencies = ["USD", "BTC"]
         win._rebuild_columns(animate=False)
         win._update_window_geometry()

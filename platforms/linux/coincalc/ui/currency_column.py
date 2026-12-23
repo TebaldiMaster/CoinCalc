@@ -41,6 +41,7 @@ class CurrencyColumn(Gtk.Box):
         on_remove: Callable[[int], None],
         on_copy_formatted: Callable[[int], str],
         on_scale_changed: Callable[[int, str], None],
+        pick_fiat: Callable[[int], str],
         display_mode: str = "code_name",
         on_toggle_keypad: Callable[[], None] | None = None,
         on_costs_help: Callable[[int], None] | None = None,
@@ -61,6 +62,7 @@ class CurrencyColumn(Gtk.Box):
         self._on_remove = on_remove
         self._on_copy_formatted = on_copy_formatted
         self._on_scale_changed = on_scale_changed
+        self._pick_fiat = pick_fiat
         self._on_toggle_keypad = on_toggle_keypad
         self._on_costs_help = on_costs_help
         self._on_chart_color_changed = on_chart_color_changed
@@ -266,7 +268,7 @@ class CurrencyColumn(Gtk.Box):
         self.category = cat
         self._populate_list(search_currencies("", self.category))
         if (cat == "crypto") != is_crypto(self.code):
-            default_code = "BTC" if cat == "crypto" else "USD"
+            default_code = "BTC" if cat == "crypto" else self._pick_fiat(self.index)
             self.set_currency(default_code)
             self._on_currency_changed(self.index, default_code)
 
