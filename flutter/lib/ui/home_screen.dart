@@ -2014,18 +2014,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     final cat = sel.first;
                     final curIsCrypto = isCrypto(s.currencies[idx]);
                     if ((cat == 'crypto') != curIsCrypto) {
+                      final others = [...s.currencies]..removeAt(idx);
                       if (cat == 'crypto') {
-                        s.currencies[idx] = 'BTC';
+                        s.currencies[idx] = firstFreeCrypto(others);
                       } else {
-                        final others = [...s.currencies]..removeAt(idx);
                         // Replaced after the next quote if the source does not have it.
                         s.currencies[idx] = _lastAddedFiat = fiatAfterCrypto(others, _rates.keys);
                       }
                       s.columnScales.remove('$idx');
                       s.sourceView = cat;
-                      if (s.mode == 'advanced' && s.currencies.length == 2 && s.currencies[0] == s.currencies[1]) {
-                        s.mode = 'simple';
-                      }
                       s.save();
                       _recalculateAll();
                       _refreshRates('select', idx > 0 ? [s.currencies[idx]] : const []);

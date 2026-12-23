@@ -87,6 +87,10 @@ CurrencyInfo getCurrency(String code) {
 
 bool isCrypto(String code) => getCurrency(code).category == 'crypto';
 
+/// The window has at most four columns, so one of the four is always free.
+String firstFreeCrypto(Iterable<String> others) =>
+    const ['BTC', 'ETH', 'SOL', 'ADA'].firstWhere((c) => !others.contains(c));
+
 /// USD when no other column uses it, otherwise a random free currency, among the quoted ones when possible.
 String fiatAfterCrypto(Iterable<String> others, Iterable<String> rates) {
   if (!others.contains('USD')) return 'USD';

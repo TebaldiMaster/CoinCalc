@@ -1,7 +1,10 @@
 import 'package:coincalc/models/currency.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-void main() => test('Leaving crypto never repeats a currency', () {
+void main() => test('Changing the category never repeats a currency', () {
+      expect(firstFreeCrypto(['USD']), 'BTC');
+      expect(firstFreeCrypto(['USD', 'BTC']), 'ETH');
+      expect(firstFreeCrypto(['BTC', 'ETH', 'SOL']), 'ADA');
       expect(fiatAfterCrypto(['BRL'], []), 'USD');
       for (final others in [
         ['USD'],

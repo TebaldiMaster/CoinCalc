@@ -32,6 +32,7 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Fällt eine Quelle aus, nennt die App Quelle und Grund und bietet an, es erneut zu versuchen, die letzten gültigen Daten zu verwenden oder offline fortzufahren.
 - **Hilfe** in drei Blöcken: Navigation, Updates und Diagnose (bisher unter Allgemein) und Informationen zur App. Das **?** im Hauptbildschirm öffnet auch **Über**.
 - Wechselt eine Spalte von Krypto zurück zu Fiat und USD wird bereits verwendet, wählt die App zufällig eine andere freie Währung, statt USD zu wiederholen.
+- **Linux, Windows, iOS und macOS:** Eine zweite auf Krypto umgestellte Spalte erhält eine andere Kryptowährung, statt BTC zu wiederholen.
 - **Linux:** Die App erkennt eine CoinCalc-Verknüpfung auf dem Desktop in jeder Schreibweise, etwa **COIN calc** oder **coin_calc**, und blendet die Schaltfläche zum Erstellen aus.
 - Die Berechnung läuft auf allen Plattformen im gemeinsamen Rust-Kern (C-ABI 1.2).
 
