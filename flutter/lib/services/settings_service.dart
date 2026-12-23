@@ -1,7 +1,11 @@
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/currency.dart';
 import 'calculator.dart';
+
+/// Off on phones and macOS until the app is in the official stores. A preference saved before that has no effect.
+final bool autoUpdateAvailable = Platform.isWindows || Platform.isLinux;
 
 class AppSettings {
   String language = 'pt_BR';
@@ -124,7 +128,7 @@ class AppSettings {
     lastAmount = prefs.getString('lastAmount') ?? '100';
     activeColumn = (prefs.getInt('activeColumn') ?? 0).clamp(0, currencies.length - 1);
     autoCheckUpdates = prefs.getBool('autoCheckUpdates') ?? true;
-    autoUpdate = prefs.getBool('autoUpdate') ?? false;
+    autoUpdate = autoUpdateAvailable && (prefs.getBool('autoUpdate') ?? false);
     dismissedUpdateVersion = prefs.getString('dismissedUpdateVersion') ?? '';
     persistLogs = prefs.getBool('persistLogs') ?? false;
     deleteLogsAfter7Days = prefs.getBool('deleteLogsAfter7Days') ?? true;

@@ -860,8 +860,9 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                     const Divider(height: 1),
                     SwitchListTile(
                       title: Text(tr(lang, 'auto_update')),
+                      subtitle: autoUpdateAvailable ? null : Text(tr(lang, 'auto_update_store')),
                       value: s.autoUpdate,
-                      onChanged: s.autoCheckUpdates
+                      onChanged: autoUpdateAvailable && s.autoCheckUpdates
                           ? (v) {
                               s.autoUpdate = v;
                               _save();
