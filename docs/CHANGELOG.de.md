@@ -46,7 +46,7 @@ und dieses Projekt folgt [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - **Windows:** Der Wallet-Bereich (Kursquelle und Transaktionsart) sieht jetzt wie unter Linux und Android aus.
 - **Linux (Flatpak):** Die Desktop-Verknüpfung wird jetzt wirklich erstellt. Dafür kann das Paket auf den Desktop-Ordner zugreifen.
 - **Android:** Die Beträge bleiben beim Hinzufügen oder Entfernen einer Währung nicht mehr leer.
-- **Android:** Beim Öffnen des Diagramms scrollt der Bildschirm jetzt bis dorthin, im Hoch- und im Querformat.
+- **Android und iOS:** Beim Öffnen des Diagramms scrollt der Bildschirm jetzt bis dorthin, im Hoch- und im Querformat.
 - **Windows:** Die App bringt jetzt die benötigten Visual-C++-Bibliotheken und Stammzertifikate mit. Auf einem neu installierten Windows startete sie nicht oder aktualisierte die Kartentarife nicht.
 - **Windows:** Die Quellenleiste und die Währungsfelder werden in mittelbreiten Fenstern nicht mehr abgeschnitten.
 - **Linux:** Die App erkennt eine CoinCalc-Verknüpfung auf dem Desktop in jeder Schreibweise, etwa **COIN calc** oder **coin_calc**, und blendet die Schaltfläche zum Erstellen aus.
