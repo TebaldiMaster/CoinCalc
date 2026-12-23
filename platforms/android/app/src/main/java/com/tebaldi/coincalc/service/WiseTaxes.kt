@@ -1,5 +1,7 @@
 package com.tebaldi.coincalc.service
 
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.Locale
 
 data class WiseTaxMeta(
@@ -158,7 +160,8 @@ fun getWiseTaxMeta(base: String, target: String, lang: String): WiseTaxMeta {
 fun wiseCosts(base: String, code: String, amount: Double, rate: Double, info: WiseFeeInfo, lang: String, date: String,
     dateText: (String) -> String = { it }): Pair<String, String>? {
     fun t(key: String) = tr(lang, key)
-    fun money(value: Double) = String.format(Locale.US, "%,.2f", value)
+    // The exact binary value, so that a tie is rounded as in the other apps.
+    fun money(value: Double) = String.format(Locale.US, "%,.2f", BigDecimal(value).setScale(2, RoundingMode.HALF_EVEN))
     val sent = info.send // the quote was for this amount
     val reported = info.fee.takeIf { it > 0 && sent == amount }
     val fields = listOf(amount, sent, rate, reported ?: (sent * info.feePct / 100), sent * info.effectiveRate)
@@ -172,12 +175,12 @@ fun wiseCosts(base: String, code: String, amount: Double, rate: Double, info: Wi
     return "${meta.shortTag}: $deduction" to listOf(
         "## $base → $code",
         "${t("wise_sent")} · ${money(amount)} $base",
-        "${t("wise_quote")} · 1 $base = ${shortRate(rate.toString())} $code", date,
+        "${t("wise_quote")} · 1 $base = ${shortRate(BigDecimal(rate).toPlainString())} $code", date,
         if (tax == null) "" else "${t("wise_fee")} · ${money(own)} $base",
         if (tax == null) "" else "${tax.code} · ${shortRate(tax.percent)}% ${t("cost_on_fee")} (${money(own)} $base) · ${money(fee.toDouble() - own)} $base · ${t("cost_catalog")}",
         "${meta.shortTag} · $deduction",
         "${t("wise_effective")} · 1 $base = ${shortRate(effective)} $code",
-        "${t("cost_calculation")} · (${money(amount)} - ${money(fee.toDouble())}) $base × ${shortRate(rate.toString())} ≈ ${money(received.toDouble())} $code",
+        "${t("cost_calculation")} · (${money(amount)} - ${money(fee.toDouble())}) $base × ${shortRate(BigDecimal(rate).toPlainString())} ≈ ${money(received.toDouble())} $code",
         "${t("wise_received")} · ${money(received.toDouble())} $code",
         if (sent == amount) t("wise_exact") else "${t("wise_scaled")} ${money(sent)} $base.",
         if (tax == null) t("wise_one_sum") else "${t("wise_tax_added")} ${shortRate(tax.percent)}%",

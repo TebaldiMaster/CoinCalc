@@ -2009,6 +2009,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - O botão **fx** copia a fórmula com o resultado e a sigla da moeda, como `10+5 USD = 15 USD`. Em Geral, em Comportamento do App, dá para escolher a sigla nos dois lados, em cada termo ou só a fórmula.
 - **Android, iOS e macOS:** **Atualizar automaticamente** fica esmaecido até o app estar nas lojas oficiais. A verificação de atualizações continua funcionando, manual e ao abrir.
 - **Ajuda de Pagar e da Wise:** cada custo agora mostra o valor sobre o qual incide, e a ajuda soma as parcelas até o total. Os impostos mostram a fonte, o início da vigência e a data da conferência. Quando o CoinCalc soma um imposto à tarifa da Wise, a tarifa e o imposto aparecem separados.
+- **Windows:** a barra de fontes e as caixinhas de moeda não ficam mais cortadas em janelas de largura média.
 - **Linux:** o app reconhece um atalho do CoinCalc na área de trabalho com qualquer grafia, como **COIN calc** ou **coin_calc**, e oculta o botão de criar atalho.
 - O cálculo de todas as plataformas é feito no núcleo Rust compartilhado (ABI C 1.2).
 
@@ -2056,6 +2057,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - El botón **fx** copia la fórmula con el resultado y el código de la moneda, como `10+5 USD = 15 USD`. En General, en el comportamiento de la app, puedes elegir el código en ambos lados, en cada término o solo la fórmula.
 - **Android, iOS y macOS:** **Actualizar automáticamente** queda atenuado hasta que la app esté en las tiendas oficiales. La búsqueda de actualizaciones sigue funcionando, manual y al abrir.
 - **Ayuda de Pagar y de Wise:** cada coste muestra ahora el importe sobre el que se aplica, y la ayuda suma las partes hasta el total. Los impuestos muestran la fuente, el inicio de la vigencia y la fecha de verificación. Cuando CoinCalc suma un impuesto a la tarifa de Wise, la tarifa y el impuesto aparecen por separado.
+- **Windows:** la barra de fuentes y las casillas de moneda ya no se cortan en ventanas de ancho medio.
 - **Linux:** la app reconoce un acceso directo de CoinCalc en el escritorio con cualquier grafía, como **COIN calc** o **coin_calc**, y oculta el botón para crearlo.
 - El cálculo de todas las plataformas se hace en el núcleo compartido en Rust (ABI C 1.2).
 
@@ -2097,6 +2099,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Die Schaltfläche **fx** kopiert die Formel mit Ergebnis und Währungskürzel, etwa `10+5 USD = 15 USD`. Unter Allgemein, beim App-Verhalten, lässt sich das Kürzel auf beiden Seiten, in jedem Term oder nur die Formel wählen.
 - **Android, iOS und macOS:** **Automatisch aktualisieren** ist ausgegraut, bis die App in den offiziellen Stores ist. Die Suche nach Updates funktioniert weiterhin, manuell und beim Start.
 - **Hilfe unter „Zahlen“ und zu Wise:** Jede Kostenposition zeigt jetzt den Betrag, auf den sie sich bezieht, und die Hilfe addiert die Teile bis zur Summe. Steuern zeigen Quelle, Gültigkeitsbeginn und Prüfdatum. Wenn CoinCalc eine Steuer auf die Wise-Gebühr addiert, erscheinen Gebühr und Steuer getrennt.
+- **Windows:** Die Quellenleiste und die Währungsfelder werden in mittelbreiten Fenstern nicht mehr abgeschnitten.
 - **Linux:** Die App erkennt eine CoinCalc-Verknüpfung auf dem Desktop in jeder Schreibweise, etwa **COIN calc** oder **coin_calc**, und blendet die Schaltfläche zum Erstellen aus.
 - Die Berechnung läuft auf allen Plattformen im gemeinsamen Rust-Kern (C-ABI 1.2).
 
@@ -2138,6 +2141,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - Le bouton **fx** copie la formule avec le résultat et le code de la devise, par exemple `10+5 USD = 15 USD`. Dans Général, au comportement de l'application, vous pouvez choisir le code des deux côtés, dans chaque terme ou la formule seule.
 - **Android, iOS et macOS :** **Mettre à jour automatiquement** est grisé jusqu'à ce que l'application soit dans les boutiques officielles. La vérification des mises à jour fonctionne toujours, manuellement et au démarrage.
 - **Aide de Payer et de Wise :** chaque coût indique désormais le montant sur lequel il s’applique, et l’aide additionne les éléments jusqu’au total. Les taxes indiquent leur source, leur date d’entrée en vigueur et la date de vérification. Lorsque CoinCalc ajoute une taxe aux frais de Wise, les frais et la taxe apparaissent séparément.
+- **Windows :** la barre des sources et les cases de devise ne sont plus coupées dans les fenêtres de largeur moyenne.
 - **Linux :** l'application reconnaît un raccourci CoinCalc sur le bureau quelle que soit sa graphie, comme **COIN calc** ou **coin_calc**, et masque le bouton de création.
 - Le calcul de toutes les plateformes est effectué par le noyau Rust partagé (ABI C 1.2).
 
@@ -2179,6 +2183,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - **fx** ボタンで、数式を結果と通貨コード付きでコピーします（例：`10+5 USD = 15 USD`）。「一般」のアプリの動作で、両辺、各項、数式のみから選べます。
 - **Android、iOS、macOS：** アプリが公式ストアで公開されるまで、自動アップデートは選択できません。更新の確認は、手動でも起動時でも引き続き利用できます。
 - **支払いとWiseのヘルプ：** 各費用に計算の対象額を表示し、合計までの足し算を示すようになりました。税金には出典、適用開始日、確認日を表示します。CoinCalcがWiseの手数料に税を加算する場合は、手数料と税を分けて表示します。
+- **Windows：** 中くらいの幅のウィンドウで、情報源バーと通貨の欄が切れなくなりました。
 - **Linux:** **COIN calc** や **coin_calc** など、表記が異なるデスクトップ上のCoinCalcショートカットも認識し、作成ボタンを非表示にします。
 - すべてのプラットフォームの計算を、共有Rustコア（C ABI 1.2）で行います。
 
@@ -2220,6 +2225,7 @@ fun trChangelogText(lang: String): String = when (lang) {
 - The **fx** button copies the formula with its result and the currency code, such as `10+5 USD = 15 USD`. In General, under App behavior, you can choose the code on both sides, in each term, or the formula only.
 - **Android, iOS and macOS:** **Update automatically** is dimmed until the app is in the official stores. Checking for updates still works, manually and on start.
 - **Payment and Wise help:** each cost now shows the amount it applies to, and the help adds up the parts to the total. Taxes show their source, the date they took effect and when they were checked. Where CoinCalc adds a tax to the Wise fee, the fee and the tax appear separately.
+- **Windows:** the source bar and the currency boxes are no longer cut off in medium-width windows.
 - **Linux:** the app recognizes a CoinCalc shortcut on the desktop under any spelling, such as **COIN calc** or **coin_calc**, and hides the button that creates one.
 - The calculation for all platforms runs in the shared Rust core (C ABI 1.2).
 

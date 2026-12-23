@@ -10,7 +10,7 @@ permissions:
 jobs:
   parity:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -127,6 +127,7 @@ jobs:
             grep -F COINCALC_PARITY_OK android-parity.txt
             adb uninstall com.tebaldi.coincalc.test
             adb uninstall com.tebaldi.coincalc
+            bash platforms/android/scripts/test-catalog.sh
             adb install "$(find review -name '*.apk')"
             adb shell monkey -p com.tebaldi.coincalc -c android.intent.category.LAUNCHER 1
             sleep 5
