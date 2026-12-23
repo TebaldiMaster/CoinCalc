@@ -314,7 +314,7 @@ class SelectionTest(CatalogCase):
         self.assertEqual(payments.issuers("EUR", "", "Mastercard"), [])
         cost = payments.card_cost("USD", "EUR", "100", 1, 1, 2, 0.9, "ecb", "2026-12-22", {})
         self.assertEqual((cost.status, cost.display), ("subtotal", "90.00"))
-        self.assertEqual(cost.legend("subtotal"), "subtotal")
+        self.assertEqual(cost.legend("en", "subtotal"), "subtotal")
 
     def test_help_shows_the_result_of_the_core(self):
         # The same text is expected in the tests of the other apps.
@@ -325,15 +325,15 @@ class SelectionTest(CatalogCase):
             "Mastercard · BR · Nubank · Ultravioleta Black",
             "Preço · 1,000.00 USD",
             "Cotação informada · 1 USD = 5.5 BRL",
-            "Valor convertido · 5,500.00 BRL",
-            "Acréscimo · 3.5% sobre o valor convertido (5,500.00 BRL) · 192.50 BRL · taxa armazenada",
+            "COT · Valor convertido pela cotação · 5,500.00 BRL",
+            "ACR · Acréscimo · 3.5% sobre o valor convertido (5,500.00 BRL) · 192.50 BRL · taxa armazenada",
             "IOF (Imposto sobre Operações Financeiras) · 3.5% sobre o valor convertido com acréscimo (5,692.50 BRL) · 199.24 BRL · taxa armazenada",
-            "Cálculo · 5,500.00 + 192.50 + 199.24 = 5,891.74 BRL",
+            "Cálculo · COT 5,500.00 + ACR 192.50 + IOF 199.24 = 5,891.74 BRL",
             "Benefício: imposto devolvido depois pelo emissor · 199.24 BRL",
             "Valor líquido após a devolução · 5,692.50 BRL",
             "total",
         ])
-        self.assertEqual(cost.legend("total"), "5,500.00 + 192.50 + 199.24 = 5,891.74 BRL")
+        self.assertEqual(cost.legend("pt_BR", "total"), "COT 5,500.00 + ACR 192.50 + IOF 199.24")
         self.assertIn("Fonte do imposto · IOF · legis.senado.gov.br · vigente desde 2025-05-23 · conferida em 2026-12-21", cost.explain("pt_BR", str, str, ""))
         zero = payments.card_cost("USD", "BRL", "1000", 1, 1, 2, 5.6, "erapi", "2026-12-22", card, saved={payments.card_id("BRL", card): {"rate": "5.5", "pair": "USD", "tax": "1"}})
         self.assertNotIn("Fonte do imposto", zero.explain("pt_BR", str, str, ""))  # a typed tax has no stored source

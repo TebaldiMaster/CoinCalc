@@ -1332,7 +1332,7 @@ class CoinCalcWindow(Adw.ApplicationWindow):
                 tax_note += f" · {col.get_value_text()} {col.code}"
                 tax_tip = tr(lang, "card_costs")
                 col.payment_details = quote.explain(lang, self._provider_name, self._date_text, tax_note)
-                tax_note = quote.legend(tax_note)
+                tax_note = quote.legend(lang, tax_note)
                 col.tax_help_btn.set_visible(True)
             inv = (1.0 / rate) if rate and rate > 0 else 0.0
             col.set_rate_info(f"1 {col.code} = {inv:.{decimals}f} {active_code}" if rate and not self.pay_mode else "")

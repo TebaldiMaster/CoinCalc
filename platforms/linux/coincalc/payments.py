@@ -217,20 +217,23 @@ class Cost:
                 lines.append(f"{name} · {date_text(date) or tr(lang, 'card_missing')}")
         return lines + [f"{tr(lang, 'card_lag')} · {age}" for (age,) in self.rows("age") if age != "0"]
 
-    @property
-    def _sum(self):
-        """How the known parts add up. Empty when there is only one."""
-        total, code = self.rows("total")[0]
-        parts = [p for p in (self.rows("converted")[0][0], *(row[2] for row in self.rows("markup")), *(row[3] for row in self.rows("tax"))) if p]
-        if not total or len(parts) < 2 or self.rows("markup")[0][0] == "none":
-            return ""
-        # Each part is rounded on its own, so the sum can differ from the total in the last place.
-        sign = "=" if sum(map(Decimal, parts)) == Decimal(total) else "≈"
-        return f"{' + '.join(map(money, parts))} {sign} {money(total)} {code}"
+    def _abbreviation(self, lang, tax):
+        """IOF or VAT, for example. A general one when the catalog does not have the tax."""
+        return self.taxes[tax][1] if tax in self.taxes else tr(lang, "cost_abbr_tax")
 
-    def legend(self, total):
-        """The line below the amount: the sum, or `total` when there is no sum or a part is unknown."""
-        return self.status == "total" and self._sum or total
+    def _sum(self, lang):
+        """The known parts, each with its abbreviation. Empty when there is only one."""
+        parts = [(tr(lang, "cost_abbr_rate"), self.rows("converted")[0][0]),
+                 *((tr(lang, "cost_abbr_markup"), row[2]) for row in self.rows("markup")),
+                 *((self._abbreviation(lang, row[0]), row[3]) for row in self.rows("tax"))]
+        parts = [part for part in parts if part[1]]
+        same_currency = self.rows("markup")[0][0] == "none"
+        return parts if self.rows("total")[0][0] and len(parts) > 1 and not same_currency else []
+
+    def legend(self, lang, total):
+        """The line below the amount: the parts, or `total` when there is only one or a part is unknown."""
+        parts = self._sum(lang) if self.status == "total" else []
+        return " + ".join(f"{name} {money(amount)}" for name, amount in parts) or total
 
     def _costs(self, lang):
         """Each known cost and benefit, and how they add up. The unknown ones are in the notices."""
@@ -238,7 +241,7 @@ class Cost:
         code = self.rows("total")[0][1]
         missing = [row[0] for row in self.rows("missing")]
 
-        converted = self.rows("converted")[0][0]
+        converted, total = self.rows("converted")[0][0], self.rows("total")[0][0]
 
         def line(label, percent, amount, origin, base, base_amount, exempt=False):
             value = f"{percent}% {t(f'cost_on_{base}')}" + (f" ({money(base_amount)} {code})" if base_amount else "")
@@ -253,13 +256,18 @@ class Cost:
             elif kind == "embedded" and "markup" not in missing:
                 lines.append(f"{t('cost_markup')} · {t('cost_embedded')}")
             elif percent:
-                lines.append(line(t("cost_markup"), percent, amount, origin, "principal_only", converted))
+                lines.append(line(f"{t('cost_abbr_markup')} · {t('cost_markup')}", percent, amount, origin, "principal_only", converted))
         for tax, percent, base, amount, origin, _, base_amount in self.rows("tax"):
             if percent:
-                name = self.taxes[tax][0] if tax in self.taxes else t("cost_tax_local")
+                name, short = self.taxes[tax][0] if tax in self.taxes else t("cost_tax_local"), self._abbreviation(lang, tax)
+                if not name.startswith(short):
+                    name = f"{short} · {name}"
                 lines.append(line(name, percent, amount, origin, base, base_amount, origin == "catalog" and float(percent) == 0))
-        if self._sum:
-            lines.append(f"{t('cost_calculation')} · {self._sum}")
+        if parts := self._sum(lang):
+            # Each part is rounded on its own, so the sum can differ from the total in the last place.
+            sign = "=" if sum(Decimal(amount) for _, amount in parts) == Decimal(total) else "≈"
+            added = " + ".join(f"{name} {money(amount)}" for name, amount in parts)
+            lines.append(f"{t('cost_calculation')} · {added} {sign} {money(total)} {code}")
         lines += [f"{t(f'cost_{kind}')} · {money(amount)} {code}" for kind, _, amount in self.rows("benefit") if amount]
         return lines + [f"{t('cost_net')} · {money(net)} {code}" for (net,) in self.rows("net") if net]
 
@@ -275,7 +283,7 @@ class Cost:
             self.bank,
             f"{t('cost_price')} · {money(base)} {base_code}",
             *self._rates(lang, provider_name, date_text),
-            converted and base_code != code and f"{t('cost_converted')} · {money(converted)} {code}",
+            converted and base_code != code and f"{t('cost_abbr_rate')} · {t('cost_converted')} · {money(converted)} {code}",
             *self._costs(lang),
             *self._validity(lang, date_text),
             total,
