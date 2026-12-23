@@ -83,7 +83,7 @@ Le noyau partagé en Rust expose l’ABI C versionnée 1.2. Linux utilise GTK et
 - **Portable (`.tar.gz`) :** `tar -xzf CoinCalc-linux-0.5.3-x86_64.tar.gz && python3 CoinCalc-linux/main.py`
 - **Depuis les Sources :**
   1. **Installer les dépendances :**
-     - Ubuntu/Debian/Zorin : `sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1`
+     - Ubuntu/Debian/Zorin : `sudo apt install -y git python3 python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1`
      - Fedora : `sudo dnf install -y git python3 python3-gobject python3-cairo gtk4 libadwaita`
      - Arch : `sudo pacman -S --needed git python python-gobject python-cairo gtk4 libadwaita`
   2. **Installer Rust** depuis [rustup.rs](https://rustup.rs) et un compilateur C (`gcc`). Ils compilent le noyau partagé.

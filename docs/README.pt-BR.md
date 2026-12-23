@@ -112,7 +112,7 @@ O núcleo compartilhado em Rust expõe a ABI C versionada 1.2. O Linux usa GTK e
      - **Ubuntu / Zorin OS / Debian:**
        ```bash
        sudo apt update
-       sudo apt install -y git python3 python3-gi python3-cairo gir1.2-gtk-4.0 gir1.2-adw-1
+       sudo apt install -y git python3 python3-gi python3-gi-cairo gir1.2-gtk-4.0 gir1.2-adw-1
        ```
      - **Fedora:**
        ```bash
