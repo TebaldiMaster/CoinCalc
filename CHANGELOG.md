@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Payment and Wise help:** each cost now shows the amount it applies to, and the help adds up the parts to the total. Taxes show their source, the date they took effect and when they were checked. Where CoinCalc adds a tax to the Wise fee, the fee and the tax appear separately.
 - **Pay:** the line below the amount now shows only the parts of the total, each with an abbreviation, such as **FX**, **FEE** and **IOF**. Their meaning, the rate, its source, its date and the notices are in the **?** of the currency.
 - **Small crypto amounts:** when the amount is below the decimal places you chose, the unit changes to the smallest one, such as **sat** for Bitcoin. It goes back to your unit when the amount fits. You can turn this off in the app behavior settings.
+- **Android, Windows, iOS and macOS:** the ten fiat currencies that only Linux had are now available: CZK, HUF, ILS, AED, SAR, TWD, THB, IDR, MYR, and PHP. All apps have the same 38.
+- **Currency names** now appear in Spanish, German, French, and Japanese, and the search finds them.
+- **Windows and macOS:** the calculator keys keep their height in wide windows, so the whole keypad fits on the screen.
 - **Windows, macOS and iOS:** the currencies have their flags on Windows, and the currency cards look like the ones on Linux and Android.
 - **Windows:** the wallet area (quote source and transaction type) now looks like the one on Linux and Android.
 - **Linux (Flatpak):** the desktop shortcut is now really created. The package can access the desktop folder for this.
