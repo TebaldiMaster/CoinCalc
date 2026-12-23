@@ -3,6 +3,8 @@
 import os
 import sys
 import time
+import traceback
+import urllib.request
 
 import gi
 
@@ -22,6 +24,14 @@ _cc_settings.SETTINGS_FILE.write_text('{"desktop_shortcut_prompted": true}', enc
 
 from coincalc.providers import HistoryPoint
 from coincalc.ui.window import CoinCalcWindow
+
+
+def _offline(*_args, **_kwargs):
+    raise OSError("no network in this test")
+
+
+# The window only shows the values set below, never an answer from the network.
+urllib.request.urlopen = _offline
 
 
 def _pump(ms: int = 250) -> None:
@@ -60,10 +70,18 @@ class ScreenshotApp(Adw.Application):
         self.results: list[str] = []
 
     def do_activate(self) -> None:
+        # GTK only prints an exception raised here, and the window would stay open forever.
+        try:
+            self._capture()
+        except Exception:
+            traceback.print_exc()
+            self.results.clear()
+        finally:
+            self.quit()
+
+    def _capture(self) -> None:
         os.makedirs(self.out_dir, exist_ok=True)
         win = CoinCalcWindow(self)
-        # Prevent background network calls from popping dialogs in headless test
-        win._fetch_seq += 9999
         win.spinner.stop()
         win.spinner.set_visible(False)
         win._rates = {"USD": 1.0, "BRL": 5.77, "EUR": 0.92, "BTC": 0.00001}
@@ -160,7 +178,6 @@ class ScreenshotApp(Adw.Application):
             self.results.append(p5)
 
         win.close()
-        self.quit()
 
 
 def main() -> int:

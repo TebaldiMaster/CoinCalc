@@ -125,32 +125,32 @@ _GENERIC_FEE_META = {
     "pt_BR": (
         "Taxa Wise",
         "Tarifa de câmbio e envio (Wise)",
-        "Inclui a tarifa de serviço da Wise e eventuais encargos/impostos locais cobrados na conversão deste par de moedas.",
+        "Inclui a tarifa de serviço da Wise e eventuais encargos/impostos locais cobrados na conversão deste par.",
     ),
     "en": (
         "Wise Fee",
         "Wise transfer & FX fee",
-        "Includes Wise's service fee and any applicable local transfer taxes included in the quote for this currency pair.",
+        "Includes Wise's service fee and any applicable local transfer taxes included in the quote.",
     ),
     "es": (
         "Tarifa Wise",
         "Comisión e impuestos locales (Wise)",
-        "Incluye la tarifa de servicio de Wise y los posibles impuestos locales aplicados a este par de divisas.",
+        "Incluye la tarifa de servicio de Wise y los posibles impuestos locales aplicados a este par.",
     ),
     "de": (
         "Wise-Gebühr",
         "Wise-Überweisungs- und Wechselgebühr",
-        "Enthält die Wise-Servicegebühr sowie etwaige lokale Transaktionssteuern für dieses Währungspaar.",
+        "Enthält die Wise-Servicegebühr sowie etwaige lokale Transaktionssteuern für dieses Paar.",
     ),
     "fr": (
         "Frais Wise",
         "Frais et taxes de change (Wise)",
-        "Inclut les frais de service Wise ainsi que les éventuelles taxes locales applicables à cette paire de devises.",
+        "Inclut les frais de service Wise ainsi que les éventuelles taxes locales applicables.",
     ),
     "ja": (
         "Wise手数料",
         "Wise送金・両替手数料",
-        "この通貨ペアの見積もりに含まれるWiseのサービス手数料および適用可能な現地税額の合計概算です。",
+        "この通貨ペアの見積もりに含まれるWiseのサービス手数料および現地税額の概算です。",
     ),
 }
 
