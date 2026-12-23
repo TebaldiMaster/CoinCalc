@@ -349,7 +349,8 @@ class SelectionTest(CatalogCase):
         ptax = lambda rate, date: {"rates": {"BRL": rate}, "updated_at": f"{date} 13:00:00"}
         past = cost("2026-02-17", ptax(5, "2026-02-13"))  # Carnival: the last closing before it
         self.assertEqual((past.status, past.official_date[:10]), ("total", "2026-02-13"))
-        self.assertIn(tr("en", "card_day_costs"), past.rate_text("en", str, str))
+        self.assertNotIn(tr("en", "card_day_costs"), past.rate_text("en", str, str))  # an archived copy confirms it since 2024-12-10
+        self.assertIn(tr("en", "card_day_costs"), cost("2024-12-09", ptax(5, "2024-12-09")).rate_text("en", str, str))
         for quote in (None, ptax(5, "2026-12-21"), ptax(5, "2026-01-05")):  # none, later, and too old
             missing = cost("2026-02-17", quote)
             self.assertIsNone(missing.display)
@@ -375,14 +376,14 @@ class SelectionTest(CatalogCase):
         rule = next(r for r in module.catalog().current.json("currencies/BRL")["rules"] if r["rule_id"] == rule["rule_id"])
         self.addCleanup(module.catalog.cache_clear)
         rule["history"] = [{k: rule[k] for k in ("revision", "fx_model", "benefit", "valid_from", "scheduled_revisions")}
-                           | {"verified_at": "2026-01-01", "replaced_on": "2026-06-10", "end_detected": True}]
-        rule |= {"fx_model": rule["fx_model"] | {"markup_pct": "9"}, "valid_from": "2026-06-10", "revision": 2}
+                           | {"verified_at": "2026-01-01", "replaced_on": "2026-06-10", "end_detected": True, "last_seen": "2026-05-20"}]
+        rule |= {"confirmed_since": "2026-06-20", "fx_model": rule["fx_model"] | {"markup_pct": "9"}, "valid_from": "2026-06-10", "revision": 2}
         def cost(day):
             return payments.card_cost("USD", "BRL", "100", 1, 1, 2, None, "", "", card,
                                       {"rates": {"BRL": 5}, "updated_at": f"{day or datetime.now().date()} 13:00:00"}, day=day)
         costs, change = tr("en", "card_day_costs"), "changed around 2026-06-10"
-        for day, percent, unsure, near in (("2025-12-30", 4, True, False), ("2026-02-13", 4, False, False), ("2026-06-09", 4, False, True),
-                                           ("2026-06-10", 9, True, True), ("2026-12-01", 9, True, False), ("", 9, False, False)):
+        for day, percent, unsure, near in (("2025-12-30", 4, True, False), ("2026-02-13", 4, False, False), ("2026-05-20", 4, False, False), ("2026-06-09", 4, False, True),
+                                           ("2026-06-10", 9, True, True), ("2026-06-20", 9, False, True), ("2026-12-01", 9, False, False), ("", 9, False, False)):
             quote = cost(day)
             text = quote.rate_text("en", str, str)
             self.assertEqual((float(quote.rows("markup")[0][1]), costs in text, change in text), (percent, unsure, near), day)

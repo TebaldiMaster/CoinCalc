@@ -140,6 +140,7 @@ class Cost:
     day: str = ""  # date of the purchase, empty for today
     settlement: bool = False  # the contract uses the rate of a later day
     no_day: bool = False  # no quote was found for that date
+    since: str = ""  # first date on which the source showed this tariff
     change_seen: str = ""  # the tariff changed near that date, on a day that the issuer did not state
 
     def rows(self, name):
@@ -187,7 +188,7 @@ class Cost:
                 why = line(target, *reason) if reason else line(target, "missing", "").strip()
                 lines.append(f"{why}. {tr(lang, 'card_enter_manual')}")
         stored = any(row[1] and "catalog" in row for name in ("markup", "tax") for row in self.rows(name))
-        if self.day and stored and (not self.checked or self.day < self.checked):
+        if self.day and stored and (not self.since or self.day < self.since):
             lines.append(tr(lang, "card_day_costs"))
         if self.change_seen:
             lines.append(tr(lang, "card_day_change").format(d=date_text(self.change_seen)))
@@ -328,4 +329,5 @@ def card_cost(base, code, expression, base_scale, code_scale, decimals, rate, so
     return Cost(" · ".join(filter(None, details)), lines, unofficial, bank, catalog().tax_names(),
                 *((catalog().source(rules[0]), rules[0]["verified_at"]) if rules else ("", "")), day,
                 bool(rules) and rules[0]["fx_model"]["quote_timing"] == "settlement_date",
-                bool(day and not rate) and base != code, rules[0].get("change_seen", "") if rules else "")
+                bool(day and not rate) and base != code, (rules[0].get("confirmed_since") or rules[0]["verified_at"]) if rules else "",
+                rules[0].get("change_seen", "") if rules else "")

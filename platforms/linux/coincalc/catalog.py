@@ -30,9 +30,11 @@ def on_day(rule, day):
     history = rule.get("history") or []
     if not day or not history:
         return rule
-    near = lambda end: abs((date.fromisoformat(end) - date.fromisoformat(day)).days) <= 31
-    seen = next((e["replaced_on"] for e in history if e.get("end_detected") and near(e["replaced_on"])), "")
-    return rule | next((e for e in history if day < e["replaced_on"]), {}) | {"change_seen": seen}
+    days = lambda end: (date.fromisoformat(day) - date.fromisoformat(end)).days
+    near = lambda e: days(e["replaced_on"]) <= 31 and (day > e["last_seen"] if e.get("last_seen") else days(e["replaced_on"]) >= -31)
+    seen = next((e["replaced_on"] for e in history if e.get("end_detected") and near(e)), "")
+    entry = next((e for e in history if day < e["replaced_on"]), None)
+    return rule | ({"confirmed_since": None} | entry if entry else {}) | {"change_seen": seen}
 
 
 class _Package:
