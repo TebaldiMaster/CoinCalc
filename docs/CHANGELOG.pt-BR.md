@@ -12,7 +12,7 @@ e este projeto adere ao [Versionamento Semântico (SemVer)](https://semver.org/s
 > Restrições não implementáveis impostas pelos sistemas operacionais, rastreadas em `WARNINGS.md`:
 - **Android (`.apk`):** Fora da Google Play, o Android restringe a substituição silenciosa de APKs sem confirmação no instalador do sistema; na 1ª atualização, o CoinCalc guia a permissão *Instalar apps desconhecidos* e abre o instalador `.apk` diretamente.
 - **iOS (`.ipa` Sideload):** O sandbox da Apple proíbe instalação programática de `.ipa` fora da App Store; ao detectar atualização, o CoinCalc exibe um tutorial passo a passo (`AltStore` / `SideStore` / `Sideloadly`, com re-assinatura a cada 7 dias em contas gratuitas) apontando para as GitHub Releases.
-- **macOS (`.dmg`) e Windows Portátil (`.zip`):** Abre as GitHub Releases para download em vez de atualização silenciosa (`flatpak update` no Linux Flatpak). No macOS, se o Gatekeeper bloquear a 1ª abertura, clique com o Botão Direito → **Abrir** (`xattr -cr /Applications/coincalc.app`).
+- **macOS (`.dmg`) e Windows Portátil (`.zip`):** Abre as GitHub Releases para download em vez de atualização silenciosa (`flatpak update` no Linux Flatpak). Na primeira abertura no macOS, libere o app em **Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim**.
 
 ## [0.5.3] - Não lançada
 
