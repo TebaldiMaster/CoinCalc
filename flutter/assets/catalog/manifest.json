@@ -1,5 +1,5 @@
 {
-  "catalog_version": "2026.12.23-r1",
+  "catalog_version": "2026.12.23-r5",
   "files": {
     "currencies/AED": {
       "bytes": 6870,
@@ -268,11 +268,11 @@
       "version": "2026.12.23-r1"
     },
     "incidents": {
-      "bytes": 1530,
+      "bytes": 45,
       "path": "incidents.json",
-      "record_count": 1,
-      "sha256": "22aa31e0632782079b7b9b341c2555f15e8a5c569f7df18d3f2733cc3fb2c544",
-      "version": "2026.12.22-r1"
+      "record_count": 0,
+      "sha256": "fd5919115948632829cd453761e017183d6e3563c831f4caf1e11350a29bb9eb",
+      "version": "2026.12.23-r4"
     },
     "metadata": {
       "bytes": 398024,
@@ -282,11 +282,11 @@
       "version": "2026.12.23-r1"
     },
     "rates/latest": {
-      "bytes": 6984,
+      "bytes": 6879,
       "path": "rates/latest.json",
-      "record_count": 16,
-      "sha256": "2b5e9c085d9f9eb392bb87c837c300adda2b0e479e2681069412aeb37a568220",
-      "version": "2026.12.22-r3"
+      "record_count": 15,
+      "sha256": "5e6da12b0e58ea1342f7b19456204828c33996236c53757e7eea584783750faf",
+      "version": "2026.12.23-r5"
     },
     "revocations": {
       "bytes": 47,
@@ -296,16 +296,16 @@
       "version": "2026.12.22-r4"
     },
     "taxes": {
-      "bytes": 10334,
+      "bytes": 10427,
       "path": "taxes.json",
       "record_count": 12,
-      "sha256": "f82a7cd8195a529e3ac3ad100b18f27f1f42e1f4aa24ed7fa75c7079894fed95",
-      "version": "2026.12.23-r1"
+      "sha256": "e5a0421c1439614685ee679022f851a7b1479b71a53553039b33f9275fc2c458",
+      "version": "2026.12.23-r2"
     }
   },
-  "generated_at": "2026-12-23T01:16:59Z",
+  "generated_at": "2026-12-23T04:12:02Z",
   "min_core_version": "0.5.3",
-  "release_channel": "unreleased_local",
+  "release_channel": "stable",
   "schema_version": 1,
   "totals": {
     "currencies": 38,

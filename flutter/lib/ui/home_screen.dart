@@ -972,7 +972,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: ListTile(
                           enabled: !isTaken,
                           leading: CurrencyIcon(cur, size: 26),
-                          title: Text('${cur.code} — ${lang == 'pt_BR' ? cur.namePt : cur.nameEn}'),
+                          title: Text('${cur.code} — ${currencyName(cur, lang)}'),
                           onTap: isTaken ? null : () => Navigator.pop(ctx, cur.code),
                         ),
                       );
@@ -1977,7 +1977,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   String _formatCurrencyButtonText(CurrencyInfo cur, String lang, String mode) {
-    final name = lang == 'pt_BR' ? cur.namePt : cur.nameEn;
+    final name = currencyName(cur, lang);
     if (mode == 'code') return cur.code;
     if (mode == 'name') return name;
     return '${cur.code} — $name';
@@ -2389,13 +2389,16 @@ class _HomeScreenState extends State<HomeScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            GridView.count(
+            GridView(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 4,
-              childAspectRatio: 2.2,
-              mainAxisSpacing: 6,
-              crossAxisSpacing: 6,
+              // A fixed height: with a proportion, the keys grow with the window and leave the screen.
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4,
+                mainAxisExtent: 44,
+                mainAxisSpacing: 6,
+                crossAxisSpacing: 6,
+              ),
               children: keys
                   .map(
                     (k) => FilledButton.tonal(
