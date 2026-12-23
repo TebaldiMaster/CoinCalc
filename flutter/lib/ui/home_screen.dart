@@ -414,7 +414,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void _fitUnit(int i, double value) {
     final s = widget.settings, code = s.currencies[i];
     final chosen = s.chosenUnits[code] ?? s.columnScales['$i'] ?? code;
-    final unit = fittingUnit(code, chosen, value, s.decimals);
+    final unit = fittingUnit(code, chosen, value, s.decimals, auto: s.cryptoUnit == 'auto');
     if (unit == null || unit == (s.columnScales['$i'] ?? code)) return;
     if (unit == chosen) {
       s.chosenUnits.remove(code);
@@ -2265,7 +2265,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     final unitRate = _getPairRate(cur.code, otherCode);
                     if (unitRate == null || _paying) return const SizedBox.shrink();
                     return Text(
-                      '1 ${cur.code} = ${rateText(unitRate, otherCode, s.decimals)}',
+                      '1 ${cur.code} = ${rateText(unitRate, otherCode, s.decimals, auto: s.cryptoUnit == 'auto')}',
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodySmall,
                     );

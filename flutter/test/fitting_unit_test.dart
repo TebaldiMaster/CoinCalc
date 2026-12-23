@@ -29,7 +29,9 @@ void main() {
     ]) {
       expect(fittingUnit(code, unit, amount, decimals), want, reason: '$code $unit $amount $decimals');
     }
+    expect(fittingUnit('BTC', 'BTC', 0.00211, 2, auto: false), 'BTC');
     expect(rateText(0.0000211, 'BTC', 2), '2110.00 sat');
+    expect(rateText(0.0000211, 'BTC', 2, auto: false), '0.00 BTC');
     expect(rateText(0.18, 'USD', 2), '0.18 USD');
   });
 
@@ -59,6 +61,12 @@ void main() {
 
     expect((amount(1), settings.columnScales['1']), ('211819.53', 'sat'));
     expect(find.text('1 USD = 2118.20 sat'), findsOneWidget);
+    // Manual gives the chosen unit back and does not change it again.
+    settings.cryptoUnit = 'manual';
+    await type(0, '100.0');
+    expect((amount(1), settings.columnScales['1'], settings.chosenUnits.isEmpty), ('0.00', 'BTC', true));
+    expect(find.text('1 USD = 0.00 BTC'), findsOneWidget);
+    settings.cryptoUnit = 'auto';
     await type(0, '1000000');
     expect((amount(1), settings.columnScales['1']), ('21.18', 'BTC'));
     await type(0, '100');

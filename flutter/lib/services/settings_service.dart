@@ -19,6 +19,7 @@ class AppSettings {
   String currencyDisplayMode = 'code_name'; // code | code_name | name
   String mobileInputMode = 'calculator'; // calculator | keyboard
   String copyStyle = 'sides'; // pure | sides | terms
+  String cryptoUnit = 'auto'; // auto | manual
   String desktopCalcBehavior = 'manual'; // manual | auto
   int decimals = 2;
   String mode = 'simple'; // simple | advanced
@@ -85,6 +86,7 @@ class AppSettings {
     mobileInputMode = (minp == 'calculator' || minp == 'keyboard') ? minp : 'calculator';
     final style = prefs.getString('copyStyle') ?? 'sides';
     copyStyle = copyStyles.contains(style) ? style : 'sides';
+    cryptoUnit = prefs.getString('cryptoUnit') == 'manual' ? 'manual' : 'auto';
     final dcb = prefs.getString('desktopCalcBehavior') ?? 'manual';
     desktopCalcBehavior = (dcb == 'manual' || dcb == 'auto') ? dcb : 'manual';
     decimals = (prefs.getInt('decimals') ?? 2).clamp(2, 10);
@@ -175,6 +177,7 @@ class AppSettings {
     await prefs.setString('currencyDisplayMode', currencyDisplayMode);
     await prefs.setString('mobileInputMode', mobileInputMode);
     await prefs.setString('copyStyle', copyStyle);
+    await prefs.setString('cryptoUnit', cryptoUnit);
     await prefs.setString('desktopCalcBehavior', desktopCalcBehavior);
     await prefs.setInt('decimals', decimals);
     await prefs.setString('mode', mode);

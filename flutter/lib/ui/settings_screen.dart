@@ -322,6 +322,7 @@ class _SettingsScreenState extends State<SettingsScreen> with SingleTickerProvid
                             style: Theme.of(context).textTheme.bodySmall),
                       ),
                     ),
+                    _menu('crypto_unit', 'crypto_unit', const ['auto', 'manual'], s.cryptoUnit, (v) => s.cryptoUnit = v, 'crypto_unit_sub'),
                     ExpansionTile(title: Text(tr(lang, 'prefs_quotes')), children: [
                       _menu('card_update', 'card_update', cardPreferences['update']!, s.rateUpdate, (v) => s.rateUpdate = v),
                       _count('quote_days', 'business_days_sub', s.quoteDays, 30, (v) => s.quoteDays = v),
